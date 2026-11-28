@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.36.5 – 2026-11-28
+- **Linux: de Go-agent zag geen enkele container van podman.** Zijn dienst draait streng afgeschermd (`ProtectSystem=strict`), waardoor de opslag van podman alleen-lezen was en `podman ps` niets gaf. Mag hij die opslag niet schrijven, dan leest hij de containers nu uit via een tijdelijke systemd-eenheid (alleen lezen).
+- **Linux, proef: een podman die niet antwoordt telt niet meer als "geen containers".** Dan slaat de proef de vergelijking over en probeert hij het na 2 minuten opnieuw.
+- **Windows:** geen wijzigingen in de werking.
+
 ## 0.36.4 – 2026-11-28
 - **Linux, Programma's: dezelfde fout als in de bash-agent.** De Go-agent vergeleek met de omgeving van zijn eigen dienst (met een eigen `/tmp`) en zag daardoor vrijwel alleen zijn eigen processen. Hij vergelijkt nu met de omgeving van de server zelf.
 - **Windows:** geen wijzigingen in de werking.

@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 type ctrEngine struct {
@@ -316,6 +318,33 @@ func (e *ctrEngine) raw() []string {
 	return res
 }
 
+// ctrStorageLocked: draait de agent afgeschermd, en mag hij de opslag van podman niet schrijven?
+func ctrStorageLocked() bool {
+	if !sandboxed() {
+		return false
+	}
+	p := "/var/lib/containers"
+	if _, err := os.Stat(p); err != nil {
+		p = "/var/lib"
+	}
+	return unix.Access(p, unix.W_OK) != nil
+}
+
+// ctrOutside: de containers (en of podman/docker antwoordde) uit een tijdelijke systemd-eenheid
+func ctrOutside() (map[string]any, string) {
+	out, ok := outsideSelf(4*time.Minute, "ctr-check")
+	var r struct {
+		Podman map[string]any `json:"podman"`
+		Busy   string         `json:"busy"`
+	}
+	d := json.NewDecoder(strings.NewReader(strings.TrimSpace(out)))
+	d.UseNumber()
+	if !ok || d.Decode(&r) != nil {
+		return nil, "podman"
+	}
+	return r.Podman, r.Busy
+}
+
 func writable(p string) bool {
 	f, err := os.CreateTemp(p, ".rzsense-w")
 	if err != nil {
@@ -540,6 +569,14 @@ func collectContainersLinux(between func()) (podman map[string]any, busy string)
 	conf, _ := readShellConf(bashConfPath())
 	if conf == nil {
 		conf = map[string]string{}
+	}
+	// 0.36.5: in een dienst met ProtectSystem=strict zijn /var/lib/containers en /run alleen-lezen, en dan kan podman zijn
+	// vergrendeling niet zetten: hij gaf geen enkele container. Dan de containers buiten de afscherming uitlezen (alleen lezen).
+	if conf["PODMAN"] != "0" && haveCmd("podman") && ctrStorageLocked() {
+		if between != nil {
+			between()
+		}
+		return ctrOutside()
 	}
 	e := &ctrEngine{seen: map[string]bool{}}
 	e.contexts(conf)

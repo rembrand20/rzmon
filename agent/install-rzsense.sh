@@ -123,6 +123,20 @@ if [ ! -e "$LINK" ] && [ ! -L "$LINK" ]; then ln -s "$BIN" "$LINK" 2>/dev/null |
 
 if has_systemd; then
     rm -f "$CRON"
+    # RzSense 1.368.5: met podman dezelfde afscherming als de dienst van de bash-agent. Met ProtectSystem=strict waren
+    # /var/lib/containers en /run alleen-lezen, en dan zag de Go-agent geen enkele container (podman kon niet vergrendelen).
+    # Rootless containers vragen bovendien newuidmap (NoNewPrivileges=no) en de home-mappen van de gebruikers.
+    if command -v podman >/dev/null 2>&1; then
+        hardening="NoNewPrivileges=no
+ProtectSystem=full
+ProtectHome=no
+ReadWritePaths=/usr/local/bin -/etc/containers"
+    else
+        hardening="NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=$DATA /usr/local/bin $KDIR -/var/cache/rzmon-agent"
+    fi
     cat >"$UNIT.service" <<EOF
 [Unit]
 Description=RzSense Go-agent: proefronde naast de bash-agent
@@ -133,11 +147,8 @@ Type=oneshot
 ExecStart=$BIN shadow --quiet
 Nice=10
 TimeoutStartSec=5min
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=read-only
 PrivateTmp=yes
-ReadWritePaths=$DATA /usr/local/bin $KDIR -/var/cache/rzmon-agent
+$hardening
 EOF
     # Het bewakertje (een shellscript, los van de Go-agent): doet de Go-agent het werk en kwam er 10 minuten geen rapport
     # aan, dan gaat de bash-agent weer aan. Zo zit de server nooit zonder agent, ook als het Go-bestand stuk is.

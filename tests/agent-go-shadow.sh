@@ -557,6 +557,27 @@ done
 ) || fail "de bash-code voor containers en heartbeats faalde"
 printf 'MONITOR_URL="%s"\nPODMAN_USERS=""\nHB_DIR="%s"\n' "$BASE" "$C/hb/g" >"$C/conf"
 PATH="$C/bin:$PATH" CT_MARK="$C/mark.go" RZSENSE_BASH_CONF="$C/conf" RZSENSE_DATA="$C/gdata" "$work/rzsense" ctr-check >"$C/go.json" || fail "de Go-agent kon de containers niet lezen"
+# 0.36.5: afgeschermd (ProtectSystem=strict) mocht podman zijn opslag niet gebruiken en zag de Go-agent geen containers.
+# Dan leest hij ze via systemd-run. Hier nagebootst met INVOCATION_ID en een namaak-systemd-run die de opdracht uitvoert
+# (als gewone gebruiker, zoals in CI, is /etc niet schrijfbaar en loopt echt die weg; als root rechtstreeks).
+mkdir -p "$C/sdrun"
+cat >"$C/sdrun/systemd-run" <<'SH'
+#!/bin/sh
+echo x >>"${SDRUN_LOG:?}"
+while [ $# -gt 0 ]; do case "$1" in --setenv=*) export "${1#--setenv=}"; shift ;; --*) shift ;; *) break ;; esac; done
+exec "$@"
+SH
+chmod +x "$C/sdrun/systemd-run"
+PATH="$C/sdrun:$C/bin:$PATH" INVOCATION_ID=proef SDRUN_LOG="$C/sdrun.log" CT_MARK="$C/mark.go2" RZSENSE_BASH_CONF="$C/conf" RZSENSE_DATA="$C/gdata" \
+    "$work/rzsense" ctr-check >"$C/go2.json" || fail "de Go-agent kon de containers afgeschermd niet lezen"
+python3 -I - "$C/go.json" "$C/go2.json" <<'PY' || fail "afgeschermd leest de Go-agent andere containers: $(head -c 300 "$C/go2.json")"
+import json, sys
+a, b = [json.load(open(p)) for p in sys.argv[1:3]]
+n = lambda d: sorted((c['user'], c['name']) for c in d['podman']['containers'])
+assert n(a) and n(a) == n(b) and b['busy'] == a['busy'], (n(a), n(b))
+PY
+if [ ! -w /etc ]; then [ -s "$C/sdrun.log" ] || fail "afgeschermd hoort de Go-agent de containers via systemd-run te lezen"; fi
+echo "✔ containers afgeschermd (geen schrijfrecht op de podman-opslag): via systemd-run, dezelfde containers"
 python3 -I - "$C/bash.json" "$C/go.json" <<'PY' || fail "de Go-agent leest containers of heartbeats anders dan de bash-agent"
 import json, sys
 a, g = [json.load(open(p)) for p in sys.argv[1:3]]

@@ -658,8 +658,10 @@ func cmdShadow(quiet bool) int {
 	// 0.20.0: containers, eens per 10 minuten (alleen lezen), zodat RzSense ze naast die van de bash-agent kan leggen
 	if last := int64(atoiDef(readState("ctr.cmp"), 0)); time.Now().Unix()-last >= 600 {
 		writeState("ctr.cmp", fmt.Sprint(time.Now().Unix()))
-		if p, _ := collectContainersLinux(nil); p != nil {
+		if p, busy := collectContainersLinux(nil); p != nil && busy == "" { // 0.36.5: antwoordde podman niet, dan niets vergelijken
 			core["podman"] = p
+		} else if busy != "" {
+			writeState("ctr.cmp", fmt.Sprint(time.Now().Unix()-480)) // over 2 minuten opnieuw proberen
 		}
 	}
 	if obs := collectIdsObsLinux(); obs != nil { // 0.27.0: IDS als proef: alleen waarnemen, nergens ingrijpen

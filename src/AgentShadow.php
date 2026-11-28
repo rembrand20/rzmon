@@ -339,7 +339,9 @@ final class AgentShadow
                 $n($gp) . ($onlyG ? ' · ' . t('alleen hier: {l}', ['l' => implode(', ', array_slice($onlyG, 0, 8))]) : ''), !$onlyB && !$onlyG);
             $pb = $pg = [];
             foreach (array_intersect_key($bp, $gp) as $k => $proc) {
-                if ($proc !== $gp[$k]) {
+                // 1.368.5: bij socket-activatie (bv. Cockpit op 9090) houden systemd en de dienst dezelfde socket vast; ss noemt
+                // de ene, de Go-agent de andere. Allebei goed.
+                if ($proc !== $gp[$k] && $proc !== 'systemd' && $gp[$k] !== 'systemd') {
                     $pb[] = "$k = " . ($proc !== '' ? $proc : '–');
                     $pg[] = "$k = " . ($gp[$k] !== '' ? $gp[$k] : '–');
                 }

@@ -14,6 +14,14 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 - **1.364.0**: **De Go-agent leest de logs van webdiensten**, en mislukte logins bij Vaultwarden worden nu echt geteld.
 
+## 1.368.5 – 2026-11-28
+### Opgelost
+- **De proef met de Go-agent telde niet op servers met podman** (Go-agent 0.36.5 nodig). De Go-agent zag daar geen enkele container, omdat zijn dienst de opslag van podman niet mocht gebruiken. Elke vergelijking van *containers: lijst* was daardoor anders. Wil je de dienst dezelfde afscherming geven als die van de bash-agent, zodat ook de andere onderdelen met containers goed werken, voer dan het installatiescript van de Go-agent nog eens uit; nodig voor de proef is dat niet.
+- **Proef: poort 9090 (Cockpit) gaf steeds een verschil bij *poorten: processen*.** Bij een dienst die systemd via een socket start, houden systemd en de dienst dezelfde poort vast. De bash-agent noemde `systemd` en de Go-agent `cockpit-tls`; dat telt nu als gelijk.
+
+### Nieuwe agent
+- Nieuwe Go-agent 0.36.5 (Windows en Linux). Voor Windows verandert er niets in de werking.
+
 ## 1.368.4 – 2026-11-28
 ### Opgelost
 - **Valse melding "Docker-socket voor iedereen schrijfbaar" bij IDS → hardening** (agent 1.123.9 nodig). Op servers waar `/var/run/docker.sock` een snelkoppeling is (bijvoorbeeld podman met podman-docker) keek de agent naar de rechten van de snelkoppeling in plaats van de socket zelf. Daardoor gaf de proef met de Go-agent bovendien elke ronde een verschil bij *IDS (proef): hardening*, zodat hij op zo'n server nooit telde.
