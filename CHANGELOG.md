@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.2 – 2026-11-28
+### Opgelost
+- **De Windows-agent bleef op ⬆️ staan en stond bij "Nu aandacht nodig", ook als hij de nieuwste was.** Het overzicht van de agents vergeleek elke agent met het nummer van de bash-agent ("versie 0.37.0 (nieuwste 1.123.9)"). De Windows-agent, en de Go-agent op een server waar hij het werk overnam, worden nu vergeleken met de nieuwste Go-agent. De tegel *Nieuwste versie* toont beide nummers.
+
 ## 1.369.1 – 2026-11-28
 ### Opgelost
 - **De Windows-agent bleef "niet bijgewerkt" staan (⬆️), ook na het bijwerken.** RzSense noemde als nieuwste agent het nummer uit de code. De agents zelf bouwt en ondertekent GitHub pas een paar minuten later, in een aparte stap. Werkte je RzSense in die minuten bij, dan kreeg je de agents van de vorige versie. De Windows-agent installeerde die, bleef dus op het oude nummer staan en probeerde het elke 6 uur opnieuw. De Go-agent op Linux weigerde zo'n bestand. Nu geldt als nieuwste de agent die echt gebouwd klaarstaat.

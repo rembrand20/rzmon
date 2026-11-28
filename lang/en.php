@@ -12346,4 +12346,5 @@ return [
     'de agent wordt nog ondertekend' => 'the agent is still being signed',
     'de Go-agent wordt nog gebouwd en ondertekend' => 'the Go agent is still being built and signed',
     'Versie {v} komt over een paar minuten: {why}.' => 'Version {v} arrives in a few minutes: {why}.',
+    'Go-agent {v}' => 'Go agent {v}',
 ];
