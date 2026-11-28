@@ -1,0 +1,218 @@
+//go:build linux
+
+package main
+
+// 0.37.0: met de hand bijwerken ("sudo rzsense update") en de eigen dienst goed zetten.
+//
+// Het automatische bijwerken (in een proefronde of een echt rapport, als RzSense een nieuwere versie meldt) blijft de
+// gewone weg. Met de hand gaat het via dezelfde controles: de handtekening van de ontwikkelaar moet kloppen (de publieke
+// sleutel zit in de agent zelf), de versie moet echt nieuwer zijn en het nieuwe bestand moet hier draaien. De versie
+// komt uit het ondertekende bestand zelf, dus RzSense hoeft daar niets voor te weten. REMOTE_UPDATE=0 geldt hier niet:
+// dat zet alleen het bijwerken vanuit RzSense uit, en dit start je zelf als root.
+//
+// De dienst: oudere installaties schreven rzsense-shadow.service met ProtectSystem=strict. Dan mag podman zijn opslag
+// niet gebruiken. Met podman op de server krijgt de dienst dezelfde afscherming als die van de bash-agent (zoals
+// install-rzsense.sh hem nu schrijft). Automatisch alleen als bijwerken vanuit RzSense aan staat.
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func unitPath() string {
+	if p := os.Getenv("RZSENSE_TEST_UNIT"); p != "" {
+		return p
+	}
+	return "/etc/systemd/system/rzsense-shadow.service"
+}
+
+// unitHardened: de dienst zoals hij met podman hoort; ok = er verandert iets
+func unitHardened(s string, podman bool) (string, bool) {
+	if !podman || !strings.Contains(s, "Description=RzSense Go-agent") || !strings.Contains(s, "\nProtectSystem=strict\n") {
+		return s, false
+	}
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		switch {
+		case l == "NoNewPrivileges=yes":
+			lines[i] = "NoNewPrivileges=no"
+		case l == "ProtectSystem=strict":
+			lines[i] = "ProtectSystem=full"
+		case l == "ProtectHome=read-only":
+			lines[i] = "ProtectHome=no"
+		case strings.HasPrefix(l, "ReadWritePaths="):
+			lines[i] = "ReadWritePaths=/usr/local/bin -/etc/containers"
+		}
+	}
+	return strings.Join(lines, "\n"), true
+}
+
+// refreshUnit: de dienst goed zetten als dat nodig is. changed = hij is aangepast.
+func refreshUnit() (changed bool, err error) {
+	p := unitPath()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return false, nil // geen dienst (cron of geen systemd): niets te doen
+	}
+	s, ok := unitHardened(string(b), haveCmd("podman"))
+	if !ok {
+		return false, nil
+	}
+	tmp := filepath.Join(filepath.Dir(p), ".rzsense-shadow.service.new")
+	if err := os.WriteFile(tmp, []byte(s), 0o644); err != nil {
+		return false, err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return false, err
+	}
+	if os.Getenv("RZSENSE_TEST_UNIT") == "" {
+		_, _ = run(30*time.Second, "systemctl", "daemon-reload")
+	}
+	return true, nil
+}
+
+// unitRefreshAuto: in een ronde: alleen als er iets te doen is, en alleen als bijwerken vanuit RzSense aan staat.
+// Afgeschermd (/etc alleen-lezen) via een tijdelijke systemd-eenheid.
+func unitRefreshAuto() {
+	if conf, _ := readShellConf(bashConfPath()); conf["REMOTE_UPDATE"] == "0" {
+		return
+	}
+	b, err := os.ReadFile(unitPath())
+	if err != nil {
+		return
+	}
+	if _, ok := unitHardened(string(b), haveCmd("podman")); !ok {
+		return
+	}
+	stamp := time.Now().Format("2006-01-02 15:04:05")
+	if sandboxed() {
+		if _, ok := outsideSelf(60*time.Second, "unit-refresh"); !ok {
+			writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden voor podman")
+		}
+		return
+	}
+	if _, err := refreshUnit(); err != nil {
+		writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden voor podman: "+err.Error())
+	}
+}
+
+// cmdUnitRefresh: "rzsense unit-refresh" (door de agent zelf gestart, buiten de afscherming)
+func cmdUnitRefresh() int {
+	changed, err := refreshUnit()
+	stamp := time.Now().Format("2006-01-02 15:04:05")
+	if err != nil {
+		writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden voor podman: "+err.Error())
+		return 1
+	}
+	if changed {
+		writeState("unit.last", stamp+" ✔ de dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
+	}
+	return 0
+}
+
+// fetchSigned: het bestand en de handtekening voor deze processor, met een kloppende handtekening
+func fetchSigned(c *Config) ([]byte, string, error) {
+	bin, err := call(c.URL, c.Pin, "GET", "agent_go_bin&arch="+goArch(), nil, nil, 120*time.Second)
+	if err != nil || bin.Code != 200 {
+		return nil, "", fmt.Errorf("downloaden: %s", errOrCode(err, bin))
+	}
+	sig, err := call(c.URL, c.Pin, "GET", "agent_go_sig&arch="+goArch(), nil, nil, 20*time.Second)
+	if err != nil || sig.Code != 200 {
+		return nil, "", fmt.Errorf("handtekening ophalen: %s", errOrCode(err, sig))
+	}
+	if err := verifyExe(bin.Body, string(sig.Body), ""); err != nil {
+		return nil, "", err
+	}
+	return bin.Body, string(sig.Body), nil
+}
+
+// signedVersion: welke versie meldt het (al gecontroleerde) bestand? Even naast het huidige gezet en gestart.
+func signedVersion(body []byte, dir string) (string, error) {
+	tmp := filepath.Join(dir, ".rzsense-check")
+	if err := os.WriteFile(tmp, body, 0o755); err != nil {
+		return "", fmt.Errorf("kan niet schrijven in %s: %w", dir, err)
+	}
+	defer os.Remove(tmp)
+	out, err := exec.Command(tmp, "version").Output()
+	v := strings.TrimPrefix(strings.TrimSpace(string(out)), "rzsense ")
+	if err != nil || !verRe.MatchString(v) {
+		return "", fmt.Errorf("het nieuwe bestand draait hier niet")
+	}
+	return v, nil
+}
+
+// cmdUpdate: "sudo rzsense update [--check]"
+func cmdUpdate(check bool) int {
+	if os.Geteuid() != 0 && os.Getenv("RZSENSE_TEST_UNIT") == "" {
+		fmt.Fprintln(os.Stderr, "✘ Voer dit uit als root: sudo rzsense update")
+		return 1
+	}
+	if goArch() == "" {
+		fmt.Fprintln(os.Stderr, "✘ RzSense levert geen Go-agent voor deze processor")
+		return 1
+	}
+	c, err := loadBashConfig()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "✘", err)
+		return 1
+	}
+	self, err := os.Executable()
+	if err == nil {
+		if real, e := filepath.EvalSymlinks(self); e == nil {
+			self = real
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "✘", err)
+		return 1
+	}
+	fmt.Println("Nieuwste Go-agent ophalen bij " + c.URL + " …")
+	body, _, err := fetchSigned(c)
+	var v string
+	if err == nil {
+		v, err = signedVersion(body, filepath.Dir(self))
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "✘ Bijwerken niet gelukt:", err)
+		return 1
+	}
+	fmt.Printf("✔ Handtekening van de ontwikkelaar klopt (versie %s)\n", v)
+	rc := 0
+	switch {
+	case !newerVersion(v, Version):
+		fmt.Printf("✔ Deze server heeft al de nieuwste versie (%s)\n", Version)
+	case check:
+		fmt.Printf("ℹ Er is een nieuwere versie: %s (nu %s). Bijwerken: sudo rzsense update\n", v, Version)
+	default:
+		stamp := time.Now().Format("2006-01-02 15:04:05")
+		if err := placeNew(body, v, self); err != nil {
+			writeState("update.last", stamp+" ✘ bijwerken naar "+v+" (met de hand) mislukt: "+err.Error())
+			fmt.Fprintln(os.Stderr, "✘ Bijwerken niet gelukt:", err)
+			rc = 1
+		} else {
+			writeState("update.last", fmt.Sprintf("%s ✔ met de hand bijgewerkt van %s naar %s", stamp, Version, v))
+			fmt.Printf("✔ Bijgewerkt van %s naar %s\n", Version, v)
+		}
+	}
+	if check {
+		if b, err := os.ReadFile(unitPath()); err == nil {
+			if _, ok := unitHardened(string(b), haveCmd("podman")); ok {
+				fmt.Println("ℹ De dienst krijgt bij bijwerken de afscherming voor podman (zoals de bash-agent)")
+			}
+		}
+		return rc
+	}
+	if changed, err := refreshUnit(); err != nil {
+		fmt.Fprintln(os.Stderr, "✘ De dienst aanpassen voor podman niet gelukt:", err)
+		rc = 1
+	} else if changed {
+		writeState("unit.last", time.Now().Format("2006-01-02 15:04:05")+" ✔ de dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
+		fmt.Println("✔ De dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
+	}
+	return rc
+}

@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
 - **1.368.0**: **Servers toevoegen en beheren op de pagina Servers**, met *Alle checks*, bewerken per server en een groep voor servers zonder agent.
 - **1.367.0**: **De Go-agent doet alles wat de bash-agent doet**: ook uploads scannen met ClamAV en Suricata op het proxynetwerk.
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
-- **1.364.0**: **De Go-agent leest de logs van webdiensten**, en mislukte logins bij Vaultwarden worden nu echt geteld.
+
+## 1.369.0 – 2026-11-28
+### Nieuw
+- **De Go-agent op Linux met de hand bijwerken: `sudo rzsense update`** (Go-agent 0.37.0). Bijwerken gaat vanzelf bij de volgende ronde, maar met dit commando kan het meteen, met dezelfde controles van de handtekening. Met `--check` kijk je alleen of er een nieuwere versie is.
+- **De dienst van de Go-agent zet zichzelf goed voor podman.** Was hij geïnstalleerd met een te strenge afscherming, dan past hij die na het bijwerken zelf aan (zoals bij de bash-agent). Opnieuw installeren hoeft dus niet.
+
+### Nieuwe agent
+- Nieuwe Go-agent 0.37.0 (Windows en Linux). Voor Windows verandert er niets in de werking.
 
 ## 1.368.5 – 2026-11-28
 ### Opgelost

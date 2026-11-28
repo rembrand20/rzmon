@@ -747,6 +747,14 @@ het nieuwe bestand op de server kan draaien; anders blijft de oude versie staan 
 vóór het zelf bijwerken) werk je één keer bij door het installatiecommando opnieuw uit te voeren. Een oudere Go-agent
 wordt alleen vergeleken op wat hij meet.
 
+Wil je niet op de volgende ronde wachten, werk dan met de hand bij met `sudo rzsense update`. Dat gaat met dezelfde
+controles: een kloppende handtekening, een nieuwere versie, en een bestand dat hier draait. `sudo rzsense update --check`
+kijkt alleen. `REMOTE_UPDATE=0` geldt hier niet, want dat zet alleen het bijwerken vanuit RzSense uit.
+
+Staat podman op de server, dan heeft de dienst van de Go-agent dezelfde afscherming nodig als die van de bash-agent,
+anders kan hij niet bij de containers. Een dienst die nog strenger afgeschermd was, past de Go-agent zelf één keer aan
+(ook bij `sudo rzsense update`, maar niet met `REMOTE_UPDATE=0`). In `rzsense status` staat dat onder *Dienst*.
+
 ### Overnemen: de Go-agent doet het werk
 
 In het blok **🧪 Go-agent** staat de knop **Overnemen** zodra het veilig kan. RzSense staat het toe als:
@@ -835,5 +843,6 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 | `rzsense collect` | laat zien wat de Go-agent meet, zonder iets te versturen |
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |
 | `rzsense back` | terug naar de bash-agent, als de Go-agent het werk had overgenomen |
+| `rzsense update` | nu bijwerken naar de nieuwste versie uit RzSense, met dezelfde controles als het automatische bijwerken; `--check` kijkt alleen |
 
 Start ze met `sudo`: de sleutel van de agent is alleen voor root leesbaar.

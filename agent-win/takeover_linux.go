@@ -488,6 +488,7 @@ func takeOver(c *Config) error {
 
 // cmdRun: de ronde van elke minuut als de Go-agent het werk doet
 func cmdRun(quiet bool) int {
+	unitRefreshAuto() // 0.37.0: een oudere dienst (ProtectSystem=strict) goed zetten als er podman is
 	c, err := loadBashConfig()
 	if err != nil || c.Key == "" || c.URL == "" {
 		backToBash("geen instellingen of sleutel meer gevonden", true)

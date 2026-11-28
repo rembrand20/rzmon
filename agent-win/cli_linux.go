@@ -319,6 +319,10 @@ func cliLinux(args []string) bool {
 		os.Exit(cmdPkgUpgrade(os.Args[2:]))
 	case "back":
 		os.Exit(cmdBack())
+	case "update": // 0.37.0: met de hand bijwerken (het automatische bijwerken blijft de gewone weg)
+		os.Exit(cmdUpdate(has("--check")))
+	case "unit-refresh": // door de agent zelf gestart (buiten de afscherming): de dienst goed zetten voor podman
+		os.Exit(cmdUnitRefresh())
 	default:
 		fmt.Println(`rzsense ` + Version + ` – de agent van RzSense (proef naast de bash-agent)
 
@@ -328,6 +332,8 @@ func cliLinux(args []string) bool {
   rzsense collect    laten zien wat de Go-agent meet (zonder te versturen)
   rzsense shadow     één ronde: een proefronde, of het echte rapport als de Go-agent het werk doet
   rzsense back       terug naar de bash-agent (als de Go-agent het werk had overgenomen)
+  rzsense update     nu bijwerken naar de nieuwste versie uit RzSense (--check: alleen kijken)
+                     (bijwerken gaat ook vanzelf; dit is voor als je niet wilt wachten)
   rzsense version
 
 Als proef leest de Go-agent alleen mee. Het werk overnemen doet hij alleen als je dat in RzSense vraagt.`)
@@ -575,6 +581,9 @@ func cmdStatus() int {
 	if upd := readState("update.last"); upd != "" {
 		fmt.Println("  Bijwerken:    ", upd)
 	}
+	if u := readState("unit.last"); u != "" {
+		fmt.Println("  Dienst:       ", u)
+	}
 	return 0
 }
 
@@ -625,6 +634,7 @@ type shadowReply struct {
 // cmdShadow: één proefronde. Meten, naar RzSense sturen (actie agent_shadow), en laten zien wat RzSense ervan vond.
 // RzSense bewaart dit apart: het raakt de gegevens van de bash-agent niet.
 func cmdShadow(quiet bool) int {
+	unitRefreshAuto() // 0.37.0: een oudere dienst (ProtectSystem=strict) goed zetten als er podman is
 	c, err := loadBashConfig()
 	if err != nil || c.Key == "" || c.URL == "" {
 		msg := "geen eigen sleutel of adres gevonden; draai: sudo rzsense doctor"
