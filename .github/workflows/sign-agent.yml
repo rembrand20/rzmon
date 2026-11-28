@@ -38,7 +38,9 @@ jobs:
           done
           git config user.name 'rzmon-ondertekening'
           git config user.email 'rzmon-ondertekening@users.noreply.github.com'
-          git add agent/rzmon-agent.sh.sig agent/install-agent.sh.sig agent/install-relay.sh.sig relay/relay.py.sig relay/entrypoint.sh.sig
+          # 1.369.1: welke agent hier ondertekend is: RzSense biedt een nieuwe versie pas aan als zijn agent ondertekend is
+          tr -d '[:space:]' <agent/VERSION >agent/SIGNED_VERSION; echo >>agent/SIGNED_VERSION
+          git add agent/SIGNED_VERSION agent/rzmon-agent.sh.sig agent/install-agent.sh.sig agent/install-relay.sh.sig relay/relay.py.sig relay/entrypoint.sh.sig
           if git diff --cached --quiet; then echo "Handtekeningen ongewijzigd"; exit 0; fi
           git commit -m "Agent ondertekend [skip ci]"
           pushed=0

@@ -12343,4 +12343,7 @@ return [
     'Er zijn kritieke incidenten die je nog moet bekijken.' => 'There are critical incidents you still need to review.',
     'Er zijn open incidenten (waarschuwingen) die je nog moet bekijken.' => 'There are open incidents (warnings) you still need to review.',
     'Geen open incidenten: er is niets wat je nog moet bekijken. Aanvallen die het IDS tegenhield of al afhandelde, tellen hier niet mee.' => 'No open incidents: there is nothing you still need to review. Attacks the IDS blocked or already handled do not count here.',
+    'de agent wordt nog ondertekend' => 'the agent is still being signed',
+    'de Go-agent wordt nog gebouwd en ondertekend' => 'the Go agent is still being built and signed',
+    'Versie {v} komt over een paar minuten: {why}.' => 'Version {v} arrives in a few minutes: {why}.',
 ];

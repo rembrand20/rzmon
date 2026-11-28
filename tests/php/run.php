@@ -5257,6 +5257,20 @@ foreach (['auth_events', 'weblog_swag', 'weblog_ha', 'weblog_vw', 'patch_on', 'i
 q("INSERT INTO hosts (name, address, mode, enabled) VALUES ('go-take', '192.0.2.80', 'agent', 1)");
 $tkH = (int) db()->lastInsertId();
 $tkHost = static fn() => q('SELECT * FROM hosts WHERE id = ?', [$tkH])->fetch();
+// 1.369.1: de nieuwste Go-agent is wat er echt gebouwd klaarstaat (agent-win/dist/VERSION), niet het nummer in de code
+$awRoot = sys_get_temp_dir() . '/rz-awb-' . getmypid();
+@mkdir("$awRoot/agent-win/dist", 0700, true);
+file_put_contents("$awRoot/agent-win/VERSION", "0.37.0\n");
+$awNoDist = agent_win_built($awRoot);
+file_put_contents("$awRoot/agent-win/dist/VERSION", "0.36.5\n");
+$awOld = agent_win_built($awRoot);
+file_put_contents("$awRoot/agent-win/dist/VERSION", "0.37.0\n");
+$awSame = agent_win_built($awRoot);
+file_put_contents("$awRoot/agent-win/dist/VERSION", "rommel\n");
+$awBad = agent_win_built($awRoot);
+@unlink("$awRoot/agent-win/dist/VERSION"); @unlink("$awRoot/agent-win/VERSION"); @rmdir("$awRoot/agent-win/dist"); @rmdir("$awRoot/agent-win"); @rmdir($awRoot);
+ok($awNoDist === '0.37.0' && $awOld === '0.36.5' && $awSame === '0.37.0' && $awBad === '0.37.0',
+    "nieuwste Go-agent: wat er gebouwd is ($awNoDist $awOld $awSame $awBad)");
 ok(agent_latest('linux-go') === AGENT_WIN_LATEST && agent_latest('linux') === AGENT_LATEST && agent_latest(null) === AGENT_LATEST, 'een server waar de Go-agent het werk doet, wordt vergeleken met de nieuwste Go-agent');
 ok(AgentCrypto::capVersion('0.13.0', 'linux-go') === AgentCrypto::PINURL_MIN && AgentCrypto::capVersion('1.120.0', 'linux') === '1.120.0' && AgentCrypto::capVersion(null, 'linux-go') === null,
     'de Go-agent op Linux krijgt de eigen sleutel en de controle per adres');

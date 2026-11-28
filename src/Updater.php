@@ -33,7 +33,8 @@ final class Updater
     public static function check(bool $force = false): array
     {
         $cache = json_decode((string) setting('update_cache', ''), true) ?: [];
-        if (!$force && ($cache['checked_at'] ?? 0) > time() - self::CHECK_EVERY) {
+        $every = !empty($cache['waiting']) ? 600 : self::CHECK_EVERY;   // 1.369.1: wacht een versie op zijn agents: elke 10 minuten kijken
+        if (!$force && ($cache['checked_at'] ?? 0) > time() - $every) {
             return $cache;
         }
         [$repo, $branch] = self::source();
@@ -46,6 +47,12 @@ final class Updater
         } else {
             $cache['latest'] = trim($version);
             $cache['ok_at'] = time();
+            // 1.369.1: de agents van een nieuwe versie bouwt en ondertekent GitHub een paar minuten later, in een eigen commit.
+            // Tot die er is, de versie nog niet aanbieden: anders levert RzSense agents die niet bij zijn eigen versie horen.
+            if (version_compare($cache['latest'], RZMON_VERSION, '>') && ($why = self::agentsPending($base)) !== null) {
+                $cache['waiting'] = ['version' => $cache['latest'], 'why' => $why];
+                $cache['latest'] = RZMON_VERSION;
+            }
             $md = (string) self::fetch("$base/CHANGELOG.md");
             if (version_compare($cache['latest'], RZMON_VERSION, '>')) {
                 $cache['notes'] = self::notes($md);
@@ -54,6 +61,25 @@ final class Updater
         }
         save_setting('update_cache', json_encode($cache, JSON_UNESCAPED_UNICODE));
         return $cache;
+    }
+
+    /**
+     * 1.369.1: worden de agents van de nieuwste versie nog gebouwd of ondertekend? Dan de reden, anders null.
+     * De GitHub Actions schrijven welke versie ze bouwden (agent-win/dist/VERSION) en ondertekenden (agent/SIGNED_VERSION).
+     * Zonder zo'n bestand (oudere repository) wordt er niet gewacht.
+     */
+    private static function agentsPending(string $base): ?string
+    {
+        $pairs = [['agent/VERSION', 'agent/SIGNED_VERSION', t('de agent wordt nog ondertekend')],
+            ['agent-win/VERSION', 'agent-win/dist/VERSION', t('de Go-agent wordt nog gebouwd en ondertekend')]];
+        foreach ($pairs as [$src, $mark, $why]) {
+            $have = self::fetch("$base/$mark");
+            $want = $have === null ? null : self::fetch("$base/$src");
+            if ($have !== null && $want !== null && preg_match('/^\d+\.\d+\.\d+$/', trim($want)) && version_compare(trim($have), trim($want), '<')) {
+                return $why;
+            }
+        }
+        return null;
     }
 
     private static function fetch(string $url): ?string

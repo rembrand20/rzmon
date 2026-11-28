@@ -19,6 +19,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # 1.369.1: de agents bouwt en ondertekent een andere Action, in een eigen commit, een paar minuten later. Zonder te
+      # wachten zat in de image steeds de agent van de vorige versie. Hooguit 40 minuten wachten, dan de nieuwste stand nemen.
+      - name: Wachten op de gebouwde en ondertekende agents
+        run: |
+          set -eu
+          ready() {   # een bestand met de gebouwde versie dat achterloopt: nog niet klaar (geen bestand: niet wachten)
+            for p in "agent/VERSION agent/SIGNED_VERSION" "agent-win/VERSION agent-win/dist/VERSION"; do
+              set -- $p
+              [ -f "$2" ] || continue
+              [ "$(tr -d '[:space:]' <"$2")" = "$(tr -d '[:space:]' <"$1")" ] || return 1
+            done
+          }
+          for i in $(seq 1 80); do
+            git fetch -q --depth=1 origin main && git checkout -q FETCH_HEAD
+            if ready; then echo "✔ agents gebouwd en ondertekend ($(git log -1 --format=%h))"; exit 0; fi
+            echo "nog niet klaar, over 30 s opnieuw ($i)"; sleep 30
+          done
+          echo "::warning title=Agents::Na 40 minuten nog niet gebouwd of ondertekend; de image krijgt de nieuwste stand"
       - name: Versie
         id: v
         run: |

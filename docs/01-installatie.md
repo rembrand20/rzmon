@@ -712,6 +712,8 @@ wordt vanzelf bijgewerkt bij de eerste cron-ronde of het eerste bezoek aan het d
 
 Dit werkt bij een installatie met het script (Rocky, RHEL of AlmaLinux met git en de hulpdienst). RzSense kijkt één
 keer per dag op GitHub of er een nieuwe versie is. Is die er, dan zie je bovenin een groen label **⬆ 1.x.y**.
+Een nieuwe versie wordt pas aangeboden als GitHub ook de agents ervan heeft gebouwd en ondertekend; dat duurt na het
+verschijnen meestal 5 tot 10 minuten. Tot dan staat er ⏳ met de reden, en kijkt RzSense elke 10 minuten opnieuw.
 
 1. Ga naar *Instellingen → Systeem → Bijwerken*, of klik op het groene label. Met **🔍 Nu controleren** kijk je meteen.
 2. Lees *Wat is er nieuw*, laat **Eerst een back-up maken** aan staan (aanbevolen) en klik op

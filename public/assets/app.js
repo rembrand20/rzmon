@@ -18079,6 +18079,7 @@ async function loadUpdate(force) {
   const parts = [L('Je gebruikt <b>{v}</b>.', { v: esc(u.current) })];
   if (u.error) parts.push(`<b class="warn-txt">⚠️ ${esc(u.error)}</b>`);
   else if (u.available) parts.push(`<b class="good-txt">${L('Nieuwe versie beschikbaar: {v}', { v: esc(u.latest) })}</b>`);
+  else if (u.waiting) parts.push(`<span class="muted">⏳ ${L('Versie {v} komt over een paar minuten: {why}.', { v: esc(u.waiting.version), why: esc(u.waiting.why) })}</span>`);   // 1.369.1
   else if (u.latest) parts.push(`<span class="good-txt">✔ ${L('Dit is de nieuwste versie.')}</span>`);
   if (u.checked_at) parts.push(`<span class="muted">${L('Gecontroleerd {ago}.', { ago: ago(u.checked_at) })}</span>`);
   if (u.available && u.container) {   // 1.281.0: container: zelf de nieuwe image ophalen

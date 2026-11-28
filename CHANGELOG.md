@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.1 – 2026-11-28
+### Opgelost
+- **De Windows-agent bleef "niet bijgewerkt" staan (⬆️), ook na het bijwerken.** RzSense noemde als nieuwste agent het nummer uit de code. De agents zelf bouwt en ondertekent GitHub pas een paar minuten later, in een aparte stap. Werkte je RzSense in die minuten bij, dan kreeg je de agents van de vorige versie. De Windows-agent installeerde die, bleef dus op het oude nummer staan en probeerde het elke 6 uur opnieuw. De Go-agent op Linux weigerde zo'n bestand. Nu geldt als nieuwste de agent die echt gebouwd klaarstaat.
+- **Een nieuwe versie van RzSense komt pas als zijn agents klaar zijn.** RzSense wacht met aanbieden (en met automatisch bijwerken) tot GitHub de agents van die versie heeft gebouwd en ondertekend. Dat is meestal 5 tot 10 minuten. Onder *Instellingen → Systeem → Bijwerken* zie je dan ⏳ met de reden. Ook de container-image wacht daar nu op; die bevatte steeds de agents van de vorige versie.
+
 ## 1.369.0 – 2026-11-28
 ### Nieuw
 - **De Go-agent op Linux met de hand bijwerken: `sudo rzsense update`** (Go-agent 0.37.0). Bijwerken gaat vanzelf bij de volgende ronde, maar met dit commando kan het meteen, met dezelfde controles van de handtekening. Met `--check` kijk je alleen of er een nieuwere versie is.

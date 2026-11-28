@@ -119,7 +119,9 @@ jobs:
           set -eu
           git config user.name 'rzmon-ondertekening'
           git config user.email 'rzmon-ondertekening@users.noreply.github.com'
-          git add agent-win/dist/rzsense-agent.exe agent-win/dist/rzsense-agent.exe.sig agent-win/dist/rzsense-agent.msi agent-win/dist/rzsense-agent.msi.sig
+          # 1.369.1: welke versie hier gebouwd is: RzSense noemt alleen die als nieuwste, en biedt een update pas aan als hij er is
+          tr -d '[:space:]' <agent-win/VERSION >agent-win/dist/VERSION; echo >>agent-win/dist/VERSION
+          git add agent-win/dist/VERSION agent-win/dist/rzsense-agent.exe agent-win/dist/rzsense-agent.exe.sig agent-win/dist/rzsense-agent.msi agent-win/dist/rzsense-agent.msi.sig
           for a in amd64 arm64 armv7; do git add "agent-win/dist/rzsense-linux-$a" "agent-win/dist/rzsense-linux-$a.sig"; done
           if git diff --cached --quiet; then echo "Go-agent ongewijzigd"; exit 0; fi
           git commit -m "Go-agent $(cat agent-win/VERSION) gebouwd en ondertekend (Windows en Linux) [skip ci]"

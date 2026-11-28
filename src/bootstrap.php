@@ -25,7 +25,16 @@ define('RZMON_VERSION', trim((string) @file_get_contents(SM_ROOT . '/VERSION')) 
 // Nieuwste agent: eigen nummer, los van RzSense (agent/VERSION; bijwerken met tools/bump-version.sh agent …)
 define('AGENT_LATEST', trim((string) @file_get_contents(SM_ROOT . '/agent/VERSION')) ?: RZMON_VERSION);
 // 1.313.0: de Windows-agent (agent-win, Go) heeft een eigen versienummer
-define('AGENT_WIN_LATEST', trim((string) @file_get_contents(SM_ROOT . '/agent-win/VERSION')) ?: '0.0.0');
+// 1.369.1: de nieuwste Go-agent is wat er echt gebouwd klaarstaat (agent-win/dist/VERSION, geschreven door de GitHub Action
+// die de bestanden bouwt en ondertekent), niet het nummer in de code. Dat komt 5-10 minuten eerder, en wie RzSense in die tijd
+// bijwerkte, kreeg een oudere .exe dan RzSense noemde: de Windows-agent bleef dan altijd "niet bijgewerkt" staan.
+function agent_win_built(string $root): string
+{
+    $src = trim((string) @file_get_contents($root . '/agent-win/VERSION')) ?: '0.0.0';
+    $built = trim((string) @file_get_contents($root . '/agent-win/dist/VERSION'));
+    return preg_match('/^\d+\.\d+\.\d+$/', $built) && version_compare($built, $src, '<') ? $built : $src;
+}
+define('AGENT_WIN_LATEST', agent_win_built(SM_ROOT));
 /** 1.313.0: de nieuwste agent voor dit besturingssysteem (windows of linux) */
 function agent_latest(?string $os): string
 {

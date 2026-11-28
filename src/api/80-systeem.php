@@ -188,6 +188,7 @@ switch ($action) {
             'available' => !empty($cache['latest']) && version_compare($cache['latest'], RZMON_VERSION, '>'),
             'checked_at' => isset($cache['checked_at']) ? date('Y-m-d H:i:s', (int) $cache['checked_at']) : null,
             'error' => $cache['error'] ?? null,
+            'waiting' => $cache['waiting'] ?? null,   // 1.369.1: een nieuwe versie wacht nog op zijn agents
             'notes' => $cache['notes'] ?? [],
             'versions' => $cache['versions'] ?? [],
             'pinned' => (string) setting('update_pinned', ''),
