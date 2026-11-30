@@ -27096,7 +27096,7 @@ async function amGo(h, body) {
     if (s.n) {
       html += `<div class="table-wrap"><table class="small go-tbl"><thead><tr><th>${esc(L('Meting'))}</th><th>${esc(L('Bash-agent'))}</th><th>${esc(L('Go-agent'))}</th><th></th></tr></thead><tbody>${
         s.items.map((i) => `<tr class="${i.ok ? '' : 'go-diff'}"><td data-th="${esc(L('Meting'))}">${esc(i.k)}</td><td data-th="${esc(L('Bash-agent'))}">${esc(i.bash)}</td><td data-th="${esc(L('Go-agent'))}">${esc(i.go)}</td>
-          <td>${i.ok ? '✔' : '≠'}</td></tr>`).join('')}</tbody></table></div>`;
+          <td${i.once ? ` title="${esc(L('Alleen deze keer anders (de twee agents meten niet op hetzelfde moment); telt pas als het de volgende keer weer anders is'))}"` : ''}>${i.once ? '≈' : i.ok ? '✔' : '≠'}</td></tr>`).join('')}</tbody></table></div>`;
     } else {
       html += `<p class="muted small">${esc(L('De laatste ronde telde niet mee: er was geen meting van de bash-agent van de laatste 3 minuten om mee te vergelijken.'))}</p>`;
     }

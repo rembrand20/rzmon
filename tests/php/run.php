@@ -5070,19 +5070,29 @@ ok($goDiff === ['cpu: kernen', 'geheugen: totaal', 'schijf /: grootte', 'schijve
 $goSeen = q('SELECT agent_seen, agent_key, agent_version FROM hosts WHERE id = ?', [$goH])->fetch();
 $goR = AgentShadow::receive(['id' => $goH], ['agent_version' => '0.8.0', 'bash_version' => '1.123.1', 'took_ms' => 2010, 'core' => $goCore, 'doctor' => []]);
 ok($goR['ok'] === true && $goR['same'] === $goR['n'] && $goR['n'] >= 12 && $goR['diffs'] === [], 'een proefronde: alles gelijk');
+// 1.369.3: een verschil telt pas als het twee vergelijkingen achter elkaar terugkomt (de agents meten niet tegelijk)
+$goR1b = AgentShadow::receive(['id' => $goH], ['agent_version' => '0.8.0', 'core' => $goBad]);
+$goS1b = AgentShadow::get($goH)['shadow'];
+$goOnce = array_column(array_filter($goS1b['items'], static fn($i) => !empty($i['once'])), 'k');
+sort($goOnce);
+ok($goR1b['diffs'] === [] && $goS1b['rounds_ok'] === 2 && $goOnce === ['cpu: kernen', 'geheugen: totaal', 'schijf /: grootte', 'schijven: koppelpunten'] && ($goS1b['diff_n'] ?? []) === [],
+    'een verschil dat maar één keer voorkomt telt niet (≈), maar wordt onthouden');
 $goR2 = AgentShadow::receive(['id' => $goH], ['agent_version' => '0.8.0', 'core' => $goBad, 'doctor' => [['k' => 'timer', 'st' => 'bad', 't' => 'Planning', 'd' => 'loopt niet', 'fix' => 'start hem']]]);
 $goS = AgentShadow::get($goH)['shadow'];
-ok(count($goR2['diffs']) === 4 && $goS['rounds'] === 2 && $goS['rounds_ok'] === 1 && $goS['pct'] === 50.0 && $goS['streak'] === 0 && ($goS['diff_n']['geheugen: totaal'] ?? 0) === 1
+ok(count($goR2['diffs']) === 4 && $goS['rounds'] === 3 && $goS['rounds_ok'] === 2 && $goS['pct'] === 66.7 && $goS['streak'] === 0 && ($goS['diff_n']['geheugen: totaal'] ?? 0) === 1
     && $goS['doctor'][0]['k'] === 'timer' && $goS['live'] === true, 'de stand: rondes, hoe vaak gelijk, waar het verschil zat en wat de agent zelf meldde');
+[$goT1, $goB1] = AgentShadow::onceIsTiming([['k' => 'a', 'bash' => 1, 'go' => 2, 'ok' => false], ['k' => 'b', 'bash' => 1, 'go' => 1, 'ok' => true]], ['b', 'c']);
+ok($goT1[0]['ok'] === true && !empty($goT1[0]['once']) && $goT1[1]['ok'] === true && empty($goT1[1]['once']) && $goB1 === ['c', 'a'],
+    'twee keer achter elkaar: nieuw verschil telt nog niet, wat weer gelijk is valt af, wat er deze keer niet bij zat blijft onthouden');
 ok(q('SELECT agent_seen, agent_key, agent_version FROM hosts WHERE id = ?', [$goH])->fetch() == $goSeen
     && AgentData::get($goH, 'mem')['total'] == 16 * $goGb && (int) AgentData::raw($goH, 'boot') === 1795758947, 'een proefronde verandert niets aan de gegevens, de sleutel of het contactmoment van de bash-agent');
 Paths::cleanAgentData($goH, date('Y-m-d H:i:s', time() + 5));   // 1.357.2: een rapport van de bash-agent ruimt op wat het niet ververste
-ok((AgentShadow::get($goH)['shadow']['rounds'] ?? 0) === 2 && AgentData::get($goH, 'goready') !== null, 'de stand van de proef overleeft het opruimen na een rapport van de bash-agent');
+ok((AgentShadow::get($goH)['shadow']['rounds'] ?? 0) === 3 && AgentData::get($goH, 'goready') !== null, 'de stand van de proef overleeft het opruimen na een rapport van de bash-agent');
 AgentData::put($goH, 'mem', ['total' => 16 * $goGb, 'used' => 4 * $goGb]);
 q('UPDATE agent_data SET updated_at = NOW() - INTERVAL 10 MINUTE WHERE host_id = ? AND metric <> ?', [$goH, 'shadow']);
 $goR3 = AgentShadow::receive(['id' => $goH], ['agent_version' => '0.8.0', 'core' => $goCore]);
 $goS3 = AgentShadow::get($goH)['shadow'];
-ok($goR3['n'] === 0 && $goS3['rounds'] === 2 && $goS3['skipped'] === 1, 'zonder verse meting van de bash-agent telt een ronde niet mee');
+ok($goR3['n'] === 0 && $goS3['rounds'] === 3 && $goS3['skipped'] === 1, 'zonder verse meting van de bash-agent telt een ronde niet mee');
 ok(AgentShadow::receive(['id' => $goH], ['core' => ['hostname' => 'x']])['ok'] === false, 'een proefronde zonder metingen wordt geweigerd');
 AgentShadow::reset($goH);
 ok(AgentShadow::get($goH)['shadow'] === null && is_array(AgentShadow::get($goH)['archs']), 'opnieuw beginnen te tellen');

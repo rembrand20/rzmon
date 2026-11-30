@@ -40,8 +40,9 @@ final class AgentShadow
             $bashNow['ids_obs']['fim_count'] = (int) q('SELECT fim_count FROM ids_state WHERE host_id = ?', [$id])->fetchColumn();
         }
         $items = self::compare($core, $bashNow);
-        $same = count(array_filter($items, static fn($i) => $i['ok']));
         $prev = AgentData::get($id, 'shadow') ?? [];
+        [$items, $bad] = self::onceIsTiming($items, (array) ($prev['bad'] ?? []));
+        $same = count(array_filter($items, static fn($i) => $i['ok']));
         $diffN = (array) ($prev['diff_n'] ?? []);
         foreach ($items as $i) {
             if (!$i['ok']) {
@@ -61,6 +62,7 @@ final class AgentShadow
             'streak' => $allOk ? (int) ($prev['streak'] ?? 0) + 1 : ($counted ? 0 : (int) ($prev['streak'] ?? 0)),
             'last_diff_at' => $counted && !$allOk ? now() : ($prev['last_diff_at'] ?? null),
             'diff_n' => array_slice($diffN, 0, 20, true),
+            'bad' => $bad,   // 1.369.3: wat bij de vorige vergelijking verschilde
             'doctor' => self::cleanDoctor($in['doctor'] ?? []),
             'update_last' => mb_substr((string) ($in['update_last'] ?? ''), 0, 300),   // 1.343.0: de uitkomst van het laatste zelf bijwerken
             'ready' => AgentTakeover::cleanReady($in['ready'] ?? null),   // 1.344.0: staat alles klaar om over te nemen?
@@ -267,6 +269,33 @@ final class AgentShadow
      * @param array<string, mixed> $bash uit bashNow()
      * @return list<array{k: string, bash: string, go: string, ok: bool}>
      */
+    /**
+     * 1.369.3: de bash-agent en de Go-agent meten niet op hetzelfde moment. Daartussen start of stopt er een proces, komt er
+     * een blokkade bij of herstart een container. Zo'n verschil telt daarom pas als het ook bij de vorige vergelijking van
+     * dezelfde meting verschilde; een echte fout komt elke ronde terug en telt dus nog steeds.
+     * @param list<array{k: string, bash: mixed, go: mixed, ok: bool}> $items
+     * @param array<int|string, mixed> $prevBad metingen die de vorige keer verschilden
+     * @return array{0: list<array<string, mixed>>, 1: list<string>}
+     */
+    public static function onceIsTiming(array $items, array $prevBad): array
+    {
+        $was = array_flip(array_map('strval', array_values($prevBad)));
+        $now = $was;
+        foreach ($items as &$i) {
+            if ($i['ok']) {
+                unset($now[$i['k']]);
+                continue;
+            }
+            if (!isset($was[$i['k']])) {
+                $i['ok'] = true;
+                $i['once'] = true;   // in de interface: ≈ (alleen deze keer anders)
+            }
+            $now[$i['k']] = true;
+        }
+        unset($i);
+        return [$items, array_slice(array_map('strval', array_keys($now)), 0, 300)];
+    }
+
     public static function compare(array $go, array $bash): array
     {
         $out = [];
@@ -286,7 +315,7 @@ final class AgentShadow
             $add('cpu: gebruik (%)', round((float) ($bash['cpu']['pct'] ?? 0), 1), round((float) ($go['cpu']['pct'] ?? 0), 1) . ($busy ? ' · ' . t('de bash-agent was bezig tijdens de meting') : ''),
                 $busy || $near($bash['cpu']['pct'] ?? null, $go['cpu']['pct'] ?? null, 25));
             $add('cpu: belasting (1 min)', round((float) ($bash['cpu']['load'][0] ?? 0), 2), round((float) ($go['cpu']['load'][0] ?? 0), 2),
-                $near($bash['cpu']['load'][0] ?? null, $go['cpu']['load'][0] ?? null, max(1.0, 0.5 * (float) ($bash['cpu']['load'][0] ?? 0))));
+                $busy || $near($bash['cpu']['load'][0] ?? null, $go['cpu']['load'][0] ?? null, max(1.0, 0.5 * (float) ($bash['cpu']['load'][0] ?? 0))));
         }
         if (is_array($bash['mem'] ?? null) && is_array($go['mem'] ?? null)) {
             $bt = (float) ($bash['mem']['total'] ?? 0);
@@ -315,7 +344,10 @@ final class AgentShadow
                 if (!isset($gd[$mount])) {
                     continue;
                 }
-                $add("schijf $mount: grootte", $b['total'], $gd[$mount]['total'], $b['total'] === $gd[$mount]['total']);
+                // 1.369.3: bij een gedeelde of meegroeiende opslag (ZFS, btrfs, een netwerkschijf) beweegt de grootte mee met
+                // wat er vrij is; een halve procent verschil tussen twee meetmomenten is daar geen verschil
+                $add("schijf $mount: grootte", $b['total'], $gd[$mount]['total'], $b['total'] === $gd[$mount]['total']
+                    || $near($b['total'], $gd[$mount]['total'], max(64 * 1048576, 0.005 * (float) $b['total'])));
                 $add("schijf $mount: vrij", $b['avail'], $gd[$mount]['avail'], $near($b['avail'], $gd[$mount]['avail'], max(64 * 1048576, $b['total'] * 0.01)));
             }
         }
@@ -423,7 +455,10 @@ final class AgentShadow
             }
         }
         if (is_array($bash['proclist'] ?? null) && $bash['proclist'] && is_array($go['proc_list'] ?? null)) {
-            $names = static fn(array $l): array => array_values(array_unique(array_filter(array_map(static fn($e) => is_array($e) ? (string) ($e[0] ?? '') : '', $l))));
+            // 1.369.3: de hulpprogramma's die de agents zelf even starten (ps, timeout …) tellen niet mee
+            $own = ['ps', 'timeout', 'sleep', 'awk', 'gawk', 'sed', 'grep', 'sort', 'head', 'tail', 'cut', 'tr', 'cat', 'wc', 'ss',
+                'systemd-run', 'systemctl', 'rzsense', 'rzmon-agent', 'rzmon-agent.sh', 'curl', 'openssl', 'stat', 'find', 'xargs', 'paste'];
+            $names = static fn(array $l): array => array_values(array_diff(array_unique(array_filter(array_map(static fn($e) => is_array($e) ? (string) ($e[0] ?? '') : '', $l))), $own));
             [$bn, $gn] = [$names($bash['proclist']), $names($go['proc_list'])];
             $onlyB = array_values(array_diff($bn, $gn));
             $onlyG = array_values(array_diff($gn, $bn));

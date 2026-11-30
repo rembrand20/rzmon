@@ -14,6 +14,13 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.3 – 2026-11-30
+### Opgelost
+- **De proef met de Go-agent kwam niet aan 98%, door het meetmoment.** De bash-agent en de Go-agent meten een paar seconden na elkaar. Daartussen start of stopt er een proces, komt er een blokkade in de firewall bij of herstart een container. Een verschil telt nu pas als dezelfde meting ook de vorige keer verschilde. Was het maar één keer anders, dan staat er ≈ en telt de ronde als gelijk. Een echte fout komt elke ronde terug en telt dus nog steeds.
+- **Proef: de grootte van een schijf die meegroeit** (zoals ZFS, btrfs of een netwerkschijf) mag een halve procent verschillen, want die beweegt mee met wat er vrij is.
+- **Proef: de korte hulpprogramma's van de agents zelf** (zoals `ps` en `timeout`) tellen niet meer mee in de lijst met processen.
+- **Proef: de CPU-belasting** telt niet als de bash-agent tijdens de meting bezig was (net als het CPU-gebruik).
+
 ## 1.369.2 – 2026-11-28
 ### Opgelost
 - **De Windows-agent bleef op ⬆️ staan en stond bij "Nu aandacht nodig", ook als hij de nieuwste was.** Het overzicht van de agents vergeleek elke agent met het nummer van de bash-agent ("versie 0.37.0 (nieuwste 1.123.9)"). De Windows-agent, en de Go-agent op een server waar hij het werk overnam, worden nu vergeleken met de nieuwste Go-agent. De tegel *Nieuwste versie* toont beide nummers.

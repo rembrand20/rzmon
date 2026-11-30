@@ -740,6 +740,12 @@ In het blok staat hoeveel proefrondes gelijk waren, de laatste ronde per meting 
 het verschilt) en waar het vaakst een verschil zat. Een ronde zonder verse meting van de bash-agent telt niet mee. Met
 *Opnieuw beginnen te tellen* zet je de tellers op nul.
 
+De twee agents meten niet op precies hetzelfde moment. Daartussen kan een proces starten of stoppen, een blokkade
+bijkomen of een container herstarten. Een verschil telt daarom pas als dezelfde meting ook de vorige keer verschilde.
+Was het maar één keer anders, dan staat er ≈ en telt de ronde gewoon als gelijk. Een echte fout komt elke ronde terug en
+telt dus wel. De korte hulpprogramma's van de agents zelf (zoals `ps`) tellen niet mee in de lijst met processen, en de
+grootte van een schijf die meegroeit (zoals ZFS, btrfs of een netwerkschijf) mag een halve procent verschillen.
+
 **Bijwerken.** De Go-agent werkt zichzelf bij: heeft RzSense een nieuwere versie, dan haalt hij die bij de volgende
 proefronde op. Hij vervangt zichzelf alleen als de handtekening van de ontwikkelaar klopt, de versie echt nieuwer is en
 het nieuwe bestand op de server kan draaien; anders blijft de oude versie staan en staat de reden in het blok en in

@@ -12347,4 +12347,5 @@ return [
     'de Go-agent wordt nog gebouwd en ondertekend' => 'the Go agent is still being built and signed',
     'Versie {v} komt over een paar minuten: {why}.' => 'Version {v} arrives in a few minutes: {why}.',
     'Go-agent {v}' => 'Go agent {v}',
+    'Alleen deze keer anders (de twee agents meten niet op hetzelfde moment); telt pas als het de volgende keer weer anders is' => 'Only different this time (the two agents do not measure at the same moment); counts only if it differs again next time',
 ];
