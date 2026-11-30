@@ -264,12 +264,6 @@ final class AgentShadow
     }
 
     /**
-     * De metingen van de Go-agent naast die van de bash-agent leggen.
-     * @param array<string, mixed> $go het blok "core" van de Go-agent
-     * @param array<string, mixed> $bash uit bashNow()
-     * @return list<array{k: string, bash: string, go: string, ok: bool}>
-     */
-    /**
      * 1.369.3: de bash-agent en de Go-agent meten niet op hetzelfde moment. Daartussen start of stopt er een proces, komt er
      * een blokkade bij of herstart een container. Zo'n verschil telt daarom pas als het ook bij de vorige vergelijking van
      * dezelfde meting verschilde; een echte fout komt elke ronde terug en telt dus nog steeds.
@@ -296,6 +290,12 @@ final class AgentShadow
         return [$items, array_slice(array_map('strval', array_keys($now)), 0, 300)];
     }
 
+    /**
+     * De metingen van de Go-agent naast die van de bash-agent leggen.
+     * @param array<string, mixed> $go het blok "core" van de Go-agent
+     * @param array<string, mixed> $bash uit bashNow()
+     * @return list<array{k: string, bash: string, go: string, ok: bool}>
+     */
     public static function compare(array $go, array $bash): array
     {
         $out = [];
