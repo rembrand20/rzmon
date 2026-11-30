@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.123.10"
+AGENT_VERSION="1.123.11"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -4645,7 +4645,12 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
         wf_write "$wf_dir/rzsense.yaml" "$wf_conf"; wf_write "$wf_dir/acquis.d/rzsense-appsec.yaml" "$wf_acq"; wf_write "$wf_dir/whitelist.yaml" "$wf_wl"
         wf_chash=$(cat "$wf_dir/rzsense.yaml" "$wf_dir/acquis.d/rzsense-appsec.yaml" "$wf_dir/whitelist.yaml" | sha1sum | cut -c1-12)
         # Agent 1.124.0: "p2" = de appsec-config staat op een eigen pad (appsec_config_path): de container één keer opnieuw aanmaken
-        wf_ehash=$(printf '%s|%s|%s|p2' "$wf_img" "$wf_share" "$wf_key" | sha1sum | cut -c1-12)
+        # Agent 1.123.11: weigerde de centrale API van CrowdSec deze installatie ook na opnieuw aanmelden (capi.off), dan
+        # zonder delen. Zet je delen uit, dan vervalt dat, zodat delen weer aanzetten het opnieuw probeert.
+        wf_eshare=$wf_share
+        if [ "$wf_share" = 1 ]; then [ -e "$wf_dir/capi.off" ] && wf_eshare=0
+        else rm -f "$wf_dir/capi.retry" "$wf_dir/capi.off"; fi
+        wf_ehash=$(printf '%s|%s|%s|p2' "$wf_img" "$wf_eshare" "$wf_key" | sha1sum | cut -c1-12)
         # 3. Netwerk: rzsense, en SWAG eraan (ook opnieuw als SWAG opnieuw is aangemaakt)
         # Agent 1.119.1: mislukt het aanmaken, dan de echte fout tonen en de container niet starten (anders alleen "network not found")
         wf_netok=1
@@ -4671,7 +4676,7 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
         elif ! wf_exists || [ "$(cat "$wf_dir/env.hash" 2>/dev/null)" != "$wf_ehash" ]; then
             wfx rm -f "$wf_ctr" >/dev/null 2>&1
             wf_env=(-e "COLLECTIONS=crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs" -e "BOUNCER_KEY_swag=$wf_key")
-            [ "$wf_share" = 1 ] || wf_env+=(-e "DISABLE_ONLINE_API=true")
+            [ "$wf_eshare" = 1 ] || wf_env+=(-e "DISABLE_ONLINE_API=true")
             if out=$(WFX_T=600 wfx run -d --name "$wf_ctr" --network "$wf_net" --restart unless-stopped "${wf_env[@]}" \
                 -v "$wf_dir/acquis.d:/etc/crowdsec/acquis.d:Z" -v "$wf_dir/rzsense.yaml:/etc/crowdsec/rzsense/appsec.yaml:Z" \
                 -v "$wf_dir/whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/rzsense-whitelist.yaml:Z" -v "$wf_dir/data:/var/lib/crowdsec/data:Z" "$wf_img" 2>&1); then
@@ -4699,6 +4704,25 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
             esac
             printf '%s' "$r"
         }
+        # Agent 1.123.11: weigert de centrale API van CrowdSec deze installatie ("authenticate watcher … Forbidden"), dan start
+        # CrowdSec niet, en de WAF dus ook niet. Eerst één keer opnieuw laten aanmelden (de container opnieuw aanmaken; dat
+        # gebeurt de volgende ronde); weigert hij dan weer, dan verder zonder delen.
+        wf_capi() {
+            [ "$wf_eshare" = 1 ] || return 1
+            wfx logs --tail 300 "$wf_ctr" 2>&1 | grep -q 'authenticate watcher.*Forbidden' || return 1
+            wfx rm -f "$wf_ctr" >/dev/null 2>&1
+            rm -f "$wf_dir/starting.since"
+            wf_state=starting
+            if [ ! -e "$wf_dir/capi.retry" ]; then
+                date +%s >"$wf_dir/capi.retry"
+                act_log proxy 2 "WAF: CrowdSec meldt zich opnieuw aan" "de centrale API van CrowdSec weigerde deze installatie (Forbidden)"
+                wf_msg="de centrale API van CrowdSec weigerde deze installatie: CrowdSec meldt zich opnieuw aan"
+            else
+                date +%s >"$wf_dir/capi.off"
+                act_log proxy 2 "WAF: verder zonder delen" "de centrale API van CrowdSec weigerde deze installatie ook na opnieuw aanmelden (Forbidden)"
+                wf_msg="de centrale API van CrowdSec weigert deze installatie: de WAF start opnieuw, zonder te delen"
+            fi
+        }
         # 5. Draait hij, antwoordt de WAF, is SWAG gekoppeld, en doet hij wat de slider zegt?
         [ "$(wfx inspect -f '{{.State.Running}}' "$wf_ctr" 2>/dev/null)" = true ] && wf_running=1
         wf_ask() {  # wf_ask <uri> → 200 (mag), 403 (tegengehouden) of 000 (geen antwoord)
@@ -4711,7 +4735,9 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
         }
         if [ "$wf_running" = 1 ]; then
             wf_ok=$(wf_ask /)
-            if [ "$wf_ok" = 000 ]; then
+            if [ "$wf_ok" = 000 ] && wf_capi; then
+                :   # de volgende ronde opnieuw aangemaakt
+            elif [ "$wf_ok" = 000 ]; then
                 # Agent 1.120.1: niet eindeloos "starten". Na 10 minuten zonder antwoord: een fout, met de reden (HTTP-code of
                 # verbindingsfout van de zelftest, en de laatste foutregel uit het log van de container).
                 [ -s "$wf_dir/starting.since" ] || date +%s >"$wf_dir/starting.since"
@@ -4750,17 +4776,21 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
                     wf_lp=$(tr -d '\n' <<<"$wf_bl" | grep -o '"name": *"swag"[^}]*' | grep -o '"last_pull": *"[^"]*"' | cut -d'"' -f4)
                     if [ -n "$wf_lp" ] && [ "${wf_lp:0:4}" != 0001 ]; then wf_bouncer=active; else wf_bouncer=waiting; fi
                 fi
+                [ "$wf_eshare" = 1 ] && rm -f "$wf_dir/capi.retry"   # agent 1.123.11: delen werkt (weer)
                 if [ "$wf_bouncer" = active ]; then wf_state=ok; wf_msg=${wf_msg:-"actief, slider $wf_mode"}
                 else wf_state=waiting; wf_msg=${wf_msg:-"draait; zet de koppeling aan in SWAG (zie RzSense)"}; fi
                 # Nieuwe meldingen (RzSense slaat elke melding één keer op)
                 wf_alerts=$(wfx exec "$wf_ctr" cscli alerts list -o json -l 100 --since 20m 2>/dev/null | head -c 300000 | base64 | tr -d '\n')
             fi
+        elif wf_capi; then
+            :   # agent 1.123.11: de volgende ronde opnieuw aangemaakt
         else
             # Agent 1.124.0: stopt hij steeds (CrowdSec start niet), dan meteen de reden uit het log
             wf_log=$(wf_reason)
             wf_msg=${wf_msg:-"de container draait niet${wf_log:+: $wf_log}"}
         fi
     fi
+    [ "${wf_share-}" = 1 ] && [ "${wf_eshare-1}" = 0 ] && wf_msg+="${wf_msg:+ · }zonder delen: de centrale API van CrowdSec weigerde deze installatie (zet delen uit en weer aan om het opnieuw te proberen)"   # agent 1.123.11
     waf_json="{\"state\":\"$wf_state\",\"running\":$wf_running,\"bouncer\":\"$wf_bouncer\",\"net\":\"$wf_net\",\"image\":\"$(json_escape "$wf_img")\",\"mode\":\"$wf_mode\",\"test\":\"$wf_test\",\"test_msg\":\"$(json_escape "$wf_testmsg")\",\"msg\":\"$(json_escape "$wf_msg")\",\"alerts\":\"$wf_alerts\"}"
 fi
 

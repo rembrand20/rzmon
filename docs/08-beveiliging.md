@@ -1009,7 +1009,10 @@ path traversal, scanners. RzSense gebruikt **CrowdSec AppSec**. De WAF werkt all
 - **Afstellen per regel**: per WAF-regel en site hoe vaak hij afging. Vals alarm? Kies **⚙️ Overslaan op deze site**.
 - De WAF houdt één *verzoek* tegen; *⛔ IP blokkeren* bij IDS houdt *alles* van dat IP tegen, op al je servers.
 - Je eigen netwerk wordt nooit tegengehouden of gemeld. Elke echte melding wordt een IDS-incident (*webaanval*, per IP).
-- **Delen met de CrowdSec-community** (standaard uit): aanvallende IP's doorgeven en hun lijst gebruiken.
+- **Delen met de CrowdSec-community** (standaard uit): aanvallende IP's doorgeven en hun lijst gebruiken. Weigert de
+  centrale dienst van CrowdSec je installatie (*Forbidden*), dan start CrowdSec niet. De agent laat CrowdSec zich dan één
+  keer opnieuw aanmelden. Weigert hij weer, dan draait de WAF verder **zonder delen**; dat staat er dan bij. Zet delen uit
+  en weer aan om het later opnieuw te proberen.
 - **Uit**: de agent haalt de container weg; `/var/lib/rzsense-crowdsec` blijft staan. Haal daarna de vier regels uit SWAG.
 - Op de server: `WAF_DIR` (standaard `/var/lib/rzsense-crowdsec`) en `WAF_IMAGE`.
 

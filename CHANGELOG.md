@@ -14,6 +14,13 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.5 – 2026-11-30
+### Opgelost
+- **De WAF startte niet als de centrale dienst van CrowdSec je installatie weigerde** ("authenticate watcher … Forbidden"; agent 1.123.11 nodig). Met *delen met de community* aan meldt CrowdSec zich aan bij die dienst, en weigert die, dan start CrowdSec helemaal niet. De agent laat CrowdSec zich nu eerst één keer opnieuw aanmelden. Weigert de dienst weer, dan draait de WAF verder zonder delen; dat staat dan bij de WAF (*Reverse proxy → WAF*) en in het logboek. Delen uit en weer aan zetten probeert het opnieuw.
+
+### Nieuwe agent
+- Nieuwe agent 1.123.11 en nieuwe Go-agent 0.37.2 (Windows en Linux). Voor Windows verandert er niets in de werking.
+
 ## 1.369.4 – 2026-11-30
 ### Opgelost
 - **De WAF startte niet ("unable to compile filter IpInRange(req.ClientIP, …)")** (agent 1.123.10 nodig). De regel die je eigen netwerk nooit tegenhoudt, gebruikte een veld dat CrowdSec in die regels niet kent. CrowdSec kon de instellingen daardoor niet laden en de WAF bleef uit. Na het bijwerken van de agent schrijft hij de regel opnieuw en start de WAF weer. Je eigen netwerk wordt nog steeds herkend aan het IP-adres van de bezoeker.

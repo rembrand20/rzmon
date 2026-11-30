@@ -31,6 +31,7 @@ var (
 	wfRuleNmRe = regexp.MustCompile(`^[a-z0-9_-]{1,40}/[A-Za-z0-9._-]{1,80}$`)
 	wfErrRe    = regexp.MustCompile(`(?i)level=(error|fatal)|appsec.*(error|fail)|cannot|unable`)
 	wfHTTPRe   = regexp.MustCompile(`HTTP/[0-9.]* ([0-9][0-9][0-9])`)
+	wfCapiRe   = regexp.MustCompile(`authenticate watcher.*Forbidden`) // 0.37.2: de centrale API van CrowdSec weigert deze installatie
 	wfSwagRe   = regexp.MustCompile(`"name": *"swag"[^}]*`)
 	wfPullRe   = regexp.MustCompile(`"last_pull": *"([^"]*)"`)
 	wfKeyRe    = regexp.MustCompile(`[^a-f0-9]`)
@@ -243,7 +244,14 @@ func collectWafLinux() map[string]any {
 	}
 	state, msg, test, testMsg, bouncer, running, alerts := "error", "", "skip", "", "none", 0, ""
 	c := &ctrHelper{eng: helperEngine(px.eng, ctrName), ctr: ctrName, timeout: 60 * time.Second}
+	eshare := share // 0.37.2: zonder delen als de centrale API van CrowdSec deze installatie weigerde (capi.off)
 	result := func() map[string]any {
+		if share == "1" && eshare != "1" {
+			if msg != "" {
+				msg += " · "
+			}
+			msg += "zonder delen: de centrale API van CrowdSec weigerde deze installatie (zet delen uit en weer aan om het opnieuw te proberen)"
+		}
 		return map[string]any{"state": state, "running": running, "bouncer": bouncer, "net": net, "image": cleanText(img), "mode": mode, "test": test, "test_msg": cleanText(testMsg),
 			"msg": cleanText(msg), "alerts": alerts}
 	}
@@ -285,7 +293,17 @@ func collectWafLinux() map[string]any {
 	keepWrite(filepath.Join(dir, "acquis.d", "rzsense-appsec.yaml"), acq)
 	keepWrite(filepath.Join(dir, "whitelist.yaml"), wl)
 	chash := sha12(readText(filepath.Join(dir, "rzsense.yaml")) + readText(filepath.Join(dir, "acquis.d", "rzsense-appsec.yaml")) + readText(filepath.Join(dir, "whitelist.yaml")))
-	ehash := sha12(img + "|" + share + "|" + key + "|p2") // p2 = de appsec-config staat op een eigen pad
+	// 0.37.2: weigerde de centrale API van CrowdSec deze installatie ook na opnieuw aanmelden (capi.off), dan zonder delen.
+	// Zet je delen uit, dan vervalt dat, zodat delen weer aanzetten het opnieuw probeert.
+	if share == "1" {
+		if _, err := os.Stat(filepath.Join(dir, "capi.off")); err == nil {
+			eshare = "0"
+		}
+	} else {
+		_ = os.Remove(filepath.Join(dir, "capi.retry"))
+		_ = os.Remove(filepath.Join(dir, "capi.off"))
+	}
+	ehash := sha12(img + "|" + eshare + "|" + key + "|p2") // p2 = de appsec-config staat op een eigen pad
 	// 3. Netwerk: rzsense, en SWAG eraan (ook opnieuw als SWAG opnieuw is aangemaakt)
 	netOK := true
 	if _, rc := c.x("network", "inspect", net); rc != 0 {
@@ -312,7 +330,7 @@ func collectWafLinux() map[string]any {
 		c.x("rm", "-f", ctrName)
 		args := []string{"run", "-d", "--name", ctrName, "--network", net, "--restart", "unless-stopped",
 			"-e", "COLLECTIONS=crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-crs", "-e", "BOUNCER_KEY_swag=" + key}
-		if share != "1" {
+		if eshare != "1" {
 			args = append(args, "-e", "DISABLE_ONLINE_API=true")
 		}
 		args = append(args, "-v", dir+"/acquis.d:/etc/crowdsec/acquis.d:Z", "-v", dir+"/rzsense.yaml:/etc/crowdsec/rzsense/appsec.yaml:Z",
@@ -357,6 +375,32 @@ func collectWafLinux() map[string]any {
 		}
 		return r
 	}
+	// 0.37.2: weigert de centrale API van CrowdSec deze installatie ("authenticate watcher … Forbidden"), dan start CrowdSec
+	// niet, en de WAF dus ook niet. Eerst één keer opnieuw laten aanmelden (de container opnieuw aanmaken; dat gebeurt de
+	// volgende ronde); weigert hij dan weer, dan verder zonder delen.
+	capi := func() bool {
+		if eshare != "1" {
+			return false
+		}
+		out, _ := c.xAll(60*time.Second, "logs", "--tail", "300", ctrName)
+		if !wfCapiRe.MatchString(out) {
+			return false
+		}
+		c.x("rm", "-f", ctrName)
+		_ = os.Remove(filepath.Join(dir, "starting.since"))
+		state = "starting"
+		now := []byte(fmt.Sprintf("%d\n", time.Now().Unix()))
+		if _, err := os.Stat(filepath.Join(dir, "capi.retry")); err != nil {
+			_ = os.WriteFile(filepath.Join(dir, "capi.retry"), now, 0o600)
+			actLog("proxy", 2, "WAF: CrowdSec meldt zich opnieuw aan", "de centrale API van CrowdSec weigerde deze installatie (Forbidden)")
+			msg = "de centrale API van CrowdSec weigerde deze installatie: CrowdSec meldt zich opnieuw aan"
+		} else {
+			_ = os.WriteFile(filepath.Join(dir, "capi.off"), now, 0o600)
+			actLog("proxy", 2, "WAF: verder zonder delen", "de centrale API van CrowdSec weigerde deze installatie ook na opnieuw aanmelden (Forbidden)")
+			msg = "de centrale API van CrowdSec weigert deze installatie: de WAF start opnieuw, zonder te delen"
+		}
+		return true
+	}
 	// 5. Draait hij, antwoordt de WAF, is SWAG gekoppeld, en doet hij wat de slider zegt?
 	if out, _ := c.x("inspect", "-f", "{{.State.Running}}", ctrName); strings.TrimSpace(out) == "true" {
 		running = 1
@@ -379,6 +423,9 @@ func collectWafLinux() map[string]any {
 		}
 	}
 	if running != 1 {
+		if capi() {
+			return result()
+		}
 		// stopt hij steeds (CrowdSec start niet), dan meteen de reden uit het log
 		def := "de container draait niet"
 		if r := reason(); r != "" {
@@ -388,6 +435,9 @@ func collectWafLinux() map[string]any {
 		return result()
 	}
 	ok := ask("/")
+	if ok == "000" && capi() {
+		return result()
+	}
 	if ok == "000" {
 		// niet eindeloos "starten": na 10 minuten zonder antwoord een fout, met de reden
 		sinceFile := filepath.Join(dir, "starting.since")
@@ -451,6 +501,9 @@ func collectWafLinux() map[string]any {
 		if p := wfPullRe.FindStringSubmatch(m); p != nil && p[1] != "" && !strings.HasPrefix(p[1], "0001") {
 			bouncer = "active"
 		}
+	}
+	if eshare == "1" {
+		_ = os.Remove(filepath.Join(dir, "capi.retry")) // 0.37.2: delen werkt (weer)
 	}
 	if bouncer == "active" {
 		state = "ok"

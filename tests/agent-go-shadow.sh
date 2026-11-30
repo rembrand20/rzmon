@@ -2272,7 +2272,7 @@ def tree(side):
     out = {}
     for d, _, fs in os.walk('%s/%s/wafdir' % (F, side)):
         for f in fs:
-            if f in ('env.hash', 'starting.since'): out[f] = 'aanwezig'; continue
+            if f in ('env.hash', 'starting.since', 'capi.retry', 'capi.off'): out[f] = 'aanwezig'; continue
             out[os.path.relpath(os.path.join(d, f), '%s/%s/wafdir' % (F, side))] = re.sub(r'Api-Key: [0-9a-f]+', 'Api-Key: SLEUTEL', open(os.path.join(d, f)).read())
     return out
 def rd(p): return open(p).read().replace(F + '/b', '@S@').replace(F + '/g', '@S@') if os.path.exists(p) else ''
@@ -2334,6 +2334,15 @@ wf_same start-mislukt "a['state'] == 'error' and a['msg'].startswith('starten mi
 wf_flag uit run-fail
 # 8: uit: de container weg; 9: het netwerk kan niet gemaakt worden; 10: geen SWAG
 wf_same weer-aan "a['running'] == 1"
+# 8b (agent 1.123.11, Go 0.37.2): de centrale API van CrowdSec weigert deze installatie (Forbidden): eerst één keer opnieuw
+# aanmelden (de container opnieuw aanmaken), weigert hij weer dan verder zonder delen
+wf_flag aan stopped
+for side in b g; do printf 'time="2026-11-30T10:00:00Z" level=fatal msg="api server init: unable to run local API: authenticate watcher (fa84testU6y): API error: Forbidden"\n' >"$F/$side/logs.txt"; done
+wf_same capi-opnieuw "a['state'] == 'starting' and 'meldt zich opnieuw aan' in a['msg'] and 'capi.retry' in t"
+wf_same capi-zonder-delen "'zonder te delen' in a['msg'] and 'capi.off' in t"
+wf_flag uit stopped
+wf_same capi-uit "a['state'] == 'ok' and 'zonder delen: de centrale API van CrowdSec weigerde' in a['msg']"
+tail -n 12 "$F/g/engine.log" | grep '^run -d' | tail -n 1 | grep -q DISABLE_ONLINE_API || fail "na een tweede weigering hoort de WAF zonder delen te starten"
 wf_tests "${base}0\twaf\toff\tsure\t0\n"
 wf_same uit "a['state'] == 'off' and 'env.hash' not in t and 'conf.hash' not in t"
 [ ! -e "$F/g/st/ctr" ] && tail -n 1 "$F/g/engine.log" | grep -q '^rm -f rzsense-crowdsec' || fail "uit hoort de container weg te halen"

@@ -5,6 +5,10 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.37.2 – 2026-11-30
+- **Linux, WAF: hetzelfde als in de bash-agent.** Weigert de centrale dienst van CrowdSec de installatie (Forbidden), dan eerst één keer opnieuw aanmelden en daarna zonder delen.
+- **Windows:** geen wijzigingen in de werking.
+
 ## 0.37.1 – 2026-11-30
 - **Linux, WAF: dezelfde fout als in de bash-agent.** De regel voor je eigen netwerk gebruikte `req.ClientIP`, dat in deze regels van CrowdSec niet bestaat; CrowdSec kon de instellingen niet laden. Nu `req.RemoteAddr` (het IP-adres van de bezoeker).
 - **Windows:** geen wijzigingen in de werking.
