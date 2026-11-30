@@ -14,6 +14,14 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.4 – 2026-11-30
+### Opgelost
+- **De WAF startte niet ("unable to compile filter IpInRange(req.ClientIP, …)")** (agent 1.123.10 nodig). De regel die je eigen netwerk nooit tegenhoudt, gebruikte een veld dat CrowdSec in die regels niet kent. CrowdSec kon de instellingen daardoor niet laden en de WAF bleef uit. Na het bijwerken van de agent schrijft hij de regel opnieuw en start de WAF weer. Je eigen netwerk wordt nog steeds herkend aan het IP-adres van de bezoeker.
+- **Overnemen door de Go-agent weigerde een nieuwere Go-agent dan de gebouwde.** Sinds 1.369.1 geldt als nieuwste Go-agent de versie die echt gebouwd klaarstaat; een agent die daar al voorbij was, gold als "nog niet bijgewerkt". Nieuwer is nu ook goed.
+
+### Nieuwe agent
+- Nieuwe agent 1.123.10 en nieuwe Go-agent 0.37.1 (Windows en Linux). Voor Windows verandert er niets in de werking.
+
 ## 1.369.3 – 2026-11-30
 ### Opgelost
 - **De proef met de Go-agent kwam niet aan 98%, door het meetmoment.** De bash-agent en de Go-agent meten een paar seconden na elkaar. Daartussen start of stopt er een proces, komt er een blokkade in de firewall bij of herstart een container. Een verschil telt nu pas als dezelfde meting ook de vorige keer verschilde. Was het maar één keer anders, dan staat er ≈ en telt de ronde als gelijk. Een echte fout komt elke ronde terug en telt dus nog steeds.

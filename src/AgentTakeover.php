@@ -132,7 +132,8 @@ final class AgentTakeover
             if (!$active && strtotime((string) ($s['at'] ?? '')) < time() - 300) {
                 $proof[] = t('er komt geen proefronde meer binnen');
             }
-            if (!$active && ($s['version'] ?? '') !== AGENT_WIN_LATEST) {
+            // 1.369.4: nieuwer dan de gebouwde versie is ook goed (tussen een nieuwe versie en het bouwen ervan)
+            if (!$active && !(preg_match('/^\d+\.\d+\.\d+$/', (string) ($s['version'] ?? '')) && version_compare((string) $s['version'], AGENT_WIN_LATEST, '>='))) {
                 $proof[] = t('de Go-agent op de server is nog niet bijgewerkt naar {v}', ['v' => AGENT_WIN_LATEST]);
             }
         }

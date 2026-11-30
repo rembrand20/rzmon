@@ -5,6 +5,10 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.37.1 – 2026-11-30
+- **Linux, WAF: dezelfde fout als in de bash-agent.** De regel voor je eigen netwerk gebruikte `req.ClientIP`, dat in deze regels van CrowdSec niet bestaat; CrowdSec kon de instellingen niet laden. Nu `req.RemoteAddr` (het IP-adres van de bezoeker).
+- **Windows:** geen wijzigingen in de werking.
+
 ## 0.37.0 – 2026-11-28
 - **Linux: met de hand bijwerken met `sudo rzsense update`.** Bijwerken gaat nog steeds vanzelf. Met dit commando hoef je niet op de volgende ronde te wachten. Het gebruikt dezelfde controles als het automatische bijwerken: alleen met een kloppende handtekening van de ontwikkelaar, alleen naar een nieuwere versie, en alleen als het nieuwe bestand hier draait. `sudo rzsense update --check` kijkt alleen of er een nieuwere versie is. `REMOTE_UPDATE=0` geldt hier niet: dat zet alleen het bijwerken vanuit RzSense uit.
 - **Linux: de dienst krijgt vanzelf de juiste afscherming als er podman is.** Oudere installaties draaiden te streng afgeschermd (`ProtectSystem=strict`), waardoor de Go-agent bij containers, hun logboeken en de endpoint-sensoren niet goed kon. Na het bijwerken past de agent zijn eigen dienst één keer aan, zoals het installatiescript hem nu schrijft (dezelfde afscherming als de bash-agent). Dat gebeurt ook bij `sudo rzsense update`, maar niet als `REMOTE_UPDATE=0` staat. `rzsense status` toont het onder *Dienst*.

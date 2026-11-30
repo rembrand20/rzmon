@@ -443,7 +443,10 @@ if [ "$HA_MODE" = 0 ] && [ "$(id -u)" = 0 ] && [ "${PROXY_GUARD:-1}" != 0 ] && [
         for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_cache") 127.0.0.1/32; do
             [[ "$n" =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || continue
             [[ "$n" == */* ]] || n="$n/32"
-            wf_lan+="${wf_lan:+ || }IpInRange(req.ClientIP, \"$n\")"   # agent 1.124.0: ClientIP = de bezoeker; RemoteAddr is SWAG (met poort)
+            # agent 1.123.10: req is in een on_match-regel het gewone HTTP-verzoek; CrowdSec zet daarin RemoteAddr op het IP van de
+            # bezoeker (uit de kop die de bouncer van SWAG meestuurt, zonder poort). req.ClientIP bestaat daar niet: met die
+            # naam kon CrowdSec de regel niet compileren en startte de WAF niet.
+            wf_lan+="${wf_lan:+ || }IpInRange(req.RemoteAddr, \"$n\")"
         done
         wf_re() {  # sitenaam (naam, *.domein of app.*) → regex op de Host, met dubbele backslashes voor YAML
             local s=$1 pre='^' suf='$' r

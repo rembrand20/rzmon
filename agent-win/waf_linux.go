@@ -120,7 +120,9 @@ func wfFiles(tests, mode string) (conf, acq, wl string) {
 	lan := []string{}
 	cidr := ""
 	for _, n := range lanNets(tests) {
-		lan = append(lan, `IpInRange(req.ClientIP, "`+n+`")`) // ClientIP = de bezoeker; RemoteAddr is SWAG (met poort)
+		// 0.37.1: in een on_match-regel is req het gewone HTTP-verzoek; CrowdSec zet RemoteAddr op het IP van de bezoeker.
+		// req.ClientIP bestaat daar niet (CrowdSec kon de regel niet compileren en de WAF startte niet).
+		lan = append(lan, `IpInRange(req.RemoteAddr, "`+n+`")`)
 		cidr += `    - "` + n + "\"\n"
 	}
 	off, det := []string{}, []string{}

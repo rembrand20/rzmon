@@ -2298,7 +2298,7 @@ base="0\ttick\t30\n0\tproxy\ton\n0\tproxylan\t192.168.1.0/24 10.0.0.5 fd00::/8 o
 wf_tests "${base}0\twaf\ton\tsure\t0\n0\twafsite\tblog.voorbeeld.nl\toff\n0\twafsite\t*.intern.nl\toff\n0\twafsite\tha.*\tdetect\n0\twafsite\tfout naam\toff\n0\twafex\tvault.voorbeeld.nl\t942100\n0\twafex\tvault.voorbeeld.nl\tcrowdsecurity/vpatch-env-access\n0\twafex\tvault.voorbeeld.nl\tfout;regel\n"
 wf_same start "a['state'] == 'waiting' and a['running'] == 1 and a['test'] == 'ok' and a['bouncer'] == 'none' and a['mode'] == 'sure' and base64.b64decode(a['alerts']).startswith(b'[{\"id\":1') and 'rzsense.yaml' in t and 'env.hash' in t"
 grep -q 'run -d --name rzsense-crowdsec --network rzsense --restart unless-stopped -e COLLECTIONS=.* -e BOUNCER_KEY_swag=SLEUTEL -e DISABLE_ONLINE_API=true -v @S@/wafdir/acquis.d:/etc/crowdsec/acquis.d:Z' "$F/g/engine.log" \
-    && grep -qF 'IpInRange(req.ClientIP, "10.0.0.5/32") || IpInRange(req.ClientIP, "fd00::/8") || IpInRange(req.ClientIP, "127.0.0.1/32")' "$F/g/wafdir/rzsense.yaml" && grep -qF 'RemoveInBandRuleByID(942100)' "$F/g/wafdir/rzsense.yaml" \
+    && grep -qF 'IpInRange(req.RemoteAddr, "10.0.0.5/32") || IpInRange(req.RemoteAddr, "fd00::/8") || IpInRange(req.RemoteAddr, "127.0.0.1/32")' "$F/g/wafdir/rzsense.yaml" && grep -qF 'RemoveInBandRuleByID(942100)' "$F/g/wafdir/rzsense.yaml" \
     && grep -qF 'req.Host matches "(^blog\\.voorbeeld\\.nl$|\\.intern\\.nl$)"' "$F/g/wafdir/rzsense.yaml" && grep -qF 'IsInBand && req.Host matches "(^ha\\.)"' "$F/g/wafdir/rzsense.yaml" && ! grep -q 'fout' "$F/g/wafdir/rzsense.yaml" \
     && [ "$(stat -c %a "$F/g/config/nginx/rzsense-waf/crowdsec.key")" = 600 ] && [ "$(wc -c <"$F/g/config/nginx/rzsense-waf/crowdsec.key")" = 64 ] || fail "de WAF is anders opgezet dan verwacht: $(cat "$F/g/engine.log") $(cat "$F/g/wafdir/rzsense.yaml")"
 # 2: niets veranderd: geen nieuwe container; SWAG is nu gekoppeld
@@ -2761,10 +2761,10 @@ grep -q 'Overgenomen' <<<"$out" || fail "de Go-agent nam niet over: $out"
 if [ -e "$work/units/rzmon-agent.timer" ] || [ -e "$work/units/rzmon-agent-guard.timer" ]; then fail "de timers van de bash-agent staan nog aan"; fi
 [ -s "$work/data/tests.cache" ] || fail "de Go-agent haalde de testlijst niet zelf op"
 got=$(take '$h = q("SELECT os, agent_version, agent_seen, enc_seen FROM hosts WHERE id = ?", [$id])->fetch(); $c = AgentTakeover::check($id);
-echo implode(" ", [$h["os"], $h["agent_version"], $h["enc_seen"], strtotime((string) $h["agent_seen"]) > time() - 60 ? "vers" : "oud", $c["active"] ? "actief" : "proef", agent_latest($h["os"]),
+echo implode(" ", [$h["os"], $h["agent_version"], $h["enc_seen"], strtotime((string) $h["agent_seen"]) > time() - 60 ? "vers" : "oud", $c["active"] ? "actief" : "proef", agent_latest($h["os"]) === AGENT_WIN_LATEST ? "go-nieuwste" : agent_latest($h["os"]),
     strtotime((string) q("SELECT updated_at FROM agent_data WHERE host_id = ? AND metric = ?", [$id, "cpu"])->fetchColumn()) > time() - 60 ? "cpu" : "geen-cpu"]);')
 v=$(tr -d '[:space:]' < agent-win/VERSION)
-[ "$got" = "linux-go $v 1 vers actief $v cpu" ] || fail "RzSense nam het echte rapport niet aan zoals verwacht: $got"
+[ "$got" = "linux-go $v 1 vers actief go-nieuwste cpu" ] || fail "RzSense nam het echte rapport niet aan zoals verwacht: $got"
 echo "✔ overgenomen: de timers van de bash-agent staan uit, RzSense kreeg het echte rapport van de Go-agent"
 "$work/rzsense" shadow --quiet || fail "de volgende ronde van de Go-agent mislukte"
 grep -q 'doet het werk' <<<"$("$work/rzsense" status)" || fail "rzsense status zegt niet dat de Go-agent het werk doet"

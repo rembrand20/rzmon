@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.123.10 – 2026-11-30
+- **De WAF startte niet: "unable to compile filter IpInRange(req.ClientIP, …)".** De regel "je eigen netwerk nooit tegenhouden" gebruikte sinds agent 1.123.1 een veld dat in deze regels van CrowdSec niet bestaat (`req.ClientIP`). CrowdSec kon de instellingen daardoor niet laden en de WAF bleef uit. De regel gebruikt weer `req.RemoteAddr`: daarin zet CrowdSec het IP-adres van de bezoeker (niet dat van SWAG).
+
 ## 1.123.9 – 2026-11-28
 - **Valse melding "Docker-socket voor iedereen schrijfbaar" (IDS, hardening).** Is `/var/run/docker.sock` een snelkoppeling, zoals bij podman-docker, dan las de agent de rechten van de snelkoppeling zelf (die staan altijd open) in plaats van die van de socket. Hij kijkt nu naar de socket waar de snelkoppeling naar wijst.
 

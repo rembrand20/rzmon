@@ -94,7 +94,8 @@ try:
     assert 'vpatch' in inb(c['sure']) and 'crowdsecurity/crs' not in inb(c['sure']), c['sure']
     assert 'vpatch' in inb(c['strict']) and 'crowdsecurity/crs' in inb(c['strict']), c['strict']
     s = c['strict']
-    assert 'IpInRange(req.ClientIP, "192.168.1.0/24")' in s and 'IpInRange(req.ClientIP, "10.8.0.5/32")' in s and 'RemoteAddr' not in s, s   # agent 1.124.0
+    # agent 1.123.10: req.RemoteAddr (het IP van de bezoeker); req.ClientIP bestaat niet in een on_match-regel van CrowdSec
+    assert 'IpInRange(req.RemoteAddr, "192.168.1.0/24")' in s and 'IpInRange(req.RemoteAddr, "10.8.0.5/32")' in s and 'ClientIP' not in s, s
     acq = open(f'{w}/waf/acquis.d/rzsense-appsec.yaml').read()
     assert 'appsec_config_path: /etc/crowdsec/rzsense/appsec.yaml' in acq and 'appsec_config:' not in acq, acq
     assert 'IsInBand && req.Host matches "(^nextcloud\\\\.)"' in s, s

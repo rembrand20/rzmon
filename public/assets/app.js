@@ -27089,7 +27089,7 @@ async function amGo(h, body) {
         <small>${esc([L('sinds {t}', { t: when(s.since) }), s.live ? L('laatste ronde {t}', { t: when(s.at) }) : L('geen proefronde meer sinds {t}', { t: when(s.at) }),
           `Go ${s.version}`, s.bash_version ? `bash ${s.bash_version}` : '', L('meten kostte {n} ms', { n: s.took_ms })].filter(Boolean).join(' · '))}</small></div></div>`;
     // 1.340.0: een oudere Go-agent op de server meet minder; de proef werkt zichzelf niet bij
-    if (s.live && s.version && d.version && s.version !== d.version && d.archs.length) {
+    if (s.live && s.version && d.version && verCmp(s.version, d.version) < 0 && d.archs.length) {
       html += `<p class="callout small">${esc(L('Op de server draait Go-agent {a}; RzSense heeft {b}. Vanaf 0.12.0 werkt de Go-agent zichzelf bij; een oudere werk je bij door het installatiecommando hieronder opnieuw uit te voeren.', { a: s.version, b: d.version }))}
         ${s.update_last && s.update_last.includes('✘') ? '<br>' + esc(s.update_last) : ''}</p>`;
     }
