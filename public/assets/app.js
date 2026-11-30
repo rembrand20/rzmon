@@ -23735,6 +23735,22 @@ const wafMsg = (m) => {
 /** Wat je één keer in SWAG zet (geen geheimen: de sleutel staat in een bestand dat alleen root kan lezen) */
 const WAF_SWAG_ENV = 'DOCKER_MODS=linuxserver/mods:swag-crowdsec\nFILE__CROWDSEC_API_KEY=/config/nginx/rzsense-waf/crowdsec.key\nCROWDSEC_LAPI_URL=http://rzsense-crowdsec:8080\nCROWDSEC_APPSEC_URL=http://rzsense-crowdsec:7422';
 
+/**
+ * 1.369.6: wat je nog in SWAG moet doen om de WAF te koppelen. Weet de agent welke regels SWAG al heeft, dan alleen
+ * wat er nog ontbreekt; staan ze er allemaal, dan moet SWAG nog opnieuw aangemaakt worden.
+ */
+function wafSwagHelp(w) {
+  if (!(w.state === 'waiting' || (w.running && w.bouncer !== 'active'))) return '';
+  const need = w.swag_seen ? (w.swag_need || []) : null;
+  if (need && !need.length) {
+    return `<div class="callout small">🔁 ${L('SWAG heeft de vier regels al, maar is nog niet gekoppeld. Maak de SWAG-container opnieuw aan (bij het starten installeert SWAG de koppeling met CrowdSec); daarna staat hier binnen een paar minuten ✔ actief.')}</div>`;
+  }
+  const lines = WAF_SWAG_ENV.split('\n').filter((l) => !need || need.includes(l.split('=')[0]));
+  return `<div class="callout small">🔗 ${need ? L('SWAG mist nog: {l}.', { l: need.join(', ') }) + ' ' : ''}${L('Zet deze regels één keer bij de omgevingsvariabelen van SWAG en maak de SWAG-container opnieuw aan. De sleutel heeft de agent al in een bestand gezet dat alleen root kan lezen.')}
+    ${L('Heb je al een DOCKER_MODS, zet de mods dan achter elkaar met een |.')}
+    <pre class="code small">${esc(lines.join('\n'))}</pre></div>`;
+}
+
 /** De agent stuurt vaste Nederlandse teksten mee; die vertalen we hier */
 const pxMsg = (m) => {
   if (!m) return '';
@@ -24202,6 +24218,7 @@ function wafPanel(s, cfg) {
       <button type="button" class="btn small-btn" data-to-idscat="weblog">🕸️ ${L('Webaanvallen bij IDS')} →</button></div>
     ${s.waf_agent_ok === false ? `<div class="callout small">⬆ ${L('Agent 1.98.0 of nieuwer nodig voor de WAF. Werk de agent bij in de Agent Manager.')}</div>` : ''}
     ${w.msg || w.test_msg ? `<p class="small ${w.state === 'error' || w.test === 'fail' ? 'danger-txt' : 'muted'}">${esc(wafMsg(w.state === 'error' ? w.msg : (w.test_msg || w.msg)))}</p>` : ''}
+    ${wafSwagHelp(w)}
     ${rows ? `<div class="small"><b>${L('Afstellen per regel')}</b> <span class="muted">${L('(14 dagen; de losse aanvallen handel je af bij IDS)')}</span></div>
       <div class="table-scroll"><table class="vuln-table no-stack"><thead><tr><th>${L('Regel')}</th><th>${L('Site')}</th><th class="num">${L('Keer')}</th><th class="num">${L('Tegengehouden')}</th><th class="num hide-m">${L("IP's")}</th><th class="hide-m">${L('Laatst')}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       : `<p class="muted small">${L('Nog geen aanvallen gezien door de WAF.')}</p>`}</div>`;
@@ -24362,12 +24379,10 @@ function wafSettings(d) {
   box.innerHTML = !d.waf || !d.waf.on || !px.length ? '' : px.map((s) => {
     const w = s.waf || {};
     const [cls, txt] = WAF_STATE()[w.state] || ['wait', '⏳ ' + L('wacht op de agent')];
-    const need = w.state === 'waiting' || (w.running && w.bouncer !== 'active');
     return `<div class="px-srv"><div class="px-h"><b>${esc(s.name)}</b> <span class="lf-tag ${cls}">${txt}</span>
         ${w.test === 'ok' ? `<span class="lf-tag ok">✔ ${L('zelftest')}</span>` : w.test === 'fail' ? `<span class="lf-tag bad">✘ ${L('zelftest')}</span>` : ''}</div>
       ${w.msg || w.test_msg ? `<p class="small muted">${esc(wafMsg(w.state === 'error' ? w.msg : (w.test_msg || w.msg)))}</p>` : ''}
-      ${need ? `<p class="small">${L('Zet deze regels één keer bij de omgevingsvariabelen van SWAG en maak de SWAG-container opnieuw aan. De sleutel heeft de agent al in een bestand gezet dat alleen root kan lezen.')}</p>
-        <pre class="code small">${esc(WAF_SWAG_ENV)}</pre>` : ''}</div>`;
+      ${wafSwagHelp(w)}</div>`;
   }).join('');
 }
 

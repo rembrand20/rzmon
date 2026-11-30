@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.123.11"
+AGENT_VERSION="1.123.12"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -4541,7 +4541,7 @@ if [ "$HA_MODE" = 0 ] && [ "$(id -u)" = 0 ] && [ "${PROXY_GUARD:-1}" != 0 ] && [
     [[ "$wf_mode" =~ ^(detect|sure|strict)$ ]] || wf_mode=detect
     wf_ctr=rzsense-crowdsec; wf_net=rzsense; wf_dir="${WAF_DIR:-/var/lib/rzsense-crowdsec}"
     wf_img="${WAF_IMAGE:-docker.io/crowdsecurity/crowdsec:v1.6.4}"
-    wf_state=error; wf_msg=""; wf_test=skip; wf_testmsg=""; wf_bouncer=none; wf_running=0; wf_alerts=""
+    wf_state=error; wf_msg=""; wf_test=skip; wf_testmsg=""; wf_bouncer=none; wf_running=0; wf_alerts=""; wf_seen=0; wf_need=""   # agent 1.123.12
     wf_eng=${px_eng-}
     if [ -z "$wf_eng" ]; then
         for e in podman docker; do command -v "$e" >/dev/null 2>&1 && ctrx 15 "$e" inspect "$wf_ctr" >/dev/null 2>&1 && { wf_eng=$e; break; }; done
@@ -4777,6 +4777,18 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
                     if [ -n "$wf_lp" ] && [ "${wf_lp:0:4}" != 0001 ]; then wf_bouncer=active; else wf_bouncer=waiting; fi
                 fi
                 [ "$wf_eshare" = 1 ] && rm -f "$wf_dir/capi.retry"   # agent 1.123.11: delen werkt (weer)
+                # Agent 1.123.12: nog niet gekoppeld? Welke van de vier regels heeft SWAG nog niet (alleen de namen, nooit waarden)
+                if [ "$wf_bouncer" != active ]; then
+                    wf_senv=$(wfx inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$px_ctr" 2>/dev/null)
+                    if [ -n "$wf_senv" ]; then
+                        wf_seen=1
+                        grep -q '^DOCKER_MODS=.*swag-crowdsec' <<<"$wf_senv" || wf_need+="DOCKER_MODS,"
+                        grep -qE '^(FILE__CROWDSEC_API_KEY|CROWDSEC_API_KEY)=.' <<<"$wf_senv" || wf_need+="FILE__CROWDSEC_API_KEY,"
+                        grep -qxE "CROWDSEC_LAPI_URL=http://$wf_ctr:8080/?" <<<"$wf_senv" || wf_need+="CROWDSEC_LAPI_URL,"
+                        grep -qxE "CROWDSEC_APPSEC_URL=http://$wf_ctr:7422/?" <<<"$wf_senv" || wf_need+="CROWDSEC_APPSEC_URL,"
+                        wf_need=${wf_need%,}
+                    fi
+                fi
                 if [ "$wf_bouncer" = active ]; then wf_state=ok; wf_msg=${wf_msg:-"actief, slider $wf_mode"}
                 else wf_state=waiting; wf_msg=${wf_msg:-"draait; zet de koppeling aan in SWAG (zie RzSense)"}; fi
                 # Nieuwe meldingen (RzSense slaat elke melding één keer op)
@@ -4791,7 +4803,7 @@ $(for n in $(awk -F'\t' '$1 == "0" && $2 == "proxylan" { print $3; exit }' "$t_c
         fi
     fi
     [ "${wf_share-}" = 1 ] && [ "${wf_eshare-1}" = 0 ] && wf_msg+="${wf_msg:+ · }zonder delen: de centrale API van CrowdSec weigerde deze installatie (zet delen uit en weer aan om het opnieuw te proberen)"   # agent 1.123.11
-    waf_json="{\"state\":\"$wf_state\",\"running\":$wf_running,\"bouncer\":\"$wf_bouncer\",\"net\":\"$wf_net\",\"image\":\"$(json_escape "$wf_img")\",\"mode\":\"$wf_mode\",\"test\":\"$wf_test\",\"test_msg\":\"$(json_escape "$wf_testmsg")\",\"msg\":\"$(json_escape "$wf_msg")\",\"alerts\":\"$wf_alerts\"}"
+    waf_json="{\"state\":\"$wf_state\",\"running\":$wf_running,\"bouncer\":\"$wf_bouncer\",\"net\":\"$wf_net\",\"image\":\"$(json_escape "$wf_img")\",\"mode\":\"$wf_mode\",\"test\":\"$wf_test\",\"test_msg\":\"$(json_escape "$wf_testmsg")\",\"msg\":\"$(json_escape "$wf_msg")\",\"alerts\":\"$wf_alerts\",\"swag_seen\":${wf_seen:-0},\"swag_need\":\"${wf_need-}\"}"
 fi
 
 # ---------------------------------------------------------------- ClamAV op de reverse proxy (agent 1.99.0, RzSense 1.257.0)

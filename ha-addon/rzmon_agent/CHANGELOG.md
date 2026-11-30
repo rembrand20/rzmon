@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.123.12 – 2026-11-30
+- **WAF: de agent kijkt welke regels SWAG nog mist.** Staat de WAF op "wacht op SWAG", dan kijkt de agent welke van de vier regels (de mod, de sleutel en de twee adressen van CrowdSec) SWAG al heeft. Alleen de namen gaan naar RzSense, nooit de waarden.
+
 ## 1.123.11 – 2026-11-30
 - **De WAF startte niet als de centrale dienst van CrowdSec je installatie weigerde ("authenticate watcher … Forbidden").** Met *delen met de community* aan meldt CrowdSec zich aan bij die dienst; weigert die, dan start CrowdSec helemaal niet, en de WAF dus ook niet. De agent laat CrowdSec zich nu eerst één keer opnieuw aanmelden (de container wordt opnieuw aangemaakt). Weigert de dienst weer, dan draait de WAF verder zonder delen, en dat zie je bij de WAF in RzSense en in het logboek. Zet je delen uit en weer aan, dan probeert de agent het opnieuw.
 

@@ -2200,7 +2200,7 @@ case "$1 $2" in
 esac
 case "$*" in
     "inspect -f"*Mounts*) if [ "${PX_KIND:-swag}" = npm ]; then echo "/data $s/data"; else echo "/config $s/config"; fi ;;
-    "inspect -f"*Env*) echo "URL=voorbeeld.nl" ;;
+    "inspect -f"*Env*) if [ -f "$s/swagenv" ]; then cat "$s/swagenv"; else echo "URL=voorbeeld.nl"; fi ;;
     "inspect -f {{json .NetworkSettings.Networks}} swag") if has connected; then echo '{"bridge":{},"rzsense":{"IPAddress":"10.89.0.2"}}'; else echo '{"bridge":{}}'; fi ;;
     "inspect -f {{.State.Running}} rzsense-crowdsec") has ctr || exit 1; if has stopped; then echo false; else echo true; fi ;;
     "inspect rzsense-crowdsec") has ctr || exit 1 ;;
@@ -2296,11 +2296,17 @@ PY
 base="0\ttick\t30\n0\tproxy\ton\n0\tproxylan\t192.168.1.0/24 10.0.0.5 fd00::/8 onzin\n0\tproxysite\tvault.voorbeeld.nl\toff\t-\toff\t0\n"
 # 1: aan, stand "zeker": netwerk, SWAG eraan, container starten, zelftest goed, SWAG nog niet gekoppeld
 wf_tests "${base}0\twaf\ton\tsure\t0\n0\twafsite\tblog.voorbeeld.nl\toff\n0\twafsite\t*.intern.nl\toff\n0\twafsite\tha.*\tdetect\n0\twafsite\tfout naam\toff\n0\twafex\tvault.voorbeeld.nl\t942100\n0\twafex\tvault.voorbeeld.nl\tcrowdsecurity/vpatch-env-access\n0\twafex\tvault.voorbeeld.nl\tfout;regel\n"
-wf_same start "a['state'] == 'waiting' and a['running'] == 1 and a['test'] == 'ok' and a['bouncer'] == 'none' and a['mode'] == 'sure' and base64.b64decode(a['alerts']).startswith(b'[{\"id\":1') and 'rzsense.yaml' in t and 'env.hash' in t"
+wf_same start "a['swag_seen'] == 1 and a['swag_need'] == 'DOCKER_MODS,FILE__CROWDSEC_API_KEY,CROWDSEC_LAPI_URL,CROWDSEC_APPSEC_URL' and a['state'] == 'waiting' and a['running'] == 1 and a['test'] == 'ok' and a['bouncer'] == 'none' and a['mode'] == 'sure' and base64.b64decode(a['alerts']).startswith(b'[{\"id\":1') and 'rzsense.yaml' in t and 'env.hash' in t"
 grep -q 'run -d --name rzsense-crowdsec --network rzsense --restart unless-stopped -e COLLECTIONS=.* -e BOUNCER_KEY_swag=SLEUTEL -e DISABLE_ONLINE_API=true -v @S@/wafdir/acquis.d:/etc/crowdsec/acquis.d:Z' "$F/g/engine.log" \
     && grep -qF 'IpInRange(req.RemoteAddr, "10.0.0.5/32") || IpInRange(req.RemoteAddr, "fd00::/8") || IpInRange(req.RemoteAddr, "127.0.0.1/32")' "$F/g/wafdir/rzsense.yaml" && grep -qF 'RemoveInBandRuleByID(942100)' "$F/g/wafdir/rzsense.yaml" \
     && grep -qF 'req.Host matches "(^blog\\.voorbeeld\\.nl$|\\.intern\\.nl$)"' "$F/g/wafdir/rzsense.yaml" && grep -qF 'IsInBand && req.Host matches "(^ha\\.)"' "$F/g/wafdir/rzsense.yaml" && ! grep -q 'fout' "$F/g/wafdir/rzsense.yaml" \
     && [ "$(stat -c %a "$F/g/config/nginx/rzsense-waf/crowdsec.key")" = 600 ] && [ "$(wc -c <"$F/g/config/nginx/rzsense-waf/crowdsec.key")" = 64 ] || fail "de WAF is anders opgezet dan verwacht: $(cat "$F/g/engine.log") $(cat "$F/g/wafdir/rzsense.yaml")"
+# 1b (agent 1.123.12): SWAG heeft de vier regels (de mod achter een andere, de sleutel rechtstreeks), maar is nog niet gekoppeld
+for side in b g; do printf 'URL=voorbeeld.nl\nDOCKER_MODS=linuxserver/mods:universal-cron|linuxserver/mods:swag-crowdsec\nCROWDSEC_API_KEY=abc\nCROWDSEC_LAPI_URL=http://rzsense-crowdsec:8080\nCROWDSEC_APPSEC_URL=http://rzsense-crowdsec:7422/\n' >"$F/$side/swagenv"; done
+wf_same swag-alles "a['state'] == 'waiting' and a['swag_seen'] == 1 and a['swag_need'] == ''"
+for side in b g; do printf 'URL=voorbeeld.nl\nDOCKER_MODS=linuxserver/mods:swag-crowdsec\nCROWDSEC_LAPI_URL=http://crowdsec:8080\n' >"$F/$side/swagenv"; done
+wf_same swag-half "a['swag_need'] == 'FILE__CROWDSEC_API_KEY,CROWDSEC_LAPI_URL,CROWDSEC_APPSEC_URL'"
+for side in b g; do rm -f "$F/$side/swagenv"; done
 # 2: niets veranderd: geen nieuwe container; SWAG is nu gekoppeld
 for side in b g; do printf '[\n {\n  "name": "swag",\n  "ip_address": "10.89.0.2",\n  "last_pull": "2026-11-27T10:00:00Z"\n }\n]\n' >"$F/$side/bouncers.json"; done
 n1=$(grep -c '^run -d' "$F/g/engine.log")

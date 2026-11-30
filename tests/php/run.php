@@ -3367,6 +3367,12 @@ Waf::fromAgent($wHost, ['waf' => ['state' => 'ok', 'running' => 1, 'bouncer' => 
 $ev = array_column(Waf::recent($wh), null, 'ip');
 ok(count($ev) === 2 && $ev['198.51.100.7']['blocked'] && $ev['198.51.100.7']['vpatch'] && $ev['198.51.100.7']['site'] === 'blog.example.nl'
     && !$ev['198.51.100.8']['blocked'] && $ev['198.51.100.8']['site'] === 'nextcloud.*', 'WAF: meldingen één keer, bij de juiste site (ook app.*), tegengehouden volgens slider en site; eigen netwerk en zelftest overgeslagen');
+// 1.369.6: welke regels SWAG nog mist: alleen bekende namen, nooit iets anders
+Waf::fromAgent($wHost, ['waf' => ['state' => 'waiting', 'running' => 1, 'bouncer' => 'none', 'mode' => 'sure', 'test' => 'ok', 'swag_seen' => 1,
+    'swag_need' => 'DOCKER_MODS,CROWDSEC_APPSEC_URL,GEHEIM=abc,<script>']]);
+$wSw = Waf::status($wh);
+ok($wSw['swag_seen'] === true && $wSw['swag_need'] === ['DOCKER_MODS', 'CROWDSEC_APPSEC_URL'], 'WAF: wat SWAG nog mist (alleen de bekende namen)');
+Waf::fromAgent($wHost, ['waf' => ['state' => 'ok', 'running' => 1, 'bouncer' => 'active', 'mode' => 'sure', 'test' => 'ok']]);
 $st = Waf::stats($wh);
 ok($st['blog.example.nl']['blocked'] === 1 && $st['nextcloud.*']['seen'] === 1 && $st['nextcloud.*']['blocked'] === 0, 'WAF: tellingen per site');
 ok((int) q("SELECT COUNT(*) FROM ids_incidents WHERE host_id = ? AND type = 'web_attack'", [$wh])->fetchColumn() >= (Ids::enabled() ? 2 : 0), 'WAF: meldingen worden IDS-incidenten (als het IDS aan staat)');

@@ -93,7 +93,10 @@ final class Waf
             'running' => !empty($w['running']), 'bouncer' => in_array($w['bouncer'] ?? '', ['active', 'waiting', 'none'], true) ? $w['bouncer'] : 'none',
             'net' => mb_substr((string) ($w['net'] ?? ''), 0, 60), 'image' => mb_substr((string) ($w['image'] ?? ''), 0, 120),
             'test' => in_array($w['test'] ?? '', ['ok', 'fail', 'skip'], true) ? $w['test'] : 'skip', 'test_msg' => mb_substr((string) ($w['test_msg'] ?? ''), 0, 300),
-            'mode' => in_array($w['mode'] ?? '', self::MODES, true) ? $w['mode'] : '', 'msg' => mb_substr((string) ($w['msg'] ?? ''), 0, 500), 'at' => time()];
+            'mode' => in_array($w['mode'] ?? '', self::MODES, true) ? $w['mode'] : '', 'msg' => mb_substr((string) ($w['msg'] ?? ''), 0, 500), 'at' => time(),
+            // 1.369.6: welke van de vier regels SWAG nog niet heeft (alleen namen, nooit waarden)
+            'swag_seen' => !empty($w['swag_seen']),
+            'swag_need' => array_values(array_intersect(explode(',', (string) ($w['swag_need'] ?? '')), ['DOCKER_MODS', 'FILE__CROWDSEC_API_KEY', 'CROWDSEC_LAPI_URL', 'CROWDSEC_APPSEC_URL']))];
         AgentData::put((int) $hid, 'waf', $st);
         if (!$old || $old['state'] !== $st['state'] || $old['test'] !== $st['test'] || ($old['mode'] ?? '') !== $st['mode']) {
             $what = ['ok' => t('WAF: actief'), 'waiting' => t('WAF: wacht op de koppeling met de proxy'), 'starting' => t('WAF: wordt gestart'), 'error' => t('WAF: fout'),

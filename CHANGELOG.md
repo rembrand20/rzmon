@@ -14,6 +14,13 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
 - **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
 
+## 1.369.6 – 2026-11-30
+### Opgelost
+- **WAF: bij "wacht op SWAG" stond niet wat je moest doen** (agent 1.123.12 nodig voor de precieze lijst). Op *Reverse proxy → WAF* staan nu de regels die je één keer bij SWAG zet, zoals al in de beheerportal. De agent kijkt bovendien welke van de vier regels SWAG al heeft: je ziet alleen wat er nog ontbreekt, of, als ze er alle vier staan, dat je de SWAG-container nog opnieuw moet aanmaken.
+
+### Nieuwe agent
+- Nieuwe agent 1.123.12 en nieuwe Go-agent 0.37.3 (Windows en Linux). Voor Windows verandert er niets in de werking.
+
 ## 1.369.5 – 2026-11-30
 ### Opgelost
 - **De WAF startte niet als de centrale dienst van CrowdSec je installatie weigerde** ("authenticate watcher … Forbidden"; agent 1.123.11 nodig). Met *delen met de community* aan meldt CrowdSec zich aan bij die dienst, en weigert die, dan start CrowdSec helemaal niet. De agent laat CrowdSec zich nu eerst één keer opnieuw aanmelden. Weigert de dienst weer, dan draait de WAF verder zonder delen; dat staat dan bij de WAF (*Reverse proxy → WAF*) en in het logboek. Delen uit en weer aan zetten probeert het opnieuw.

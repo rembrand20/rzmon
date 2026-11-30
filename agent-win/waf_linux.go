@@ -243,6 +243,7 @@ func collectWafLinux() map[string]any {
 		img = "docker.io/crowdsecurity/crowdsec:v1.6.4"
 	}
 	state, msg, test, testMsg, bouncer, running, alerts := "error", "", "skip", "", "none", 0, ""
+	swagSeen, swagNeed := 0, "" // 0.37.3: welke van de vier regels SWAG nog niet heeft (alleen namen)
 	c := &ctrHelper{eng: helperEngine(px.eng, ctrName), ctr: ctrName, timeout: 60 * time.Second}
 	eshare := share // 0.37.2: zonder delen als de centrale API van CrowdSec deze installatie weigerde (capi.off)
 	result := func() map[string]any {
@@ -253,7 +254,7 @@ func collectWafLinux() map[string]any {
 			msg += "zonder delen: de centrale API van CrowdSec weigerde deze installatie (zet delen uit en weer aan om het opnieuw te proberen)"
 		}
 		return map[string]any{"state": state, "running": running, "bouncer": bouncer, "net": net, "image": cleanText(img), "mode": mode, "test": test, "test_msg": cleanText(testMsg),
-			"msg": cleanText(msg), "alerts": alerts}
+			"msg": cleanText(msg), "alerts": alerts, "swag_seen": swagSeen, "swag_need": swagNeed}
 	}
 	if on != "on" {
 		if c.exists() {
@@ -504,6 +505,25 @@ func collectWafLinux() map[string]any {
 	}
 	if eshare == "1" {
 		_ = os.Remove(filepath.Join(dir, "capi.retry")) // 0.37.2: delen werkt (weer)
+	}
+	if bouncer != "active" {
+		if env, _ := c.x("inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", px.ctr); strings.TrimSpace(env) != "" {
+			swagSeen = 1
+			need := []string{}
+			if !regexp.MustCompile(`(?m)^DOCKER_MODS=.*swag-crowdsec`).MatchString(env) {
+				need = append(need, "DOCKER_MODS")
+			}
+			if !regexp.MustCompile(`(?m)^(FILE__CROWDSEC_API_KEY|CROWDSEC_API_KEY)=.`).MatchString(env) {
+				need = append(need, "FILE__CROWDSEC_API_KEY")
+			}
+			if !regexp.MustCompile(`(?m)^CROWDSEC_LAPI_URL=http://` + regexp.QuoteMeta(ctrName) + `:8080/?$`).MatchString(env) {
+				need = append(need, "CROWDSEC_LAPI_URL")
+			}
+			if !regexp.MustCompile(`(?m)^CROWDSEC_APPSEC_URL=http://` + regexp.QuoteMeta(ctrName) + `:7422/?$`).MatchString(env) {
+				need = append(need, "CROWDSEC_APPSEC_URL")
+			}
+			swagNeed = strings.Join(need, ",")
+		}
 	}
 	if bouncer == "active" {
 		state = "ok"

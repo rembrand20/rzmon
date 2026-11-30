@@ -12348,4 +12348,7 @@ return [
     'Versie {v} komt over een paar minuten: {why}.' => 'Version {v} arrives in a few minutes: {why}.',
     'Go-agent {v}' => 'Go agent {v}',
     'Alleen deze keer anders (de twee agents meten niet op hetzelfde moment); telt pas als het de volgende keer weer anders is' => 'Only different this time (the two agents do not measure at the same moment); counts only if it differs again next time',
+    'SWAG heeft de vier regels al, maar is nog niet gekoppeld. Maak de SWAG-container opnieuw aan (bij het starten installeert SWAG de koppeling met CrowdSec); daarna staat hier binnen een paar minuten ✔ actief.' => 'SWAG already has the four lines but is not connected yet. Recreate the SWAG container (SWAG installs the CrowdSec connection when it starts); within a few minutes this will show ✔ active.',
+    'SWAG mist nog: {l}.' => 'SWAG is still missing: {l}.',
+    'Heb je al een DOCKER_MODS, zet de mods dan achter elkaar met een |.' => 'If you already have a DOCKER_MODS, put the mods one after the other with a |.',
 ];
