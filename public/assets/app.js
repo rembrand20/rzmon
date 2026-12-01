@@ -20699,7 +20699,8 @@ function renderStandby() {
       r.other_version && r.other_version !== r.version ? L('versies {a} en {b}', { a: r.version, b: r.other_version }) : L('versie {v} op beide', { v: r.version }),
       L('{n} agents kennen de reserve', { n: ag.ready || 0 }) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''),
       L('agents stappen over na {n} mislukte rapporten', { n: r.after })].map(esc).join(' · ')}</div>
-    ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}</div>`;
+    ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}
+    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de reserve: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-reserve')) showTab('home'); });
 
@@ -25498,12 +25499,14 @@ function rsPrimary(d) {
   const dl = st.dl && st.dl.size ? L('haalt nu de {k} op: {p}%', { k: st.dl.kind === 'full' ? L('volledige kopie') : L('kleine kopie'), p: Math.floor((st.dl.off / st.dl.size) * 100) }) : '';
   const late = !d.seen || Date.now() - new Date(d.seen.replace(' ', 'T')).getTime() > 5 * 60000;
   const ag = d.agents || { ready: 0, old: 0 };
-  return `${st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De reserve doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server twee minuten achter elkaar bereikt, geeft hij het terug.')}</p>` : ''}
+  return `${d.handover ? `<p class="warn-txt"><b>🛟 ${L('Overgedragen aan de reserve (sinds {t}).', { t: esc(fmtDateTime(d.handover)) })}</b> ${L('Deze server doet geen checks of meldingen en stuurt de agents naar de reserve. Klaar met het onderhoud? Klik op Teruggeven.')}</p>`
+    : st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De reserve doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server twee minuten achter elkaar bereikt, geeft hij het terug.')}</p>` : ''}
     ${rsRow(L('Reserve'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="warn-txt">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
     ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc(d.reserve_url || 'https://reserve.voorbeeld.nl')}">
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
-      <br><label class="small rs-after">${L('Overstappen na')} <input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}"> ${L('mislukte rapporten achter elkaar (tot dan bewaart de agent zijn metingen)')}</label>
+      <label class="small rs-after">${L('Overstappen na')}<input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}">${L('mislukte rapporten achter elkaar')}</label>
+      <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
       <br><span class="muted small">${L('Leeg = het adres dat de reserve zelf meldt. Gebruik een adres met een geldig certificaat (bv. via SWAG).')}
       ${L('{n} agent(s) kennen de reserve', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
@@ -25513,7 +25516,8 @@ function rsPrimary(d) {
       : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de reserve inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de reserve niet gebruiken als de hoofdserver weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
     ${rsPeriods(st.periods)}${rsHistIn(d.hist_in)}
     ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Reserve')}: ${esc(st.apply_error)}</p>` : ''}
-    <div class="btn-row"><button type="button" class="btn" id="rs-now">📦 ${L('Nu een kleine kopie maken')}</button>
+    <div class="btn-row">${d.handover ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven')}</button>` : `<button type="button" class="btn" id="rs-take" title="${esc(L('Bijvoorbeeld voor gepland onderhoud aan deze server'))}">🛟 ${L('Overdragen aan de reserve')}</button>`}
+      <button type="button" class="btn" id="rs-now">📦 ${L('Nu een kleine kopie maken')}</button>
       <button type="button" class="btn" id="rs-code">🔑 ${L('Nieuwe koppelcode')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;
 }
@@ -25531,7 +25535,8 @@ function rsReserve(d) {
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
     ${d.error ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
-    <div class="btn-row"><button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
+    <div class="btn-row">${d.state === 'active' ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven aan de hoofdserver')}</button>` : `<button type="button" class="btn" id="rs-take">🛟 ${L('Nu overnemen')}</button>`}
+      <button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;
 }
 
@@ -25569,6 +25574,24 @@ function rsEvents(box, d) {
     now.disabled = true;
     try { const r = await api('reserve_now', {}); if (r.message) toast(r.message); } catch (ex) { toast(ex.message, 'err'); }
     now.disabled = false;
+    loadReserveSet();
+  };
+  const take = $('#rs-take', box);
+  if (take) take.onclick = async () => {
+    const pw = await askConfirm({ title: d.role === 'primary' ? L('Het werk overdragen aan de reserve?') : L('Nu het werk overnemen?'),
+      text: d.role === 'primary' ? L('Deze server stopt met checks en meldingen en stuurt de agents naar de reserve (na hun ingestelde aantal pogingen). De reserve neemt het meteen over en houdt het tot je op Teruggeven klikt. Handig voor gepland onderhoud.')
+        : L('De reserve neemt het werk meteen over. Is de hoofdserver bereikbaar, dan stopt die met checks en meldingen tot je op Teruggeven klikt; is hij weg, dan wacht de reserve niet de gewone 5 minuten.'),
+      word: 'OVERNEMEN' });
+    if (pw === null) return;
+    take.disabled = true;
+    try { await api('reserve_take', { confirm: pw }); toast(L('Overgedragen: de reserve doet nu het werk')); } catch (ex) { toast(ex.message, 'err'); }
+    loadReserveSet();
+  };
+  const give = $('#rs-give', box);
+  if (give) give.onclick = async () => {
+    if (!confirm(L('Het werk teruggeven aan de hoofdserver? De reserve geeft het binnen een paar minuten terug, met de geschiedenis van deze periode.'))) return;
+    give.disabled = true;
+    try { await api('reserve_give', {}); toast(L('Teruggeven gestart: binnen een paar minuten doet de hoofdserver het werk weer')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
   };
   const own = $('#rs-own-notify', box);

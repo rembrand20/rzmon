@@ -57,6 +57,20 @@ if (Reserve::standby()) {
     exit(0);
 }
 
+// 1.373.0: een hoofdserver die het werk heeft overgedragen aan de reserve (gepland onderhoud): geen checks of meldingen,
+// alleen de reserve bijhouden en de geschiedenis inlezen
+if (Reserve::handedOver()) {
+    try {
+        if ($msg = Reserve::primaryCron()) {
+            echo date('c') . " $msg\n";
+        }
+    } catch (Throwable $e) {
+        cron_err('Reserve', $e);
+    }
+    save_setting('cron_last_run', now());
+    exit(0);
+}
+
 // 1.287.0: een reserve die het werk overnam: eerst contact met de hoofdserver. Is die terug, dan nu stoppen
 try {
     if (Reserve::activeCron()) {

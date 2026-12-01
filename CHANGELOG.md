@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
 - **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
 - **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
 - **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
 - **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
-- **1.368.0**: **Servers toevoegen en beheren op de pagina Servers**, met *Alle checks*, bewerken per server en een groep voor servers zonder agent.
+
+## 1.373.0 – 2026-12-01
+### Nieuw
+- **Met de hand overdragen aan de reserve en teruggeven**, bijvoorbeeld voor gepland onderhoud (*Instellingen → Systeem → Reserve-RzSense*). **Overdragen aan de reserve** op de hoofdserver: die stopt met checks en meldingen, de reserve neemt meteen over en houdt het werk tot je op **Teruggeven** klikt (op de hoofdserver of de reserve). Op de reserve neemt **Nu overnemen** meteen over, ook als de hoofdserver weg is (zonder de gewone 5 minuten). Bij het teruggeven komt de geschiedenis mee, zoals na een storing.
 
 ## 1.372.0 – 2026-12-01
 ### Nieuw

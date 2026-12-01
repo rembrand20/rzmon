@@ -4258,6 +4258,17 @@ $rN2 = bin2hex(random_bytes(16));
 $rHello = Reserve::handle('hello', '{"version":"9.9.9"}', $rH($rKey, 'hello', '{"version":"9.9.9"}', time(), $rN2));
 $rM = $rHello !== null ? json_decode((string) Reserve::open($rHello, $rKey), true) : null;
 ok(is_array($rM) && $rM['version'] === RZMON_VERSION && array_key_exists('snap', $rM) && setting('reserve_version') === '9.9.9', 'reserve: contact, met wat er klaarstaat');
+// 1.373.0: met de hand overdragen en teruggeven (gepland onderhoud)
+ok(!Reserve::handedOver() && empty($rM['handover']), 'reserve: niet overgedragen');
+ok(Reserve::takeNow() === null && Reserve::handedOver() && Reserve::summary()['handover'] === true, 'reserve: overdragen op de hoofdserver');
+$rN3 = bin2hex(random_bytes(16));
+$rH2 = Reserve::handle('hello', '{"version":"9.9.9"}', $rH($rKey, 'hello', '{"version":"9.9.9"}', time(), $rN3));
+$rM2 = $rH2 !== null ? json_decode((string) Reserve::open($rH2, $rKey), true) : null;
+ok(is_array($rM2) && $rM2['handover'] === true, 'reserve: de reserve hoort bij zijn contact dat het werk is overgedragen');
+$rN4 = bin2hex(random_bytes(16));
+$rHo = Reserve::handle('handover', '{"on":false}', $rH($rKey, 'handover', '{"on":false}', time(), $rN4));
+ok($rHo !== null && !Reserve::handedOver(), 'reserve: de reserve kan het teruggeven (ondertekend verzoek)');
+ok(Reserve::takeNow() === null && Reserve::giveBack() === null && !Reserve::handedOver(), 'reserve: teruggeven op de hoofdserver');
 ok(Reserve::handle('hello', '{"version":"9.9.9"}', $rH($rKey, 'hello', '{"version":"9.9.9"}', time(), $rN2)) === null
     && Reserve::handle('hello', '{"version":"1"}', $rH($rKey, 'hello', '{"version":"9.9.9"}', time(), bin2hex(random_bytes(16)))) === null,
     'reserve: hetzelfde verzoek twee keer of een veranderd verzoek = niets');
@@ -4330,6 +4341,11 @@ ok(Reserve::summary()['level'] === 'warn', 'reserve: 20 minuten geen contact = l
 save_setting('reserve_role', 'reserve');
 save_setting('reserve_primary_url', 'http://127.0.0.1:1');
 ok(Reserve::agentField('1.111.0') === null && Reserve::standby() && !Reserve::active(), 'reserve: een reserve geeft zelf geen reserve-adres; stand-by');
+// 1.373.0: "Nu overnemen" op de reserve, met de hoofdserver weg: meteen, zonder 5 minuten te wachten
+ok(Reserve::takeNow() === null && Reserve::active() && setting('reserve_notify') === 'handover' && Reserve::giveBack() !== null && Reserve::active(),
+    'reserve: nu overnemen als de hoofdserver weg is; teruggeven kan pas als hij er weer is');
+save_setting('reserve_state', '');
+save_setting('reserve_notify', '');
 save_setting('reserve_snap_at', (string) time());
 save_setting('reserve_primary_down_since', date('Y-m-d H:i:s', time() - Reserve::TAKEOVER_AFTER - 30));
 Reserve::agentArrived(true);

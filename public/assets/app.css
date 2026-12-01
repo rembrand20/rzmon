@@ -6915,4 +6915,5 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 
 /* 1.371.0: op de reserve: kaarten die van de hoofdserver komen */
 #tab-settings [data-sk].rs-ro { opacity: .72; }
-.rs-after input { width: 4.5em; display: inline-block; margin: 0 .3em; }   /* 1.372.0 */
+#reserve-card label.rs-after { display: block; font-weight: 400; margin: .6rem 0 0; }   /* 1.372.0 */
+#reserve-card label.rs-after input { display: inline-block; width: 4.5em; margin: 0 .35em; vertical-align: middle; }

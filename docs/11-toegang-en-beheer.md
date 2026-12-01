@@ -784,6 +784,22 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
   dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de reserve is
   terug*.
 
+### Met de hand overdragen (gepland onderhoud)
+
+Wil je de hoofdserver bijwerken, herstarten of verhuizen, dan draag je het werk vooraf over:
+
+1. Op de **hoofdserver**: *Instellingen → Systeem → Reserve-RzSense* → **🛟 Overdragen aan de reserve** (bevestig met
+   *OVERNEMEN*). De hoofdserver stopt met checks en meldingen en weigert de rapporten van de agents; die gaan na hun
+   ingestelde aantal pogingen naar de reserve.
+2. De reserve ziet dat bij zijn volgende contact (binnen een minuut) en **neemt meteen over**, zonder de gewone 5 minuten
+   te wachten. Hij houdt het werk, ook als de hoofdserver tussendoor even weg is of terugkomt.
+3. Klaar? Klik op **↩ Teruggeven**, op de hoofdserver of op de reserve. De reserve geeft het werk binnen een paar minuten
+   terug, met de geschiedenis van die periode, zoals na een storing.
+
+Op de **reserve** staat ook **🛟 Nu overnemen**. Is de hoofdserver bereikbaar, dan doet dat hetzelfde als hierboven. Is
+hij weg, dan neemt de reserve meteen over in plaats van na 5 minuten. Teruggeven vanaf de reserve kan pas als de
+hoofdserver weer bereikbaar is.
+
 ### Veiligheid
 
 - Na het koppelen delen de twee een sleutel die alleen zij kennen. Elk verzoek is ondertekend en elk antwoord

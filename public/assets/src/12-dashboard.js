@@ -49,7 +49,8 @@ function renderStandby() {
       r.other_version && r.other_version !== r.version ? L('versies {a} en {b}', { a: r.version, b: r.other_version }) : L('versie {v} op beide', { v: r.version }),
       L('{n} agents kennen de reserve', { n: ag.ready || 0 }) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''),
       L('agents stappen over na {n} mislukte rapporten', { n: r.after })].map(esc).join(' · ')}</div>
-    ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}</div>`;
+    ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}
+    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de reserve: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-reserve')) showTab('home'); });
 

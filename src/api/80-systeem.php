@@ -117,6 +117,25 @@ switch ($action) {
         }
         out(['ok' => true]);
 
+    case 'reserve_take':
+        // 1.373.0: "Nu overnemen" (reserve) of "Overdragen aan de reserve" (hoofdserver), bv. voor gepland onderhoud
+        $confirm('OVERNEMEN');
+        session_write_close();
+        if ($err = Reserve::takeNow()) {
+            out(['error' => $err], 422);
+        }
+        AgentCommands::audit($user['username'], 'Reserve: werk overgedragen', Reserve::role() === 'primary' ? 'op de hoofdserver' : 'op de reserve');
+        out(['ok' => true] + Reserve::overview());
+
+    case 'reserve_give':
+        // 1.373.0: "Teruggeven": de reserve geeft het werk terug aan de hoofdserver (met de geschiedenis)
+        session_write_close();
+        if ($err = Reserve::giveBack()) {
+            out(['error' => $err], 422);
+        }
+        AgentCommands::audit($user['username'], 'Reserve: teruggeven', Reserve::role() === 'primary' ? 'op de hoofdserver' : 'op de reserve');
+        out(['ok' => true] + Reserve::overview());
+
     case 'reserve_own_notify':
         // 1.371.0: op de reserve: e-mail en meldkanalen volgen de hoofdserver, of een eigen instelling
         if (Reserve::role() !== 'reserve') {

@@ -70,6 +70,61 @@ final class Reserve
         return array_merge(self::LOCAL_SETTINGS, setting('reserve_own_notify', '0') === '1' ? ReserveGuard::NOTIFY_SETTINGS : []);
     }
 
+    /**
+     * 1.373.0: hoofdserver die het werk met de hand heeft overgedragen aan de reserve (gepland onderhoud). Dan doet hij
+     * geen checks en meldingen, en weigert hij rapporten van agents (503), zodat die naar de reserve gaan. De reserve neemt
+     * meteen over en geeft het niet terug zolang dit aan staat.
+     */
+    public static function handedOver(): bool
+    {
+        return self::role() === 'primary' && self::key() !== '' && (string) setting('reserve_handover', '') !== '';
+    }
+
+    /** 1.373.0: de laatst teruggezette kleine kopie (0 = nog geen: dan niet overnemen) */
+    private static function snapAt(): int
+    {
+        return (int) setting('reserve_snap_at', '0') ?: (int) setting('reserve_full_at', '0');
+    }
+
+    /**
+     * 1.373.0: "Nu overnemen" (op de reserve) of "Overdragen aan de reserve" (op de hoofdserver). Op de reserve: de
+     * hoofdserver vragen het over te dragen; is hij niet bereikbaar, dan meteen overnemen. Geeft een foutmelding of null.
+     */
+    public static function takeNow(): ?string
+    {
+        if (self::key() === '') {
+            return t('Er is geen reserve gekoppeld');
+        }
+        if (self::role() === 'primary') {
+            save_setting('reserve_handover', now());
+            return null;
+        }
+        if (self::active()) {
+            return null;
+        }
+        $r = self::call((string) setting('reserve_primary_url', ''), 'handover', ['on' => true], self::key(), 20);
+        self::activate($r['ok'] ? now() : ((string) setting('reserve_primary_down_since', '') ?: now()));
+        save_setting('reserve_notify', 'handover');
+        return null;
+    }
+
+    /**
+     * 1.373.0: "Teruggeven". Op de hoofdserver: de overdracht stoppen; de reserve ziet dat bij zijn volgende contact en
+     * geeft het werk terug (met de geschiedenis). Op de reserve: dat aan de hoofdserver vragen (die moet bereikbaar zijn).
+     */
+    public static function giveBack(): ?string
+    {
+        if (self::role() === 'primary') {
+            save_setting('reserve_handover', '');
+            return null;
+        }
+        if (!self::active()) {
+            return null;
+        }
+        $r = self::call((string) setting('reserve_primary_url', ''), 'handover', ['on' => false], self::key(), 20);
+        return $r['ok'] ? null : t('De hoofdserver is niet bereikbaar: teruggeven kan pas als hij er weer is ({e})', ['e' => (string) $r['error']]);
+    }
+
     /** 1.371.0: is deze RzSense gekoppeld (als hoofdserver of reserve)? */
     public static function paired(): bool
     {
@@ -93,6 +148,10 @@ final class Reserve
     /** Op de reserve, aan het begin van elk agentverzoek: in stand-by alleen een rapport (dat beslist na het aanmelden) */
     public static function gate(string $action): void
     {
+        // 1.373.0: overgedragen aan de reserve: rapporten van agents horen daar (503 telt voor de agent als niet bereikbaar)
+        if (self::handedOver() && in_array($action, ['agent', 'agent_shadow', 'agent_logs', 'agent_pkg_progress'], true)) {
+            self::busy();
+        }
         if (self::role() !== 'reserve' || self::active() || $action === 'agent' || $action === 'ping') {
             return;
         }
@@ -142,6 +201,12 @@ final class Reserve
             return false;
         }
         $base = (string) setting('reserve_primary_url', '');
+        if (setting('reserve_notify', '') === 'handover') {   // 1.373.0
+            save_setting('reserve_notify', '');
+            I18n::forNotify(static fn() => Monitor::notifySystem('🛟 ' . t('Reserve-RzSense heeft het werk overgenomen (op verzoek)'),
+                t('Het werk van {url} is overgedragen aan de reserve, bijvoorbeeld voor onderhoud. De agents rapporteren nu aan de reserve; checks en meldingen lopen hier door. Met "Teruggeven" gaat het terug.',
+                    ['url' => $base]), STATUS_WARN, 'system'));
+        }
         if (setting('reserve_notify', '') === 'takeover') {
             save_setting('reserve_notify', '');
             $since = (string) setting('reserve_active_down', '');
@@ -156,6 +221,11 @@ final class Reserve
             return false;
         }
         save_setting('reserve_primary_seen', now());
+        $hm = json_decode((string) $r['body'], true);
+        if (is_array($hm) && !empty($hm['handover'])) {   // 1.373.0: overgedragen: actief blijven tot "Teruggeven"
+            save_setting('reserve_back_ok', '0');
+            return false;
+        }
         $n = (int) setting('reserve_back_ok', '0') + 1;
         save_setting('reserve_back_ok', (string) $n);
         if ($n < self::BACK_AFTER) {
@@ -306,7 +376,13 @@ final class Reserve
             save_setting('reserve_status', mb_substr((string) json_encode($in['status'] ?? null), 0, 2000));
             save_setting('reserve_ip', client_ip());
             return self::seal((string) json_encode(['version' => RZMON_VERSION, 'url' => public_url(), 'time' => time(),
-                'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', '')]), $key);
+                'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', ''),
+                'handover' => self::handedOver()]), $key);   // 1.373.0
+        }
+        if ($op === 'handover') {
+            // 1.373.0: de reserve vraagt het werk over te nemen (on) of terug te geven (off)
+            save_setting('reserve_handover', !empty($in['on']) ? now() : '');
+            return self::seal((string) json_encode(['ok' => true, 'handover' => self::handedOver()]), $key);
         }
         if ($op === 'hist') {
             // 1.288.0: een deel van de geschiedenis van een overname (versleuteld: meta-regel, dan de gzip)
@@ -427,7 +503,7 @@ final class Reserve
     public static function unpair(): void
     {
         foreach (['reserve_key', 'reserve_role', 'reserve_url', 'reserve_version', 'reserve_seen', 'reserve_snap', 'reserve_full', 'reserve_primary_url',
-            'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind',
+            'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
             'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full'] as $k) {
             save_setting($k, '');
         }
@@ -536,6 +612,11 @@ final class Reserve
         $m = json_decode((string) $r['body'], true) ?: [];
         save_setting('reserve_primary_seen', now());
         save_setting('reserve_primary_down_since', '');
+        if (!empty($m['handover']) && self::snapAt() > 0) {   // 1.373.0: de hoofdserver heeft het werk overgedragen
+            self::activate(now());
+            save_setting('reserve_notify', 'handover');
+            return t('Reserve: het werk overgenomen op verzoek van de hoofdserver');
+        }
         save_setting('reserve_primary_version', (string) ($m['version'] ?? ''));
         save_setting('reserve_clock_skew', (string) ((int) ($m['time'] ?? time()) - time()));
         if (version_compare(RZMON_VERSION, (string) ($m['version'] ?? '0'), '<')) {
@@ -702,7 +783,7 @@ final class Reserve
         $ts = static fn(int $t) => $t > 0 ? date('Y-m-d H:i:s', $t) : '';
         return ['role' => $role, 'active' => $active, 'level' => $level, 'why' => $why, 'other_url' => $other, 'other_seen' => $ts($seen),
             'other_version' => $otherV, 'version' => RZMON_VERSION, 'snap_at' => $ts($snap), 'full_at' => $ts($full),
-            'agents' => self::agentCount(), 'after' => self::agentAfter()];
+            'agents' => self::agentCount(), 'after' => self::agentAfter(), 'handover' => self::handedOver()];
     }
 
     /** 1.370.0: na hoeveel mislukte rapporten een agent de reserve probeert (1-10, standaard 3) */
@@ -744,6 +825,7 @@ final class Reserve
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
                 'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''), 'after' => self::agentAfter(),
+                'handover' => (string) setting('reserve_handover', ''),
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
