@@ -146,6 +146,16 @@ switch ($action) {
         AgentCommands::audit($user['username'], 'Reserve: eigen e-mail en meldkanalen', $on ? 'aan' : 'uit (volgt de hoofdserver)');
         out(['ok' => true] + Reserve::overview());
 
+    case 'reserve_cert_share':
+        // 1.375.0: op de reserve: het certificaat van de hoofdserver gebruiken (standaard), of een eigen
+        if (Reserve::role() !== 'reserve') {
+            out(['error' => t('Alleen op de reserve')], 422);
+        }
+        $on = !empty(input()['on']);
+        $msg = ReserveCert::setWanted($on);
+        AgentCommands::audit($user['username'], 'Reserve: certificaat van de hoofdserver', $on ? 'aan' : 'uit (eigen certificaat)');
+        out(['ok' => true, 'message' => $msg] + Reserve::overview());
+
     case 'reserve_unpair':
         $confirm('ONTKOPPELEN');
         Reserve::unpair();

@@ -580,6 +580,10 @@ sudo php /var/www/rzmon/install/install.php --renew-cert --activate  # het klaar
 sudo php /var/www/rzmon/install/install.php --renew-cert --now       # meteen een nieuw certificaat
 ```
 
+In de **container** staat het eigen certificaat op de nooddeur (`RZMON_DOOR_PORT`, standaard 8443); vernieuwen gaat daar
+met dezelfde knop, zonder hulpdienst. Bij het opstarten maakt de container alleen zelf een nieuw certificaat als het
+ontbreekt, of binnen 30 dagen verloopt en geen agent het vastzet. Met een reserve zie *Eén certificaat voor beide*.
+
 Dit werkt met de virtuele host van het installatiescript (`/etc/httpd/conf.d/rzmon.conf`). Bij een andere opstelling
 zet je de paden in `config.php`: `'ssl_cert' => '/pad/naar/cert.crt', 'ssl_key' => '/pad/naar/cert.key'`.
 
@@ -762,9 +766,10 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
 
 ### Overnemen en teruggeven
 
-- **Adres voor de agents:** de hoofdserver geeft zijn agents het adres van de reserve versleuteld mee. Standaard is dat
-  het adres dat de reserve zelf meldt; bij *Adres voor de agents* kies je een ander (met een geldig certificaat). Op de
-  pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
+- **Adres voor de agents:** de hoofdserver geeft zijn agents het adres van de reserve versleuteld mee. Laat je het veld
+  leeg, dan kiest RzSense zelf: het adres dat de reserve meldt als agents dat kunnen controleren, en anders https op het
+  IP-adres van de reserve met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
+  ander. Op de pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
 - Een agent probeert de reserve alleen als hij de hoofdserver én zijn gewone reserve-adres niet bereikt, en pas na een
   aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
   10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee. Elk rapport probeert eerst weer
@@ -783,6 +788,30 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
   vanzelf terug naar de hoofdserver, in delen van één per minuut. Dubbele rijen ontstaan niet. Bij een lange periode kan
   dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de reserve is
   terug*.
+
+### Eén certificaat voor beide (zonder reverse proxy)
+
+Agents controleren het eigen certificaat van RzSense aan de vingerafdruk van de sleutel. Daarom gebruiken de hoofdserver
+en de reserve standaard **hetzelfde eigen certificaat**:
+
+- De hoofdserver zet de namen en IP-adressen van de reserve erbij in zijn eigen certificaat (*Certificaat voor de
+  agents*). Ontbreken ze, dan maakt hij vanzelf een nieuw certificaat, in twee stappen als er agents met een vastgezet
+  certificaat zijn, zodat er geen enkele agent buiten de deur komt te staan.
+- Certificaat en sleutel gaan versleuteld mee naar de reserve, die ze in zijn webserver zet: Apache op een gewone
+  installatie (via de hulpdienst), of nginx op de nooddeur in de container. Wordt het certificaat op de hoofdserver
+  vernieuwd, dan volgt de reserve vanzelf.
+- Zo vertrouwen de agents de reserve meteen op `https://<IP-adres van de reserve>` (in de container met de poort van de
+  nooddeur, standaard `:8443`), **zonder reverse proxy** en zonder Let's Encrypt.
+- Op de kaart *Reserve-RzSense* staat bij **Certificaat** hoe het ervoor staat, op beide servers. Kan RzSense het niet
+  zelf doen (geen hulpdienst), dan staat daar het commando voor de terminal: `--renew-cert --share` op de hoofdserver,
+  `--renew-cert --shared` op de reserve.
+- Liever een eigen certificaat op de reserve? Zet op de **reserve** *Het certificaat van de hoofdserver gebruiken* uit;
+  hij maakt dan weer een eigen. Agents krijgen het adres van de reserve dan alleen als het een geldig certificaat heeft.
+- **Let's Encrypt** voor een eigen naam kan op de reserve daarnaast gewoon (*Toegang tot RzSense → Let's Encrypt*): dat
+  certificaat is voor die naam, het gedeelde blijft voor het IP-adres.
+- De sleutel staat zo op twee machines. Dat voegt weinig toe: de reserve heeft al een volledige kopie van de database,
+  met de sleutels van alle agents. Je browser blijft het eigen certificaat een waarschuwing geven; voor het beheer via
+  een naam is Let's Encrypt de nette weg.
 
 ### Met de hand overdragen (gepland onderhoud)
 

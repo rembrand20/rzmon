@@ -277,6 +277,8 @@ if (($argv[1] ?? '') === '--renew-cert') {
     $nonce = '';
     // Wat te doen (1.78.0): renew (meteen), prepare (klaarzetten; de agents krijgen eerst de vingerafdruk) of activate
     $what = in_array('--activate', $argv, true) ? 'activate' : (in_array('--now', $argv, true) || !OwnCert::pinnedAgents() ? 'renew' : 'prepare');
+    // 1.375.0: --share (hoofdserver: alleen de kopie voor de reserve), --shared (reserve: het certificaat van de hoofdserver)
+    $what = in_array('--share', $argv, true) ? 'share' : (in_array('--shared', $argv, true) ? 'shared' : $what);
     if ($helper) {
         $req = Installer::HELPER_DIR . '/cert.request';
         $d = json_decode((string) @file_get_contents($req), true) ?: [];
@@ -286,9 +288,18 @@ if (($argv[1] ?? '') === '--renew-cert') {
             exit(0);
         }
         $by = mb_substr((string) preg_replace('/[^\w.@-]/u', '', (string) ($d['by'] ?? '')), 0, 64) ?: 'webinterface';
-        $what = in_array($d['action'] ?? '', ['renew', 'prepare', 'activate'], true) ? $d['action'] : 'renew';
+        $what = in_array($d['action'] ?? '', ['renew', 'prepare', 'activate', 'share', 'shared'], true) ? $d['action'] : 'renew';
     }
-    $r = $what === 'activate' ? OwnCert::activate($by) : ($what === 'prepare' ? OwnCert::prepare($by) : OwnCert::renew($by));
+    $r = match ($what) {
+        'activate' => OwnCert::activate($by),
+        'prepare' => OwnCert::prepare($by),
+        'share' => ReserveCert::exportShare(),
+        'shared' => OwnCert::installShared($by),
+        default => OwnCert::renew($by),
+    };
+    if ($what === 'shared' || ($what === 'renew' && Reserve::role() === 'reserve')) {
+        save_setting('reserve_cert_state', (string) json_encode(['state' => $r['ok'] ? ($what === 'shared' ? 'ok' : 'off') : 'error', 'error' => (string) ($r['error'] ?? ''), 'cli' => '', 'at' => time()]));
+    }
     if ($helper) {
         $file = Installer::HELPER_DIR . '/cert.result';
         file_put_contents($file, json_encode($r + ['nonce' => $nonce]));

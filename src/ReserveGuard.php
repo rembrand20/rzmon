@@ -19,7 +19,7 @@ final class ReserveGuard
         'passkey_reg_options', 'passkey_reg_finish', 'passkey_delete', 'passkey_rename', 'session_logout', 'sessions_logout_user', 'my_logins', 'sec_active',
         'webpush_key', 'webpush_subscribe', 'webpush_unsubscribe', 'webpush_devices', 'webpush_test', 'webpush_delete', 'webpush_what',
         // de reserve zelf
-        'reserve_overview', 'reserve_pair', 'reserve_unpair', 'reserve_now', 'reserve_own_notify', 'reserve_take', 'reserve_give',
+        'reserve_overview', 'reserve_pair', 'reserve_unpair', 'reserve_now', 'reserve_own_notify', 'reserve_cert_share', 'reserve_take', 'reserve_give',
         // eigen instellingen van de reserve
         'https_check', 'https_info', 'https_save', 'le_check', 'le_info', 'le_request', 'le_status', 'stealth_info', 'stealth_save', 'access_info', 'access_save',
         'backup_create', 'backup_delete', 'backup_dir_save', 'backup_dir_test', 'backup_download', 'backup_info', 'backup_restore', 'backup_unlock', 'backup_upload',

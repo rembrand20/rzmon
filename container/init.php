@@ -112,22 +112,37 @@ $dir = DATA . '/door';
 $crt = "$dir/door.crt";
 $key = "$dir/door.key";
 $left = is_file($crt) && ($x = openssl_x509_parse((string) file_get_contents($crt))) ? (int) $x['validTo_time_t'] - time() : -1;
-if ($left < 30 * 86400) {
-    $names = array_values(array_unique(array_filter(['DNS:localhost', 'DNS:' . (string) gethostname(), 'IP:127.0.0.1',
-        ...array_map(static fn($ip) => 'IP:' . $ip, OwnCert::serverIps())])));
-    $ext = tempnam('/tmp', 'rzext');
-    file_put_contents($ext, "[req]\ndistinguished_name=dn\n[dn]\n[v3]\nsubjectAltName=" . implode(',', $names) . "\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth\n");
-    $pk = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
-    $csr = openssl_csr_new(['commonName' => 'RzSense nooddeur'], $pk, ['digest_alg' => 'sha256', 'config' => $ext, 'req_extensions' => 'v3']);
-    $cert = openssl_csr_sign($csr, null, $pk, OwnCert::DAYS, ['digest_alg' => 'sha256', 'config' => $ext, 'x509_extensions' => 'v3'], random_int(1, PHP_INT_MAX));
-    @unlink($ext);
-    openssl_pkey_export($pk, $pem);
+// 1.375.0: het certificaat van de hoofdserver (reserve met gedeeld certificaat) vernieuwt de hoofdserver zelf
+$fromPrimary = is_file("$crt.shared") && $left > 0;
+// Agents met de vingerafdruk vastgezet: niet zomaar een nieuw certificaat (dat weigeren ze), maar via Vernieuwen
+// (eerst klaarzetten, dan wisselen); alleen als het al verlopen is of ontbreekt
+$pinned = false;
+try {
+    $pinned = $left > 0 && OwnCert::pinnedAgents() !== [];
+} catch (Throwable) {
+}
+if ($pinned && $left < 30 * 86400 && !$fromPrimary) {
+    say('certificaat van de nooddeur verloopt binnenkort; vernieuw het in RzSense (agents met vastgezet certificaat gaan dan vanzelf mee)');
+}
+if ($left < 30 * 86400 && !$fromPrimary && !$pinned) {
+    try {
+        $names = OwnCert::names();   // 1.375.0: dezelfde namen als bij Vernieuwen (op de hoofdserver ook die van de reserve)
+        [$out, $pem] = OwnCert::generate($names);
+    } catch (Throwable $e) {
+        say('certificaat met alle namen mislukt (' . $e->getMessage() . '); alleen hostnaam en IP-adressen');
+        $names = array_values(array_unique(array_filter(['localhost', (string) gethostname(), '127.0.0.1', ...OwnCert::serverIps()], [OwnCert::class, 'validName'])));
+        [$out, $pem] = OwnCert::generate($names);
+    }
     file_put_contents("$key.tmp", $pem);
     chmod("$key.tmp", 0600);
-    openssl_x509_export($cert, $out);
     file_put_contents("$crt.tmp", $out);
     rename("$key.tmp", $key);
     rename("$crt.tmp", $crt);
+    @unlink("$crt.shared");
+    try {
+        ReserveCert::writeShare($out, $pem);   // hoofdserver: de kopie voor de reserve
+    } catch (Throwable) {
+    }
     say('certificaat van de nooddeur aangemaakt (' . implode(', ', $names) . ')');
 }
 

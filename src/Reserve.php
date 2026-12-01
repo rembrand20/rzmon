@@ -263,7 +263,7 @@ final class Reserve
         if (!$agentVersion || version_compare($agentVersion, self::AGENT_MIN, '<') || self::role() === 'reserve') {
             return null;
         }
-        $url = rtrim((string) (setting('reserve_agent_url', '') ?: setting('reserve_url', '')), '/');
+        $url = ReserveCert::agentUrl();   // 1.375.0: zonder proxy de nooddeur van de reserve (gedeeld certificaat)
         if (self::role() !== 'primary' || self::key() === '' || $url === '' || !AgentCrypto::validUrl($url)) {
             return ['url' => '', 'pin' => ''];   // geen reserve (meer): de agent haalt het adres weg
         }
@@ -375,9 +375,10 @@ final class Reserve
             save_setting('reserve_url', mb_substr((string) ($in['url'] ?? ''), 0, 300));
             save_setting('reserve_status', mb_substr((string) json_encode($in['status'] ?? null), 0, 2000));
             save_setting('reserve_ip', client_ip());
+            $cert = ReserveCert::onHello($in);   // 1.375.0: gedeeld certificaat
             return self::seal((string) json_encode(['version' => RZMON_VERSION, 'url' => public_url(), 'time' => time(),
                 'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', ''),
-                'handover' => self::handedOver()]), $key);   // 1.373.0
+                'handover' => self::handedOver()] + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0
         }
         if ($op === 'handover') {
             // 1.373.0: de reserve vraagt het werk over te nemen (on) of terug te geven (off)
@@ -449,6 +450,10 @@ final class Reserve
         }
         $hist = ReserveHistory::importStep();   // 1.288.0: geschiedenis van een overname rustig inlezen
         self::behindCheck();   // 1.370.0
+        $cert = ReserveCert::primaryCron();   // 1.375.0
+        if ($cert !== null) {
+            $hist = $hist !== null ? "$hist; $cert" : $cert;
+        }
         if (strtotime((string) setting('reserve_seen', '')) < time() - 86400) {
             return $hist;
         }
@@ -504,11 +509,12 @@ final class Reserve
     {
         foreach (['reserve_key', 'reserve_role', 'reserve_url', 'reserve_version', 'reserve_seen', 'reserve_snap', 'reserve_full', 'reserve_primary_url',
             'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
-            'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full'] as $k) {
+            'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full', 'reserve_cert_names', 'reserve_cert_pin', 'reserve_cert_need', 'reserve_door',
+            'reserve_cert_sent', 'reserve_cert_asked', 'reserve_cert_state'] as $k) {
             save_setting($k, '');
         }
         foreach (glob(self::dir() . '/*') ?: [] as $f) {
-            if (is_file($f) && preg_match('/^((snap|full)-[\w-]+\.zip(\.part)?|(in|out)-[0-9a-f]{16}-\d{3}\.jsonl\.gz)$/', basename($f))) {
+            if (is_file($f) && preg_match('/^((snap|full)-[\w-]+\.zip(\.part)?|(in|out)-[0-9a-f]{16}-\d{3}\.jsonl\.gz|shared-cert\.json)$/', basename($f))) {
                 @unlink($f);
             }
         }
@@ -603,7 +609,7 @@ final class Reserve
         }
         $key = self::key();
         $base = (string) setting('reserve_primary_url', '');
-        $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], $key, 20);
+        $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus(), 'cert' => ReserveCert::hello()], $key, 20);
         if (!$r['ok']) {
             save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
             save_setting('reserve_primary_down_since', setting('reserve_primary_down_since', '') ?: now());
@@ -624,12 +630,14 @@ final class Reserve
             return null;
         }
         save_setting('reserve_error', '');
+        $certMsg = ReserveCert::onReply($m);   // 1.375.0: het certificaat van de hoofdserver
         // 1.288.0: eerst de geschiedenis van een overname terug, dan pas kopieën ophalen
         $hist = ReserveHistory::reserveStep(static fn(string $op, string $meta, string $data) => $op === 'hist'
             ? self::call($base, 'hist', [], $key, 120, self::seal($meta . "\n" . $data, $key))
             : self::call($base, $op, json_decode($meta, true) ?: [], $key, 30));
         $dl = self::download($m, $key, $base);
-        return $hist !== null && $dl !== null ? "$hist; $dl" : ($hist ?? $dl);
+        $msgs = array_filter([$certMsg, $hist, $dl], static fn($x) => $x !== null);
+        return $msgs ? implode('; ', $msgs) : null;
     }
 
     /** @return array<string, mixed> wat de reserve aan de hoofdserver laat zien */
@@ -829,7 +837,7 @@ final class Reserve
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
-                'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn()];
+                'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn(), 'cert' => ReserveCert::primaryInfo()];
             foreach (['snap', 'full'] as $k) {
                 if ($o[$k] !== null) {
                     $o[$k]['at'] = $ts($o[$k]['at']);
@@ -846,7 +854,8 @@ final class Reserve
                 'dl' => is_array($dl) ? ['kind' => $dl['kind'], 'off' => (int) $dl['off'], 'size' => (int) $dl['size']] : null,
                 'state' => self::active() ? 'active' : 'standby', 'active_since' => (string) setting('reserve_active_since', ''),
                 'periods' => json_decode((string) setting('reserve_periods', '[]'), true) ?: [], 'hold_full' => setting('reserve_hold_full', '') === '1',
-                'hist' => self::histOut(), 'own_notify' => setting('reserve_own_notify', '0') === '1', 'local_logins' => ReserveGuard::localLogins()];
+                'hist' => self::histOut(), 'own_notify' => setting('reserve_own_notify', '0') === '1', 'local_logins' => ReserveGuard::localLogins(),
+                'cert' => ReserveCert::reserveInfo()];   // 1.375.0
         } else {
             $until = (int) setting('reserve_pair_until', '0');
             $o['code_until'] = $until > time() && setting('reserve_pair_code', '') !== '' ? date('c', $until) : null;

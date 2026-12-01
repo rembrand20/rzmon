@@ -6534,11 +6534,6 @@ parameters:
 			count: 1
 			path: src/OwnCert.php
 
-		-
-			message: '#^Method OwnCert\:\:names\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/OwnCert.php
 
 		-
 			message: '#^Method OwnCert\:\:next\(\) return type has no value type specified in iterable type array\.$#'

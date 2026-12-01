@@ -25548,6 +25548,35 @@ const rsWhen = (dt) => (dt ? `${esc(fmtDateTime(dt))} <span class="muted">(${esc
 const rsRow = (label, val) => `<div class="acct-field"><span class="acct-lbl">${label}</span><span class="acct-ctl">${val}</span></div>`;
 /** De perioden waarin de reserve het werk deed (1.287.0) */
 const rsPeriods = (list) => (list && list.length ? rsRow(L('Overgenomen'), list.slice(-5).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}${x.sent ? ` <span class="muted">(${L('geschiedenis terug: {n} rijen', { n: x.rows || 0 })})</span>` : ` <span class="muted">(${L('geschiedenis nog hier')})</span>`}`).join('<br>')) : '');
+/** 1.375.0: het gedeelde certificaat, op de hoofdserver */
+function rsCertPrimary(c) {
+  if (!c) return '';
+  let v;
+  if (!c.known) v = `<span class="muted">${L('De reserve meldt dit vanaf RzSense 1.375.0: werk de reserve bij.')}</span>`;
+  else if (!c.share) v = `${L('De reserve gebruikt een eigen certificaat (zo ingesteld op de reserve).')} <span class="muted small">${L('Agents krijgen het adres van de reserve dan alleen als dat een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).')}</span>`;
+  else if (c.shared) v = `✔ ${L('Gedeeld: de reserve gebruikt hetzelfde certificaat, dus agents vertrouwen hem ook zonder reverse proxy.')}`;
+  else if (c.pending) v = `⏳ ${L('Een nieuw certificaat met de namen van de reserve staat klaar. Het gaat in gebruik zodra de agents de nieuwe vingerafdruk hebben; daarna krijgt de reserve het.')}`;
+  else if (c.cli) v = `⚠ ${L('Voer op deze server uit:')} <code class="mono">${esc(c.cli)}</code>`;
+  else if (c.need === 'names') v = `⏳ ${L('Er komt een nieuw certificaat met ook de namen van de reserve (binnen 10 minuten).')}`;
+  else v = `⏳ ${L('De reserve krijgt het certificaat bij het volgende contact.')}`;
+  const names = c.share && c.names && c.names.length ? `<br><span class="muted small">${L('Namen van de reserve in het certificaat: {n}', { n: esc(c.names.join(', ')) })}</span>` : '';
+  return rsRow(L('Certificaat'), v + names);
+}
+
+/** 1.375.0: het gedeelde certificaat, op de reserve */
+function rsCertReserve(c) {
+  if (!c) return '';
+  let v;
+  if (!c.share) v = L('Uit: deze reserve gebruikt een eigen certificaat. Agents krijgen dit adres dan alleen als het een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).');
+  else if (c.same) v = `✔ ${c.door ? L('In gebruik: dezelfde vingerafdruk als de hoofdserver. Agents kunnen hier ook zonder reverse proxy terecht, via {u}.', { u: `<code class="mono">${esc(c.door)}</code>` }) : L('In gebruik: dezelfde vingerafdruk als de hoofdserver. Agents kunnen hier ook zonder reverse proxy terecht.')}`;
+  else if (c.state === 'cli' && c.cli) v = `⚠ ${L('Voer op deze server uit:')} <code class="mono">${esc(c.cli)}</code>`;
+  else if (c.state === 'error') v = `<span class="form-error">${esc(c.error)}</span>`;
+  else if (c.state === 'wait') v = `⏳ ${L('De hulpdienst zet het certificaat in de webserver.')}`;
+  else v = `⏳ ${L('Komt bij het volgende contact met de hoofdserver (kan tot 10 minuten duren).')}`;
+  return rsRow(L('Certificaat'), `<label class="switch"><input type="checkbox" id="rs-cert-share" ${c.share ? 'checked' : ''}><span></span> ${L('Het certificaat van de hoofdserver gebruiken')}</label>
+    <br><span class="small">${v}</span><br><span class="muted small">${L('Een eigen naam met Let\'s Encrypt kan daarnaast gewoon (Toegang tot RzSense → Let\'s Encrypt); het IP-adres houdt dit certificaat.')}</span>`);
+}
+
 /** 1.288.0: geschiedenis van een overname bij de hoofdserver: binnen en ingelezen */
 const rsHistIn = (list) => (list && list.length ? rsRow(L('Geschiedenis van de reserve'), list.slice(-3).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}: ${x.finished
   ? L('ingelezen, {a} rijen toegevoegd', { a: x.added }) : x.complete ? L('inlezen: deel {i} van {n} ({a} rijen toegevoegd)', { i: Math.min(x.pos[0], x.parts), n: x.parts, a: x.added }) : L('komt binnen ({n} delen)', { n: x.parts })}`).join('<br>')) : '');
@@ -25584,11 +25613,12 @@ function rsPrimary(d) {
     : st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De reserve doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server twee minuten achter elkaar bereikt, geeft hij het terug.')}</p>` : ''}
     ${rsRow(L('Reserve'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="warn-txt">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
-    ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc(d.reserve_url || 'https://reserve.voorbeeld.nl')}">
+    ${rsCertPrimary(d.cert)}
+    ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}">
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
       <label class="small rs-after">${L('Overstappen na')}<input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}">${L('mislukte rapporten achter elkaar')}</label>
       <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
-      <br><span class="muted small">${L('Leeg = het adres dat de reserve zelf meldt. Gebruik een adres met een geldig certificaat (bv. via SWAG).')}
+      <br><span class="muted small">${L('Leeg = automatisch: het adres dat de reserve zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
       ${L('{n} agent(s) kennen de reserve', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
@@ -25611,6 +25641,7 @@ function rsReserve(d) {
     ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
+    ${rsCertReserve(d.cert)}
     ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de reserve')}</label>
       <br><span class="muted small">${d.own_notify ? L('Deze reserve gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de hoofdserver en komen mee met elke kopie.')}</span>`)}
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
@@ -25682,6 +25713,15 @@ function rsEvents(box, d) {
       toast(own.checked ? L('E-mail en meldkanalen: eigen instelling op de reserve') : L('E-mail en meldkanalen volgen weer de hoofdserver (bij de volgende kopie)'));
       setTimeout(() => location.reload(), 900);   // de kaarten die je nu wel of niet kunt wijzigen
     } catch (ex) { toast(ex.message, 'err'); own.checked = !own.checked; }
+  };
+  const cs = $('#rs-cert-share', box);
+  if (cs) cs.onchange = async () => {
+    cs.disabled = true;
+    try {
+      const r = await api('reserve_cert_share', { on: cs.checked });
+      toast(r.message || (cs.checked ? L('Het certificaat van de hoofdserver komt bij het volgende contact') : L('Deze reserve gebruikt weer een eigen certificaat')));
+    } catch (ex) { toast(ex.message, 'err'); cs.checked = !cs.checked; }
+    loadReserveSet();
   };
   const un = $('#rs-unpair', box);
   if (un) un.onclick = async () => {

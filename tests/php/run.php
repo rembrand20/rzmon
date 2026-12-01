@@ -4315,6 +4315,69 @@ ok(Reserve::agentAfter() === 3 && Reserve::setAgentAfter(0) !== null && Reserve:
     && Reserve::setAgentAfter(3) === null, 'reserve: agents stappen over na een instelbaar aantal mislukte rapporten');
 ok(Reserve::setAgentUrl('ftp://x') !== null && Reserve::setAgentUrl('http://reserve2.ci.lan/') === null && Reserve::agentField('1.111.0')['url'] === 'http://reserve2.ci.lan',
     'reserve: eigen adres voor de agents');
+// 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
+[$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
+$rcPin = (string) OwnCert::spkiPin($rcCrt);
+[$rcCrt2, $rcKey2] = OwnCert::generate(['ander.ci.lan'], 30);
+ok(ReserveCert::sans($rcCrt) === ['reserve.ci.lan', 'rzsense.ci.lan', '192.0.2.10', '192.0.2.20'] || count(array_intersect(ReserveCert::sans($rcCrt), ['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'])) === 4,
+    'gedeeld certificaat: de namen (SAN) uit een certificaat lezen');
+ok(ReserveCert::check($rcCrt, $rcKey) === $rcPin && ReserveCert::check($rcCrt, $rcKey2) === null && ReserveCert::check('', $rcKey) === null,
+    'gedeeld certificaat: certificaat en sleutel moeten bij elkaar horen');
+save_setting('reserve_agent_url', '');
+save_setting('own_pin_cache', (string) json_encode(['pin' => $rcPin, 'at' => time()]));
+save_setting('reserve_cert_pin', '');
+save_setting('reserve_cert_sent', '0');
+$rcHello = ['cert' => ['share' => true, 'names' => ['Reserve.ci.lan', '192.0.2.20', 'niet geldig!', 'localhost'], 'pin' => 'AAAA', 'door' => 'https://192.0.2.20:8443/']];
+ok(ReserveCert::onHello($rcHello) === null && ReserveCert::reserveNames() === ['reserve.ci.lan', '192.0.2.20', 'localhost'] && setting('reserve_door') === 'https://192.0.2.20:8443',
+    'gedeeld certificaat: de hoofdserver bewaart de namen van de reserve (geldige), zonder kopie nog niets te sturen');
+ok(in_array('reserve.ci.lan', OwnCert::names(), true) && in_array('192.0.2.20', OwnCert::names(), true), 'gedeeld certificaat: de namen van de reserve komen in een nieuw eigen certificaat');
+ReserveCert::writeShare($rcCrt, $rcKey);
+save_setting('reserve_cert_sent', '0');
+$rcOut = ReserveCert::onHello($rcHello);
+ok(is_array($rcOut) && $rcOut['crt'] === $rcCrt && $rcOut['key'] === $rcKey && ReserveCert::onHello($rcHello) === null,
+    'gedeeld certificaat: de reserve krijgt certificaat en sleutel (in het versleutelde antwoord), niet elke minuut opnieuw');
+save_setting('reserve_cert_sent', '0');
+$rcHello['cert']['pin'] = $rcPin;
+ok(ReserveCert::onHello($rcHello) === null && ReserveCert::shared(), 'gedeeld certificaat: heeft de reserve het al, dan niets sturen');
+save_setting('reserve_url', '');
+ok(ReserveCert::agentUrl() === 'https://192.0.2.20:8443', 'gedeeld certificaat: zonder reverse proxy krijgen de agents https op het IP-adres van de reserve');
+save_setting('reserve_url', 'http://reserve.ci.lan');
+ok(ReserveCert::agentUrl() === 'https://192.0.2.20:8443', 'gedeeld certificaat: liever https met het gedeelde certificaat dan http');
+save_setting('reserve_agent_url', 'http://eigen.ci.lan');
+ok(ReserveCert::agentUrl() === 'http://eigen.ci.lan', 'gedeeld certificaat: een zelf ingesteld adres gaat altijd voor');
+save_setting('reserve_agent_url', '');
+$rcHello['cert']['share'] = false;
+$rcHello['cert']['pin'] = 'BBBB';   // de reserve maakte weer een eigen certificaat
+ReserveCert::onHello($rcHello);
+ok(ReserveCert::agentUrl() === 'http://reserve.ci.lan' && ReserveCert::reserveNames() === [] && !in_array('reserve.ci.lan', OwnCert::names(), true), 'gedeeld certificaat: wil de reserve een eigen certificaat, dan niet zijn namen');
+// De reserve: het certificaat van de hoofdserver in de webserver zetten (zoals in de container: direct, en herladen)
+$rcDir = sys_get_temp_dir() . '/rzmon-ci-rc-' . getmypid();
+@mkdir($rcDir, 0700, true);
+file_put_contents("$rcDir/door.crt", $rcCrt2);
+file_put_contents("$rcDir/door.key", $rcKey2);
+$rcCfg = [$GLOBALS['sm_config']['ssl_cert'] ?? null, $GLOBALS['sm_config']['ssl_key'] ?? null, $GLOBALS['sm_config']['ssl_reload'] ?? null];
+$GLOBALS['sm_config']['ssl_cert'] = "$rcDir/door.crt";
+$GLOBALS['sm_config']['ssl_key'] = "$rcDir/door.key";
+$GLOBALS['sm_config']['ssl_reload'] = 'true';
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_cert_share', '1');
+ok(OwnCert::via() === 'direct' && ReserveCert::onReply(['cert' => ['crt' => $rcCrt, 'key' => $rcKey2]]) === null
+    && str_contains((string) setting('reserve_cert_state'), 'error') && file_get_contents("$rcDir/door.crt") === $rcCrt2,
+    'gedeeld certificaat: een certificaat dat niet bij de sleutel hoort, zet de reserve niet neer');
+$rcMsg = ReserveCert::onReply(['cert' => ['crt' => $rcCrt, 'key' => $rcKey]]);
+ok($rcMsg !== null && file_get_contents("$rcDir/door.crt") === $rcCrt && file_get_contents("$rcDir/door.key") === $rcKey && is_file("$rcDir/door.crt.shared")
+    && json_decode((string) setting('reserve_cert_state'), true)['state'] === 'ok' && ReserveCert::incoming()['pin'] === $rcPin,
+    'gedeeld certificaat: de reserve zet het certificaat van de hoofdserver in zijn webserver (en onthoudt dat)');
+ok(ReserveCert::setWanted(false) !== null && !is_file("$rcDir/door.crt.shared") && file_get_contents("$rcDir/door.crt") !== $rcCrt && ReserveCert::incoming() === null
+    && !ReserveCert::wanted(), 'gedeeld certificaat: uitzetten op de reserve geeft hem weer een eigen certificaat');
+save_setting('reserve_cert_share', '1');
+[$GLOBALS['sm_config']['ssl_cert'], $GLOBALS['sm_config']['ssl_key'], $GLOBALS['sm_config']['ssl_reload']] = $rcCfg;
+foreach (glob("$rcDir/*") ?: [] as $rcF) {
+    @unlink($rcF);
+}
+@rmdir($rcDir);
+save_setting('reserve_role', 'primary');
+save_setting('own_pin_cache', '');
 // 1.370.0: de stand voor de chip en het dashboard, en de melding als de reserve een uur geen kopie kreeg
 save_setting('reserve_paired_at', date('Y-m-d H:i:s', time() - 86400));
 save_setting('reserve_seen', now());

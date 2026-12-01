@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
 - **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
 - **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
 - **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
 - **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
-- **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
+
+## 1.375.0 – 2026-12-01
+### Nieuw
+- **Eén certificaat voor de hoofdserver en de reserve.** De hoofdserver zet de namen en IP-adressen van de reserve in zijn eigen certificaat en geeft certificaat en sleutel versleuteld mee naar de reserve, die ze in zijn webserver zet (Apache via de hulpdienst, of nginx in de container). Agents vertrouwen de reserve dan meteen op https met zijn IP-adres, **zonder reverse proxy**. Standaard aan; op de reserve uit te zetten (*Instellingen → Systeem → Reserve-RzSense → Certificaat*). Let's Encrypt voor een eigen naam kan op de reserve daarnaast gewoon.
+- *Adres voor de agents* leeg = automatisch: het adres dat de reserve meldt als agents dat kunnen controleren, anders https op het IP-adres van de reserve met het gedeelde certificaat.
+
+### Opgelost
+- **Container:** RzSense zocht zijn eigen certificaat op poort 443 in plaats van op de nooddeur (8443), en kon nginx na *Vernieuwen* niet herladen (geen systemd). Agents kunnen het certificaat van een container nu vastzetten, en vernieuwen werkt.
+- **Container:** bij het opstarten maakt de container niet meer zelf een nieuw certificaat als agents het vastzetten; dat gaat via *Vernieuwen* (eerst klaarzetten, dan wisselen).
 
 ## 1.374.0 – 2026-12-01
 ### Nieuw

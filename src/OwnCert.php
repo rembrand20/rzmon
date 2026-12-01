@@ -62,13 +62,33 @@ final class OwnCert
             || (bool) preg_match('/^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i', $n);
     }
 
-    /** De namen in een nieuw certificaat: hostnaam, localhost, IP-adressen, het beheeradres en de Basis-URL, plus eigen namen */
+    /**
+     * De namen in een nieuw certificaat: hostnaam, localhost, IP-adressen, het beheeradres en de Basis-URL, plus eigen
+     * namen. 1.375.0: op de hoofdserver ook de namen en IP-adressen van de reserve (gedeeld certificaat, ReserveCert).
+     * @return list<string>
+     */
     public static function names(): array
     {
-        $host = strtolower((string) gethostname());
-        $names = array_filter([$host, 'localhost', Https::adminHost(), strtolower((string) parse_url((string) config('base_url', ''), PHP_URL_HOST))]);
-        $names = array_merge($names, self::serverIps(), ['127.0.0.1'], array_map('strtolower', self::extraNames()));
+        $names = array_merge(self::baseNames(), ['localhost', '127.0.0.1'], array_map('strtolower', self::extraNames()), ReserveCert::reserveNames());
         return array_values(array_unique(array_filter($names, [self::class, 'validName'])));
+    }
+
+    /**
+     * 1.375.0: de namen van deze server zelf (hostnaam, beheeradres, Basis-URL, IP-adressen)
+     * @return list<string>
+     */
+    public static function baseNames(): array
+    {
+        $names = array_filter([strtolower((string) gethostname()), Https::adminHost(), strtolower((string) parse_url((string) config('base_url', ''), PHP_URL_HOST))]);
+        $names = array_merge($names, self::serverIps());
+        return array_values(array_unique(array_filter($names, static fn($n) => self::validName((string) $n) && $n !== 'localhost')));
+    }
+
+    /** 1.375.0: de poort met het eigen certificaat: 443, in de container de nooddeur (RZMON_DOOR_PORT) */
+    public static function port(): int
+    {
+        $p = rz_container() ? (int) (getenv('RZMON_DOOR_PORT') ?: 8443) : 443;
+        return $p > 0 && $p < 65536 ? $p : 443;
     }
 
     /** Vingerafdruk van de publieke sleutel zoals curl --pinnedpubkey hem wil (sha256, base64) */
@@ -86,7 +106,7 @@ final class OwnCert
     /** Het certificaat op poort 443 van RzSense zelf (zoals de agents en de nooddeur het zien), met de PEM en de pin */
     public static function current(): array
     {
-        $c = Https::fetchCert('127.0.0.1', 443, 'localhost', true);
+        $c = Https::fetchCert('127.0.0.1', self::port(), 'localhost', true);
         if (!empty($c['pem'])) {
             $c['pin'] = self::spkiPin($c['pem']);
         }
@@ -121,6 +141,17 @@ final class OwnCert
     private static function reload(): ?string
     {
         $cmd = (string) config('ssl_reload', '');   // alleen voor bijzondere opstellingen (en om te testen)
+        if ($cmd === '' && rz_container()) {
+            // 1.375.0: in de container nginx zelf (geen systemd); start hij nog, dan leest hij de bestanden zelf
+            if (!is_file(LetsEncrypt::NGINX_MAIN)) {
+                return null;
+            }
+            exec('nginx -t -q -e /dev/stderr -c ' . escapeshellarg(LetsEncrypt::NGINX_MAIN) . ' 2>&1', $o, $rc);
+            if ($rc !== 0) {
+                return t('De configuratie van de webserver klopt niet: {e}', ['e' => mb_substr(trim(implode(' ', $o)), 0, 300)]);
+            }
+            $cmd = 'nginx -s reload -e /dev/stderr -c ' . escapeshellarg(LetsEncrypt::NGINX_MAIN);
+        }
         if ($cmd === '') {
             foreach (['httpd' => 'apachectl -t', 'apache2' => 'apache2ctl -t', 'nginx' => 'nginx -t'] as $svc => $test) {
                 if (trim((string) @shell_exec(rz_sh('systemctl is-active ' . $svc . ' 2>/dev/null'))) === 'active') {
@@ -160,8 +191,26 @@ final class OwnCert
         return self::install($p, $crt, $key, $names, $by);
     }
 
+    /**
+     * 1.375.0: op de reserve het certificaat van de hoofdserver gaan gebruiken (ReserveCert). Zonder melding; een
+     * bestand <cert>.shared onthoudt dat het van de hoofdserver komt (de container maakt het dan niet zelf opnieuw).
+     * @return array<string, mixed>
+     */
+    public static function installShared(string $by): array
+    {
+        $p = self::paths();
+        $in = ReserveCert::incoming();
+        if (!$p || !$in) {
+            return ['ok' => false, 'error' => !$p ? t('Waar het certificaat staat, is niet bekend. Zet ssl_cert en ssl_key in config.php.') : t('Nog geen certificaat van de hoofdserver')];
+        }
+        if ((string) (self::current()['pin'] ?? '') === $in['pin'] && is_file($p['cert'] . '.shared')) {
+            return ['ok' => true, 'error' => null, 'same' => true];
+        }
+        return self::install($p, $in['crt'], $in['key'], ReserveCert::sans($in['crt']), $by, true);
+    }
+
     /** Certificaat en sleutel op hun plek zetten (met reservekopie) en de webserver herladen; bij een fout terugzetten */
-    private static function install(array $p, string $crt, string $key, array $names, string $by): array
+    private static function install(array $p, string $crt, string $key, array $names, string $by, bool $shared = false): array
     {
         $old = [$p['cert'] => @file_get_contents($p['cert']), $p['key'] => @file_get_contents($p['key'])];
         $stamp = date('Ymd-His');
@@ -191,6 +240,14 @@ final class OwnCert
         usleep(1500000);   // de webserver even de tijd geven (herladen gaat op de achtergrond)
         save_setting('agent_pin_at', '0');   // vingerafdruk voor de agents opnieuw bepalen
         save_setting('own_pin_cache', '');
+        // 1.375.0: gedeeld certificaat (reserve) onthouden; op de hoofdserver de kopie voor de reserve bijwerken
+        if ($shared) {
+            @file_put_contents($p['cert'] . '.shared', date('c') . "\n");
+            AgentCommands::audit($by, 'Reserve: certificaat van de hoofdserver in gebruik', implode(', ', $names));
+            return ['ok' => true, 'error' => null, 'names' => $names, 'to' => (int) ($info['validTo_time_t'] ?? 0), 'pin' => self::spkiPin($crt)];
+        }
+        @unlink($p['cert'] . '.shared');
+        ReserveCert::writeShare($crt, $key);
         AgentCommands::audit($by, 'Certificaat van RzSense vernieuwd', implode(', ', $names));
         Monitor::sysInfo('cert', null, null, '🔐 ' . t('Certificaat van RzSense vernieuwd'),
             fn() => t('Nieuw certificaat (2 jaar geldig, tot {d}) voor {names}, door {by}. Agents met een vastgezet certificaat krijgen de nieuwe vingerafdruk vanzelf.',
@@ -292,8 +349,8 @@ final class OwnCert
     public static function cron(): ?string
     {
         $n = self::next();
-        if (!$n) {
-            return null;
+        if (!$n || Reserve::role() === 'reserve') {
+            return null;   // 1.375.0: de reserve volgt het certificaat van de hoofdserver (own_cert_next komt mee met de kopie)
         }
         $agents = self::pinnedAgents();
         $ready = !array_filter($agents, static fn($a) => !$a['ready']);
