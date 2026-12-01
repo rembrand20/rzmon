@@ -57,10 +57,12 @@ $v = filemtime(__DIR__ . '/assets/app.js') . filemtime(__DIR__ . '/assets/app.cs
 <!doctype html>
 <?php $pwAcc = (string) ((json_decode((string) ($prefsJson ?? ''), true) ?: [])['pw'] ?? ''); ?>
 <?php $thAttr = match ($userTheme) { 'light', 'dark' => ' data-theme="' . $userTheme . '"', 'dim' => ' data-theme="light" data-tmode="dim" data-dim="1"', 'lightdim' => ' data-theme="light" data-tmode="lightdim"', default => '' }; ?>
-<html lang="<?= I18n::lang() ?>"<?= $thAttr ?><?= in_array($pwAcc, ['wide', 'full'], true) ? ' data-pw="' . $pwAcc . '"' : '' ?>>
+<html translate="no" lang="<?= I18n::lang() ?>"<?= $thAttr ?><?= in_array($pwAcc, ['wide', 'full'], true) ? ' data-pw="' . $pwAcc . '"' : '' ?>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 1.374.0: RzSense heeft zelf Nederlands en Engels; vertalen door de browser zette tekst van de tellers op de verkeerde plek (bv. in knoppen) -->
+  <meta name="google" content="notranslate">
   <meta name="csrf-token" content="<?= htmlspecialchars($csrf) ?>">
   <?php if ($resetToken): ?><meta name="referrer" content="no-referrer"><?php endif; ?>
   <title>Rz//Sense AI</title>

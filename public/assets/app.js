@@ -8957,7 +8957,7 @@ async function amLogs(h) {
   }).join('');
   const limitPct = d.day_limit ? Math.min(100, Math.round(d.used_today / d.day_limit * 100)) : 0;
   const lsOn = d.sources.filter((s) => s.enabled), lsErr = lsOn.filter((s) => s.status === 'err');
-  amSum('logs', !d.on ? esc(L('uit voor alle servers')) : lsOn.length ? esc(L('{n} bronnen', { n: lsOn.length })) + (lsErr.length ? ` · <b class="bad">${esc(L('{n} met een fout', { n: lsErr.length }))}</b>` : '') + ` · ${esc(fmtBytes(d.used_today))} ${esc(L('vandaag'))}` : esc(L('nog geen bronnen')), lsErr.length > 0);   // 1.246.0
+  amSum('logs', !d.on ? esc(L('uit voor alle servers')) : lsOn.length ? esc(L('{n} bronnen', { n: lsOn.length })) + (lsErr.length ? ` · <b class="bad">${esc(L('{n} met een fout', { n: lsErr.length }))}</b>` : '') + ` · ${esc(fmtBytes(d.used_today))} ${esc(L('vandaag'))}` : esc(L('nog geen bronnen')), lsErr.length > 0, !d.on || !lsOn.length);   // 1.246.0; 1.374.0: uit = onder "Onderdeel aanzetten"
   box.innerHTML = `${d.on ? '' : `<div class="callout">⏸ ${L('Logs verzamelen staat uit voor alle servers: Instellingen → Monitoring → Logs verzamelen.')}</div>`}
     ${d.sources.length ? amRow('🔎 ' + L('Zoeken in deze logs'), L('de pagina Logs, met deze server al gekozen'), `<button type="button" class="btn small-btn" id="ls-find">${L('Logs')} →</button>`) : ''}
     ${amRow(L('Versturen elke'), L('pakketje met de nieuwe regels, gecomprimeerd en versleuteld · algemeen: {n} min', { n: d.default_interval }),
@@ -9826,7 +9826,7 @@ function amInit(h, body) {
     $$('button', seg).forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === (me.own || me.mode))));
     $('#host-commands-info').textContent = me.own ? L('eigen keuze: {m}', { m: CMD_MODES[me.own] }) : glob;
     const eff = me.own || r.global;   // 1.247.0: samenvatting in de lijst, met een waarschuwing bij root
-    amSum('cmd', eff === 'root' ? `<b class="warn-txt">⚠ ${esc(L('als root: een commando mag alles op deze server'))}</b>` : eff === 'nobody' ? esc(L('als nobody (zonder rechten)')) : esc(L('uit: er draait niets')));
+    amSum('cmd', eff === 'root' ? `<b class="warn-txt">⚠ ${esc(L('als root: een commando mag alles op deze server'))}</b>` : eff === 'nobody' ? esc(L('als nobody (zonder rechten)')) : esc(L('uit: er draait niets')), false, eff !== 'root' && eff !== 'nobody');   // 1.374.0
     amOwnSet('cmd', !!me.own);
     const again = () => agentInstructions(findHost(h.id));
     sw.onchange = () => {
@@ -10791,7 +10791,7 @@ async function amRansom(h, body) {
   const all = [...new Map([...d.paths.map((p) => [p.p, null]), ...d.cand.map(([k, p]) => [p, k])]).entries()];
   const st = Object.fromEntries(d.paths.map((p) => [p.p, p]));
   const rsAlarm = d.paths.some((p) => p.last && (+p.last.hit || p.last.canary === 'alarm'));
-  amSum('ransom', !d.on ? esc(L('uit')) : rsAlarm ? `<b class="bad">🚨 ${esc(L('alarm'))}</b>` : d.paths.length ? esc(L('{n} mappen bewaakt', { n: d.paths.length })) : esc(L('geen mappen bewaakt')), rsAlarm);   // 1.246.0
+  amSum('ransom', !d.on ? esc(L('uit')) : rsAlarm ? `<b class="bad">🚨 ${esc(L('alarm'))}</b>` : d.paths.length ? esc(L('{n} mappen bewaakt', { n: d.paths.length })) : esc(L('geen mappen bewaakt')), rsAlarm, !rsAlarm && (!d.on || !d.paths.length));   // 1.246.0; 1.374.0
   const row = ([p, kind]) => {
     const s = st[p], last = s && s.last;
     const info = !s ? `<span class="muted small">${kind ? esc(RS_KIND[kind] || kind) + ' · ' : ''}${L('niet bewaakt')}</span>`
@@ -21687,7 +21687,7 @@ async function amApps(h, body) {
   try { d = await api('apps_info', null, { host_id: h.id }); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   const c = d.counts;
   const until = d.since ? new Date(new Date(d.since.replace(' ', 'T')).getTime() + d.learn * 86400000) : null;
-  amSum('apps', !d.on || !d.host_on ? esc(L('uit')) : c.new ? `<b class="warn-txt">${esc(L('{n} onbekend', { n: c.new }))}</b> · ${esc(L('{n} geblokkeerd', { n: c.block || 0 }))}` : d.learning ? esc(L('leert nog wat normaal is')) : '✔ ' + esc(L('niets onbekends')), !!(d.on && d.host_on && c.new));   // 1.246.0
+  amSum('apps', !d.on || !d.host_on ? esc(L('uit')) : c.new ? `<b class="warn-txt">${esc(L('{n} onbekend', { n: c.new }))}</b> · ${esc(L('{n} geblokkeerd', { n: c.block || 0 }))}` : d.learning ? esc(L('leert nog wat normaal is')) : '✔ ' + esc(L('niets onbekends')), !!(d.on && d.host_on && c.new), !d.on || !d.host_on);   // 1.246.0; 1.374.0
   box.innerHTML = `${!d.on ? `<div class="callout small">${L('Onbekende programma\'s staat uit voor alle servers (Instellingen → IDS en EDR → Programma\'s).')}</div>` : ''}
     ${!d.agent_ok ? `<div class="callout small">${L('Agent 1.91.0 of nieuwer nodig (en als root); werk de agent bij.')}</div>` : ''}
     ${amRow('🧩 ' + L('Programma\'s bijhouden'), L('wat er draait, met vingerafdruk en pakket; na de leerperiode valt een onbekend programma op'), amSw('ap-on', d.host_on))}
@@ -21938,7 +21938,7 @@ async function amSudo(h, body) {
   let d;
   try { d = await api('sudo_list', null, { host_id: h.id }); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   const active = d.grants.filter((g) => ['pending', 'active'].includes(g.state) && g.left);
-  amSum('sudo', !d.on ? esc(L('uit')) : active.length ? `<b class="warn-txt">${esc(L('{n} nu actief', { n: active.length }))}</b>` : esc(L('niemand heeft nu tijdelijk sudo')), active.length > 0);   // 1.246.0
+  amSum('sudo', !d.on ? esc(L('uit')) : active.length ? `<b class="warn-txt">${esc(L('{n} nu actief', { n: active.length }))}</b>` : esc(L('niemand heeft nu tijdelijk sudo')), active.length > 0, !d.on);   // 1.246.0; 1.374.0
   box.innerHTML = `${!d.on ? `<div class="callout small">${L('Tijdelijk sudo staat uit (Instellingen → Agents → Tijdelijk sudo).')}</div>` : ''}
     ${!d.agent_ok ? `<div class="callout small">${L('Agent 1.93.0 of nieuwer nodig (op Linux, als root, met visudo).')}</div>` : ''}
     ${active.length ? `<p class="small"><b>${L('Nu actief')}</b></p>${sudoRows(active, false)}` : `<p class="muted small">${L('Nu heeft niemand tijdelijk sudo op deze server.')}</p>`}
@@ -22782,34 +22782,30 @@ const FH_SHORT = () => ({
   role: L("Wat iemand mag: beheerder (alles), gebruiker (storingen afhandelen) of alleen lezen."),
   totp: L("Stelt meteen tweestapsverificatie in voor dit account."),
 });
-// ---------------------------------------------------------------- 1.246.0: Agent Manager als overzichtelijke lijst
-// Alle onderdelen onder elkaar, in groepen. Per regel: icoon, naam, een korte samenvatting van hoe het nu staat en
-// een status (eigen instelling, aandacht). Klik op een regel om hem open te klappen; er is er steeds één open.
-// De onderdelen zelf (schakelaars, keuzes, knoppen) blijven precies dezelfde: ze worden alleen verplaatst.
+// ---------------------------------------------------------------- 1.374.0: Agent Manager met tegels en popups
+// Bovenaan de status (kop) en een strook met wat aandacht vraagt. Daaronder per groep een tegel per onderdeel met een korte
+// samenvatting; klik = een popup met alle instellingen van dat onderdeel. Wat op deze server niet bestaat, staat er niet;
+// wat uit staat, staat onder "＋ Onderdeel aanzetten". De onderdelen zelf (schakelaars, keuzes, knoppen) blijven precies
+// dezelfde: ze worden alleen verplaatst, naar de popup en weer terug.
 
-/** Groepen en hun onderdelen (data-pk van de oude kaarten) */
+/** Groepen en hun onderdelen (data-pk van de kaarten) */
 const AM_GROUPS = () => [
-  ['conn', L('Verbinding en agent'), ['run', 'conn', 'maint', 'relay', 'goagent']],   // 1.339.0: proef met de Go-agent
-  ['prot', L('Bescherming'), ['sec', 'ransom', 'apps']],
-  ['rights', L('Rechten op de server'), ['cmd', 'sudo'], () => xpHtml(L('Alles wat op deze server als root kan gebeuren, bij elkaar.'), L('<b>Commando-checks:</b> RzSense laat de agent een commando uitvoeren dat jij in een check hebt gezet, en vergelijkt het antwoord. Staat dit op <i>als root</i>, dan mag zo\'n commando alles; de regel krijgt dan een waarschuwing. <b>Tijdelijk sudo:</b> RzSense voert niets uit, maar geeft een gebruiker op de server voor korte tijd sudo, zodat die zelf iets als root kan doen. Het gaat vanzelf weer weg. <b>Wat verder als root draait:</b> zelf herstellen (alleen een service of container herstarten, of een script dat je zelf in <code>/etc/rzmon-agent/heal.d/</code> zet), updates installeren (de pakketbeheerder van de server) en de diagnose voor AI-advies (een vaste lijst die alleen leest). Daarbij kan RzSense geen eigen commando meesturen. <b>Op de server zelf</b> heb je altijd het laatste woord: <code>COMMANDS=0</code>, <code>SUDO_JIT=0</code> of <code>HEAL=0</code> in <code>/etc/default/rzmon-agent</code>.'), 'am-grp-xp')],
-  ['upd', L('Updates'), ['patch']],
-  ['notify', L('Meldingen'), ['notify']],
-  ['logs', L('Logs'), ['logs', 'actlog']],
-  ['snmp', 'SNMP', ['snmp']],
+  ['mon', L('Monitoren'), ['run', 'logs', 'cmd', 'snmp']],
+  ['prot', L('Beveiliging'), ['sec', 'ransom', 'apps']],
+  ['beheer', L('Beheer'), ['patch', 'sudo', 'relay']],
+  ['conn', L('Verbinding en onderhoud'), ['conn', 'notify', 'goagent', 'actlog', 'maint']],
 ];
 
-/** Welke onderdelen niet bij deze server passen (die komen onder "Meer tonen") */
-function amHidden(h) {
+/** Onderdelen die op deze server niet bestaan: die staan nergens */
+function amAbsent(h) {
   const out = new Set();
-  if (h.mode !== 'agent') ['run', 'sec', 'notify', 'conn', 'maint'].forEach((k) => out.add(k));
-  if (h.mode === 'agent' && !h.snmp) out.add('snmp');
+  if (h.mode !== 'agent') ['run', 'sec', 'notify', 'conn', 'maint', 'relay', 'goagent', 'logs', 'ransom', 'apps', 'patch', 'sudo', 'cmd'].forEach((k) => out.add(k));
   if (h.mode === 'agent' && isHaHost(h)) ['ransom', 'sudo', 'cmd', 'relay'].forEach((k) => out.add(k));
-  if (h.mode !== 'agent') out.add('relay');
-  if (h.mode !== 'agent' || h.os === 'windows' || isHaHost(h)) out.add('goagent');   // 1.339.0: alleen een Linux-server met de bash-agent
+  if (h.mode !== 'agent' || h.os === 'windows' || isHaHost(h)) out.add('goagent');   // alleen een Linux-server met de bash-agent
   return out;
 }
 
-/** Samenvatting, eigen instelling en aandacht per onderdeel, uit wat RzSense al weet */
+/** Samenvatting, eigen instelling, aandacht en "staat uit" per onderdeel, uit wat RzSense al weet */
 function amState(h, pk) {
   const onOff = (v) => (v ? L('aan') : L('uit'));
   switch (pk) {
@@ -22820,7 +22816,7 @@ function amState(h, pk) {
     case 'conn': {
       const own = ['enc', 'pin_mode', 'ip_lock', 'agent_https'].filter((k) => (h[k] || '') !== '').length;
       return {
-        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}`,
+        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}${h.rsv && h.rsv.url ? ' · 🛟 ' + L('reserve bekend') : ''}`,
         own: own > 0, attn: !!(h.agent_ip_new || h.agent_fb_at),
       };
     }
@@ -22828,67 +22824,150 @@ function amState(h, pk) {
       s: !h.agent_seen ? L('nog nooit verbonden: installeer de agent') : +h.agent_key_seen === 1 ? '🔑 ' + L('eigen sleutel') : L('nog geen eigen sleutel: koppel opnieuw'),
       attn: !h.agent_seen || +h.agent_key_seen !== 1,
     };
-    case 'sec': return { s: `EDR ${onOff(+(h.edr_on ?? 1))}` };
+    case 'sec': return { s: `EDR ${onOff(+(h.edr_on ?? 1))}`, off: +(h.edr_on ?? 1) === 0 };
     case 'notify': return { s: `🐕 ${L('Waakhond')} ${+h.watchdog ? L('aan, na {n} min', { n: +h.watchdog_min || 5 }) : L('uit')}` };
     case 'goagent': return { s: L('de nieuwe agent naast de bash-agent laten meten en vergelijken') };
+    case 'actlog': return { s: L('wat er op deze server gebeurde (30 dagen)') };
     case 'snmp': return {
       s: !h.snmp ? L('uit') : h.snmp.use === 'global' ? L('algemene instelling') : L('eigen instellingen (v{v})', { v: esc(h.snmp.v || '?') }),
-      own: !!(h.snmp && h.snmp.use !== 'global'),
+      own: !!(h.snmp && h.snmp.use !== 'global'), off: h.mode === 'agent' && !h.snmp,
     };
     default: return null;
   }
 }
 
-/** Een samenvatting of aandacht later bijwerken (vanuit de onderdelen die hun gegevens zelf ophalen) */
-function amSum(pk, text, attn = false) {
-  const it = document.querySelector(`#modal-body .am-it[data-pk="${pk}"]`);
+/** De tegel van een onderdeel */
+const amTile = (pk) => document.querySelector(`#modal-body .am-it[data-pk="${pk}"]`);
+/** De inhoud van een onderdeel (in de opslag, of in de popup als die open is) */
+const amPane = (pk) => document.querySelector(`#modal-body .am-pane[data-pk="${pk}"]`);
+
+/**
+ * Een samenvatting, aandacht of "staat uit" later bijwerken (vanuit de onderdelen die hun gegevens zelf ophalen).
+ * off: true = staat uit (de tegel gaat naar "＋ Onderdeel aanzetten"), false = staat aan, undefined = niets veranderen.
+ */
+function amSum(pk, text, attn = false, off = undefined) {
+  const it = amTile(pk);
   if (!it) return;
   if (text !== null && text !== undefined) $('.am-it-s', it).innerHTML = text;
   it.classList.toggle('am-attn', !!attn);
+  if (off !== undefined) it.dataset.off = off ? '1' : '';
   amSortGroup(it.closest('.am-grp'));
+  amLayout();
 }
 /** Eigen instelling later bijwerken (onderdelen die hun stand zelf ophalen); met de knop terug naar algemeen */
 function amOwnSet(pk, own) {
-  const it = document.querySelector(`#modal-body .am-it[data-pk="${pk}"]`);
-  if (!it) return;
+  const it = amTile(pk);
+  const pane = amPane(pk);
+  if (!it || !pane) return;
   it.classList.toggle('own', own);
   $('.am-it-own', it).hidden = !own;
-  const r = $('.am-it-reset', it);
-  if (own && !r) $('.am-it-body', it).insertAdjacentHTML('afterbegin', `<div class="am-it-reset"><span class="muted small">${L('Deze server heeft hier een eigen instelling.')}</span> <button type="button" class="btn small-btn" data-am-reset>↺ ${L('Terug naar algemeen')}</button></div>`);
+  const r = $('.am-it-reset', pane);
+  if (own && !r) pane.insertAdjacentHTML('afterbegin', amResetHtml());
   if (!own && r) r.remove();
 }
+const amResetHtml = () => `<div class="am-it-reset"><span class="muted small">${L('Deze server heeft hier een eigen instelling.')}</span> <button type="button" class="btn small-btn" data-am-reset>↺ ${L('Terug naar algemeen')}</button></div>`;
 /** Aandacht eerst binnen een groep */
 function amSortGroup(grp) {
-  if (!grp) return;
-  const items = [...grp.querySelectorAll(':scope > .am-it')];   // (uitleg van de groep blijft bovenaan)
+  const box = grp && $('.am-tiles', grp);
+  if (!box) return;
+  const items = [...box.querySelectorAll(':scope > .am-it')];
   items.sort((a, b) => (+b.classList.contains('am-attn') - +a.classList.contains('am-attn')) || (+a.dataset.ord - +b.dataset.ord));
-  items.forEach((x) => grp.append(x));
+  items.forEach((x) => box.append(x));
 }
 
 /** Terug naar de algemene instelling: zet de eigen keuzes van dit onderdeel uit, via de gewone schakelaars */
-function amReset(it) {
-  const pk = it.dataset.pk;
-  if (pk === 'run') { const b = $('[data-sw-seg=tick] [data-v="0"]', it); if (b) b.click(); }
-  if (pk === 'conn') $$('[data-am-own]', it).forEach((sw) => { if (sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } });
-  if (pk === 'cmd') { const sw = $('#host-cmd-own', it); if (sw && sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } }
-  if (pk === 'snmp') { const sw = $('#am-snmp-own', it); if (sw && sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } }
-  it.classList.remove('own');
-  $('.am-it-own', it).hidden = true;
+function amReset(pk) {
+  const pane = amPane(pk);
+  if (!pane) return;
+  if (pk === 'run') { const b = $('[data-sw-seg=tick] [data-v="0"]', pane); if (b) b.click(); }
+  if (pk === 'conn') $$('[data-am-own]', pane).forEach((sw) => { if (sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } });
+  if (pk === 'cmd') { const sw = $('#host-cmd-own', pane); if (sw && sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } }
+  if (pk === 'snmp') { const sw = $('#am-snmp-own', pane); if (sw && sw.checked) { sw.checked = false; sw.dispatchEvent(new Event('change', { bubbles: true })); } }
+  amOwnSet(pk, false);
 }
 
-/** De kaarten van de Agent Manager omzetten naar de lijst */
+/** Wat zichtbaar is: tegels die aan staan, groepen met tegels, de strook Aandacht en de knop "＋ Onderdeel aanzetten" */
+function amLayout() {
+  const list = $('#modal-body .am-list');
+  if (!list) return;
+  const tiles = $$('.am-it', list);
+  tiles.forEach((t) => { t.hidden = t.dataset.off === '1'; });
+  $$('.am-grp', list).forEach((g) => { g.hidden = !$$('.am-it', g).some((t) => !t.hidden); });
+  const off = tiles.filter((t) => t.hidden);
+  const add = $('[data-am-add]', list);
+  if (add) {
+    add.hidden = !off.length;
+    add.textContent = L('＋ Onderdeel aanzetten ({n})', { n: off.length });
+  }
+  const strip = $('#modal-body .am-attn-strip');
+  if (strip) {
+    const at = tiles.filter((t) => !t.hidden && t.classList.contains('am-attn'));
+    strip.hidden = !at.length;
+    strip.innerHTML = at.map((t) => `<div class="am-attn-i"><span class="am-attn-ic" aria-hidden="true">${$('.am-it-ic', t).textContent}</span>
+      <span class="am-attn-t"><b>${esc($('.am-it-t b', t).textContent)}</b> <span class="small">${$('.am-it-s', t).innerHTML}</span></span>
+      <button type="button" class="btn small-btn" data-am-open="${t.dataset.pk}">${L('Bekijken')}</button></div>`).join('');
+  }
+}
+
+/** Een onderdeel openen in de popup (de inhoud verhuist erheen, en bij sluiten weer terug) */
+function amOpen(pk) {
+  const pop = $('#modal-body .am-pop');
+  const pane = amPane(pk);
+  const it = amTile(pk);
+  if (!pop || !pane) return;
+  amClose();
+  $('.am-pop-ic', pop).textContent = it ? $('.am-it-ic', it).textContent : '';
+  $('.am-pop-t', pop).textContent = it ? $('.am-it-t b', it).textContent : '';
+  $('.am-pop-b', pop).append(pane);
+  pop.dataset.pk = pk;
+  pop.hidden = false;
+  const first = $('.am-pop-x', pop);
+  if (first) first.focus();
+}
+function amClose() {
+  const pop = $('#modal-body .am-pop');
+  if (!pop || pop.hidden) return;
+  const pane = $('.am-pane', pop);
+  if (pane) $('#modal-body .am-store').append(pane);
+  else $('.am-pop-b', pop).innerHTML = '';   // de lijst van "Onderdeel aanzetten"
+  pop.hidden = true;
+  // EDR aan- of uitgezet in de popup: de tegel meteen mee (de andere onderdelen melden het zelf via amSum)
+  const edr = $('#host-edr');
+  const st = amTile('sec');
+  if (edr && st) { st.dataset.off = edr.checked ? '' : '1'; $('.am-it-s', st).textContent = `EDR ${edr.checked ? L('aan') : L('uit')}`; }
+  amLayout();
+  const back = amTile(pop.dataset.pk);
+  if (back && !back.hidden) back.focus();
+}
+/** "＋ Onderdeel aanzetten": de onderdelen die hier kunnen maar uit staan */
+function amAddList() {
+  const pop = $('#modal-body .am-pop');
+  amClose();
+  const off = $$('#modal-body .am-it').filter((t) => t.hidden);
+  $('.am-pop-ic', pop).textContent = '＋';
+  $('.am-pop-t', pop).textContent = L('Onderdeel aanzetten');
+  $('.am-pop-b', pop).innerHTML = `<p class="am-lead">${L('Deze onderdelen kunnen op deze server, maar staan uit. Open er een om het aan te zetten.')}</p>
+    <div class="am-add-list">${off.map((t) => `<button type="button" class="am-add-it" data-am-open="${t.dataset.pk}"><span class="am-it-ic" aria-hidden="true">${$('.am-it-ic', t).textContent}</span>
+      <span class="am-it-t"><b>${esc($('.am-it-t b', t).textContent)}</b><small>${esc(t.dataset.lead || '')}</small></span><span class="btn small-btn">${L('Openen')}</span></button>`).join('')}</div>`;
+  pop.dataset.pk = '';
+  pop.hidden = false;
+}
+
+/** De kaarten van de Agent Manager omzetten naar tegels met popups */
 function amAccordion(h, body) {
   const grid = $('.am-grid', body);
   if (!grid) return;
   const cards = Object.fromEntries($$(':scope > section.am-card', grid).map((c) => [c.dataset.pk, c]));
   const install = $('details.am-install', body);
-  const hidden = amHidden(h);
+  const absent = amAbsent(h);
   const list = document.createElement('div');
-  list.className = 'am-list';
-  const more = [];
+  list.className = 'am-list am-tiles-view';
+  const store = document.createElement('div');
+  store.className = 'am-store';
+  store.hidden = true;
   let ord = 0;
   const groups = AM_GROUPS();
-  if (h.mode !== 'agent') groups.unshift(groups.splice(groups.findIndex((g) => g[0] === 'snmp'), 1)[0]);   // apparaat zonder agent: SNMP eerst
+  if (h.mode !== 'agent') groups.unshift(['dev', L('Apparaat'), ['snmp']]);   // apparaat zonder agent: alleen SNMP
   const make = (pk) => {
     const card = cards[pk];
     if (!card) return null;
@@ -22897,79 +22976,81 @@ function amAccordion(h, body) {
     let title = h3 ? h3.textContent.replace(ic, '').trim() : pk;
     const lead = $('p.am-lead', card);
     if (pk === 'maint') title = L('Koppelen en installeren');
+    if (pk === 'sec') title = L('Endpoint-bewaking (EDR)');   // de groep heet al Beveiliging
     const st = amState(h, pk) || {};
-    const it = document.createElement('details');
+    const it = document.createElement('button');
+    it.type = 'button';
     it.className = 'am-it' + (card.classList.contains('need-admin') ? ' need-admin' : '');
     it.dataset.pk = pk;
     it.dataset.ord = String(ord++);
-    it.setAttribute('name', 'am-acc');   // één tegelijk open (en de terugval hieronder voor oudere browsers)
-    it.innerHTML = `<summary class="am-it-sum"><span class="am-it-ic" aria-hidden="true">${esc(ic)}</span>
+    it.dataset.lead = lead ? lead.textContent : '';
+    it.dataset.off = st.off ? '1' : '';
+    it.innerHTML = `<span class="am-it-ic" aria-hidden="true">${esc(ic)}</span>
       <span class="am-it-t"><b>${esc(title)}</b><small class="am-it-s">${st.s || (lead ? esc(lead.textContent) : '')}</small></span>
-      <span class="am-it-own" ${st.own ? '' : 'hidden'}>${L('eigen')}</span><span class="am-it-dot" aria-hidden="true"></span>
-      <svg class="am-it-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary><div class="am-it-body"></div>`;
-    const bodyEl = $('.am-it-body', it);
-    if (st.own) bodyEl.insertAdjacentHTML('beforeend', `<div class="am-it-reset"><span class="muted small">${L('Deze server heeft hier een eigen instelling.')}</span> <button type="button" class="btn small-btn" data-am-reset>↺ ${L('Terug naar algemeen')}</button></div>`);
-    [...card.childNodes].forEach((n) => { if (n !== h3) bodyEl.append(n); });
+      <span class="am-it-own" ${st.own ? '' : 'hidden'}>${L('eigen')}</span><span class="am-it-dot" aria-hidden="true"></span>`;
+    const pane = document.createElement('div');
+    pane.className = 'am-pane';
+    pane.dataset.pk = pk;
+    if (st.own) pane.insertAdjacentHTML('beforeend', amResetHtml());
+    [...card.childNodes].forEach((n) => { if (n !== h3) pane.append(n); });
     if (pk === 'maint' && install) {   // samen: sleutels, tokens en installeren
       install.classList.remove('am-sec');
       install.open = !h.agent_seen;
-      bodyEl.append(install);
+      pane.append(install);
     }
     it.classList.toggle('own', !!st.own);
     it.classList.toggle('am-attn', !!st.attn);
+    store.append(pane);
     card.remove();
     return it;
   };
-  for (const [key, label, pks, intro] of groups) {
-    const items = pks.filter((pk) => !hidden.has(pk)).map(make).filter(Boolean);
-    pks.filter((pk) => hidden.has(pk)).forEach((pk) => { const it = make(pk); if (it) more.push(it); });
+  for (const [key, label, pks] of groups) {
+    const items = pks.filter((pk) => !absent.has(pk)).map(make).filter(Boolean);
+    pks.filter((pk) => absent.has(pk)).forEach((pk) => { if (cards[pk]) cards[pk].remove(); });   // bestaat hier niet: weg
     if (!items.length) continue;
     const grp = document.createElement('section');
     grp.className = 'am-grp';
     grp.dataset.grp = key;
-    grp.innerHTML = `<h3 class="am-grp-h">${esc(label)}</h3>${intro ? intro() : ''}`;
-    items.forEach((x) => grp.append(x));
+    grp.innerHTML = `<h3 class="am-grp-h">${esc(label)}</h3><div class="am-tiles"></div>`;
+    items.forEach((x) => $('.am-tiles', grp).append(x));
     amSortGroup(grp);
     if (items.every((x) => x.classList.contains('need-admin'))) grp.classList.add('need-admin');
     list.append(grp);
   }
-  if (more.length) {
-    const grp = document.createElement('section');
-    grp.className = 'am-grp am-more';
-    grp.dataset.grp = 'more';
-    grp.hidden = true;
-    grp.innerHTML = `<h3 class="am-grp-h">${L('Past minder bij deze server')}</h3>`;
-    more.forEach((x) => grp.append(x));
-    list.append(grp);
-    list.insertAdjacentHTML('beforeend', `<button type="button" class="btn small-btn am-more-btn" data-am-more>${L('Meer tonen ({n})', { n: more.length })}</button>`);
-  }
+  list.insertAdjacentHTML('beforeend', `<div class="am-add-bar"><button type="button" class="am-add need-admin" data-am-add hidden></button></div>`);
   grid.replaceWith(list);
+  list.before(Object.assign(document.createElement('div'), { className: 'am-attn-strip', hidden: true }));
+  list.after(store);
+  // De popup: in het venster zelf (zo werken de bestaande knoppen en schakelaars gewoon door)
+  list.insertAdjacentHTML('afterend', `<div class="am-pop" hidden><div class="am-pop-bg" data-am-close></div>
+    <div class="am-pop-card" role="dialog" aria-modal="true" aria-labelledby="am-pop-t">
+      <div class="am-pop-h"><span class="am-pop-ic" aria-hidden="true"></span><h3 class="am-pop-t" id="am-pop-t"></h3><button type="button" class="am-pop-x" data-am-close aria-label="${esc(L('Sluiten'))}">✕</button></div>
+      <div class="am-pop-b"></div>
+      <div class="am-pop-f"><button type="button" class="btn primary" data-am-close>${L('Klaar')}</button></div></div></div>`);
   const tools = $('.pg-tools[data-pgtools="am"]', body);
   if (tools) tools.remove();
-  // Eén tegelijk open, ook in browsers zonder <details name>
-  list.addEventListener('toggle', (e) => {
-    const it = e.target;
-    if (!it.matches || !it.matches('.am-it') || !it.open) return;
-    $$('.am-it[open]', list).forEach((x) => { if (x !== it) x.open = false; });
-  }, true);
-  list.addEventListener('click', (e) => {
-    const r = e.target.closest('[data-am-reset]');
-    if (r) { e.preventDefault(); amReset(r.closest('.am-it')); r.closest('.am-it-reset').remove(); return; }
-    if (e.target.closest('[data-am-more]')) {
-      const grp = $('.am-more', list);
-      grp.hidden = !grp.hidden;
-      e.target.closest('[data-am-more]').textContent = grp.hidden ? L('Meer tonen ({n})', { n: more.length }) : L('Minder tonen');
-    }
-  });
-  // Koppelcode vanuit de statusbalk: het juiste onderdeel openen
+  // In de kop: installeren of opnieuw koppelen
+  const btns = $('.am-hero-btns', body);
+  if (btns && !absent.has('maint')) btns.insertAdjacentHTML('afterbegin', `<button type="button" class="btn" data-am-open="maint">🔗 ${L('Installeren of koppelen')}</button>`);
+  const sig = modalSignal();
   body.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-am-pair]')) return;
-    const it = $('.am-it[data-pk="maint"]', list);
-    if (it) { it.open = true; if (it.closest('.am-more')) it.closest('.am-more').hidden = false; }
-  }, true);
-  // Een onderdeel dat aandacht vraagt meteen open (het eerste)
-  const first = $('.am-grp:not(.am-more) .am-it.am-attn', list);
-  if (first && !h.agent_seen) first.open = true;
+    const r = e.target.closest('[data-am-reset]');
+    if (r) { e.preventDefault(); amReset(r.closest('.am-pane').dataset.pk); return; }
+    const t = e.target.closest('.am-it');
+    if (t && t.closest('.am-list')) { e.preventDefault(); amOpen(t.dataset.pk); return; }
+    const o = e.target.closest('[data-am-open]');
+    if (o) { e.preventDefault(); amOpen(o.dataset.amOpen); return; }
+    if (e.target.closest('[data-am-add]')) { e.preventDefault(); amAddList(); return; }
+    if (e.target.closest('[data-am-close]')) { e.preventDefault(); amClose(); return; }
+    if (e.target.closest('[data-am-pair]') && !e.target.closest('.am-pop')) amOpen('maint');   // koppelcode vanuit de statusbalk
+  }, { signal: sig });
+  // Escape sluit eerst de popup, niet de hele Agent Manager
+  $('#modal').addEventListener('cancel', (e) => {
+    const pop = $('#modal-body .am-pop');
+    if (pop && !pop.hidden) { e.preventDefault(); amClose(); }
+  }, { signal: sig });
+  amLayout();
+  if (!h.agent_seen && !absent.has('maint')) amOpen('maint');   // nog nooit verbonden: meteen installeren
 }
 // ---------------------------------------------------------------- 1.248.0: Kwetsbaarheden doorzoeken
 // - één zoekvak voor servers, CVE's en software (#vs-q, met een lijstje in drie groepen);
@@ -25296,7 +25377,7 @@ async function amRelay(h, body) {
   try { d = await api('relay_overview'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   relayData = d;
   const r = d.relays.find((x) => x.relay_of === +h.id);
-  amSum('relay', r ? (r.down ? `<b class="danger-txt">${esc(L('weg'))}</b>` : esc(L('online · {n} agents erachter', { n: r.behind }))) : esc(L('geen')), !!(r && r.down));
+  amSum('relay', r ? (r.down ? `<b class="danger-txt">${esc(L('weg'))}</b>` : esc(L('online · {n} agents erachter', { n: r.behind }))) : esc(L('geen')), !!(r && r.down), !r);   // 1.374.0: geen relay = onder "Onderdeel aanzetten"
   box.innerHTML = r ? `<p>${!r.paired ? `<span class="warn-txt">⏳ ${L('nog niet gekoppeld')}</span>` : r.down ? `<b class="danger-txt">🔴 ${L('weg')}</b>` : `<span class="good-txt">🟢 ${L('online')}</span>`}
       · ${r.url ? `<code>${esc(r.url)}</code>` : `<span class="warn-txt">${L('nog geen adres')}</span>`} · ${esc(L('{n} agents erachter', { n: r.behind }))}
       ${r.relay_ver ? ` · ${esc(r.relay_ver)}` : ''}</p>
@@ -27244,7 +27325,7 @@ async function amGo(h, body) {
     ${s ? `<p><button type="button" class="btn small-btn" data-go-reset>${esc(L('Opnieuw beginnen te tellen'))}</button></p>` : ''}</details>`;
   box.innerHTML = html;
   if (typeof amSum === 'function' && k && k.active) amSum('goagent', esc(L('de Go-agent doet het werk')), false);
-  else if (typeof amSum === 'function') amSum('goagent', esc(!s ? L('loopt nog niet op deze server') : !s.live ? L('geen proefronde meer sinds {t}', { t: when(s.at) }) : L('{ok} van de {n} proefrondes gelijk aan de bash-agent', { ok: s.rounds_ok, n: s.rounds })), !!(s && s.live && s.n && s.same !== s.n));
+  else if (typeof amSum === 'function') amSum('goagent', esc(!s ? L('loopt nog niet op deze server') : !s.live ? L('geen proefronde meer sinds {t}', { t: when(s.at) }) : L('{ok} van de {n} proefrondes gelijk aan de bash-agent', { ok: s.rounds_ok, n: s.rounds })), !!(s && s.live && s.n && s.same !== s.n), !s);   // 1.374.0: geen proef = onder "Onderdeel aanzetten"
   $$('[data-go-want]', box).forEach((b) => { b.onclick = async () => {
     const on = b.dataset.goWant === '1';
     if (on && !confirm(L('De Go-agent het werk laten doen op {name}? De bash-agent wordt uitgezet, niet weggehaald. Gaat het mis, dan komt hij vanzelf terug.', { name: h.name }))) return;

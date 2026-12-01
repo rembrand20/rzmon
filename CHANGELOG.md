@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
 - **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
 - **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
 - **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
 - **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
-- **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
+
+## 1.374.0 – 2026-12-01
+### Nieuw
+- **De Agent Manager is opnieuw ingedeeld.** Bovenaan de stand van de agent en een strook *Aandacht* (alleen als er iets is), daaronder de onderdelen als tegels in vier groepen: *Monitoren*, *Beveiliging*, *Beheer* en *Verbinding en onderhoud*. Elke tegel zegt in één regel hoe het staat; klik voor een venster met alle instellingen. Wat op een server niet bestaat, staat er niet meer; wat uit staat, vind je onder *＋ Onderdeel aanzetten*. *Installeren of koppelen* is een knop bovenaan.
+
+### Opgelost
+- **Rommel als "0s 1s 0s …" in de knop Agent Manager** (en op andere plekken) als de browser de pagina vertaalde. RzSense vraagt de browser nu om niet te vertalen: het heeft zelf Nederlands en Engels (accountmenu rechtsboven → *Taal*).
 
 ## 1.373.0 – 2026-12-01
 ### Nieuw

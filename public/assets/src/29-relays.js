@@ -306,7 +306,7 @@ async function amRelay(h, body) {
   try { d = await api('relay_overview'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   relayData = d;
   const r = d.relays.find((x) => x.relay_of === +h.id);
-  amSum('relay', r ? (r.down ? `<b class="danger-txt">${esc(L('weg'))}</b>` : esc(L('online · {n} agents erachter', { n: r.behind }))) : esc(L('geen')), !!(r && r.down));
+  amSum('relay', r ? (r.down ? `<b class="danger-txt">${esc(L('weg'))}</b>` : esc(L('online · {n} agents erachter', { n: r.behind }))) : esc(L('geen')), !!(r && r.down), !r);   // 1.374.0: geen relay = onder "Onderdeel aanzetten"
   box.innerHTML = r ? `<p>${!r.paired ? `<span class="warn-txt">⏳ ${L('nog niet gekoppeld')}</span>` : r.down ? `<b class="danger-txt">🔴 ${L('weg')}</b>` : `<span class="good-txt">🟢 ${L('online')}</span>`}
       · ${r.url ? `<code>${esc(r.url)}</code>` : `<span class="warn-txt">${L('nog geen adres')}</span>`} · ${esc(L('{n} agents erachter', { n: r.behind }))}
       ${r.relay_ver ? ` · ${esc(r.relay_ver)}` : ''}</p>

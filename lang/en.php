@@ -12432,4 +12432,12 @@ return [
     'Teruggeven gestart: binnen een paar minuten doet de hoofdserver het werk weer' => 'Hand-back started: within a few minutes the primary is doing the work again',
     'mislukte rapporten achter elkaar' => 'failed reports in a row',
     'Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.' => 'Until then the agent keeps its measurements and sends them later.',
+    'Monitoren' => 'Monitoring',
+    'Verbinding en onderhoud' => 'Connection and maintenance',
+    'reserve bekend' => 'standby known',
+    'wat er op deze server gebeurde (30 dagen)' => 'what happened on this server (30 days)',
+    '＋ Onderdeel aanzetten ({n})' => '＋ Turn on a component ({n})',
+    'Onderdeel aanzetten' => 'Turn on a component',
+    'Deze onderdelen kunnen op deze server, maar staan uit. Open er een om het aan te zetten.' => 'These components can run on this server but are off. Open one to turn it on.',
+    'Installeren of koppelen' => 'Install or pair',
 ];

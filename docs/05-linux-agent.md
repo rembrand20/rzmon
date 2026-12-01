@@ -17,7 +17,7 @@ De agent is een klein bash-script op je Linux-servers. Hij meet wat RzSense van 
 Werkt op Rocky, Alma, RHEL, Fedora, Debian, Ubuntu, Raspberry Pi OS en Proxmox VE.
 
 1. Voeg in RzSense een server toe met type **Remote met agent**.
-2. Open de pagina *Servers* en klik op de server: dat is de **Agent Manager**. Kies bij *Installeren of opnieuw koppelen* het tabblad **🐧 Linux-server** en klik op **🔗 Koppelcode maken**.
+2. Open de pagina *Servers* en klik op de server: dat is de **Agent Manager**. Klik op **🔗 Installeren of koppelen**, kies **🐧 Linux-server** en klik op **🔗 Koppelcode maken**.
 3. Klik op **Kopieer** bij het commando. Het adres van RzSense, een **koppelcode** (eenmalig, 15 minuten geldig) en de controlegetallen staan er al in:
    ```bash
    curl -fsSL 'http://192.168.1.10/api.php?action=agent_install' -o rzmon-install.sh \

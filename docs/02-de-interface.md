@@ -329,6 +329,21 @@ reageren. Bovenaan staan twee tabbladen, **Servers** en **Alle checks**, en de k
 
 Op *Monitoring* brengt **⚙️ Op Servers** (in de balk onder een server) je naar de kaart van die server.
 
+### De Agent Manager
+
+De **Agent Manager** van een server opent met de knop op zijn kaart.
+
+- **Bovenaan** staan de stand van de agent (versie, contact, verbinding) en de knoppen **🔗 Installeren of koppelen**,
+  **🧪 Test** en **＋ Aanbevolen checks**.
+- Daaronder staat een strook **Aandacht**, alleen als er iets is: bijvoorbeeld logs met een fout, updates die klaarstaan
+  of een agent die nog geen eigen sleutel heeft. Met **Bekijken** open je dat onderdeel.
+- Dan volgen de onderdelen als **tegels**, in vier groepen: *Monitoren*, *Beveiliging*, *Beheer* en *Verbinding en
+  onderhoud*. Elke tegel zegt in één regel hoe het staat; een oranje stip vraagt aandacht, *eigen* betekent een eigen
+  instelling voor deze server. Klik op een tegel voor een venster met alle instellingen van dat onderdeel; **Klaar** of
+  Escape sluit het.
+- Wat op deze server **niet bestaat** (bijvoorbeeld commando-checks op Home Assistant), staat er niet. Wat **uit staat**,
+  vind je onder **＋ Onderdeel aanzetten**: open het onderdeel en zet het daar aan, dan komt de tegel erbij.
+
 ## De pagina Monitoring
 
 **Monitoring** toont al je servers en checks. Bovenaan staan tabbladen: **Checks** (de gewone pagina), **Containers** (zie [Linux-agent](05-linux-agent.md)),

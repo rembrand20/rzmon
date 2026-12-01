@@ -745,7 +745,7 @@ async function amLogs(h) {
   }).join('');
   const limitPct = d.day_limit ? Math.min(100, Math.round(d.used_today / d.day_limit * 100)) : 0;
   const lsOn = d.sources.filter((s) => s.enabled), lsErr = lsOn.filter((s) => s.status === 'err');
-  amSum('logs', !d.on ? esc(L('uit voor alle servers')) : lsOn.length ? esc(L('{n} bronnen', { n: lsOn.length })) + (lsErr.length ? ` · <b class="bad">${esc(L('{n} met een fout', { n: lsErr.length }))}</b>` : '') + ` · ${esc(fmtBytes(d.used_today))} ${esc(L('vandaag'))}` : esc(L('nog geen bronnen')), lsErr.length > 0);   // 1.246.0
+  amSum('logs', !d.on ? esc(L('uit voor alle servers')) : lsOn.length ? esc(L('{n} bronnen', { n: lsOn.length })) + (lsErr.length ? ` · <b class="bad">${esc(L('{n} met een fout', { n: lsErr.length }))}</b>` : '') + ` · ${esc(fmtBytes(d.used_today))} ${esc(L('vandaag'))}` : esc(L('nog geen bronnen')), lsErr.length > 0, !d.on || !lsOn.length);   // 1.246.0; 1.374.0: uit = onder "Onderdeel aanzetten"
   box.innerHTML = `${d.on ? '' : `<div class="callout">⏸ ${L('Logs verzamelen staat uit voor alle servers: Instellingen → Monitoring → Logs verzamelen.')}</div>`}
     ${d.sources.length ? amRow('🔎 ' + L('Zoeken in deze logs'), L('de pagina Logs, met deze server al gekozen'), `<button type="button" class="btn small-btn" id="ls-find">${L('Logs')} →</button>`) : ''}
     ${amRow(L('Versturen elke'), L('pakketje met de nieuwe regels, gecomprimeerd en versleuteld · algemeen: {n} min', { n: d.default_interval }),
@@ -1614,7 +1614,7 @@ function amInit(h, body) {
     $$('button', seg).forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === (me.own || me.mode))));
     $('#host-commands-info').textContent = me.own ? L('eigen keuze: {m}', { m: CMD_MODES[me.own] }) : glob;
     const eff = me.own || r.global;   // 1.247.0: samenvatting in de lijst, met een waarschuwing bij root
-    amSum('cmd', eff === 'root' ? `<b class="warn-txt">⚠ ${esc(L('als root: een commando mag alles op deze server'))}</b>` : eff === 'nobody' ? esc(L('als nobody (zonder rechten)')) : esc(L('uit: er draait niets')));
+    amSum('cmd', eff === 'root' ? `<b class="warn-txt">⚠ ${esc(L('als root: een commando mag alles op deze server'))}</b>` : eff === 'nobody' ? esc(L('als nobody (zonder rechten)')) : esc(L('uit: er draait niets')), false, eff !== 'root' && eff !== 'nobody');   // 1.374.0
     amOwnSet('cmd', !!me.own);
     const again = () => agentInstructions(findHost(h.id));
     sw.onchange = () => {
@@ -2579,7 +2579,7 @@ async function amRansom(h, body) {
   const all = [...new Map([...d.paths.map((p) => [p.p, null]), ...d.cand.map(([k, p]) => [p, k])]).entries()];
   const st = Object.fromEntries(d.paths.map((p) => [p.p, p]));
   const rsAlarm = d.paths.some((p) => p.last && (+p.last.hit || p.last.canary === 'alarm'));
-  amSum('ransom', !d.on ? esc(L('uit')) : rsAlarm ? `<b class="bad">🚨 ${esc(L('alarm'))}</b>` : d.paths.length ? esc(L('{n} mappen bewaakt', { n: d.paths.length })) : esc(L('geen mappen bewaakt')), rsAlarm);   // 1.246.0
+  amSum('ransom', !d.on ? esc(L('uit')) : rsAlarm ? `<b class="bad">🚨 ${esc(L('alarm'))}</b>` : d.paths.length ? esc(L('{n} mappen bewaakt', { n: d.paths.length })) : esc(L('geen mappen bewaakt')), rsAlarm, !rsAlarm && (!d.on || !d.paths.length));   // 1.246.0; 1.374.0
   const row = ([p, kind]) => {
     const s = st[p], last = s && s.last;
     const info = !s ? `<span class="muted small">${kind ? esc(RS_KIND[kind] || kind) + ' · ' : ''}${L('niet bewaakt')}</span>`

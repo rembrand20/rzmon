@@ -72,7 +72,7 @@ if ($state === 'form' && !Stealth::requestCountryOk()) {
 }
 $nonce = csp_nonce();
 ?><!doctype html>
-<html lang="<?= $e(I18n::lang()) ?>">
+<html translate="no" lang="<?= $e(I18n::lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

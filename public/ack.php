@@ -46,7 +46,7 @@ if ($state === 'invalid') {
 $labels = ['OK', 'WARNING', 'CRITICAL', t('ONBEKEND')];
 ?>
 <!doctype html>
-<html lang="<?= I18n::lang() ?>">
+<html translate="no" lang="<?= I18n::lang() ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
