@@ -698,6 +698,10 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <?= xp(t('Werk de agents vanaf hier bij, per server of allemaal tegelijk.'), t('Komt er een nieuwe agent, dan werk je die vanaf hier bij: per server in de <i>Agent Manager</i>, of allemaal tegelijk. De agent haalt de nieuwe versie bij RzSense op, controleert de handtekening en installeert hem zelf; zijn instellingen blijven staan. <b>Goed om te weten:</b> de eerste installatie gaat met het commando op de server.')) ?>
           <p class="small" id="agents-status">…</p>
           <button type="button" class="btn" id="agents-update-all" hidden><?= th('⬆ Alle verouderde agents bijwerken') ?></button>
+          <!-- 1.381.0: van de bash-agent naar de Go-agent, server voor server -->
+          <h3 class="set-sub need-admin">🔁 <?= th('Overzetten naar de Go-agent') ?></h3>
+          <div class="need-admin"><?= xp(t('Per server hoe ver het overzetten naar de Go-agent (daemon) is. Klik op een server om verder te gaan.'), t('<b>Zo gaat het:</b> start op een server de proef (Agent Manager → Go-agent). Bij 60 rondes en 98% gelijk komt de knop <i>Overnemen</i>. Doet de Go-agent 7 dagen het werk zonder terug te vallen, dan ruim je met <i>Bash-agent opruimen</i> de bash-agent op. <b>Goed om te weten:</b> servers met de Home Assistant-add-on of de relay blijven op de bash-agent.')) ?>
+            <div id="go-migrate"><p class="muted small"><?= th('Laden…') ?></p></div></div>
         </div>
       <!-- 1.330.0: Alle checks (was in de beheerportal); 1.368.0: op Servers -->
       <div id="allchecks-page" class="allchecks-page">

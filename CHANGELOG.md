@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
 - **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
 - **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
-- **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
+
+## 1.381.0 – 2026-12-01
+### Nieuw
+- **Nieuwe Linux-servers meteen met de Go-agent (daemon):** bij *Installeren of koppelen → Linux-server* is het commando met de koppelcode nu standaard de Go-agent, zelfstandig, met eigen instellingen en sleutel. De bash-agent blijft beschikbaar als *Klassieke agent (bash)*.
+- **Overzetten naar de Go-agent** (Servers → Servers en agents): per server hoe ver het is (nog bash, proef, klaar om over te nemen, de Go-agent doet het werk, volledig over, blijft bash).
+- **Bash-agent opruimen:** heeft de Go-agent 7 dagen het werk gedaan zonder terug te vallen, dan ruimt hij met één klik (en je bevestiging) de bash-agent op, na een reservekopie. Daarna: *Volledig verbonden met de daemon sinds …*.
+- **Statuschip** bovenaan de Agent Manager, zoals bij de containers: *Running*, *Waiting*, *Stopped* of *Not connected*.
+- Nieuwe Go-agent 0.43.0.
 
 ## 1.380.0 – 2026-12-01
 ### Nieuw

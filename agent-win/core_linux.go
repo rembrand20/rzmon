@@ -25,6 +25,9 @@ func bashConfPath() string {
 	if p := os.Getenv("RZSENSE_BASH_CONF"); p != "" {
 		return p
 	}
+	if standalone() { // 0.43.0: eigen instellingen (geen bash-agent meer)
+		return ownConfPath()
+	}
 	return "/etc/default/rzmon-agent"
 }
 
@@ -32,6 +35,9 @@ func bashConfPath() string {
 func bashKeyDirs(conf map[string]string) []string {
 	if d := os.Getenv("RZSENSE_BASH_KEYS"); d != "" {
 		return []string{d}
+	}
+	if standalone() { // 0.43.0: de eigen sleutelmap
+		return []string{ownKeyDir()}
 	}
 	var dirs []string
 	if d := conf["AGENT_DIR"]; d != "" {

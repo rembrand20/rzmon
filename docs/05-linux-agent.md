@@ -805,6 +805,48 @@ sudo rzsense connect                      # de verbinding live per adres
 sudo rzsense test                         # alles op een rij
 ```
 
+### Een nieuwe server: meteen de Go-agent
+
+Op een nieuwe Linux-server installeer je de Go-agent meteen als daemon, zonder bash-agent. Klik in de Agent Manager op
+**🔗 Installeren of koppelen** → **🐧 Linux-server** → **Koppelcode maken** en voer het commando onder **Go-agent
+(daemon)** uit. Het script controleert eerst zichzelf (SHA-256) en de handtekening van de agent, koppelt hem met de
+koppelcode en zet `rzsense.service` aan. De Go-agent heeft dan **eigen instellingen** in `/etc/rzsense/agent.conf` en
+een **eigen sleutel** in `/var/lib/rzsense/keys` (allebei alleen voor root), en doet meteen het werk. Er is geen
+bash-agent om op terug te vallen: de daemon herstart zichzelf (systemd en de watchdog).
+
+Liever de bash-agent (of kan de Go-agent hier niet, bijvoorbeeld een andere processor)? Klap **Klassieke agent (bash)**
+open onder het commando. Met de hand koppelen kan ook: `sudo rzsense pair --url https://rzsense.voorbeeld --code
+KOPPELCODE`.
+
+### Van de bash-agent naar de Go-agent
+
+Op **Servers → Servers en agents → Overzetten naar de Go-agent** staat per server hoe ver het is: *nog bash*, *proef*
+(met het percentage), *klaar om over te nemen*, *de Go-agent doet het werk*, *volledig over*, of *blijft bash* (de
+Home Assistant-add-on en de relay). Klik op een server om verder te gaan.
+
+1. Start de proef (zie hierboven) en neem over als de knop **Overnemen** verschijnt.
+2. Daarna doet de Go-agent het werk en staat de bash-agent uit, klaar als terugval. In de Agent Manager staat *De
+   Go-agent doet het werk sinds …*.
+3. **Bedenktijd:** heeft de Go-agent **7 dagen** het werk gedaan zonder terug te vallen, dan verschijnt **🧹 Bash-agent
+   opruimen**. Valt hij in die tijd terug op de bash-agent, dan begint de bedenktijd opnieuw.
+4. Na je klik (en je bevestiging met *OPRUIMEN*) ruimt de Go-agent binnen ongeveer 15 seconden op:
+   - eerst een **reservekopie** van alles wat weggaat: `/var/lib/rzsense/bash-backup-<tijd>.tar.gz` (alleen root, 30
+     dagen bewaard);
+   - dan neemt hij de **instellingen** (naar `/etc/rzsense/agent.conf`) en de **sleutel** met de adressen en
+     vingerafdrukken (naar `/var/lib/rzsense/keys`) over, en controleert hij dat die werken;
+   - dan haalt hij de bash-agent weg: het script, `rzmon-agent-setup`, de timers en diensten (`rzmon-agent`,
+     `rzmon-agent-guard`, `rzmon-watch`), de cronjob, de oude instellingen en sleutelmap, en het bewakertje
+     `rzsense-fallback`.
+   - **Blijft staan:** `/var/cache/rzmon-agent` (de stand die de Go-agent ook gebruikt) en `rzmon-hb` met zijn
+     wachtrij, want die gebruiken je eigen scripts.
+5. Daarna staat in de Agent Manager **✔ Volledig verbonden met de daemon sinds … (x dagen)**.
+
+Met de hand kan het ook, als root: `sudo rzsense cleanup-bash`.
+
+Bovenaan de Agent Manager staat bij elke agent een **statuschip**: **Running** (rapporteert op tijd), **Waiting** (het
+rapport is te laat), **Stopped** (de daemon of service is netjes gestopt: uitgezet of herstart) of **Not connected**
+(nog nooit verbonden, of al meer dan 10 minuten niets).
+
 ### Inzicht in de daemon
 
 `sudo rzsense status` laat zien hoe de daemon draait (sinds wanneer, geheugen), zijn **workers** (de rondes, het snelle
@@ -906,7 +948,9 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 | `rzsense doctor` | loopt alles na: instellingen, adres, sleutel, DNS, verbinding, of RzSense de server herkent en de planning van de bash-agent. Bij elk probleem staat hoe je het oplost |
 | `rzsense collect` | laat zien wat de Go-agent meet, zonder iets te versturen |
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |
-| `rzsense back` | terug naar de bash-agent, als de Go-agent het werk had overgenomen |
+| `rzsense back` | terug naar de bash-agent, als de Go-agent het werk had overgenomen (niet meer na het opruimen) |
+| `rzsense pair` | zelfstandig koppelen op een nieuwe server: `--url … --code KOPPELCODE [--pin sha256//…]` |
+| `rzsense cleanup-bash` | de bash-agent opruimen na het overnemen (reservekopie, instellingen en sleutel overnemen, weghalen) |
 | `rzsense daemon` | de daemon zelf (zo start `rzsense.service` hem); niet met de hand nodig |
 | `rzsense unit-refresh` | de dienst goed zetten: van de timer naar de daemon, en de afscherming voor podman |
 | `rzsense update` | nu bijwerken naar de nieuwste versie uit RzSense, met dezelfde controles als het automatische bijwerken; `--check` kijkt alleen |

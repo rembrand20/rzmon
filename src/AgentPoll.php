@@ -49,6 +49,9 @@ final class AgentPoll
         if (Heal::runList($hostId)) {
             return 'herstellen';
         }
+        if (q('SELECT 1 FROM hosts WHERE id = ? AND go_cleanup_req IS NOT NULL AND go_solo IS NULL', [$hostId])->fetchColumn()) {
+            return 'opruimen';   // 1.381.0: de knop Bash-agent opruimen
+        }
         if (AgentDaemon::testRequested($hostId)) {
             return 'verbindingstest';   // 1.379.0: knop Nu testen
         }

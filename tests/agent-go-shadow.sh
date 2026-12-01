@@ -2975,3 +2975,29 @@ out=$("$work/rzsense" status 2>&1) || true
 grep -q '^Daemon: ' <<<"$out" && grep -q '^Workers' <<<"$out" && grep -q '^Verbindingen' <<<"$out" || fail "rzsense status laat de workers en verbindingen niet zien: $out"
 grep -q '127.0.0.1:8099' <<<"$out" || fail "rzsense status: de verbinding met RzSense ontbreekt: $out"
 echo "✔ rzsense status: de daemon, zijn workers en de verbindingen (uit daemon.json)"
+
+# 1.381.0 (Go 0.43.0): zelfstandig (nieuwe server, geen bash-agent): koppelen met een koppelcode, eigen instellingen en
+# sleutel, en meteen het echte rapport
+code=$(php -r 'require "src/bootstrap.php"; q("DELETE FROM hosts WHERE name = ?", ["go-solo"]); q("INSERT INTO hosts (name, address, mode) VALUES (?, ?, ?)", ["go-solo", "192.0.2.12", "agent"]); echo AgentCrypto::pairCreate((int) db()->lastInsertId())["code"];')
+[ -n "$code" ] || fail "geen koppelcode voor go-solo"
+# Een schone omgeving, zoals op een nieuwe server: niet de namaak-systemctl en -pakketbeheerder van de tests hierboven
+solo=(env -u RZSENSE_BASH_CONF -u RZSENSE_BASH_KEYS -u RZSENSE_BASH_CACHE -u RZSENSE_TEST_ROOT -u RZSENSE_FALLBACK_UNIT -u RZSENSE_AUTHSTATE -u DNF_LOG
+    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" RZSENSE_OWN_CONF="$work/solo/etc/agent.conf" RZSENSE_DATA="$work/solo/data")
+out=$("${solo[@]}" "$work/rzsense" pair --url "$BASE" --code "$code" 2>&1) || { php -r 'require "src/bootstrap.php"; q("DELETE FROM hosts WHERE name = ?", ["go-solo"]);'; fail "rzsense pair: $out"; }
+grep -q 'Gekoppeld als "go-solo"' <<<"$out" || fail "rzsense pair meldt niet de goede server: $out"
+[ "$(stat -c %a "$work/solo/etc/agent.conf")" = 600 ] && [ "$(stat -c %a "$work/solo/data/keys/agent.key")" = 600 ] || fail "instellingen en sleutel horen alleen voor root te zijn"
+out=$("${solo[@]}" "$work/rzsense" test --quick 2>&1) || fail "rzsense test (zelfstandig): $out"
+grep -q 'herkent deze server als "go-solo"' <<<"$out" || fail "RzSense herkent de zelfstandige server niet: $out"
+timeout -s QUIT 180 "${solo[@]}" "$work/rzsense" shadow --quiet >"$work/solo.log" 2>&1 \
+    || fail "de eerste ronde (zelfstandig) mislukte: $(grep -E '^(goroutine|main\.)|\.go:[0-9]+' "$work/solo.log" | grep -v '/go/src/' | head -30)"
+got=$(php -r 'require "src/bootstrap.php"; $h = q("SELECT os, enc_seen, agent_seen, go_solo FROM hosts WHERE name = ?", ["go-solo"])->fetch(); echo $h["os"], " ", $h["enc_seen"], " ", $h["agent_seen"] ? "gezien" : "niet", " ", $h["go_solo"] ? "solo" : "geen-solo";')
+[ "$got" = "linux-go 1 gezien solo" ] || { php -r 'require "src/bootstrap.php"; q("DELETE FROM hosts WHERE name = ?", ["go-solo"]);'; fail "RzSense nam het rapport van de zelfstandige Go-agent niet aan als volledig verbonden: $got / $(tail -5 "$work/solo.log")"; }
+echo "✔ zelfstandig: koppelen met een koppelcode, eigen instellingen en sleutel (600), meteen het echte rapport, en RzSense ziet hem als volledig verbonden"
+# De daemon stopt netjes (SIGTERM, zoals systemctl stop): RzSense hoort "ik stop" (Stopped)
+"${solo[@]}" "$work/rzsense" daemon >"$work/solo-d.log" 2>&1 &
+spid=$!
+sleep 2
+kill -TERM "$spid"; wait "$spid" || true
+bye=$(php -r 'require "src/bootstrap.php"; $id = (int) q("SELECT id FROM hosts WHERE name = ?", ["go-solo"])->fetchColumn(); echo q("SELECT value FROM agent_data WHERE host_id = ? AND metric = ?", [$id, "bye"])->fetchColumn() ? "bye" : "geen"; q("DELETE FROM agent_data WHERE host_id = ?", [$id]); q("DELETE FROM hosts WHERE id = ?", [$id]);')
+[ "$bye" = bye ] || fail "de daemon meldde bij het stoppen niet dat hij stopt: $(tail -3 "$work/solo-d.log")"
+echo "✔ zelfstandig: de daemon meldt bij netjes stoppen \"ik stop\" (in de Agent Manager: Stopped)"

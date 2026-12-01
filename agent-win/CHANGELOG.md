@@ -5,6 +5,13 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.43.0 – 2026-12-01
+- **Zelfstandig** (Linux): met eigen instellingen (`/etc/rzsense/agent.conf`) en een eigen sleutel (`/var/lib/rzsense/keys`) gebruikt de Go-agent geen bestanden van de bash-agent meer en doet hij altijd zelf het werk; er is dan geen terugval naar bash (de daemon herstart zichzelf).
+- **`rzsense pair`**: een nieuwe server zelfstandig koppelen met een koppelcode (het installatiescript doet dat met `--url … --pair …`).
+- **`rzsense cleanup-bash`** en op verzoek van RzSense (*Bash-agent opruimen*): reservekopie, de instellingen en sleutel van de bash-agent overnemen en controleren, en de bash-agent weghalen (script, setup, timers, diensten, cronjob, het bewakertje). `/var/cache/rzmon-agent` en `rzmon-hb` blijven. Reservekopieën gaan na 30 dagen weg.
+- **"Ik stop":** stopt de daemon of de Windows-service netjes, dan laat hij dat RzSense weten (in de Agent Manager: *Stopped*).
+- De Go-agent meldt RzSense of hij zelfstandig is en hoe het opruimen ging.
+
 ## 0.42.0 – 2026-12-01
 - **Inzicht in de Windows-service**, zoals op Linux: `rzsense-agent.exe status` toont ook de service, zijn workers (rondes, snel vragen) en de verbindingen met RzSense; nieuw `rzsense-agent.exe connect` (de verbinding live per adres: DNS, TCP, TLS, certificaat, vingerafdruk, versleuteling, klok) en `rzsense-agent.exe test` (verbinding, herkenning, hash en handtekening, sleutel, service: draait, start automatisch, herstelacties). De service schrijft zijn stand elke 20 seconden in `daemon.json` in de datamap.
 - De kern van die stand gaat mee in het rapport, en op verzoek van RzSense (*Nu testen*) de uitkomst van `connect` en `test`.

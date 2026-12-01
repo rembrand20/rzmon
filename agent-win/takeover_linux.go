@@ -38,7 +38,7 @@ const (
 	maxFails   = 5
 )
 
-func modeActive() bool { return readState("mode") == "active" }
+func modeActive() bool { return standalone() || readState("mode") == "active" } // 0.43.0: zelfstandig doet hij altijd het werk
 
 // takeoverReady: wat er op deze server nodig is om veilig over te nemen (gaat mee met elke proefronde)
 func takeoverReady(c *Config) map[string]any {
@@ -57,6 +57,8 @@ func takeoverReady(c *Config) map[string]any {
 		"cache_write": unix.Access(filepath.Dir(authStatePath()), unix.W_OK) == nil, // 0.14.0: de stand van de logins delen met de bash-agent
 		"mode":        map[bool]string{true: "active", false: "shadow"}[modeActive()],
 		"note":        readState("takeover.last"),
+		"standalone":  standalone(),              // 0.43.0: eigen instellingen, geen bash-agent meer
+		"cleanup":     readState("cleanup.last"), // 0.43.0: de uitkomst van het opruimen van de bash-agent
 	}
 }
 
@@ -71,6 +73,11 @@ func systemctlDo(args ...string) error {
 // backToBash: de bash-agent weer aan het werk zetten en zelf weer proef worden
 func backToBash(reason string, hold bool) {
 	stamp := time.Now().Format("2006-01-02 15:04:05")
+	if standalone() { // 0.43.0: er is geen bash-agent meer; de daemon herstart zichzelf (systemd, watchdog)
+		dropState("fails")
+		writeState("takeover.last", stamp+" geen bash-agent om op terug te vallen ("+reason+"); de Go-agent blijft het werk doen")
+		return
+	}
 	err := systemctlDo("enable", "--now", bashTimer)
 	_ = systemctlDo("enable", "--now", bashGuard) // bestaat pas vanaf bash-agent 1.118.0
 	watchStop()
@@ -125,6 +132,7 @@ type runReply struct {
 	PackagesResend bool              `json:"packages_resend"` // RzSense wil de hele lijst opnieuw
 	PkgUpgrade     *pkgOrder         `json:"pkg_upgrade"`     // 0.15.0: updates installeren
 	GoBack         bool              `json:"go_back"`
+	GoCleanup      bool              `json:"go_cleanup"` // 0.43.0: RzSense vraagt de bash-agent op te ruimen (jouw klik, na de bedenktijd)
 	URLPins        map[string]string `json:"url_pins"`
 	EdrYara        string            `json:"edr_yara"` // 0.30.0: nieuwe YARA-regels (base64)
 	EdrKill        [][]int64         `json:"edr_kill"` // processen die RzSense meteen wil laten stoppen: [[pid, starttijd] …]
@@ -458,9 +466,17 @@ func afterRun(c *Config, r *runReply) {
 			_ = os.Remove(upgradeResultFile())
 		}
 	}
-	if r.GoBack {
+	if r.GoBack && !standalone() { // 0.43.0: zelfstandig is er geen bash-agent om naar terug te gaan
 		backToBash("gevraagd vanuit RzSense", false)
 		return
+	}
+	if r.GoCleanup && !standalone() { // 0.43.0: de bash-agent opruimen, en meteen melden dat het gelukt is
+		cleanupAuto()
+		kickNow()
+	}
+	if last := int64(atoiDef(readState("backup.prune"), 0)); time.Now().Unix()-last > 86400 {
+		writeState("backup.prune", fmt.Sprint(time.Now().Unix()))
+		pruneBackups()
 	}
 	heartbeatsSent() // 0.20.0: RzSense heeft ze
 	if len(r.HbUnknown) > 0 {

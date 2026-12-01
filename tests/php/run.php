@@ -4360,6 +4360,33 @@ AgentDaemon::requestTest($dmId);
 ok(AgentDaemon::testRequested($dmId) && AgentPoll::pending($dmId, agent_tests_rev($dmId, true)) === 'verbindingstest', 'daemon: Nu testen staat klaar bij het snelle vragen');
 q('DELETE FROM hosts WHERE id = ?', [$dmId]);
 q('DELETE FROM agent_data WHERE host_id = ?', [$dmId]);
+// 1.381.0: van de bash-agent naar de Go-agent: bedenktijd, opruimen, zelfstandig en het overzicht
+q("INSERT INTO hosts (name, address, mode, agent_seen, os, go_want) VALUES ('mig-ci', '192.0.2.79', 'agent', ?, 'linux-go', 1)", [now()]);
+$mgId = (int) db()->lastInsertId();
+$mgH = fn() => q('SELECT * FROM hosts WHERE id = ?', [$mgId])->fetch();
+AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active']]);
+$mgC = AgentTakeover::cleanupState($mgH());
+ok($mgH()['go_since'] !== null && !$mgC['can'] && $mgC['days_left'] === 7 && isset(AgentTakeover::requestCleanup($mgId)['error']),
+    'overzetten: de bedenktijd begint als de Go-agent het werk doet; opruimen kan nog niet');
+q('UPDATE hosts SET go_since = ? WHERE id = ?', [date('Y-m-d H:i:s', time() - 8 * 86400), $mgId]);
+ok(AgentTakeover::cleanupState($mgH())['can'] && (AgentTakeover::requestCleanup($mgId)['ok'] ?? false) && AgentPoll::pending($mgId, agent_tests_rev($mgId, true)) === 'opruimen'
+    && (AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active']])['go_cleanup'] ?? false) === true,
+    'overzetten: na 7 dagen mag opruimen; de Go-agent hoort het bij het snelle vragen en in het antwoord');
+$mgOut = AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active', 'standalone' => true, 'cleanup' => 'bash-agent opgeruimd']]);
+$mgRow = $mgH();
+ok($mgRow['go_solo'] !== null && $mgRow['go_cleanup_req'] === null && empty($mgOut['go_back']) && empty($mgOut['go_cleanup']) && !AgentTakeover::cleanupState($mgRow)['can'],
+    'overzetten: zelfstandig = volledig verbonden; nooit meer terug naar bash of opnieuw opruimen');
+q('UPDATE hosts SET go_want = 0 WHERE id = ?', [$mgId]);
+ok(empty(AgentTakeover::fromAgent($mgH(), ['ready' => ['standalone' => true]])['go_back']), 'overzetten: een zelfstandige Go-agent krijgt nooit "terug naar bash"');
+AgentTakeover::noteSwitch(['id' => $mgId, 'name' => 'mig-ci', 'os' => 'linux-go'], 'linux', '1.124.0');
+ok($mgH()['go_since'] === null && $mgH()['go_solo'] === null, 'overzetten: terug naar bash wist de bedenktijd en "volledig verbonden"');
+q("UPDATE hosts SET os = 'linux' WHERE id = ?", [$mgId]);   // het rapport van de bash-agent zet dit
+$mgOv = array_values(array_filter(AgentTakeover::overview(), fn($r) => $r['id'] === $mgId));
+ok(count($mgOv) === 1 && in_array($mgOv[0]['state'], ['bash', 'proof', 'ready'], true), 'overzetten: het overzicht kent de stand per server');
+AgentData::put($mgId, 'bye', (string) time());
+ok(agent_go_status($mgId)['bye'] !== null, 'overzetten: "ik stop" van de daemon is te zien (Stopped)');
+q('DELETE FROM agent_data WHERE host_id = ?', [$mgId]);
+q('DELETE FROM hosts WHERE id = ?', [$mgId]);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
 [$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
 $rcPin = (string) OwnCert::spkiPin($rcCrt);

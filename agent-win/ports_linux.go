@@ -270,7 +270,7 @@ func bashCachePath() string {
 	if p := os.Getenv("RZSENSE_BASH_CACHE"); p != "" {
 		return p
 	}
-	if modeActive() { // 0.13.0: de Go-agent haalt de testlijst dan zelf op
+	if standalone() || modeActive() { // 0.13.0: de Go-agent haalt de testlijst dan zelf op; 0.43.0: zelfstandig altijd
 		return dataDir()
 	}
 	return "/var/cache/rzmon-agent"

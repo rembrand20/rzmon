@@ -449,6 +449,18 @@ ol.steps li { margin-bottom: .45rem; }
 .al-gap { display: flex; flex-direction: column; gap: 1px; font-size: .84rem; padding: .35rem 0; border-top: 1px dashed var(--border); }
 .al-gap:first-of-type { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .agent-live details.al-sec > summary::after { transition: none; } }
+/* 1.381.0: statuschip, "volledig verbonden", en het overzetten op Servers */
+.al-h-l { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.al-chip { height: 1.35rem; font-size: .72rem; }
+.al-go { font-size: .86rem; padding: .55rem .75rem; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2); overflow-wrap: anywhere; }
+.al-go.ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.al-go-act { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; margin-top: .4rem; }
+.gm-list { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .1rem; }
+.gm-row { display: grid; grid-template-columns: 1.4rem minmax(8rem, max-content) 1fr; gap: .2rem .6rem; align-items: baseline; font-size: .88rem; padding: .3rem 0; border-top: 1px dashed var(--border); }
+.gm-row:first-child { border-top: 0; }
+.gm-t { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
+.gm-ready .gm-t, .gm-solo .gm-t { color: var(--ok); }
+@media (max-width: 480px) { .gm-row { grid-template-columns: 1.4rem 1fr; } .gm-row .gm-t { grid-column: 2; } }
 /* 1.379.0: de daemon van de Go-agent */
 .dm-list { display: grid; gap: .15rem; }
 .dm-h { margin-top: .5rem; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

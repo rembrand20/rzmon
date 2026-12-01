@@ -85,8 +85,12 @@ func cliLinux(args []string) bool {
 			os.Exit(1)
 		}
 		fmt.Println(goNow, why)
-	case "caps": // 0.40.0: wat deze versie kan (voor install-rzsense.sh)
-		fmt.Println("daemon notify worker poll queue")
+	case "caps": // 0.40.0: wat deze versie kan (voor install-rzsense.sh); 0.43.0: zelfstandig koppelen
+		fmt.Println("daemon notify worker poll queue pair standalone")
+	case "cleanup-bash": // 0.43.0: de bash-agent opruimen (op verzoek van RzSense of met de hand, als root)
+		os.Exit(cmdCleanupBash())
+	case "pair": // 0.43.0: deze server zelfstandig koppelen (nieuwe server, zonder bash-agent)
+		os.Exit(cmdPair(os.Args[2:]))
 	case "daemon": // 0.39.0: de dienst rzsense.service: elke minuut een ronde (--probe: kan deze versie dat?)
 		if has("--probe") {
 			os.Exit(0)
@@ -363,6 +367,8 @@ func cliLinux(args []string) bool {
   rzsense collect    laten zien wat de Go-agent meet (zonder te versturen)
   rzsense shadow     één ronde: een proefronde, of het echte rapport als de Go-agent het werk doet
   rzsense daemon     de dienst (rzsense.service): elke minuut een ronde
+  rzsense pair       zelfstandig koppelen: --url https://rzsense.voorbeeld --code KOPPELCODE [--pin sha256//…]
+  rzsense cleanup-bash  de bash-agent opruimen (na het overnemen): reservekopie, instellingen en sleutel overnemen, weghalen
   rzsense unit-refresh  de dienst goed zetten: van de timer naar de daemon, en de afscherming voor podman
   rzsense back       terug naar de bash-agent (als de Go-agent het werk had overgenomen)
   rzsense update     nu bijwerken naar de nieuwste versie uit RzSense (--check: alleen kijken)

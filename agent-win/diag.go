@@ -521,3 +521,17 @@ func printConns(m map[string]any) {
 		fmt.Printf("Wachtrij:     %d meting(en)\n", q)
 	}
 }
+
+// sendBye: 0.43.0: de daemon of service stopt netjes (systemctl stop, uitzetten, herstarten): RzSense toont dan
+// "Stopped" in plaats van "Not connected". Een klein, versleuteld verzoek; lukt het niet, dan niet erg.
+func sendBye(c *Config, osName string) {
+	if c == nil || c.Key == "" || c.URL == "" {
+		return
+	}
+	plain, _ := json.Marshal(map[string]any{"bye": 1, "go": true, "os": osName, "agent_version": Version})
+	env, _, err := seal(plain, c.Key, time.Now())
+	if err != nil {
+		return
+	}
+	_, _ = call(c.URL, c.Pin, "POST", "agent", env, map[string]string{"X-Agent-Key": keyID(c.Key)}, 5*time.Second)
+}

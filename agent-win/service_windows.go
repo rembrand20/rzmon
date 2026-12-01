@@ -223,6 +223,9 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 				st <- c.CurrentStatus
 			case svc.Stop, svc.Shutdown:
 				st <- svc.Status{State: svc.StopPending}
+				if c, err := loadConfig(); err == nil { // 0.43.0: RzSense laten weten dat de service netjes stopt ("Stopped")
+					sendBye(c, "windows")
+				}
 				logf("RzSense-agent gestopt")
 				return false, 0
 			}

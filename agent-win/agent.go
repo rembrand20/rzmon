@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.42.0"
+const Version = "0.43.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -32,12 +32,21 @@ type pairReply struct {
 // een sleutel uit de code; RzSense antwoordt, ook versleuteld, met de eigen sleutel van deze server.
 // Met "enroll:CODE" (fase 4) meldt de server zich aan met een uitrolcode: RzSense maakt de server dan zelf aan.
 func pair(c *Config, code string) (string, error) {
+	host, err := pairExchange(c, code, "windows")
+	if err != nil {
+		return "", err
+	}
+	return host, c.save()
+}
+
+// pairExchange: het koppelen zelf (zonder op te slaan); 0.43.0: ook voor de Go-agent op Linux (rzsense pair)
+func pairExchange(c *Config, code, osName string) (string, error) {
 	pk, action, hdr := pairKey(code), "agent_pair", "X-Agent-Pair"
 	if strings.HasPrefix(code, "enroll:") {
 		pk, action, hdr = enrollKey(strings.TrimPrefix(code, "enroll:")), "agent_enroll", "X-Agent-Enroll"
 	}
 	host, _ := os.Hostname()
-	plain, _ := json.Marshal(map[string]string{"agent_version": Version, "hostname": host, "os": "windows"})
+	plain, _ := json.Marshal(map[string]string{"agent_version": Version, "hostname": host, "os": osName})
 	env, nonce, err := seal(plain, pk, time.Now())
 	if err != nil {
 		return "", err
@@ -63,7 +72,7 @@ func pair(c *Config, code string) (string, error) {
 	} else if p.Pin == "" && c.Pin != "" && !strings.HasPrefix(c.URL, "https://") {
 		c.Pin = ""
 	}
-	return p.Host, c.save()
+	return p.Host, nil
 }
 
 // ---------------------------------------------------------------- testlijst (wat RzSense wil weten)

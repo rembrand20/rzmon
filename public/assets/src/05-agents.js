@@ -1761,6 +1761,16 @@ function pairCommand(base, r, extra = '') {
     + ` && sudo bash rzmon-install.sh --url '${base}' --pair '${r.code}' --agent-sha '${r.agent_sha256}'${pin ? ` --pin '${pin}'` : ''}${extra}`;
 }
 /**
+ * 1.381.0: een nieuwe Linux-server meteen met de Go-agent (daemon, zelfstandig): het installatiescript van de Go-agent
+ * downloaden en controleren (SHA-256), dan installeren met de koppelcode. Het script controleert de handtekening van de agent.
+ */
+function goPairCommand(base, r) {
+  const pin = r.pin && base.startsWith('https') ? r.pin : '';
+  return `curl -fsSL${pin ? ` -k --pinnedpubkey 'sha256//${pin}'` : ''} '${base}/api.php?action=agent_go_install${dlArg()}' -o rzsense-install.sh`
+    + ` && echo '${r.go_setup_sha256}  rzsense-install.sh' | sha256sum -c -`
+    + ` && sudo bash rzsense-install.sh --url '${base}' --pair '${r.code}'${pin ? ` --pin 'sha256//${pin}'` : ''}`;
+}
+/**
  * 1.313.0: Windows-agent. Twee regels voor PowerShell (als beheerder): de .exe van je eigen RzSense halen (met het
  * certificaat vastgezet, net als bij Linux; curl.exe zit in Windows Server 2019 en nieuwer) en installeren met de koppelcode.
  */
@@ -1947,7 +1957,7 @@ function agentInstructions(h, pairNow = false) {
         ${xpHtml(L('Testen, bijwerken en verwijderen op Windows.'), L('<b>Testen:</b> <code>rzsense-agent.exe once</code> in <code>C:\\Program Files\\RzSense</code> verstuurt één rapport en zegt wat er misgaat; <code>status</code> toont de instellingen en de laatste meldingen. <b>Bijwerken:</b> met de knop hierboven (alleen een ondertekende .exe). <b>Verwijderen:</b> <code>rzsense-agent.exe uninstall</code> (met <code>--purge</code> ook de instellingen en de sleutel). <b>Logboek:</b> Logboeken → Windows-logboeken → Toepassing, bron <i>RzSenseAgent</i>, of <code>C:\\ProgramData\\RzSense\\agent.log</code>.'))}
       </div>
       <div data-pane="linux" ${h.os === 'windows' ? 'hidden' : ''}>
-      <p>${L('Voer dit één commando uit op <b>{name}</b> (Rocky/RHEL/Alma, Debian/Ubuntu, Raspberry Pi OS, Proxmox). Het installeert de agent, stelt de services voor die er draaien, zet een systemd-timer aan en stuurt een testrapport.', { name: esc(h.name) })}</p>
+      <p>${L('Voer dit één commando uit op <b>{name}</b> (Rocky/RHEL/Alma, Debian/Ubuntu, Raspberry Pi OS, Proxmox). Het installeert de Go-agent als daemon (rzsense.service), koppelt hem met de koppelcode en stuurt meteen het eerste rapport. De klassieke bash-agent kan ook (onder het commando).', { name: esc(h.name) })}</p>
       <div data-pair-pane="linux">${pairButton()}</div>
       ${xpHtml(L('Daarna: checks toevoegen, bijwerken of verwijderen.'), L('<b>Checks:</b> klik hier op <b>＋</b> en voeg checks toe (CPU, RAM, diskruimte, services). <b>Bijwerken:</b> met de knop hierboven, of <code>sudo rzmon-agent-setup --update</code>. <b>Verwijderen:</b> <code>sudo rzmon-agent-setup --uninstall</code>.'))}
       ${xpHtml(L('Komt er niets binnen? Er is een test die zegt wat er mis is.'), L('Voer op de server <code>sudo rzmon-agent-setup --test</code> uit. Die controleert stap voor stap de planning, het netwerk, het adres, het token en een proefrapport, en zegt wat er mis is.'))}
@@ -2015,7 +2025,12 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
       const ha = `monitor_url: ${b}\npair_code: ${r.code}${rr.pin && b.startsWith('https') ? `\npin: ${rr.pin}` : ''}`;
       $$('[data-pair-pane]', body).forEach((p) => {
         const k = p.dataset.pairPane;
-        p.innerHTML = head + (k === 'ha' ? copyLine(ha) : k === 'windows' ? copyLine(winPairCommand(b, rr)) : copyLine(pairCommand(b, rr, k === 'truenas' ? ' --truenas' : '')))
+        // 1.381.0: Linux rechtstreeks: de Go-agent (daemon) is de standaard; de bash-agent blijft als klassieke keuze
+        const goFirst = k === 'linux' && !rl && r.go_setup_sha256;
+        p.innerHTML = head + (k === 'ha' ? copyLine(ha) : k === 'windows' ? copyLine(winPairCommand(b, rr))
+          : goFirst ? `<p class="small"><b>${L('Go-agent (daemon)')}</b> · <span class="muted">${L('aanbevolen: één dienst die blijft draaien, met eigen instellingen en sleutel')}</span></p>${copyLine(goPairCommand(b, rr))}
+            <details class="small go-classic"><summary>${L('Klassieke agent (bash)')}</summary><p class="muted">${L('Voor een server waar de Go-agent (nog) niet kan, of als je liever de bash-agent gebruikt. Later overzetten kan altijd.')}</p>${copyLine(pairCommand(b, rr))}</details>`
+          : copyLine(pairCommand(b, rr, k === 'truenas' ? ' --truenas' : '')))
           + `<p class="muted small">${k === 'ha' ? L('Opslaan en de add-on (her)starten. In het logboek moet <code>Gekoppeld met RzSense</code> staan.')
             : k === 'windows' ? L('De agent komt van je eigen RzSense; bijwerken doet hij alleen met een ondertekende .exe. Daarna staat de service RzSenseAgent aan.')
             : L('Het commando controleert eerst het installatiescript en de agent (SHA-256)')}${rl ? ' · 🛰️ ' + L('via relay {n}: alleen het certificaat van die relay', { n: esc(rl.name) })
@@ -2059,6 +2074,14 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
   if (pairNow && isAdmin()) makePair();
   $('#agent-live').onclick = async (e) => {
     if (e.target.closest('[data-agent-https]')) return agentUrlDialog(findHost(h.id));
+    if (e.target.closest('[data-go-cleanup]')) {   // 1.381.0: de bash-agent opruimen (na de bedenktijd)
+      const pw = await askConfirm({ title: L('De bash-agent opruimen op {name}?', { name: h.name }),
+        text: L('De Go-agent maakt eerst een reservekopie, neemt de instellingen en de sleutel over en haalt dan de bash-agent weg (script, timers, diensten, cronjob, rzmon-agent-setup en het bewakertje voor de terugval). Daarna is er geen terugval naar de bash-agent meer; de daemon herstart zichzelf. Dit gebeurt bij het volgende snelle vragen (binnen ongeveer 15 seconden).'),
+        word: 'OPRUIMEN', danger: true, ok: '🧹 ' + L('Opruimen') });
+      if (pw === null) return;
+      try { await api('agent_go_cleanup', { id: h.id, confirm: pw }); toast(L('Gevraagd: de Go-agent ruimt de bash-agent binnen ongeveer 15 seconden op')); } catch (ex) { toast(ex.message, 'err'); }
+      return pollAgentStatus(h.id);
+    }
     const ct = e.target.closest('[data-agent-conntest]');
     if (ct) {   // 1.379.0: de agent laten testen (bij het volgende snelle vragen, binnen ongeveer 15 seconden)
       ct.disabled = true;
@@ -2543,9 +2566,9 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
     if (s.mode !== 'agent') {
       head = `<span class="al-dot bad"></span><div class="al-h-t"><b class="bad">${L('✘ Deze server staat op type "{mode}".', { mode: esc(s.mode) })}</b><span class="al-h-s">${L('Een agent werkt alleen bij type <b>Remote met agent</b> (✎ Bewerken).')}</span></div>`;
     } else if (!s.seen) {
-      head = `<span class="al-dot wait"></span><div class="al-h-t"><b>${L('Nog geen rapport ontvangen')}</b><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
+      head = `<span class="al-dot wait"></span><div class="al-h-t"><span class="al-h-l"><b>${L('Nog geen rapport ontvangen')}</b>${agentChip(s, age)}</span><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
     } else {
-      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>
+      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><span class="al-h-l"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>${agentChip(s, age)}</span>
         <span class="al-h-s">${L('Laatste rapport {ago}', { ago: ago(s.seen) })}${s.ip ? ` · <code>${esc(s.ip)}</code>` : ''}</span></div>`;
     }
     if (s.mode === 'agent' && s.seen) {
@@ -2622,7 +2645,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         note += `<details class="al-sec"><summary>${L('Welke updates')}</summary><ul class="small">${s.win.wu.list.map((x) => `<li>${esc(x.t)}${x.s ? ` <span class="muted">(${esc(x.s)})</span>` : ''}</li>`).join('')}</ul></details>`;
       }
     }
-    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${note}`;
+    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${s.mode === 'agent' ? agentGoNote(s) : ''}${note}`;
     if (s.mode === 'agent' && s.daemon) html += dmSection(s.daemon);
     // Verbindingscontrole (1.100.0)
     if (s.mode === 'agent' && s.seen && s.audit && s.audit.length) {

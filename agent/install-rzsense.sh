@@ -3,6 +3,8 @@
 #
 #   Installeren:  curl -fsSL '<adres van RzSense>/api.php?action=agent_go_install' | sudo bash
 #   Weghalen:     curl -fsSL '<adres van RzSense>/api.php?action=agent_go_install' | sudo bash -s -- --remove
+#   Zelfstandig:  … | sudo bash -s -- --url <adres van RzSense> --pair <koppelcode> [--pin sha256//…]
+#                 (RzSense 1.381.0: een nieuwe server, zonder bash-agent; het commando staat in de Agent Manager)
 #
 # Wat dit doet: het bestand /usr/local/bin/rzsense neerzetten (alleen als de handtekening van de ontwikkelaar klopt) en
 # de dienst rzsense.service (een daemon, RzSense 1.376.0) die elke minuut een ronde ("rzsense shadow") draait. Kan de
@@ -24,14 +26,20 @@ CRON=/etc/cron.d/rzsense-shadow
 # De publieke sleutel van de ontwikkelaar (ed25519), dezelfde als van de bash-agent en de Windows-agent
 AGENT_SIGN_PUB="MCowBQYDK2VwAyEAKayiZIruYIYwZQ97qndO4lmnMjp/EEnVDNBIhZ07sSM="
 
-MODE=install; OLD_SSL=0
-for a in "$@"; do
-    case "$a" in
+OWN_CONF=/etc/rzsense/agent.conf
+MODE=install; OLD_SSL=0; P_URL=""; P_CODE=""; P_PIN=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --remove) MODE=remove ;;
         --old-openssl) OLD_SSL=1 ;;
-        *) echo "Onbekende optie: $a (mogelijk: --remove, --old-openssl)" >&2; exit 2 ;;
+        --url) P_URL=${2-}; shift ;;
+        --pair) P_CODE=${2-}; shift ;;
+        --pin) P_PIN=${2-}; shift ;;
+        *) echo "Onbekende optie: $1 (mogelijk: --remove, --old-openssl, --url, --pair, --pin)" >&2; exit 2 ;;
     esac
+    shift
 done
+[ -n "$P_CODE" ] && [ "$MODE" = install ] && MODE=standalone
 
 ok() { printf '✔ %s\n' "$1"; }
 info() { printf '  %s\n' "$1"; }
@@ -55,6 +63,9 @@ remove_all() {
     if [ -L "$LINK" ] && [ "$(readlink "$LINK")" = "$BIN" ]; then rm -f "$LINK"; fi
     rm -f "$CRON" "$BIN"
     [ -d "$DATA" ] && rm -rf "$DATA"
+    # Zelfstandig (1.381.0): ook de eigen instellingen
+    rm -f "$OWN_CONF" "$OWN_CONF.tmp"
+    rmdir /etc/rzsense 2>/dev/null || true
 }
 
 if [ "$MODE" = remove ]; then
@@ -63,11 +74,20 @@ if [ "$MODE" = remove ]; then
     exit 0
 fi
 
-[ -r "$CONF" ] || die "De bash-agent is hier niet geïnstalleerd ($CONF ontbreekt). Deze proef draait naast de bash-agent."
-URL=$(sed -n 's/^MONITOR_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONF" | tail -1)
-URL=${URL%/}
 url_re='^https?://[][A-Za-z0-9.:-]+(/[A-Za-z0-9._~/-]*)?$'
-[[ "$URL" =~ $url_re ]] || die "MONITOR_URL in $CONF ontbreekt of klopt niet."
+if [ "$MODE" = standalone ]; then
+    # 1.381.0: een nieuwe server, zonder bash-agent: het adres en de koppelcode komen van de opdrachtregel
+    URL=${P_URL%/}
+    [[ "$URL" =~ $url_re ]] || die "Geef het adres van RzSense mee: --url https://rzsense.voorbeeld"
+    [[ "$P_CODE" =~ ^[A-Za-z0-9:-]{8,80}$ ]] || die "De koppelcode klopt niet (--pair)."
+    [ -z "$P_PIN" ] || [[ "$P_PIN" =~ ^sha256//[A-Za-z0-9+/=]{40,50}$ ]] || die "--pin moet beginnen met sha256//"
+    [ -r "$CONF" ] && info "Let op: hier staat ook een bash-agent ($CONF). Die blijft staan; haal hem later weg in de Agent Manager."
+else
+    [ -r "$CONF" ] || die "De bash-agent is hier niet geïnstalleerd ($CONF ontbreekt). Voor een nieuwe server: gebruik het commando met een koppelcode uit de Agent Manager."
+    URL=$(sed -n 's/^MONITOR_URL="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONF" | tail -1)
+    URL=${URL%/}
+    [[ "$URL" =~ $url_re ]] || die "MONITOR_URL in $CONF ontbreekt of klopt niet."
+fi
 command -v curl >/dev/null 2>&1 || die "curl ontbreekt."
 
 case "$(uname -m)" in
@@ -79,13 +99,18 @@ esac
 
 # Zelfde controle van het certificaat als de bash-agent: een vastgezette vingerafdruk, of gewoon
 tls=()
-KDIR=/var/lib/rzmon-agent
-AGENT_DIR=$(sed -n 's/^AGENT_DIR="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONF" | tail -1)
-[ -n "$AGENT_DIR" ] && [ -d "$AGENT_DIR/keys" ] && KDIR="$AGENT_DIR/keys"
-spec=""
-[ -r "$KDIR/url.pins" ] && spec=$(awk -v u="$URL" '$1 == u { print $2; exit }' "$KDIR/url.pins")
-[[ "$spec" == sha256//* ]] && tls=(-k --pinnedpubkey "$spec")
-[ -s "$KDIR/agent.key" ] || die "Deze server heeft nog geen eigen sleutel. Koppel de bash-agent eerst met een koppelcode (RzSense → Agent Manager → 🔗 Koppelcode)."
+if [ "$MODE" = standalone ]; then
+    KDIR="$DATA/keys"
+    [ -n "$P_PIN" ] && tls=(-k --pinnedpubkey "$P_PIN")
+else
+    KDIR=/var/lib/rzmon-agent
+    AGENT_DIR=$(sed -n 's/^AGENT_DIR="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$CONF" | tail -1)
+    [ -n "$AGENT_DIR" ] && [ -d "$AGENT_DIR/keys" ] && KDIR="$AGENT_DIR/keys"
+    spec=""
+    [ -r "$KDIR/url.pins" ] && spec=$(awk -v u="$URL" '$1 == u { print $2; exit }' "$KDIR/url.pins")
+    [[ "$spec" == sha256//* ]] && tls=(-k --pinnedpubkey "$spec")
+    [ -s "$KDIR/agent.key" ] || die "Deze server heeft nog geen eigen sleutel. Koppel de bash-agent eerst met een koppelcode (RzSense → Agent Manager → 🔗 Koppelcode)."
+fi
 
 sig_check() {  # sig_check <bestand> <handtekening (base64)>: 0 = klopt, 1 = klopt niet, 2 = niet te controleren (OpenSSL ouder dan 3)
     local d rc
@@ -122,6 +147,12 @@ mv -f "$work/rzsense" "$BIN" || die "Kan $BIN niet neerzetten."
 ok "$ver geïnstalleerd als $BIN"
 # een verwijzing in /usr/bin, zodat ook "sudo rzsense …" werkt (alleen als daar niets anders staat)
 if [ ! -e "$LINK" ] && [ ! -L "$LINK" ]; then ln -s "$BIN" "$LINK" 2>/dev/null || true; fi
+if [ "$MODE" = standalone ]; then
+    # 1.381.0: zelfstandig koppelen (eigen instellingen in /etc/rzsense, eigen sleutel in /var/lib/rzsense/keys)
+    "$BIN" caps 2>/dev/null | grep -qw standalone || die "Deze Go-agent kan nog niet zelfstandig koppelen; werk RzSense bij."
+    pin_arg=(); [ -n "$P_PIN" ] && pin_arg=(--pin "$P_PIN")
+    "$BIN" pair --url "$URL" --code "$P_CODE" ${pin_arg[@]+"${pin_arg[@]}"} || die "Koppelen mislukt. Maak een nieuwe koppelcode (15 minuten geldig) en probeer opnieuw."
+fi
 
 if has_systemd; then
     rm -f "$CRON"
@@ -242,7 +273,14 @@ EOF
         systemctl enable --now rzsense-shadow.timer >/dev/null 2>&1 || die "De timer rzsense-shadow.timer start niet."
         sched="Timer rzsense-shadow.timer loopt (elke minuut een proefronde)"
     fi
-    systemctl enable --now rzsense-fallback.timer >/dev/null 2>&1 || info "Het bewakertje rzsense-fallback.timer start niet; overnemen kan dan niet."
+    if [ "$MODE" = standalone ]; then
+        # zelfstandig is er geen bash-agent om op terug te vallen: de daemon herstart zichzelf (systemd, watchdog)
+        systemctl disable --now rzsense-fallback.timer >/dev/null 2>&1
+        rm -f "$FALLBACK.service" "$FALLBACK.timer" "$FALLBACK_BIN"
+        systemctl daemon-reload >/dev/null 2>&1
+    else
+        systemctl enable --now rzsense-fallback.timer >/dev/null 2>&1 || info "Het bewakertje rzsense-fallback.timer start niet; overnemen kan dan niet."
+    fi
     ok "$sched"
 else
     printf '* * * * * root %s shadow --quiet >/dev/null 2>&1\n' "$BIN" >"$CRON"
@@ -251,6 +289,17 @@ else
 fi
 
 echo
+if [ "$MODE" = standalone ]; then
+    if "$BIN" shadow --quiet; then
+        ok "Eerste rapport verstuurd: de Go-agent doet het werk op deze server (zelfstandig, zonder bash-agent)"
+    else
+        info "Het eerste rapport lukte niet; draai: sudo rzsense test"
+    fi
+    echo
+    info "Op deze server: rzsense status · rzsense connect · rzsense test · rzsense doctor"
+    info "Instellingen: $OWN_CONF · weghalen: hetzelfde installatiecommando met --remove"
+    exit 0
+fi
 "$BIN" shadow || info "De eerste proefronde lukte niet; draai: sudo rzsense doctor"
 echo
 info "Bekijk de uitkomst in RzSense: Agent Manager van deze server → Go-agent (proef)."

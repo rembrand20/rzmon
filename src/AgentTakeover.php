@@ -153,12 +153,101 @@ final class AgentTakeover
             'can' => $blockers === [] && $proof === [] && $need === [],
             'want' => (int) ($host['go_want'] ?? 0) === 1,
             'active' => $active,
+            'cleanup' => self::cleanupState($host),   // 1.381.0
             'seen' => $host['agent_seen'] ?? null,
             'version' => $active ? ($host['agent_version'] ?? null) : null,
             'blockers' => $blockers, 'proof' => $proof, 'need' => $need,
             'note' => (string) ($ready['note'] ?? ''),
             'rounds' => self::ROUNDS, 'pct' => self::PCT,
         ];
+    }
+
+    /** 1.381.0: zoveel dagen doet de Go-agent het werk zonder terugval voordat de bash-agent opgeruimd mag worden */
+    public const CLEANUP_DAYS = 7;
+
+    /**
+     * 1.381.0: mag de bash-agent opgeruimd worden?
+     * @param array<string, mixed> $host
+     * @return array{can: bool, why: string, days_left: int, req: ?string, solo: ?string, since: ?string, last: string}
+     */
+    public static function cleanupState(array $host): array
+    {
+        $since = $host['go_since'] ?? null;
+        $solo = $host['go_solo'] ?? null;
+        $req = $host['go_cleanup_req'] ?? null;
+        $last = (string) ((AgentData::get((int) $host['id'], 'goready') ?? [])['ready']['cleanup'] ?? '');
+        $left = $since ? max(0, (int) ceil((strtotime((string) $since) + self::CLEANUP_DAYS * 86400 - time()) / 86400)) : self::CLEANUP_DAYS;
+        $why = '';
+        if ($solo) {
+            $why = t('de bash-agent is al opgeruimd');
+        } elseif (($host['os'] ?? '') !== self::OS) {
+            $why = t('de Go-agent doet het werk nog niet');
+        } elseif ($left > 0) {
+            $why = t('nog {n} dag(en) bedenktijd (de Go-agent moet {d} dagen het werk doen zonder terug te vallen)', ['n' => $left, 'd' => self::CLEANUP_DAYS]);
+        } elseif ($req) {
+            $why = t('opruimen is gevraagd; dat gebeurt bij het volgende rapport');
+        }
+        return ['can' => $why === '', 'why' => $why, 'days_left' => $left, 'req' => $req, 'solo' => $solo, 'since' => $since, 'last' => $last];
+    }
+
+    /**
+     * 1.381.0: de knop Bash-agent opruimen
+     * @return array<string, mixed>
+     */
+    public static function requestCleanup(int $hostId): array
+    {
+        $host = q('SELECT * FROM hosts WHERE id = ?', [$hostId])->fetch();
+        if (!$host) {
+            return ['error' => t('Server niet gevonden')];
+        }
+        $c = self::cleanupState($host);
+        if (!$c['can']) {
+            return ['error' => t('Opruimen kan nog niet: {why}', ['why' => $c['why']])];
+        }
+        q('UPDATE hosts SET go_cleanup_req = ? WHERE id = ?', [now(), $hostId]);
+        ActionLog::add($hostId, 'rzsense', 'agent', t('Opruimen van de bash-agent gevraagd'), '', true);
+        return ['ok' => true];
+    }
+
+    /**
+     * 1.381.0: het overzetten per server, voor het overzicht op Servers. state: bash, proof, ready, active, solo, stays,
+     * windows, none.
+     * @return list<array<string, mixed>>
+     */
+    public static function overview(): array
+    {
+        $out = [];
+        foreach (q("SELECT * FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name") as $h) {
+            $id = (int) $h['id'];
+            $row = ['id' => $id, 'name' => $h['name'], 'version' => $h['agent_version'], 'seen' => $h['agent_seen']];
+            if (($h['os'] ?? '') === 'windows') {
+                $out[] = $row + ['state' => 'windows'];
+                continue;
+            }
+            if (($h['agent_update_via'] ?? '') === 'ha' || (int) ($h['relay_on'] ?? 0) === 1) {
+                $out[] = $row + ['state' => 'stays', 'why' => ($h['agent_update_via'] ?? '') === 'ha' ? t('Home Assistant-add-on') : t('relay')];
+                continue;
+            }
+            if (($h['os'] ?? '') === self::OS) {
+                $c = self::cleanupState($h);
+                $out[] = $row + ['state' => $h['go_solo'] ? 'solo' : 'active', 'since' => $h['go_since'], 'solo' => $h['go_solo'], 'cleanup' => $c];
+                continue;
+            }
+            if ($h['agent_seen'] === null) {
+                $out[] = $row + ['state' => 'none'];
+                continue;
+            }
+            $s = AgentData::get($id, 'shadow');
+            if ($s === null) {
+                $out[] = $row + ['state' => 'bash'];
+                continue;
+            }
+            $c = self::check($id);
+            $rounds = (int) ($s['rounds'] ?? 0);
+            $out[] = $row + ['state' => $c['can'] ? 'ready' : 'proof', 'pct' => $rounds > 0 ? round((int) ($s['rounds_ok'] ?? 0) / $rounds * 100, 1) : null,
+                'rounds' => $rounds, 'need' => self::ROUNDS, 'why' => implode('; ', [...$c['blockers'], ...$c['proof'], ...$c['need']])];
+        }
+        return $out;
     }
 
     /** Vraagt RzSense de Go-agent nu om over te nemen? (in het antwoord op een proefronde) */
@@ -191,9 +280,10 @@ final class AgentTakeover
     {
         $in = is_array($in) ? $in : [];
         $out = ['mode' => ($in['mode'] ?? '') === 'active' ? 'active' : 'shadow', 'note' => mb_substr((string) ($in['note'] ?? ''), 0, 300)];
-        foreach (['systemd', 'bash_timer', 'fallback', 'key_write', 'cache_write'] as $k) {
+        foreach (['systemd', 'bash_timer', 'fallback', 'key_write', 'cache_write', 'standalone'] as $k) {
             $out[$k] = !empty($in[$k]);
         }
+        $out['cleanup'] = mb_substr((string) ($in['cleanup'] ?? ''), 0, 300);   // 1.381.0: de uitkomst van het opruimen
         return $out;
     }
 
@@ -206,9 +296,30 @@ final class AgentTakeover
     public static function fromAgent(array $host, array $in): array
     {
         $id = (int) $host['id'];
-        AgentData::put($id, 'goready', ['at' => now(), 'ready' => self::cleanReady($in['ready'] ?? null), 'update_last' => mb_substr((string) ($in['update_last'] ?? ''), 0, 300)]);
+        $ready = self::cleanReady($in['ready'] ?? null);
+        AgentData::put($id, 'goready', ['at' => now(), 'ready' => $ready, 'update_last' => mb_substr((string) ($in['update_last'] ?? ''), 0, 300)]);
         $host = q('SELECT * FROM hosts WHERE id = ?', [$id])->fetch() ?: $host;   // het rapport kent maar een deel van de kolommen
         $out = [];
+        if ($host['go_since'] === null) {
+            q('UPDATE hosts SET go_since = ? WHERE id = ?', [now(), $id]);   // 1.381.0: van vóór deze versie: de bedenktijd begint nu
+        }
+        // 1.381.0: zelfstandig (nieuwe server, of de bash-agent is opgeruimd): nooit terug naar bash, en "volledig verbonden"
+        if ($ready['standalone']) {
+            if ($host['go_solo'] === null) {
+                q('UPDATE hosts SET go_solo = ?, go_want = 1, go_cleanup_req = NULL WHERE id = ?', [now(), $id]);
+                $txt = $host['go_cleanup_req'] !== null ? static fn() => t('De bash-agent is opgeruimd: de server is volledig verbonden met de daemon van de Go-agent')
+                    : static fn() => t('De server is zelfstandig verbonden met de daemon van de Go-agent (zonder bash-agent)');
+                ActionLog::add($id, 'agent', 'agent', $txt(), $ready['cleanup'], true, '', null, 'agent');
+                Monitor::infoHost($host, $txt);
+            }
+            if (($u = AgentShadow::updateFor((string) ($in['arch'] ?? ''), (string) ($in['agent_version'] ?? ''))) !== null) {
+                $out['go_update'] = $u;
+            }
+            return $out;
+        }
+        if ($host['go_cleanup_req'] !== null && (int) ($host['go_want'] ?? 0) === 1) {
+            $out['go_cleanup'] = true;   // 1.381.0: de knop Bash-agent opruimen (na de bedenktijd)
+        }
         if ((int) ($host['go_want'] ?? 0) !== 1) {
             $out['go_back'] = true;   // de gebruiker vroeg het terug
         } elseif (($why = self::blockers($host)) !== []) {
@@ -233,6 +344,8 @@ final class AgentTakeover
         $txt = $os === self::OS
             ? static fn() => t('De Go-agent {v} doet nu het werk op deze server; de bash-agent staat uit', ['v' => (string) $version])
             : static fn() => t('De bash-agent {v} doet het werk weer op deze server', ['v' => (string) $version]);
+        // 1.381.0: de bedenktijd begint bij het overnemen, en opnieuw na een terugval
+        q('UPDATE hosts SET go_since = ?, go_solo = NULL, go_cleanup_req = NULL WHERE id = ?', [$os === self::OS ? now() : null, (int) $host['id']]);
         ActionLog::add((int) $host['id'], 'agent', 'agent', $txt(), '', true, '', null, 'agent');
         Monitor::infoHost($host, $txt);
     }

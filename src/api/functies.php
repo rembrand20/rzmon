@@ -679,3 +679,22 @@ function agent_daemon_status(int $id, array $h): array
     unset($d['exe']);   // alleen de uitkomst gaat naar de browser
     return ['daemon' => $d];
 }
+
+/**
+ * 1.381.0: voor de statuschip en "volledig verbonden" in de Agent Manager: stopte de daemon netjes (bye), sinds wanneer
+ * doet de Go-agent het werk, sinds wanneer is hij zelfstandig, en kan de bash-agent opgeruimd worden.
+ * @return array<string, mixed>
+ */
+function agent_go_status(int $id): array
+{
+    $h = q('SELECT * FROM hosts WHERE id = ?', [$id])->fetch();
+    if (!$h) {
+        return [];
+    }
+    $bye = (int) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'bye'", [$id])->fetchColumn();
+    $out = ['bye' => $bye > 0 ? date('Y-m-d H:i:s', $bye) : null, 'tick' => agent_tick(isset($h['agent_tick']) ? (int) $h['agent_tick'] : null)];
+    if (($h['os'] ?? '') === AgentTakeover::OS) {
+        $out['go'] = ['since' => $h['go_since'], 'solo' => $h['go_solo'], 'cleanup' => AgentTakeover::cleanupState($h)];
+    }
+    return $out;
+}

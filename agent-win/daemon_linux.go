@@ -441,6 +441,11 @@ func cmdDaemon() int {
 		fmt.Println("rzsense: opnieuw starten:", why)
 		return 0
 	}
+	if modeActive() { // 0.43.0: RzSense laten weten dat de daemon netjes stopt ("Stopped")
+		if c, err := loadBashConfig(); err == nil {
+			sendBye(c, "linux")
+		}
+	}
 	fmt.Println("rzsense: gestopt")
 	return 0
 }

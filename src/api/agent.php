@@ -319,6 +319,15 @@ if ($action === 'agent') {
         $GLOBALS['agent_noreply'] = true;
         out(AgentPoll::answer($host, $in));
     }
+    // 1.381.0 (Go-agent 0.43.0): de daemon of service stopt netjes (systemctl stop, uitzetten, herstarten): "Stopped"
+    if (!empty($in['bye'])) {
+        if (!$encrypted || empty($GLOBALS['agent_own'])) {
+            out(['error' => t('Geweigerd: alleen versleuteld met de eigen sleutel van de server')], 403);
+        }
+        $GLOBALS['agent_noreply'] = true;
+        AgentData::put((int) $host['id'], 'bye', (string) time());   // weg bij het volgende rapport (cleanAgentData)
+        out(['ok' => true]);
+    }
     if (!empty($in['alive'])) {
         $GLOBALS['agent_noreply'] = true;
         out(['ok' => true, 'alive' => $encrypted ? AgentQueue::alive($host, $in) : false]);

@@ -1875,6 +1875,7 @@ function initSmartFields(f) {
 
 /** Kaart "Agents": hoeveel agents verouderd zijn, en de knop om ze allemaal bij te werken. */
 function renderAgentUpdates() {
+  loadGoMigrate();   // 1.381.0: het overzetten naar de Go-agent (hooguit eens per minuut opgehaald)
   const agents = state.hosts.filter((h) => h.mode === 'agent' && +h.enabled && h.agent_seen);
   const old = agents.filter((h) => !h.agent_version || verCmp(h.agent_version, agentLatestFor(h)) < 0);
   const busy = agents.filter((h) => h.agent_update_req);

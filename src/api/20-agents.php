@@ -227,7 +227,9 @@ switch ($action) {
         }
         out($p + ['setup_sha256' => Stealth::installSha(), 'agent_sha256' => hash_file('sha256', SM_ROOT . '/agent/rzmon-agent.sh'),
             'pin' => $pin, 'minutes' => AgentCrypto::PAIR_MINUTES, 'relays' => $relays, 'via_default' => $viaDefault,
-            'relay_host' => (bool) q('SELECT relay_on FROM hosts WHERE id = ?', [$id])->fetchColumn(), 'relay_setup_sha256' => Stealth::relayInstallSha()]);
+            'relay_host' => (bool) q('SELECT relay_on FROM hosts WHERE id = ?', [$id])->fetchColumn(), 'relay_setup_sha256' => Stealth::relayInstallSha(),
+            // 1.381.0: nieuwe Linux-server meteen met de Go-agent (daemon, zelfstandig), als RzSense die al heeft
+            'go_setup_sha256' => AgentShadow::available() ? hash('sha256', Stealth::goInstallScript()) : null]);
 
     // Per server: certificaat vastzetten en vast IP-adres ('' = algemene instelling, on, off).
     // Uitzetten (waar het nu geldt) maakt de verbinding minder veilig: dan om je wachtwoord vragen.
@@ -550,6 +552,21 @@ switch ($action) {
         q('UPDATE hosts SET agent_update_req = NULL, agent_update_sent = NULL, agent_update_status = NULL WHERE id = ?', [(int) (input()['id'] ?? 0)]);
         out(['ok' => true]);
 
+    case 'go_overview':
+        // 1.381.0: het overzetten naar de Go-agent, per server
+        out(['hosts' => AgentTakeover::overview(), 'days' => AgentTakeover::CLEANUP_DAYS]);
+
+    case 'agent_go_cleanup':
+        // 1.381.0: de bash-agent opruimen (na de bedenktijd); de Go-agent doet het bij zijn volgende rapport
+        $confirm('OPRUIMEN');
+        $id = (int) (input()['id'] ?? 0);
+        $r = AgentTakeover::requestCleanup($id);
+        if (isset($r['error'])) {
+            out($r, 422);
+        }
+        AgentCommands::audit($user['username'], 'Bash-agent opruimen gevraagd', (string) $id);
+        out($r);
+
     case 'agent_conn_test':
         // 1.379.0 (Go-agent 0.41.0): de agent laten testen (verbinding, TLS, versleuteling, hash) bij het volgende snelle vragen
         $id = (int) (input()['id'] ?? 0);
@@ -591,7 +608,7 @@ switch ($action) {
              'watchdog' => ['on' => (bool) $h['watchdog'], 'min' => (int) ($h['watchdog_min'] ?: 5), 'enc' => (bool) $h['enc_seen'],
                  'pushover' => Push::names() !== '', 'push' => Push::names()],
              'heal_cmds' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'heal_cmds'", [$id])->fetchColumn(), true) ?: []]
-             + agent_daemon_status($id, $h));
+             + agent_daemon_status($id, $h) + agent_go_status($id));
 
     case 'path_info':
         // 1.177.0: popup van een pad-check
