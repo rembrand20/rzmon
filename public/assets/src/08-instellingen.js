@@ -962,6 +962,20 @@ function showSettingsSection(id, focusEl) {
     $('#settings-form').classList.add('set-noform');
     $$('#tab-settings [data-sk] input, #tab-settings [data-sk] select, #tab-settings [data-sk] textarea').forEach((x) => { x.disabled = true; });
   }
+  // 1.371.0: op de reserve alleen-lezen, behalve de eigen kaarten (https, Let's Encrypt, toegang, back-ups, updates, de reserve
+  // zelf, en e-mail en meldkanalen met een eigen instelling). De rest stel je in op de hoofdserver.
+  const ro = state && state.reserve_ro;
+  if (ro) {
+    let any = false;
+    $$('#tab-settings [data-sk]').forEach((c) => {
+      const lock = !ro.cards.includes(c.dataset.sk);
+      c.classList.toggle('rs-ro', lock);
+      if (lock && !c.classList.contains('set-off')) any = true;
+      if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
+    });
+    if (any) $('#set-lead').textContent = '🛟 ' + L('Reserve: alleen-lezen. Grijs = komt van de hoofdserver; stel het daar in.') + ' · ' + (f.sub[3] || '');
+    if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
+  }
   $('#set-crumb').textContent = `${L('Instellingen')} › ${f.group}`;
   crumbs();   // 1.199.0
   // Eén kaart op de pagina: zijn titel is gelijk aan de paginatitel, dus weg (tenzij er knoppen in staan)
@@ -2372,6 +2386,7 @@ async function changePassword(e) {
 // ---------------------------------------------------------------- Gebruikers & tweestapsverificatie
 let users = [];
 let usersHibp = false;   // datalek-controle staat aan (hoofdschakelaar)
+let usersReserve = '';   // 1.371.0: rol van deze RzSense bij een reserve (primary/reserve)
 const ROLE_LABEL = { admin: '🔑 ' + L('Beheerder'), user: '👤 ' + L('Gebruiker'), readonly: '👁 ' + L('Alleen lezen') };
 async function loadUsers() {
   if ($('#tab-account') && !$('#tab-account').hidden) loadAccount();   // bv. na 2FA instellen vanaf Mijn account
@@ -2379,6 +2394,7 @@ async function loadUsers() {
   const ur = await api('users');
   users = ur.users;
   usersHibp = ur.hibp;
+  usersReserve = ur.reserve || '';   // 1.371.0: 'primary' = er is een reserve gekoppeld
   if (isAdmin()) {
     api('pw_reset_info').then((r) => {
       $('#pw-reset-info').innerHTML = (r.unavailable
@@ -2394,6 +2410,7 @@ async function loadUsers() {
         <span class="role-tag r-${esc(u.role)}">${ROLE_LABEL[u.role] || esc(u.role)}</span>
         ${u.totp ? `<span class="tfa on" title="${L('Tweestapsverificatie staat aan')}">🔐 ${L('2FA aan')}</span>` : `<span class="tfa" title="${L('Alleen wachtwoord')}">${L('2FA uit')}</span>`}
         ${u.locked ? `<span class="locked-tag" title="${esc(L('Te veel mislukte pogingen vanaf {ip}; vanaf het lokale netwerk kan inloggen nog wel', { ip: u.locked_ip || '?' }))}">🔒 ${u.locked_until ? L('geblokkeerd tot {t}', { t: esc(fmtDateTime(u.locked_until)) }) : L('geblokkeerd')}</span>` : ''}
+        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de reserve-RzSense'))}">🛟 ${L('reserve')}</span>` : ''}
         ${u.local_only ? `<span class="u-tag local" title="${L('Mag alleen vanaf je interne netwerken inloggen (Toegang → Lokale netwerken)')}">🏠 ${L('alleen lokaal')}</span>` : ''}
         ${usersHibp && !u.hibp ? `<span class="u-tag" title="${L('Wachtwoord en e-mailadres van dit account worden niet gecontroleerd')}">🔕 ${L('geen datalek-controle')}</span>` : ''}
         ${usersHibp && u.hibp && +u.pw_pwned > 0 ? `<span class="u-tag bad" title="${L('Bij het inloggen moet eerst een nieuw wachtwoord worden gekozen')}">🔓 ${L('wachtwoord gelekt ({n}×)', { n: (+u.pw_pwned).toLocaleString(LOCALE) })}</span>` : ''}
@@ -2420,6 +2437,7 @@ async function loadUsers() {
 /** Per account: alleen lokaal (🏠) en de datalek-controle (🔓 aan, 🔕 uit); alleen beheerders */
 function userFlags(u) {
   return `<button class="icon-btn need-admin flag-btn ${u.local_only ? 'on' : ''}" data-uact="flag-local" data-id="${u.id}" title="${esc(u.local_only ? L('Alleen lokaal: aan (klik om uit te zetten)') : L('Alleen vanaf de interne netwerken laten inloggen (bv. een noodaccount)'))}">🏠</button>`
+    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de reserve: aan (klik om uit te zetten)') : L('Mag inloggen op de reserve-RzSense (standaard uit)'))}">🛟</button>` : '')
     + (usersHibp ? `<button class="icon-btn need-admin flag-btn ${u.hibp ? 'on' : ''}" data-uact="flag-hibp" data-id="${u.id}" title="${esc(u.hibp ? L('Datalek-controle: aan (klik om uit te zetten)') : L('Datalek-controle: uit (klik om aan te zetten)'))}">${u.hibp ? '🔓' : '🔕'}</button>` : '');
 }
 
@@ -2464,6 +2482,10 @@ async function onUsersClick(e) {
         if (!u.local_only && !confirm(L('{user} mag dan alleen nog vanaf je interne netwerken inloggen (Toegang → Lokale netwerken). Doorgaan?', { user: u.username }))) return;
         await api('user_flags', { id: u.id, local_only: !u.local_only });
         toast(!u.local_only ? L('{user}: alleen lokaal', { user: u.username }) : L('{user} mag weer overal inloggen', { user: u.username }));
+        return loadUsers();
+      case 'flag-reserve':   // 1.371.0
+        await api('user_flags', { id: u.id, reserve_login: !u.reserve_login });
+        toast(!u.reserve_login ? L('{user} mag nu op de reserve inloggen', { user: u.username }) : L('{user} mag niet meer op de reserve inloggen', { user: u.username }));
         return loadUsers();
       case 'flag-hibp':
         await api('user_flags', { id: u.id, hibp: !u.hibp });

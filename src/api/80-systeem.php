@@ -93,6 +93,10 @@ switch ($action) {
             out(['error' => t('Deze RzSense is zelf een reserve')], 422);
         }
         $confirm('RESERVE');
+        // 1.371.0: wie koppelt, mag in elk geval op de reserve inloggen (anders sluit je jezelf buiten)
+        if (!empty($user['id'])) {
+            q('UPDATE users SET reserve_login = 1 WHERE id = ?', [(int) $user['id']]);
+        }
         out(['code' => Reserve::newCode(), 'url' => public_url(), 'until' => date('c', time() + 3600)]);
 
     case 'reserve_pair':
@@ -111,6 +115,16 @@ switch ($action) {
             out(['error' => $err], 422);
         }
         out(['ok' => true]);
+
+    case 'reserve_own_notify':
+        // 1.371.0: op de reserve: e-mail en meldkanalen volgen de hoofdserver, of een eigen instelling
+        if (Reserve::role() !== 'reserve') {
+            out(['error' => t('Alleen op de reserve')], 422);
+        }
+        $on = !empty(input()['on']);
+        save_setting('reserve_own_notify', $on ? '1' : '0');
+        AgentCommands::audit($user['username'], 'Reserve: eigen e-mail en meldkanalen', $on ? 'aan' : 'uit (volgt de hoofdserver)');
+        out(['ok' => true] + Reserve::overview());
 
     case 'reserve_unpair':
         $confirm('ONTKOPPELEN');

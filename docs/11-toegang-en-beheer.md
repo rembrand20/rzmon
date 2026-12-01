@@ -730,9 +730,34 @@ Zodra een reserve gekoppeld is, zie je op **beide** RzSense-servers hoe het ervo
   gebruikers. **Elke nacht om 3 uur** een volledige kopie, met de geschiedenis.
 - De reserve haalt de kopieën rustig op en controleert elke kopie voordat hij hem terugzet.
 - Van de reserve zelf blijven: sessies, onthouden apparaten en passkeys, en de instellingen voor zijn eigen adres,
-  proxy, https, toegang van buiten, back-ups en updates.
+  proxy, https, Let's Encrypt, toegang van buiten, back-ups en updates.
 - Een reserve in stand-by doet verder niets: geen checks, meldingen of rapporten. Bovenaan staat *Dit is de reserve van
-  …*. Wat je op de reserve verandert, wordt bij de volgende kopie overschreven.
+  …*.
+
+### De reserve is alleen-lezen
+
+Alles staat ingesteld vanuit de hoofdserver. Op de reserve kun je servers, checks en instellingen niet wijzigen: RzSense
+weigert dat met *Alleen-lezen: dit is de reserve*, en in *Instellingen* zijn die kaarten grijs. Wél op de reserve:
+
+- **de eigen instellingen**: https en Let's Encrypt, het beheeradres, toegang van buiten, back-ups, updates en de kaart
+  *Reserve-RzSense* zelf;
+- **e-mail en meldkanalen**, als je bij *Instellingen → Systeem → Reserve-RzSense* (op de reserve) **Eigen instelling op
+  de reserve** aanzet. Dan stel je ze op de reserve in en worden ze niet overschreven. Uit: ze volgen de hoofdserver;
+- **storingen bevestigen en onderhoud**, en je eigen sessies, apparaten en passkeys;
+- als de reserve **het werk heeft overgenomen**, ook bedienen: IDS-incidenten afhandelen en IP's blokkeren. Wat je dan
+  doet, gaat bij het teruggeven mee naar de hoofdserver.
+
+### Wie mag op de reserve inloggen
+
+Standaard niemand. Op de **hoofdserver** zet je bij *Instellingen → Toegang tot RzSense → Gebruikers* per account **🛟** aan (*Mag
+inloggen op de reserve*); dat komt mee met de kopie. Wie de koppelcode maakt, krijgt het vinkje vanzelf. Heeft geen
+enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserver.
+
+- Inloggen zonder account op je lokale netwerk werkt op de reserve niet.
+- **Noodgeval** (de hoofdserver is weg en niemand heeft het vinkje): op de reserve-server zelf
+  `sudo -u apache php /var/www/rzmon/install/install.php --reserve-login <gebruiker>` (bij een container: in de container).
+  Dat blijft staan bij een kopie; met `--off` erachter haal je het weer weg. Op de kaart *Reserve-RzSense* staat het bij
+  *Noodtoegang*.
 - Heeft de reserve een oudere versie dan de hoofdserver, dan zet hij niets terug tot hij is bijgewerkt.
 
 ### Overnemen en teruggeven

@@ -49,6 +49,8 @@ function rsPrimary(d) {
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Bij de reserve'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
+    ${rsRow(L('Inloggen op de reserve'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
+      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de reserve inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de reserve niet gebruiken als de hoofdserver weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
     ${rsPeriods(st.periods)}${rsHistIn(d.hist_in)}
     ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Reserve')}: ${esc(st.apply_error)}</p>` : ''}
     <div class="btn-row"><button type="button" class="btn" id="rs-now">📦 ${L('Nu een kleine kopie maken')}</button>
@@ -64,6 +66,9 @@ function rsReserve(d) {
     ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
+    ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de reserve')}</label>
+      <br><span class="muted small">${d.own_notify ? L('Deze reserve gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de hoofdserver en komen mee met elke kopie.')}</span>`)}
+    ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
     ${d.error ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
     <div class="btn-row"><button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
@@ -105,6 +110,14 @@ function rsEvents(box, d) {
     try { const r = await api('reserve_now', {}); if (r.message) toast(r.message); } catch (ex) { toast(ex.message, 'err'); }
     now.disabled = false;
     loadReserveSet();
+  };
+  const own = $('#rs-own-notify', box);
+  if (own) own.onchange = async () => {
+    try {
+      await api('reserve_own_notify', { on: own.checked });
+      toast(own.checked ? L('E-mail en meldkanalen: eigen instelling op de reserve') : L('E-mail en meldkanalen volgen weer de hoofdserver (bij de volgende kopie)'));
+      setTimeout(() => location.reload(), 900);   // de kaarten die je nu wel of niet kunt wijzigen
+    } catch (ex) { toast(ex.message, 'err'); own.checked = !own.checked; }
   };
   const un = $('#rs-unpair', box);
   if (un) un.onclick = async () => {

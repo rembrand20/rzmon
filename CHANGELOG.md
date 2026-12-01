@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
 - **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
 - **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
 - **1.368.0**: **Servers toevoegen en beheren op de pagina Servers**, met *Alle checks*, bewerken per server en een groep voor servers zonder agent.
 - **1.367.0**: **De Go-agent doet alles wat de bash-agent doet**: ook uploads scannen met ClamAV en Suricata op het proxynetwerk.
-- **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
+
+## 1.371.0 – 2026-12-01
+### Nieuw
+- **De reserve-RzSense is alleen-lezen.** Alles komt van de hoofdserver; servers, checks en instellingen wijzig je op de reserve niet meer (RzSense weigert het, en in *Instellingen* zijn die kaarten grijs). Wel op de reserve: https en Let's Encrypt, het beheeradres, toegang van buiten, back-ups, updates, storingen bevestigen en onderhoud. Heeft de reserve het werk overgenomen, dan kun je ook IDS-incidenten afhandelen en IP's blokkeren.
+- **E-mail en meldkanalen op de reserve: volgen de hoofdserver, of een eigen instelling** (*Instellingen → Systeem → Reserve-RzSense*, op de reserve).
+- **Wie mag op de reserve inloggen, stel je per account in** (🛟 bij *Gebruikers*, op de hoofdserver; standaard uit). Wie de koppelcode maakt, krijgt het vanzelf; zonder beheerder met het vinkje waarschuwt de hoofdserver. Inloggen zonder account op het lokale netwerk werkt op de reserve niet. Noodgeval: `install.php --reserve-login <gebruiker>` op de reserve.
+
+### Opgelost
+- **De instellingen van Let's Encrypt werden op de reserve overschreven** met die van de hoofdserver. Ze zijn nu van de reserve zelf, net als https.
 
 ## 1.370.0 – 2026-12-01
 ### Nieuw

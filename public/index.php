@@ -119,6 +119,9 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
   <main class="login-wrap"><?= Brand::hudBg() ?>
     <form id="login-form" class="card login-card">
       <div class="brand big"><?= Brand::logo() ?></div>
+      <?php if (ReserveGuard::on()): ?>
+        <p class="callout small">🛟 <?= th('Dit is de reserve-RzSense. Inloggen kan alleen met een account waarbij op de hoofdserver "Mag inloggen op de reserve" aan staat.') ?></p>
+      <?php endif; ?>
       <?php if (!Https::isHttps()): $toHttps = Https::adminUrl(); ?>
         <div class="http-bar<?= Https::loginBlocked() ? ' blocked' : '' ?>">🔓 <?= Https::loginBlocked()
             ? th('Inloggen via http staat uit: je wachtwoord zou leesbaar over het netwerk gaan.')
@@ -245,7 +248,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
 <?php if (Reserve::active()): ?>
     <div class="reserve-banner active" role="alert">🛟 <?= t('Deze <b>reserve</b> doet nu het werk van {url} (sinds {t}). Checks en meldingen lopen hier; zodra de hoofdserver terug is, geeft hij het terug.', ['url' => htmlspecialchars((string) setting('reserve_primary_url', '')), 't' => htmlspecialchars(date('d-m-Y H:i', (int) strtotime((string) setting('reserve_active_since', ''))))]) ?></div>
 <?php elseif (Reserve::standby()): ?>
-    <div class="reserve-banner" role="status">🛟 <?= t('Dit is de <b>reserve</b> van {url} (stand-by). Hij houdt een kopie bij en doet verder niets; wat je hier verandert, wordt bij de volgende kopie overschreven.', ['url' => htmlspecialchars((string) setting('reserve_primary_url', ''))]) ?></div>
+    <div class="reserve-banner" role="status">🛟 <?= t('Dit is de <b>reserve</b> van {url} (stand-by). Hij houdt een kopie bij en is alleen-lezen: instellingen, servers en checks komen van de hoofdserver.', ['url' => htmlspecialchars((string) setting('reserve_primary_url', ''))]) ?></div>
 <?php endif; ?>
     <header class="crumbs ph" id="crumbs" hidden></header><!-- 1.199.0 kruimelpad; 1.216.0: paginakop met titel, samenvatting en een altijd klikbaar pad -->
     <!-- 1.194.0: mDS, alleen op een telefoon -->

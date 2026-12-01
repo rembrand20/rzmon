@@ -15362,6 +15362,20 @@ function showSettingsSection(id, focusEl) {
     $('#settings-form').classList.add('set-noform');
     $$('#tab-settings [data-sk] input, #tab-settings [data-sk] select, #tab-settings [data-sk] textarea').forEach((x) => { x.disabled = true; });
   }
+  // 1.371.0: op de reserve alleen-lezen, behalve de eigen kaarten (https, Let's Encrypt, toegang, back-ups, updates, de reserve
+  // zelf, en e-mail en meldkanalen met een eigen instelling). De rest stel je in op de hoofdserver.
+  const ro = state && state.reserve_ro;
+  if (ro) {
+    let any = false;
+    $$('#tab-settings [data-sk]').forEach((c) => {
+      const lock = !ro.cards.includes(c.dataset.sk);
+      c.classList.toggle('rs-ro', lock);
+      if (lock && !c.classList.contains('set-off')) any = true;
+      if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
+    });
+    if (any) $('#set-lead').textContent = '🛟 ' + L('Reserve: alleen-lezen. Grijs = komt van de hoofdserver; stel het daar in.') + ' · ' + (f.sub[3] || '');
+    if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
+  }
   $('#set-crumb').textContent = `${L('Instellingen')} › ${f.group}`;
   crumbs();   // 1.199.0
   // Eén kaart op de pagina: zijn titel is gelijk aan de paginatitel, dus weg (tenzij er knoppen in staan)
@@ -16772,6 +16786,7 @@ async function changePassword(e) {
 // ---------------------------------------------------------------- Gebruikers & tweestapsverificatie
 let users = [];
 let usersHibp = false;   // datalek-controle staat aan (hoofdschakelaar)
+let usersReserve = '';   // 1.371.0: rol van deze RzSense bij een reserve (primary/reserve)
 const ROLE_LABEL = { admin: '🔑 ' + L('Beheerder'), user: '👤 ' + L('Gebruiker'), readonly: '👁 ' + L('Alleen lezen') };
 async function loadUsers() {
   if ($('#tab-account') && !$('#tab-account').hidden) loadAccount();   // bv. na 2FA instellen vanaf Mijn account
@@ -16779,6 +16794,7 @@ async function loadUsers() {
   const ur = await api('users');
   users = ur.users;
   usersHibp = ur.hibp;
+  usersReserve = ur.reserve || '';   // 1.371.0: 'primary' = er is een reserve gekoppeld
   if (isAdmin()) {
     api('pw_reset_info').then((r) => {
       $('#pw-reset-info').innerHTML = (r.unavailable
@@ -16794,6 +16810,7 @@ async function loadUsers() {
         <span class="role-tag r-${esc(u.role)}">${ROLE_LABEL[u.role] || esc(u.role)}</span>
         ${u.totp ? `<span class="tfa on" title="${L('Tweestapsverificatie staat aan')}">🔐 ${L('2FA aan')}</span>` : `<span class="tfa" title="${L('Alleen wachtwoord')}">${L('2FA uit')}</span>`}
         ${u.locked ? `<span class="locked-tag" title="${esc(L('Te veel mislukte pogingen vanaf {ip}; vanaf het lokale netwerk kan inloggen nog wel', { ip: u.locked_ip || '?' }))}">🔒 ${u.locked_until ? L('geblokkeerd tot {t}', { t: esc(fmtDateTime(u.locked_until)) }) : L('geblokkeerd')}</span>` : ''}
+        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de reserve-RzSense'))}">🛟 ${L('reserve')}</span>` : ''}
         ${u.local_only ? `<span class="u-tag local" title="${L('Mag alleen vanaf je interne netwerken inloggen (Toegang → Lokale netwerken)')}">🏠 ${L('alleen lokaal')}</span>` : ''}
         ${usersHibp && !u.hibp ? `<span class="u-tag" title="${L('Wachtwoord en e-mailadres van dit account worden niet gecontroleerd')}">🔕 ${L('geen datalek-controle')}</span>` : ''}
         ${usersHibp && u.hibp && +u.pw_pwned > 0 ? `<span class="u-tag bad" title="${L('Bij het inloggen moet eerst een nieuw wachtwoord worden gekozen')}">🔓 ${L('wachtwoord gelekt ({n}×)', { n: (+u.pw_pwned).toLocaleString(LOCALE) })}</span>` : ''}
@@ -16820,6 +16837,7 @@ async function loadUsers() {
 /** Per account: alleen lokaal (🏠) en de datalek-controle (🔓 aan, 🔕 uit); alleen beheerders */
 function userFlags(u) {
   return `<button class="icon-btn need-admin flag-btn ${u.local_only ? 'on' : ''}" data-uact="flag-local" data-id="${u.id}" title="${esc(u.local_only ? L('Alleen lokaal: aan (klik om uit te zetten)') : L('Alleen vanaf de interne netwerken laten inloggen (bv. een noodaccount)'))}">🏠</button>`
+    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de reserve: aan (klik om uit te zetten)') : L('Mag inloggen op de reserve-RzSense (standaard uit)'))}">🛟</button>` : '')
     + (usersHibp ? `<button class="icon-btn need-admin flag-btn ${u.hibp ? 'on' : ''}" data-uact="flag-hibp" data-id="${u.id}" title="${esc(u.hibp ? L('Datalek-controle: aan (klik om uit te zetten)') : L('Datalek-controle: uit (klik om aan te zetten)'))}">${u.hibp ? '🔓' : '🔕'}</button>` : '');
 }
 
@@ -16864,6 +16882,10 @@ async function onUsersClick(e) {
         if (!u.local_only && !confirm(L('{user} mag dan alleen nog vanaf je interne netwerken inloggen (Toegang → Lokale netwerken). Doorgaan?', { user: u.username }))) return;
         await api('user_flags', { id: u.id, local_only: !u.local_only });
         toast(!u.local_only ? L('{user}: alleen lokaal', { user: u.username }) : L('{user} mag weer overal inloggen', { user: u.username }));
+        return loadUsers();
+      case 'flag-reserve':   // 1.371.0
+        await api('user_flags', { id: u.id, reserve_login: !u.reserve_login });
+        toast(!u.reserve_login ? L('{user} mag nu op de reserve inloggen', { user: u.username }) : L('{user} mag niet meer op de reserve inloggen', { user: u.username }));
         return loadUsers();
       case 'flag-hibp':
         await api('user_flags', { id: u.id, hibp: !u.hibp });
@@ -25472,6 +25494,8 @@ function rsPrimary(d) {
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Bij de reserve'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
+    ${rsRow(L('Inloggen op de reserve'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
+      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de reserve inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de reserve niet gebruiken als de hoofdserver weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
     ${rsPeriods(st.periods)}${rsHistIn(d.hist_in)}
     ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Reserve')}: ${esc(st.apply_error)}</p>` : ''}
     <div class="btn-row"><button type="button" class="btn" id="rs-now">📦 ${L('Nu een kleine kopie maken')}</button>
@@ -25487,6 +25511,9 @@ function rsReserve(d) {
     ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
+    ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de reserve')}</label>
+      <br><span class="muted small">${d.own_notify ? L('Deze reserve gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de hoofdserver en komen mee met elke kopie.')}</span>`)}
+    ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
     ${d.error ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
     <div class="btn-row"><button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
@@ -25528,6 +25555,14 @@ function rsEvents(box, d) {
     try { const r = await api('reserve_now', {}); if (r.message) toast(r.message); } catch (ex) { toast(ex.message, 'err'); }
     now.disabled = false;
     loadReserveSet();
+  };
+  const own = $('#rs-own-notify', box);
+  if (own) own.onchange = async () => {
+    try {
+      await api('reserve_own_notify', { on: own.checked });
+      toast(own.checked ? L('E-mail en meldkanalen: eigen instelling op de reserve') : L('E-mail en meldkanalen volgen weer de hoofdserver (bij de volgende kopie)'));
+      setTimeout(() => location.reload(), 900);   // de kaarten die je nu wel of niet kunt wijzigen
+    } catch (ex) { toast(ex.message, 'err'); own.checked = !own.checked; }
   };
   const un = $('#rs-unpair', box);
   if (un) un.onclick = async () => {

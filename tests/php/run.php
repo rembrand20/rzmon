@@ -4346,6 +4346,34 @@ save_setting('reserve_hold_full', '');
 foreach (['reserve_primary_down_since', 'reserve_snap_at', 'reserve_notify', 'reserve_active_since', 'reserve_active_down'] as $k) {
     save_setting($k, '');
 }
+// 1.371.0: de reserve is alleen-lezen, met uitzonderingen; inloggen alleen met het vinkje
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_key', bin2hex(random_bytes(32)));
+save_setting('reserve_state', '');
+save_setting('reserve_own_notify', '0');
+ok(ReserveGuard::on() && ReserveGuard::allows('ack') && ReserveGuard::allows('maintenance_set') && ReserveGuard::allows('https_save') && ReserveGuard::allows('le_request')
+    && ReserveGuard::allows('settings_save') && !ReserveGuard::allows('host_save') && !ReserveGuard::allows('check_save') && !ReserveGuard::allows('ids_block') && !ReserveGuard::allows('reserve_code'),
+    'reserve alleen-lezen: bevestigen, onderhoud en de eigen instellingen mogen; servers, checks en blokkeren niet');
+save_setting('reserve_state', 'active');
+ok(ReserveGuard::allows('ids_block') && ReserveGuard::allows('incident_set') && !ReserveGuard::allows('host_save'), 'reserve alleen-lezen: actief = ook bedienen (IDS), nog steeds niet instellen');
+save_setting('reserve_state', '');
+ok(ReserveGuard::settingOk('le_email') && ReserveGuard::settingOk('https_mode') && ReserveGuard::settingOk('admin_url') && !ReserveGuard::settingOk('smtp_host')
+    && !ReserveGuard::settingOk('pushover_user') && !ReserveGuard::settingOk('alert_after') && !ReserveGuard::settingOk('adminXurl'), 'reserve alleen-lezen: e-mail en meldkanalen volgen de hoofdserver');
+save_setting('reserve_own_notify', '1');
+ok(ReserveGuard::settingOk('smtp_host') && ReserveGuard::settingOk('pushover_user') && ReserveGuard::settingOk('chat_slack_url') && !ReserveGuard::settingOk('alert_after')
+    && in_array('smtp\_%', Reserve::localPatterns(), true), 'reserve alleen-lezen: met een eigen instelling mogen e-mail en meldkanalen, en blijven ze bij een kopie');
+save_setting('reserve_own_notify', '0');
+q("DELETE FROM users WHERE username IN ('ci-rsv-ja', 'ci-rsv-nee')");
+q("INSERT INTO users (username, password_hash, role, reserve_login) VALUES ('ci-rsv-ja', ?, 'admin', 1), ('ci-rsv-nee', ?, 'admin', 0)", [hash_password('Reserve-ww-1'), hash_password('Reserve-ww-1')]);
+$rsJa = (int) q("SELECT id FROM users WHERE username = 'ci-rsv-ja'")->fetchColumn();
+$rsNee = (int) q("SELECT id FROM users WHERE username = 'ci-rsv-nee'")->fetchColumn();
+ok(ReserveGuard::userAllowed($rsJa) && !ReserveGuard::userAllowed($rsNee) && @login('ci-rsv-nee', 'Reserve-ww-1') === 'reserve' && !lan_login_allowed(),
+    'reserve: inloggen alleen met "mag inloggen op de reserve"; zonder account (LAN) nooit');
+ok(ReserveGuard::grantLocal('bestaat-niet', true) !== null && ReserveGuard::grantLocal('ci-rsv-nee', true) === null && ReserveGuard::userAllowed($rsNee)
+    && ReserveGuard::grantLocal('ci-rsv-nee', false) === null && !ReserveGuard::userAllowed($rsNee), 'reserve: noodtoegang met het commando, en weer weg');
+q("DELETE FROM users WHERE username IN ('ci-rsv-ja', 'ci-rsv-nee')");
+save_setting('reserve_role', 'primary');
+ok(!ReserveGuard::on() && ReserveGuard::allows('host_save') && ReserveGuard::settingOk('alert_after'), 'hoofdserver: niets alleen-lezen');
 Reserve::unpair();
 // 1.288.0: de geschiedenis van een overname terug
 $rhCheck = (int) q('SELECT MIN(id) FROM checks')->fetchColumn();

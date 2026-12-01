@@ -205,7 +205,8 @@ final class Installer
         ['ids_state', 'fim_epoch', 'INT UNSIGNED NULL'],     // verandert bij een nieuwe basismeting: agent stuurt dan alles opnieuw
         ['ids_state', 'fim_count', 'INT UNSIGNED NULL'],
         ['ids_state', 'fim_cand', 'VARCHAR(1000) NULL'],     // voorstellen die op de server bestaan (/usr/local/bin, /var/www…)
-        ['users', 'email', 'VARCHAR(190) NULL'],         // voor "wachtwoord vergeten"
+        ['users', 'email', 'VARCHAR(190) NULL'],
+        ['users', 'reserve_login', 'TINYINT(1) NOT NULL DEFAULT 0'],   // 1.371.0: mag inloggen op de reserve-RzSense         // voor "wachtwoord vergeten"
         ['users', 'pw_changed_at', 'DATETIME NULL'],     // sessies van vóór dit moment worden uitgelogd
         ['users', 'lang', 'VARCHAR(5) NULL'],            // taal van de interface (nl/en); NULL = die van de browser
         // Agent bijwerken vanuit RzSense: gevraagd (knop), naar de agent gestuurd, uitkomst, en hoe de agent dat kan

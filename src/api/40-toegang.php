@@ -314,7 +314,7 @@ switch ($action) {
     // ---------- Gebruikers en tweestapsverificatie ----------
     case 'users':
         $rows = q('SELECT id, username, email, role, totp_secret IS NOT NULL AS totp, created_at, last_login, locked_at, locked_until, locked_ip,
-                          local_only, hibp, pw_pwned, pw_pwned_at,
+                          local_only, hibp, pw_pwned, pw_pwned_at, reserve_login,
                           (SELECT COUNT(*) FROM remember_tokens r WHERE r.user_id = users.id) AS remembered FROM users'
             . ($isAdmin ? '' : ' WHERE id = ' . (int) $user['id']) . ' ORDER BY username')->fetchAll();
         $perUser = [];
@@ -329,13 +329,14 @@ switch ($action) {
             $r['me'] = (int) $r['id'] === $user['id'];
             $r['local_only'] = (bool) $r['local_only'];
             $r['hibp'] = (bool) $r['hibp'];
+            $r['reserve_login'] = (bool) $r['reserve_login'];
             $r['locked'] = Security::accountLocked($r);
             if (!$r['locked']) {
                 $r['locked_at'] = $r['locked_until'] = $r['locked_ip'] = null;
             }
         }
         unset($r);
-        out(['users' => $rows, 'hibp' => Hibp::enabled(), 'internal' => Https::internal()]);
+        out(['users' => $rows, 'hibp' => Hibp::enabled(), 'internal' => Https::internal(), 'reserve' => Reserve::role()]);
 
     // Per account: alleen vanaf de interne netwerken, en de datalek-controle (alleen beheerders)
     case 'user_flags':
@@ -355,6 +356,12 @@ switch ($action) {
             }
             q('UPDATE users SET local_only = ? WHERE id = ?', [$lo ? 1 : 0, $id]);
             AgentCommands::audit($user['username'], 'Alleen lokaal inloggen', "{$u['username']} = " . ($lo ? 'aan' : 'uit'));
+        }
+        // 1.371.0: mag inloggen op de reserve-RzSense (komt mee met de kopie)
+        if (array_key_exists('reserve_login', $in)) {
+            $rl = !empty($in['reserve_login']);
+            q('UPDATE users SET reserve_login = ? WHERE id = ?', [$rl ? 1 : 0, $id]);
+            AgentCommands::audit($user['username'], 'Mag inloggen op de reserve', "{$u['username']} = " . ($rl ? 'aan' : 'uit'));
         }
         if (array_key_exists('hibp', $in)) {
             $on = !empty($in['hibp']);

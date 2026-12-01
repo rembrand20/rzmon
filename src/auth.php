@@ -28,7 +28,8 @@ function trusted_networks(): array
 /** Mag deze bezoeker zonder login binnen? */
 function lan_login_allowed(): bool
 {
-    return setting('lan_no_login', '0') === '1' && Https::internal();
+    // 1.371.0: op een reserve nooit zonder account (alleen accounts met "mag inloggen op de reserve")
+    return setting('lan_no_login', '0') === '1' && Https::internal() && !ReserveGuard::on();
 }
 
 function current_user(): ?array
@@ -83,6 +84,10 @@ function current_user(): ?array
         if ($user && !session_alive($user)) {
             $user = null;
         }
+        // 1.371.0: op de reserve alleen accounts met "mag inloggen op de reserve" (bv. na een kopie die het vinkje weghaalde)
+        if ($user && !ReserveGuard::userAllowed((int) $user['id'])) {
+            $user = null;
+        }
         if ($user) {
             $_SESSION['user'] = $user;
         } else {
@@ -94,6 +99,11 @@ function current_user(): ?array
     // Onthouden apparaat: inloggen met de sleutel uit de cookie (ook op het LAN: dan je eigen account)
     if (!$user) {
         $user = remember_login();
+        if ($user && !empty($user['id']) && !ReserveGuard::userAllowed((int) $user['id'])) {
+            session_end();
+            $_SESSION = ['csrf' => $_SESSION['csrf']];
+            $user = null;   // 1.371.0: niet op de reserve (het apparaat blijft bewaard)
+        }
     }
 
     // "Inloggen" gekozen op het LAN (?login=1): dan niet automatisch binnenlaten
@@ -158,6 +168,11 @@ function login(string $username, string $password, bool $remember = false): stri
             q('UPDATE users SET password_hash = ? WHERE id = ?', [hash_password($password), $u['id']]);
         } catch (Throwable) {
         }
+    }
+    // 1.371.0: op de reserve alleen accounts met "mag inloggen op de reserve" (aangevinkt op de hoofdserver)
+    if (!ReserveGuard::userAllowed((int) $u['id'])) {
+        Security::loginFailed($username, 'geen toegang tot de reserve', true);
+        return 'reserve';
     }
     // Van buiten op een toegestaan apparaat van iemand anders (1.86.0): dat apparaat geldt alleen voor zijn eigen gebruiker
     if (!Stealth::userAllowed((int) $u['id'])) {

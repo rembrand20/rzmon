@@ -6912,3 +6912,6 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .sb-node { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); min-width: 0; }
 .sb-node span { overflow-wrap: anywhere; }
 .sb-node.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+
+/* 1.371.0: op de reserve: kaarten die van de hoofdserver komen */
+#tab-settings [data-sk].rs-ro { opacity: .72; }

@@ -90,6 +90,10 @@ if (!has_role($user, $need)) {
 }
 $isAdmin = has_role($user, 'admin');
 I18n::init($user);
+// 1.371.0: de reserve is alleen-lezen (behalve de eigen instellingen, bevestigen en onderhoud, en bedienen als hij het werk doet)
+if ($method !== 'GET') {
+    ReserveGuard::gate($action);
+}
 // 1.119.0: alleen lezen? Dan de sessie meteen vrijgeven. PHP laat andere verzoeken van dezelfde browser anders wachten
 // tot dit verzoek klaar is; één trage pagina maakte zo alles traag.
 if ($method === 'GET' && in_array($action, ['advice_hub', 'insights', 'insight_analyses', 'trends', 'home', 'self_status', 'state', 'availability', 'containers', 'path_info', 'paths', 'ai_get', 'rev', 'contacts', 'alerts', 'ids', 'ids_incident_info', 'ids_flows', 'ids_band', 'ids_attack_flow', 'ids_ip_events', 'ssh_sessions', 'edr_feed', 'ids_anom', 'ids_mitre', 'ids_protect', 'ip_info',

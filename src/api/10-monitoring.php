@@ -77,6 +77,8 @@ switch ($action) {
              'version' => RZMON_VERSION, 'agent_latest' => AGENT_LATEST, 'agent_win_latest' => AGENT_WIN_LATEST, 'edr_note_hide' => json_decode((string) setting('edr_note_hide', '{}'), true) ?: (object) [], 'role' => $user['role'], 'user_id' => $user['id'], 'ai' => Ai::stateInfo($user), 'isolated' => Ids::isolated(), 'iso_ask' => IsoAsk::pending(), 'health' => Health::current(), 'health_groups' => Health::groups(),
              'agent_tick' => agent_tick(null), 'now_ts' => time(), 'confirm' => Confirm::state($user),   // 1.206.0
              'reserve' => Reserve::summary(),   // 1.370.0: de stand van hoofdserver en reserve, voor de chip en het dashboard
+             'reserve_ro' => ReserveGuard::on() ? ['notify' => ReserveGuard::ownNotify(), 'active' => Reserve::active(),
+                 'cards' => array_merge(ReserveGuard::LOCAL_CARDS, ReserveGuard::ownNotify() ? ReserveGuard::NOTIFY_CARDS : [])] : null,   // 1.371.0
              // Sjablonen (1.94.0): item → naam van het sjabloon, en welke sjablonen per server
              'templates' => q('SELECT id, name FROM check_templates ORDER BY name')->fetchAll(),
              'tpl_items' => (object) array_column(q('SELECT ti.id, t.name FROM template_items ti JOIN check_templates t ON t.id = ti.template_id')->fetchAll(), 'name', 'id'),

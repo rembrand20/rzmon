@@ -51,13 +51,29 @@ final class Reserve
         'vuln_resolved', 'hibp_breaches', 'hibp_catalog', 'ip_info', 'dns_seen', 'edr_seen', 'app_seen', 'agent_gaps', 'incident_notes', 'incident_refs',
         'ids_triage', 'ioc_hunts', 'ai_advice', 'insight_score', 'insight_seen', 'log_watch_counts'];
     /** Instellingen die bij de reserve van hemzelf blijven (LIKE: \_ = een echt liggend streepje, % = de rest) */
-    public const LOCAL_SETTINGS = ['reserve\_%', 'backup\_%', 'https\_%', 'hsts\_%', 'stealth\_%', 'update\_%', 'admin\_url', 'http\_login\_block',
+    public const LOCAL_SETTINGS = ['reserve\_%', 'backup\_%', 'https\_%', 'hsts\_%', 'stealth\_%', 'update\_%', 'le\_%', 'admin\_url', 'http\_login\_block',
         'trusted\_networks', 'trusted\_proxies', 'lan\_no\_login', 'lan\_as\_admin', 'url\_trust', 'cron\_overlap\_at'];
 
     public static function role(): string
     {
         $r = (string) setting('reserve_role', '');
         return in_array($r, ['primary', 'reserve'], true) ? $r : '';
+    }
+
+    /**
+     * 1.371.0: de instellingen die van deze reserve zelf zijn (LIKE-patronen). Met een eigen instelling voor e-mail en
+     * meldkanalen ook die; anders volgen ze de hoofdserver.
+     * @return list<string>
+     */
+    public static function localPatterns(): array
+    {
+        return array_merge(self::LOCAL_SETTINGS, setting('reserve_own_notify', '0') === '1' ? ReserveGuard::NOTIFY_SETTINGS : []);
+    }
+
+    /** 1.371.0: is deze RzSense gekoppeld (als hoofdserver of reserve)? */
+    public static function paired(): bool
+    {
+        return self::key() !== '';
     }
 
     /** Deze RzSense is een reserve die (nu) niets overneemt: dan doet de cron alleen het bijhouden */
@@ -614,14 +630,15 @@ final class Reserve
     /** Een kopie van de hoofdserver terugzetten; eigen instellingen en tabellen blijven. Geeft een foutmelding of null. */
     public static function apply(string $zip, string $pass): ?string
     {
-        $like = implode(' OR ', array_fill(0, count(self::LOCAL_SETTINGS), 'name LIKE ?'));
-        $mine = q("SELECT name, value FROM settings WHERE $like", self::LOCAL_SETTINGS)->fetchAll();
-        $r = Backup::restore($zip, $pass !== '' ? $pass : null, false, self::LOCAL_SETTINGS);
+        $local = self::localPatterns();
+        $like = implode(' OR ', array_fill(0, count($local), 'name LIKE ?'));
+        $mine = q("SELECT name, value FROM settings WHERE $like", $local)->fetchAll();
+        $r = Backup::restore($zip, $pass !== '' ? $pass : null, false, $local);
         if (!$r['ok']) {
             return (string) $r['error'];
         }
         // Wat de hoofdserver in deze instellingen had (bv. zijn eigen adres), hoort hier niet
-        q("DELETE FROM settings WHERE $like", self::LOCAL_SETTINGS);
+        q("DELETE FROM settings WHERE $like", $local);
         foreach ($mine as $s) {
             save_setting((string) $s['name'], (string) $s['value']);
         }
@@ -727,7 +744,10 @@ final class Reserve
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
                 'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''),
-                'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox())];
+                'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
+                // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
+                'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
+                'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn()];
             foreach (['snap', 'full'] as $k) {
                 if ($o[$k] !== null) {
                     $o[$k]['at'] = $ts($o[$k]['at']);
@@ -744,7 +764,7 @@ final class Reserve
                 'dl' => is_array($dl) ? ['kind' => $dl['kind'], 'off' => (int) $dl['off'], 'size' => (int) $dl['size']] : null,
                 'state' => self::active() ? 'active' : 'standby', 'active_since' => (string) setting('reserve_active_since', ''),
                 'periods' => json_decode((string) setting('reserve_periods', '[]'), true) ?: [], 'hold_full' => setting('reserve_hold_full', '') === '1',
-                'hist' => self::histOut()];
+                'hist' => self::histOut(), 'own_notify' => setting('reserve_own_notify', '0') === '1', 'local_logins' => ReserveGuard::localLogins()];
         } else {
             $until = (int) setting('reserve_pair_until', '0');
             $o['code_until'] = $until > time() && setting('reserve_pair_code', '') !== '' ? date('c', $until) : null;

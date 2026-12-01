@@ -8,6 +8,8 @@
 //         sudo php install/install.php --list-backups
 //         sudo php install/install.php --unblock-all   (alle blokkades opheffen, bv. als je jezelf buitensloot)
 //         sudo php install/install.php --unlock <gebruikersnaam>   (account deblokkeren na te veel mislukte logins)
+//         sudo php install/install.php --reserve-login <gebruikersnaam> [--off]   (noodgeval, op een reserve: dit account
+//              hier laten inloggen, ook zonder het vinkje op de hoofdserver; blijft staan bij een kopie)
 //         sudo php install/install.php --https-off   (beheer weer via http: "alleen https" en "inloggen via http weigeren" uit)
 //         sudo php install/install.php --renew-cert   (eigen certificaat van RzSense op poort 443 vernieuwen, 2 jaar geldig;
 //                                                      met vastgezette agents eerst klaarzetten, --activate wisselt, --now meteen)
@@ -224,6 +226,19 @@ if (($argv[1] ?? '') === '--reset-password') {
     q('DELETE FROM remember_tokens WHERE user_id = ?', [$id]);
     PasswordReset::log((int) $id, $name, 'wachtwoord hersteld via de terminal');
     exit("Wachtwoord van '$name' gewijzigd. Onthouden apparaten en open sessies zijn uitgelogd.\n");
+}
+if (($argv[1] ?? '') === '--reserve-login') {   // 1.371.0
+    Installer::ensureSchema();
+    $name = (string) ($argv[2] ?? '');
+    if (Reserve::role() !== 'reserve') {
+        exit("Deze RzSense is geen reserve: daar regel je het met het vinkje bij het account.\n");
+    }
+    $off = in_array('--off', $argv, true);
+    if ($err = ReserveGuard::grantLocal($name, !$off)) {
+        exit("$err: '$name'. Gebruik: php install/install.php --reserve-login <gebruikersnaam> [--off]\n");
+    }
+    AgentCommands::audit('terminal', 'Reserve: inloggen toegestaan (noodcommando)', "$name = " . ($off ? 'uit' : 'aan'));
+    exit($off ? "$name mag hier niet meer inloggen (tenzij het vinkje op de hoofdserver aan staat).\n" : "$name mag nu op deze reserve inloggen.\n");
 }
 if (($argv[1] ?? '') === '--unlock') {
     Installer::ensureSchema();
