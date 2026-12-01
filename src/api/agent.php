@@ -758,6 +758,17 @@ if ($action === 'agent') {
     }
     if ($encrypted && ($rf = Reserve::agentField($capVersion)) !== null) {
         $resp['reserve'] = $rf;   // 1.287.0 (agent 1.111.0): het adres van de reserve-RzSense
+        if ($rf['url'] !== '') {
+            $resp['reserve_after'] = Reserve::agentAfter();   // 1.372.0 (agent 1.124.0, Go 0.38.0): na hoeveel mislukte rapporten
+        }
+    }
+    // 1.372.0: wat de agent van de reserve-RzSense weet (voor de Agent Manager); alleen bekende velden
+    if (is_array($in['rsv'] ?? null)) {
+        $rv = $in['rsv'];
+        $ru = mb_substr((string) ($rv['url'] ?? ''), 0, 200);
+        AgentData::put((int) $host['id'], 'rsv', ['url' => AgentCrypto::validUrl($ru) ? $ru : '', 'after' => max(1, min(10, (int) ($rv['after'] ?? 3))),
+            'fails' => max(0, min(100000, (int) ($rv['fails'] ?? 0))), 'own' => !empty($rv['own']),
+            'last' => in_array($rv['last'] ?? '', ['primary', 'fallback', 'reserve'], true) ? $rv['last'] : '', 'at' => time()]);
     }
     // Verbindingscontrole (1.100.0): instellingen op de server, SERVICES omzetten, ⚠️/✅ bij een wisseling; de uitkomst
     // gaat mee terug voor rzmon-agent-setup --status

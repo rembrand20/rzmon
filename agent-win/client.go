@@ -138,10 +138,14 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 		out, code, err, down = try(c.URLFallback, c.PinFallback, map[string]string{"X-Agent-Fallback": "1"})
 	}
 	// Fase 4: ook dat niet? Dan de reserve-RzSense (een tweede RzSense die het werk overneemt; alleen RzSense zet dit adres)
-	if ru, rpin := reserveURL(c); down && ru != "" {
+	// 0.38.0: pas na een aantal mislukte rapporten achter elkaar (reserve.go)
+	if ru, rpin := reserveURL(c); down && ru != "" && reserveTurn(c, action) {
 		logf("RzSense niet bereikbaar (%v); via de reserve-RzSense %s", err, ru)
 		lastVia = "reserve"
 		out, code, err, _ = try(ru, rpin, map[string]string{"X-Agent-Reserve": "1"})
+	}
+	if err == nil && code < 400 {
+		reserveDone(action)
 	}
 	return out, code, err
 }

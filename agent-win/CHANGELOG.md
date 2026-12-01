@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.38.0 – 2026-12-01
+- **Pas na een aantal mislukte rapporten naar de reserve-RzSense** (Windows en Linux), zoals de bash-agent: RzSense geeft het aantal mee (standaard 3), `RESERVE_AFTER` in de instellingen wint. `MONITOR_URL_RESERVE` zet een eigen adres.
+- **De agent meldt wat hij van de reserve weet**, voor de Agent Manager.
+- **Linux: na het overnemen kent de Go-agent de reserve-RzSense.** Hij gebruikt het adres dat de bash-agent van RzSense kreeg, en daarna wat RzSense hem zelf geeft.
+
 ## 0.37.3 – 2026-11-30
 - **Linux, WAF: hetzelfde als in de bash-agent.** Bij "wacht op SWAG" kijkt de agent welke van de vier regels SWAG al heeft (alleen de namen).
 - **Windows:** geen wijzigingen in de werking.

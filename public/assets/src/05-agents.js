@@ -451,7 +451,21 @@ function connText(h) {
     : h.agent_conn === 'proxy' ? `🔒 ${L('https via proxy')}` : h.agent_conn === 'https' ? `🔒 https` : h.agent_conn === 'http' ? `<span class="warn-txt">🔓 http</span>` : '<span class="muted">–</span>';
   return `${via}${h.agent_url ? `<br><span class="muted mono conn-url" title="${esc(L('Adres van RzSense dat de agent gebruikt'))}">${esc(h.agent_url)}</span>${specIcon(h.agent_url, h.agent_url_pin)}` : ''}`
     + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Reserve-adres'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
-    + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '');
+    + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '')
+    + rsvText(h);
+}
+
+/**
+ * 1.372.0: de passieve node (reserve-RzSense) zoals de agent hem kent: het adres, na hoeveel mislukte rapporten hij
+ * overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging.
+ */
+function rsvText(h) {
+  const r = h.rsv;
+  if (!r || !r.url) return '';
+  return `<br><span class="small conn-url" title="${esc(L('Passieve node: de reserve-RzSense waar de agent heen gaat als de hoofdserver niet bereikbaar is'))}">🛟 ${esc(r.url)}</span>`
+    + ` <span class="muted small">${esc(L('na {n} mislukte rapporten', { n: r.after }))}${r.own ? ' · ' + esc(L('zelf ingesteld')) : ''}</span>`
+    + (+r.fails ? ` <span class="warn-txt small">· ${esc(L('nu {n} mislukt', { n: r.fails }))}</span>` : '')
+    + (r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de reserve'))}</span>` : '');
 }
 
 /** Hoe de agent een adres controleert (1.78.0): 📌 eigen certificaat vastgezet, 🔒 geldig certificaat, of niets bekend */

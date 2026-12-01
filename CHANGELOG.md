@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
 - **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
 - **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
 - **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
 - **1.368.0**: **Servers toevoegen en beheren op de pagina Servers**, met *Alle checks*, bewerken per server en een groep voor servers zonder agent.
-- **1.367.0**: **De Go-agent doet alles wat de bash-agent doet**: ook uploads scannen met ClamAV en Suricata op het proxynetwerk.
+
+## 1.372.0 – 2026-12-01
+### Nieuw
+- **Agents gaan pas na een aantal mislukte rapporten naar de reserve-RzSense** (agent 1.124.0 en Go-agent 0.38.0 nodig). Je stelt het aantal in bij *Instellingen → Systeem → Reserve-RzSense → Adres voor de agents* (1 tot 10, standaard 3). Tot dan bewaren de agents hun metingen. Per server kun je het overschrijven (`RESERVE_AFTER=`) en een eigen adres zetten (`MONITOR_URL_RESERVE=`).
+- **De passieve node in de Agent Manager.** Bij *Verbinding* staat per agent 🛟 met het adres van de reserve, na hoeveel mislukte rapporten hij overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging.
+
+### Nieuwe agent
+- Nieuwe agent 1.124.0 en nieuwe Go-agent 0.38.0 (Windows en Linux).
 
 ## 1.371.0 – 2026-12-01
 ### Nieuw

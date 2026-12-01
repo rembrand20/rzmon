@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.37.3"
+const Version = "0.38.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -305,6 +305,9 @@ func buildReport(c *Config, t tests, parts map[string]int) map[string]any {
 		rep["iso"] = iso
 	}
 	lap("ids", t0)
+	if ri := reserveInfo(c); ri != nil {
+		rep["rsv"] = ri // 0.38.0: wat de agent van de reserve weet
+	}
 	return rep
 }
 
@@ -354,8 +357,9 @@ type reply struct {
 		URL string `json:"url"`
 		Pin string `json:"pin"`
 	} `json:"reserve"`
-	URLSet     *urlSet   `json:"url_set"` // fase 4: overstappen naar een ander adres
-	PkgUpgrade *struct { // fase 4: Windows-updates installeren (patchbeheer)
+	ReserveAfter int       `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
+	URLSet       *urlSet   `json:"url_set"`       // fase 4: overstappen naar een ander adres
+	PkgUpgrade   *struct { // fase 4: Windows-updates installeren (patchbeheer)
 		ID   string `json:"id"`
 		Mode string `json:"mode"`
 	} `json:"pkg_upgrade"`
@@ -405,6 +409,7 @@ func handleReply(c *Config, t tests, body []byte) {
 	if r.Reserve != nil {
 		setReserve(r.Reserve.URL, r.Reserve.Pin)
 	}
+	setReserveAfter(r.ReserveAfter)
 	if r.URLSet != nil {
 		switchURL(c, *r.URLSet)
 	}

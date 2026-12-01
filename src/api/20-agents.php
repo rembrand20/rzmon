@@ -41,7 +41,8 @@ switch ($action) {
                 'old_until' => $until > time() ? date('Y-m-d H:i:s', $until) : null, 'agent_min' => AgentCrypto::AGENT_MIN],
             'agent_tick' => agent_tick(null),
             'hosts' => array_map(static fn($h) => array_diff_key($h, ['agent_beats' => 1]) + ['key_days' => $h['agent_key_at'] ? (int) floor((time() - strtotime($h['agent_key_at'])) / 86400) : null,
-                'contact' => agent_contact($h), 'truenas' => Truenas::is((int) $h['id'])],   // 1.174.0: TrueNAS apart tonen
+                'contact' => agent_contact($h), 'truenas' => Truenas::is((int) $h['id']),   // 1.174.0: TrueNAS apart tonen
+                'rsv' => AgentData::get((int) $h['id'], 'rsv')],   // 1.372.0: wat de agent van de reserve-RzSense weet
                 q("SELECT id, name, os, agent_version, agent_seen, agent_tick, realtime, agent_beats, agent_ip, enc, enc_seen, agent_key_seen, agent_key_at, agent_ips, agent_ip_new, agent_ip_new_at, pin_mode, ip_lock,
                           agent_https, agent_conn, agent_fb_at, agent_url, agent_url_fb, agent_url_want, agent_url_status, agent_url_at,
                           agent_url_pin, agent_url_fb_pin, (pair_until > NOW()) AS pairing FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll()),

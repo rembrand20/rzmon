@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.123.12"
+AGENT_VERSION="1.124.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -1050,8 +1050,13 @@ spec_re='^(-|sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)$'
 # Reserve-RzSense (agent 1.111.0, RzSense 1.287.0): een tweede RzSense die het werk overneemt als de hoofdserver wegvalt.
 # Alleen RzSense zet dit adres (uit een versleuteld antwoord), in $k_dir/reserve: "adres controle". De agent probeert het
 # pas als het gewone adres en het reserve-adres allebei niet bereikbaar zijn, en alleen versleuteld met zijn eigen sleutel.
+# Agent 1.124.0: zelf ingesteld in /etc/default/rzmon-agent (MONITOR_URL_RESERVE=…) wint van wat RzSense geeft; dat adres
+# wordt gewoon gecontroleerd (een geldig certificaat). RESERVE_AFTER=1..10: na hoeveel mislukte rapporten (anders van RzSense).
+rsv_conf=${MONITOR_URL_RESERVE-}
 MONITOR_URL_RESERVE=""; reserve_spec=""
-if [ -r "$k_dir/reserve" ]; then read -r MONITOR_URL_RESERVE reserve_spec _ <"$k_dir/reserve" || true; fi
+if [[ "$rsv_conf" =~ ^https?://[^[:space:]\"]+$ ]]; then
+    MONITOR_URL_RESERVE=$rsv_conf; reserve_spec=-
+elif [ -r "$k_dir/reserve" ]; then read -r MONITOR_URL_RESERVE reserve_spec _ <"$k_dir/reserve" || true; fi
 [[ "$MONITOR_URL_RESERVE" =~ ^https?://[^[:space:]\"]+$ ]] || MONITOR_URL_RESERVE=""
 [[ "$reserve_spec" =~ $spec_re ]] || reserve_spec=""
 MONITOR_URL_RESERVE=${MONITOR_URL_RESERVE%/}
@@ -6724,7 +6729,26 @@ if [ -n "$hold_id" ] && [ "$hold_since" -gt 0 ]; then
     [ "$TEST" != 1 ] && [ "${HOLD_JITTER:-1}" != 0 ] && sleep $(( RANDOM % 25 ))
 fi
 run_ms=$(( $(now_ms) - run_t0 ))
-payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
+# Agent 1.124.0: de reserve-RzSense pas na een aantal mislukte rapporten achter elkaar (RzSense geeft het aantal, standaard 3;
+# RESERVE_AFTER in de instellingen wint). Tot dan blijven de metingen in de wachtrij. Wat de agent van de reserve weet, gaat
+# mee in het rapport (de Agent Manager toont het bij Verbinding).
+rsv_after=${RESERVE_AFTER:-$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.after")}
+[[ "$rsv_after" =~ ^([1-9]|10)$ ]] || rsv_after=3
+rsv_turn() {  # een mislukt rapport tellen; 0 = nu de reserve proberen
+    local n
+    n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
+    n=$(( ${n:-0} + 1 ))
+    echo "$n" >"$t_dir/reserve.fails"
+    [ "$n" -ge "$rsv_after" ] && return 0
+    echo "RzSense niet bereikbaar ($n van de $rsv_after mislukte rapporten); de metingen blijven in de wachtrij" >&2
+    return 1
+}
+rsv_json=""
+if [ -n "$MONITOR_URL_RESERVE" ]; then
+    rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
+    rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
+fi
+payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
 # Agent 1.66.1: 50 seconden wachten op RzSense (was 20): een druk bezette RzSense verwerkt een groot rapport soms trager;
 # na 20 seconden gaf de agent het op en kreeg hij het antwoord (opdrachten, instellingen, "softwarelijst ontvangen") nooit
@@ -6898,7 +6922,7 @@ fi
 # Agent 1.111.0: ook het reserve-adres niet? Dan de reserve-RzSense (een tweede RzSense die het werk overneemt). Alleen
 # versleuteld met de eigen sleutel. Is de reserve nog stand-by (de hoofdserver is er voor hem nog), dan zegt hij 503 en gaat
 # de meting in de wachtrij; zodra hij het werk overneemt, komt de wachtrij mee.
-if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; }; then
+if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; } && rsv_turn; then
     echo "RzSense niet bereikbaar (curl $rc${h_code:+, HTTP $h_code}); via de reserve-RzSense $MONITOR_URL_RESERVE" >&2
     if seal "$body_file" "$payload_file.enc"; then
         spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
@@ -6908,6 +6932,12 @@ if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 
         rc=$?
         h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
     fi
+fi
+# Agent 1.124.0: gelukt via de hoofdserver of het reserve-adres? Dan opnieuw tellen. Via de reserve blijft de teller staan:
+# de volgende keer gaat het rapport na een poging bij de hoofdserver meteen weer naar de reserve.
+if [ "$rc" = 0 ]; then
+    [ "$fb_used" = 2 ] || rm -f "$t_dir/reserve.fails"
+    { [ "$fb_used" = 2 ] && echo reserve || { [ "$fb_used" = 1 ] && echo fallback || echo primary; }; } >"$t_dir/reserve.last" 2>/dev/null
 fi
 # Geweigerd met de algemene sleutel van RzSense (bv. ouder dan de wisseltijd)? Na 3 keer die sleutel weggooien:
 # dan gaat het volgende rapport onversleuteld (of met ENC_KEY). De eigen sleutel gooit de agent nooit weg; staat
@@ -7022,6 +7052,10 @@ if [ "$rc" -eq 0 ]; then
                 [ "$(url_spec "$p_u")" = "$p_s" ] || p_args+=("$p_u" "$p_s")
             done
             [ ${#p_args[@]} -gt 0 ] && url_pins_put "${p_args[@]}"
+        fi
+        # Agent 1.124.0: na hoeveel mislukte rapporten de reserve (zolang RESERVE_AFTER niet zelf is ingesteld)
+        if [[ "$resp" =~ \"reserve_after\":([0-9]+) ]] && [[ "${BASH_REMATCH[1]}" =~ ^([1-9]|10)$ ]]; then
+            echo "${BASH_REMATCH[1]}" >"$t_dir/reserve.after"
         fi
         # Agent 1.111.0: het adres van de reserve-RzSense ("" = er is er geen meer)
         if [[ "$resp" =~ \"reserve\":\{\"url\":\"([^\"]*)\",\"pin\":\"([^\"]*)\"\} ]]; then

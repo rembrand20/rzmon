@@ -35,7 +35,15 @@ func pinSpec(pin string) string {
 }
 
 func reserveURL(c *Config) (string, string) {
-	f := strings.Fields(readState("reserve"))
+	// 0.38.0: zelf ingesteld (MONITOR_URL_RESERVE) wint, en wordt gewoon gecontroleerd (een geldig certificaat)
+	if u := strings.TrimRight(c.extra["MONITOR_URL_RESERVE"], "/"); urlRe.MatchString(u) && u != c.URL && u != c.URLFallback {
+		return u, ""
+	}
+	st := readState("reserve")
+	if st == "" {
+		st = bashReserve() // 0.38.0: op Linux, na het overnemen: wat de bash-agent van RzSense kreeg (alleen lezen)
+	}
+	f := strings.Fields(st)
 	if len(f) != 2 || !urlRe.MatchString(f[0]) || !specRe.MatchString(f[1]) || f[0] == c.URL || f[0] == c.URLFallback {
 		return "", ""
 	}

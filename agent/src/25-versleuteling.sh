@@ -170,8 +170,13 @@ spec_re='^(-|sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)$'
 # Reserve-RzSense (agent 1.111.0, RzSense 1.287.0): een tweede RzSense die het werk overneemt als de hoofdserver wegvalt.
 # Alleen RzSense zet dit adres (uit een versleuteld antwoord), in $k_dir/reserve: "adres controle". De agent probeert het
 # pas als het gewone adres en het reserve-adres allebei niet bereikbaar zijn, en alleen versleuteld met zijn eigen sleutel.
+# Agent 1.124.0: zelf ingesteld in /etc/default/rzmon-agent (MONITOR_URL_RESERVE=…) wint van wat RzSense geeft; dat adres
+# wordt gewoon gecontroleerd (een geldig certificaat). RESERVE_AFTER=1..10: na hoeveel mislukte rapporten (anders van RzSense).
+rsv_conf=${MONITOR_URL_RESERVE-}
 MONITOR_URL_RESERVE=""; reserve_spec=""
-if [ -r "$k_dir/reserve" ]; then read -r MONITOR_URL_RESERVE reserve_spec _ <"$k_dir/reserve" || true; fi
+if [[ "$rsv_conf" =~ ^https?://[^[:space:]\"]+$ ]]; then
+    MONITOR_URL_RESERVE=$rsv_conf; reserve_spec=-
+elif [ -r "$k_dir/reserve" ]; then read -r MONITOR_URL_RESERVE reserve_spec _ <"$k_dir/reserve" || true; fi
 [[ "$MONITOR_URL_RESERVE" =~ ^https?://[^[:space:]\"]+$ ]] || MONITOR_URL_RESERVE=""
 [[ "$reserve_spec" =~ $spec_re ]] || reserve_spec=""
 MONITOR_URL_RESERVE=${MONITOR_URL_RESERVE%/}

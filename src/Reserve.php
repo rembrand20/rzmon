@@ -743,7 +743,7 @@ final class Reserve
                 'status' => is_array($st) ? ['snap_at' => $ts($st['snap_at'] ?? 0), 'full_at' => $ts($st['full_at'] ?? 0), 'dl' => $st['dl'] ?? null,
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
-                'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''),
+                'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''), 'after' => self::agentAfter(),
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
@@ -790,6 +790,16 @@ final class Reserve
     }
 
     /** Hoofdserver: het adres waarop agents de reserve bereiken (leeg = wat de reserve zelf meldt) */
+    /** 1.372.0: na hoeveel mislukte rapporten een agent de reserve probeert (1-10) */
+    public static function setAgentAfter(int $n): ?string
+    {
+        if ($n < 1 || $n > 10) {
+            return t('Kies een aantal van 1 tot 10');
+        }
+        save_setting('reserve_agent_after', (string) $n);
+        return null;
+    }
+
     public static function setAgentUrl(string $url): ?string
     {
         $url = rtrim(trim($url), '/');

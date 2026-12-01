@@ -765,8 +765,14 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
 - **Adres voor de agents:** de hoofdserver geeft zijn agents het adres van de reserve versleuteld mee. Standaard is dat
   het adres dat de reserve zelf meldt; bij *Adres voor de agents* kies je een ander (met een geldig certificaat). Op de
   pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
-- Een agent probeert de reserve alleen als hij de hoofdserver én zijn gewone reserve-adres niet bereikt. Elk rapport
-  probeert eerst weer de hoofdserver.
+- Een agent probeert de reserve alleen als hij de hoofdserver én zijn gewone reserve-adres niet bereikt, en pas na een
+  aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
+  10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee. Elk rapport probeert eerst weer
+  de hoofdserver. Per server kun je het aantal overschrijven met `RESERVE_AFTER=` in de instellingen van de agent, en een
+  eigen adres zetten met `MONITOR_URL_RESERVE=`.
+- In de **Agent Manager** staat bij *Verbinding* per agent de **passieve node**: 🛟 met het adres van de reserve, na
+  hoeveel mislukte rapporten hij overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging. Zie je
+  geen 🛟, dan kent de agent de reserve nog niet (bijwerken naar agent 1.124.0 of de Go-agent 0.38.0).
 - De reserve **neemt over** als hij de hoofdserver zelf al minstens 5 minuten niet bereikt én er een echt rapport van een
   bekende agent binnenkomt. Zo werken er nooit twee tegelijk. Je krijgt de melding *Reserve-RzSense heeft het werk
   overgenomen* en bovenaan staat een oranje balk.

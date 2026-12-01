@@ -128,7 +128,12 @@ type runReply struct {
 	URLPins        map[string]string `json:"url_pins"`
 	EdrYara        string            `json:"edr_yara"` // 0.30.0: nieuwe YARA-regels (base64)
 	EdrKill        [][]int64         `json:"edr_kill"` // processen die RzSense meteen wil laten stoppen: [[pid, starttijd] …]
-	GoUpdate       *struct {
+	Reserve        *struct {         // 0.38.0: de reserve-RzSense ("" = geen)
+		URL string `json:"url"`
+		Pin string `json:"pin"`
+	} `json:"reserve"`
+	ReserveAfter int `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
+	GoUpdate     *struct {
 		Version string `json:"version"`
 		SHA     string `json:"sha256"`
 	} `json:"go_update"`
@@ -225,6 +230,9 @@ func buildRun(c *Config, t0 time.Time) map[string]any {
 	rep["url"] = c.URL
 	rep["url_fallback"] = c.URLFallback
 	rep["update"] = map[string]any{"via": "go"}
+	if ri := reserveInfo(c); ri != nil {
+		rep["rsv"] = ri // 0.38.0: wat de agent van de reserve weet
+	}
 	rep["ready"] = takeoverReady(c)
 	rep["update_last"] = readState("update.last")
 	if auth := collectAuthLinux(); auth != nil { // 0.14.0: logins, sudo en su
@@ -389,6 +397,10 @@ func afterRun(c *Config, r *runReply) {
 	if lastVia == "reserve" {
 		return // een reserve-RzSense verandert geen sleutel en geeft geen opdrachten
 	}
+	if r.Reserve != nil { // 0.38.0
+		setReserve(r.Reserve.URL, r.Reserve.Pin)
+	}
+	setReserveAfter(r.ReserveAfter)
 	if hexKeyRe.MatchString(r.AgentKey) && r.AgentKey != c.Key {
 		if err := saveKey(c, r.AgentKey); err != nil {
 			writeState("takeover.last", time.Now().Format("2006-01-02 15:04:05")+" nieuwe sleutel niet bewaard: "+err.Error())

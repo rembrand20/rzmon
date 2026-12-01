@@ -5,6 +5,11 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.124.0 – 2026-12-01
+- **Pas na een aantal mislukte rapporten naar de reserve-RzSense.** De agent probeerde de reserve bij elke mislukte poging meteen. Nu pas na een aantal mislukte rapporten achter elkaar (RzSense geeft het aantal mee, standaard 3); tot dan bewaart hij zijn metingen en stuurt hij ze later mee. Gelukt via de hoofdserver, dan begint het tellen opnieuw.
+- **Zelf instellen op de server:** `RESERVE_AFTER=1..10` (het aantal) en `MONITOR_URL_RESERVE=` (een eigen adres voor de reserve) in `/etc/default/rzmon-agent`; die winnen van RzSense.
+- **De agent meldt wat hij van de reserve weet** (adres, aantal, hoeveel er nu mislukt zijn, en of het laatste rapport via de reserve ging). RzSense toont het in de Agent Manager.
+
 ## 1.123.12 – 2026-11-30
 - **WAF: de agent kijkt welke regels SWAG nog mist.** Staat de WAF op "wacht op SWAG", dan kijkt de agent welke van de vier regels (de mod, de sleutel en de twee adressen van CrowdSec) SWAG al heeft. Alleen de namen gaan naar RzSense, nooit de waarden.
 

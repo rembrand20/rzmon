@@ -12402,4 +12402,12 @@ return [
     'met het noodcommando op deze server' => 'with the emergency command on this server',
     'E-mail en meldkanalen: eigen instelling op de reserve' => 'Email and notification channels: own setting on the standby',
     'E-mail en meldkanalen volgen weer de hoofdserver (bij de volgende kopie)' => 'Email and notification channels follow the primary again (with the next copy)',
+    'Kies een aantal van 1 tot 10' => 'Choose a number from 1 to 10',
+    'Passieve node: de reserve-RzSense waar de agent heen gaat als de hoofdserver niet bereikbaar is' => 'Passive node: the standby RzSense the agent goes to when the primary cannot be reached',
+    'na {n} mislukte rapporten' => 'after {n} failed reports',
+    'zelf ingesteld' => 'set locally',
+    'nu {n} mislukt' => '{n} failed now',
+    'laatste rapport via de reserve' => 'last report via the standby',
+    'Overstappen na' => 'Switch after',
+    'mislukte rapporten achter elkaar (tot dan bewaart de agent zijn metingen)' => 'failed reports in a row (until then the agent keeps its measurements)',
 ];

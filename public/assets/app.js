@@ -8663,7 +8663,21 @@ function connText(h) {
     : h.agent_conn === 'proxy' ? `🔒 ${L('https via proxy')}` : h.agent_conn === 'https' ? `🔒 https` : h.agent_conn === 'http' ? `<span class="warn-txt">🔓 http</span>` : '<span class="muted">–</span>';
   return `${via}${h.agent_url ? `<br><span class="muted mono conn-url" title="${esc(L('Adres van RzSense dat de agent gebruikt'))}">${esc(h.agent_url)}</span>${specIcon(h.agent_url, h.agent_url_pin)}` : ''}`
     + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Reserve-adres'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
-    + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '');
+    + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '')
+    + rsvText(h);
+}
+
+/**
+ * 1.372.0: de passieve node (reserve-RzSense) zoals de agent hem kent: het adres, na hoeveel mislukte rapporten hij
+ * overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging.
+ */
+function rsvText(h) {
+  const r = h.rsv;
+  if (!r || !r.url) return '';
+  return `<br><span class="small conn-url" title="${esc(L('Passieve node: de reserve-RzSense waar de agent heen gaat als de hoofdserver niet bereikbaar is'))}">🛟 ${esc(r.url)}</span>`
+    + ` <span class="muted small">${esc(L('na {n} mislukte rapporten', { n: r.after }))}${r.own ? ' · ' + esc(L('zelf ingesteld')) : ''}</span>`
+    + (+r.fails ? ` <span class="warn-txt small">· ${esc(L('nu {n} mislukt', { n: r.fails }))}</span>` : '')
+    + (r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de reserve'))}</span>` : '');
 }
 
 /** Hoe de agent een adres controleert (1.78.0): 📌 eigen certificaat vastgezet, 🔒 geldig certificaat, of niets bekend */
@@ -25489,6 +25503,7 @@ function rsPrimary(d) {
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
     ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc(d.reserve_url || 'https://reserve.voorbeeld.nl')}">
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
+      <br><label class="small rs-after">${L('Overstappen na')} <input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}"> ${L('mislukte rapporten achter elkaar (tot dan bewaart de agent zijn metingen)')}</label>
       <br><span class="muted small">${L('Leeg = het adres dat de reserve zelf meldt. Gebruik een adres met een geldig certificaat (bv. via SWAG).')}
       ${L('{n} agent(s) kennen de reserve', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
@@ -25546,7 +25561,7 @@ function rsEvents(box, d) {
   };
   const asv = $('#rs-agent-save', box);
   if (asv) asv.onclick = async () => {
-    try { await api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim() }); toast(L('Opgeslagen: de agents krijgen het adres bij hun volgende rapport')); } catch (ex) { toast(ex.message, 'err'); }
+    try { await api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), after: +$('#rs-agent-after', box).value || 3 }); toast(L('Opgeslagen: de agents krijgen het adres bij hun volgende rapport')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
   };
   const now = $('#rs-now', box);

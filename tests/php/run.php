@@ -4299,6 +4299,9 @@ save_setting('reserve_key', bin2hex(random_bytes(32)));
 save_setting('reserve_url', 'http://reserve.ci.lan');
 $rf = Reserve::agentField('1.111.0');
 ok($rf === ['url' => 'http://reserve.ci.lan', 'pin' => '-'] && Reserve::agentField('1.110.0') === null, 'reserve: agents (1.111.0+) krijgen het adres van de reserve (http = gewone controle)');
+// 1.372.0: na hoeveel mislukte rapporten de agents de reserve proberen (1-10, standaard 3)
+ok(Reserve::agentAfter() === 3 && Reserve::setAgentAfter(0) !== null && Reserve::setAgentAfter(11) !== null && Reserve::setAgentAfter(5) === null && Reserve::agentAfter() === 5
+    && Reserve::setAgentAfter(3) === null, 'reserve: agents stappen over na een instelbaar aantal mislukte rapporten');
 ok(Reserve::setAgentUrl('ftp://x') !== null && Reserve::setAgentUrl('http://reserve2.ci.lan/') === null && Reserve::agentField('1.111.0')['url'] === 'http://reserve2.ci.lan',
     'reserve: eigen adres voor de agents');
 // 1.370.0: de stand voor de chip en het dashboard, en de melding als de reserve een uur geen kopie kreeg

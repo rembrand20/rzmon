@@ -72,6 +72,11 @@ func loadBashConfig() (*Config, error) {
 		return nil, fmt.Errorf("instellingen van de agent niet te lezen (%s): %w", bashConfPath(), err)
 	}
 	c := &Config{RemoteUpdate: false, extra: map[string]string{}}
+	for _, k := range []string{"MONITOR_URL_RESERVE", "RESERVE_AFTER"} { // 0.38.0: zelf ingesteld voor de reserve-RzSense
+		if v := strings.TrimSpace(conf[k]); v != "" {
+			c.extra[k] = v
+		}
+	}
 	c.URL = strings.TrimRight(conf["MONITOR_URL"], "/")
 	c.URLFallback = strings.TrimRight(conf["MONITOR_URL_FALLBACK"], "/")
 	if strings.HasPrefix(conf["PIN"], "sha256//") {
@@ -300,4 +305,15 @@ func coreCollect(wait time.Duration) map[string]any {
 		"ports":     collectPortsLinux(),    // 0.9.0
 		"services":  collectServicesLinux(), // 0.9.0
 	}
+}
+
+// bashReserve: het adres van de reserve-RzSense dat de bash-agent van RzSense kreeg ("adres controle"); alleen lezen (0.38.0)
+func bashReserve() string {
+	conf, _ := readShellConf(bashConfPath())
+	for _, d := range bashKeyDirs(conf) {
+		if s := strings.TrimSpace(readText(filepath.Join(d, "reserve"))); s != "" {
+			return s
+		}
+	}
+	return ""
 }
