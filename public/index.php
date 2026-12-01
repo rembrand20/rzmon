@@ -172,7 +172,9 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
     <div class="brand"><?= Brand::logo() ?> <a class="version" href="https://github.com/rembrand20/rzmon/blob/main/CHANGELOG.md" target="_blank" rel="noopener" title="<?= th('RzSense-versie – bekijk wat er nieuw is') ?>">v<?= htmlspecialchars(RZMON_VERSION) ?></a>
       <button type="button" class="update-badge need-admin" id="update-badge" hidden title="<?= th('Er is een nieuwe versie van RzSense: klik om bij te werken') ?>"></button>
       <!-- 1.216.0: levend statuslampje (wat er nu speelt), klik = Monitoring -->
-      <button type="button" class="sb-status" id="sb-status" hidden><i aria-hidden="true"></i><span class="sb-t"></span><small><?= th('live') ?></small></button></div>
+      <button type="button" class="sb-status" id="sb-status" hidden><i aria-hidden="true"></i><span class="sb-t"></span><small><?= th('live') ?></small></button>
+      <!-- 1.370.0: hoofdserver en reserve: welke node actief is, en of de reserve bijloopt -->
+      <button type="button" class="sb-status sb-reserve" id="sb-reserve" hidden><i aria-hidden="true"></i><span class="sb-t"></span></button></div>
     <nav class="tabs main-tabs" role="tablist" id="main-tabs">
       <span class="tab-ind" aria-hidden="true"></span>
       <button class="tab mobile-only" data-tab="mds" role="tab" title="<?= th('Mobile device summary') ?>"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="tab-badge" id="mds-badge" hidden></span></span><span class="tab-lbl">mDS</span></button>
@@ -254,6 +256,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <div><h1 class="hm-title"><?= th('Zo staat het ervoor') ?></h1><p class="muted small" id="hm-sub"></p></div>
         <div class="hm-right"><div class="seg" id="hm-period" role="group" aria-label="<?= th('Periode') ?>"></div><div id="hm-tools"></div></div>
       </div>
+      <div id="hm-standby" hidden></div>
       <div id="home"><p class="muted"><?= th('Laden…') ?></p></div>
     </section>
     <section id="tab-dashboard" class="tab-panel" role="tabpanel" hidden>

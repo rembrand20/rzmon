@@ -6896,3 +6896,19 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 #tab-net.net-ex > .dash-counters, #tab-net.net-ex > .pg-tools, #tab-net.net-ex > .pgrid, #tab-net.net-ex > .xp-net-list { display: none; }
 #tab-net:not(.net-ex) > #net-exposure-card, #tab-net:not(.net-ex) > .xp-net-ext { display: none; }
 .flash-row { outline: 2px solid var(--primary); outline-offset: 2px; transition: outline-color .4s; }
+
+/* 1.370.0: hoofdserver en reserve (chip in de bovenbalk, blokje op het dashboard) */
+@media (min-width: 1101px) { .sb-reserve { margin-top: 6px; } }
+/* op een smal scherm (en in de smalle zijbalk) alleen het rondje met 🛟, net als het statuslampje */
+@media (max-width: 1100px) { .sb-reserve .sb-t::after { content: attr(data-n) !important; } }
+.side-mini .app-top .sb-reserve .sb-t::after { content: attr(data-n) !important; }
+@media (max-width: 480px) { .sb-reserve { padding: 4px 7px; } .sb-reserve .sb-t { display: none; } }   /* telefoon: alleen het gekleurde rondje */
+.sb-reserve > i { animation: none; }
+.sb-box { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--card, transparent); display: grid; gap: 8px; }
+.sb-box.s1 { border-color: var(--warn); } .sb-box.s2 { border-color: var(--crit); }
+.sb-box-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sb-box p { margin: 0; }
+.sb-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.sb-node { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); min-width: 0; }
+.sb-node span { overflow-wrap: anywhere; }
+.sb-node.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }

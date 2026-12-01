@@ -810,6 +810,7 @@ async function refresh(live = false, what = null) {
     state.hosts.forEach((h) => h.checks.forEach((c) => { if (+c.info_only && +c.status !== 0) { c.info_status = +c.status; c.status = 0; } }));
     if (state.role && document.body.dataset.role !== state.role) location.reload();   // rol gewijzigd
     render();
+    renderStandby();   // 1.370.0
     // 1.201.0: het openingsscherm: je eigen servers lichten op in hun statuskleur, daarna verdwijnt het
     if (window.RzPulse) RzPulse.ready(state.hosts.filter((h) => +h.enabled).map((h) => ({ name: h.name, st: hostStatus(h) })));
     liveToasts(prev);

@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.370.0**: **Hoofdserver en reserve in één oogopslag**: een chip in de bovenbalk en een blokje op het dashboard, op beide servers.
 - **1.369.0**: **De Go-agent met de hand bijwerken** met `sudo rzsense update`, en zijn dienst zet zichzelf goed voor podman.
 - **1.368.0**: **Servers toevoegen en beheren op de pagina Servers**, met *Alle checks*, bewerken per server en een groep voor servers zonder agent.
 - **1.367.0**: **De Go-agent doet alles wat de bash-agent doet**: ook uploads scannen met ClamAV en Suricata op het proxynetwerk.
 - **1.366.0**: **De Go-agent beheert de WAF**, en de OWASP-regelset wordt in de stand *alleen zeker* nu echt geladen.
-- **1.365.0**: **De Go-agent beschermt de reverse proxy**: hetzelfde beleid, byte voor byte, met testen en terugzetten zoals de bash-agent.
+
+## 1.370.0 – 2026-12-01
+### Nieuw
+- **Hoofdserver en reserve in één oogopslag, op beide servers.** Een chip in de bovenbalk (🟢 *Hoofd actief · reserve klaar*, 🟠 *Reserve actief* of 🔴 *Reserve loopt achter*) en een blokje bovenaan het dashboard: welke server actief is, wanneer de andere het laatst gezien is, de laatste kopieën, of de versies gelijk zijn en hoeveel agents de reserve kennen.
+- **Melding als de reserve achterloopt.** Krijgt de reserve een uur geen kopie, dan meldt de hoofdserver *Reserve-RzSense loopt achter*, en *loopt weer bij* als het weer goed is.
 
 ## 1.369.6 – 2026-11-30
 ### Opgelost

@@ -710,6 +710,18 @@ van je hoofdserver. Valt de hoofdserver weg, dan neemt de reserve het werk vanze
 4. Binnen een paar minuten komt de eerste volledige kopie binnen. Daarna log je op de reserve in met je account van de
    hoofdserver.
 
+### In één oogopslag
+
+Zodra een reserve gekoppeld is, zie je op **beide** RzSense-servers hoe het ervoor staat:
+
+- **Chip in de bovenbalk** (op elke pagina): 🟢 *Hoofd actief · reserve klaar*, 🟠 *Reserve actief* (de reserve doet
+  het werk) of 🔴 *Reserve loopt achter*. Op een telefoon is het alleen een gekleurd rondje. Klik erop voor het dashboard.
+- **Blokje op het dashboard** (*Hoofdserver en reserve*): beide servers met welke actief is en wanneer de andere het
+  laatst gezien is, de laatste kopie en de laatste volledige kopie, of de versies gelijk zijn, hoeveel agents de reserve
+  kennen, en wat er aandacht nodig heeft.
+- **Let op** (oranje): 10 minuten geen contact tussen de twee, of een andere versie. **Loopt achter** (rood): een uur
+  geen kopie. Dan krijg je ook een melding *Reserve-RzSense loopt achter*, en *loopt weer bij* als het weer goed is.
+
 ### Hoe het bijhouden werkt
 
 - De reserve vraagt elke minuut aan de hoofdserver hoe het gaat. De hoofdserver hoeft de reserve dus niet te kunnen

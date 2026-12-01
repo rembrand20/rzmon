@@ -11,6 +11,48 @@ const hmShape = (st, size = 10) => `<svg class="hm-shape ${st}" width="${size}" 
 const hmStOf = (s) => (s === 2 ? 'crit' : s === 1 ? 'warn' : 'ok');
 const hmNum = (n) => Number(n || 0).toLocaleString(LOCALE);
 
+/**
+ * 1.370.0: hoofdserver en reserve. De chip in de bovenbalk (elke pagina) en het blokje bovenaan het dashboard, op beide
+ * nodes: welke node actief is, of de andere bereikbaar is, de laatste kopie en wat er aandacht nodig heeft.
+ */
+function renderStandby() {
+  const r = state && state.reserve;
+  const chip = $('#sb-reserve');
+  const box = $('#hm-standby');
+  if (chip) chip.hidden = !r;
+  if (box) box.hidden = !r;
+  if (!r) return;
+  const cls = { ok: 's0', warn: 's1', bad: 's2', active: 's1' }[r.level] || 's1';
+  const me = r.role === 'primary' ? L('Hoofdserver') : L('Reserve');
+  const txt = r.active === 'reserve' ? L('Reserve actief')
+    : r.level === 'ok' ? (r.role === 'primary' ? L('Hoofd actief · reserve klaar') : L('Reserve klaar · hoofd actief'))
+      : r.level === 'bad' ? L('Reserve loopt achter') : L('Reserve: let op');
+  if (chip) {
+    chip.className = 'sb-status sb-reserve ' + cls;
+    chip.querySelector('.sb-t').textContent = '🛟 ' + txt;
+    chip.querySelector('.sb-t').dataset.n = '🛟';   // op een smal scherm alleen het rondje
+    chip.title = [L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
+  }
+  if (!box) return;
+  const when = (t) => (t ? ago(t) : '–');
+  const node = (name, url, active, seen) => `<div class="sb-node ${active ? 'on' : ''}"><b>${active ? '🟢' : '⚪'} ${esc(name)}</b>
+    <span class="muted small">${esc(url || '')}</span><span class="small">${active ? L('actief') : L('stand-by')}${seen ? ' · ' + L('laatst gezien {t}', { t: when(seen) }) : ''}</span></div>`;
+  const prim = r.role === 'primary';
+  const nodes = prim
+    ? node(L('Hoofdserver (deze)'), location.host, r.active === 'primary', '') + node(L('Reserve'), r.other_url, r.active === 'reserve', r.other_seen)
+    : node(L('Hoofdserver'), r.other_url, r.active === 'primary', r.other_seen) + node(L('Reserve (deze)'), location.host, r.active === 'reserve', '');
+  const ag = r.agents || {};
+  box.innerHTML = `<div class="sb-box ${cls}"><div class="sb-box-h"><b>🛟 ${L('Hoofdserver en reserve')}</b> <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
+      <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
+    <div class="sb-nodes">${nodes}</div>
+    <div class="small muted">${[L('laatste kopie {t}', { t: when(r.snap_at) }), L('volledige kopie {t}', { t: when(r.full_at) }),
+      r.other_version && r.other_version !== r.version ? L('versies {a} en {b}', { a: r.version, b: r.other_version }) : L('versie {v} op beide', { v: r.version }),
+      L('{n} agents kennen de reserve', { n: ag.ready || 0 }) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''),
+      L('agents stappen over na {n} mislukte rapporten', { n: r.after })].map(esc).join(' · ')}</div>
+    ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}</div>`;
+}
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-reserve')) showTab('home'); });
+
 async function loadHome(fresh = false) {
   const cc = dashMode() === 'cc';   // 1.154.0: het Command center heeft ook "Vandaag"
   const per = cc ? CC_PERIODS : HM_PERIODS, cur = cc ? ccPeriod : hmPeriod;

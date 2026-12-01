@@ -4301,6 +4301,29 @@ $rf = Reserve::agentField('1.111.0');
 ok($rf === ['url' => 'http://reserve.ci.lan', 'pin' => '-'] && Reserve::agentField('1.110.0') === null, 'reserve: agents (1.111.0+) krijgen het adres van de reserve (http = gewone controle)');
 ok(Reserve::setAgentUrl('ftp://x') !== null && Reserve::setAgentUrl('http://reserve2.ci.lan/') === null && Reserve::agentField('1.111.0')['url'] === 'http://reserve2.ci.lan',
     'reserve: eigen adres voor de agents');
+// 1.370.0: de stand voor de chip en het dashboard, en de melding als de reserve een uur geen kopie kreeg
+save_setting('reserve_paired_at', date('Y-m-d H:i:s', time() - 86400));
+save_setting('reserve_seen', now());
+save_setting('reserve_version', RZMON_VERSION);
+save_setting('reserve_status', (string) json_encode(['snap_at' => time() - 300, 'full_at' => time() - 3600, 'state' => 'standby']));
+$rsSum = Reserve::summary();
+ok($rsSum !== null && $rsSum['role'] === 'primary' && $rsSum['active'] === 'primary' && $rsSum['level'] === 'ok' && $rsSum['why'] === [] && $rsSum['after'] === 3,
+    'reserve: de stand voor het dashboard (alles bij)');
+$rsAl0 = (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn();
+save_setting('reserve_status', (string) json_encode(['snap_at' => time() - 7200, 'full_at' => time() - 7200, 'state' => 'standby']));
+save_setting('reserve_version', '0.0.1');
+$rsSum = Reserve::summary();
+ok($rsSum['level'] === 'bad' && count($rsSum['why']) === 2 && str_contains($rsSum['why'][0], 'geen kopie sinds'), 'reserve: een uur geen kopie en een andere versie = achter');
+(new ReflectionMethod('Reserve', 'behindCheck'))->invoke(null);
+(new ReflectionMethod('Reserve', 'behindCheck'))->invoke(null);
+ok((int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn() === $rsAl0 + 1 && setting('reserve_behind') !== '', 'reserve: één melding als hij achter loopt');
+save_setting('reserve_status', (string) json_encode(['snap_at' => time() - 60, 'full_at' => time() - 60, 'state' => 'standby']));
+save_setting('reserve_version', RZMON_VERSION);
+(new ReflectionMethod('Reserve', 'behindCheck'))->invoke(null);
+ok((int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn() === $rsAl0 + 2 && setting('reserve_behind') === '' && Reserve::summary()['level'] === 'ok',
+    'reserve: een melding als hij weer bijloopt');
+save_setting('reserve_seen', date('Y-m-d H:i:s', time() - 1200));
+ok(Reserve::summary()['level'] === 'warn', 'reserve: 20 minuten geen contact = let op (nog geen melding)');
 save_setting('reserve_role', 'reserve');
 save_setting('reserve_primary_url', 'http://127.0.0.1:1');
 ok(Reserve::agentField('1.111.0') === null && Reserve::standby() && !Reserve::active(), 'reserve: een reserve geeft zelf geen reserve-adres; stand-by');

@@ -356,6 +356,7 @@ final class Reserve
             return null;
         }
         $hist = ReserveHistory::importStep();   // 1.288.0: geschiedenis van een overname rustig inlezen
+        self::behindCheck();   // 1.370.0
         if (strtotime((string) setting('reserve_seen', '')) < time() - 86400) {
             return $hist;
         }
@@ -410,7 +411,7 @@ final class Reserve
     public static function unpair(): void
     {
         foreach (['reserve_key', 'reserve_role', 'reserve_url', 'reserve_version', 'reserve_seen', 'reserve_snap', 'reserve_full', 'reserve_primary_url',
-            'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url',
+            'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind',
             'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full'] as $k) {
             save_setting($k, '');
         }
@@ -629,6 +630,87 @@ final class Reserve
     }
 
     // ------------------------------------------------------------------ voor het scherm
+
+    /**
+     * 1.370.0: kort, voor de chip in de bovenbalk en het blokje op het dashboard, op beide nodes. null zonder gekoppelde
+     * reserve. level: ok (alles bij), warn (even geen contact of een andere versie), bad (een uur geen kopie), active (de
+     * reserve doet het werk).
+     * @return array<string, mixed>|null
+     */
+    public static function summary(): ?array
+    {
+        $role = self::role();
+        if ($role === '' || self::key() === '') {
+            return null;
+        }
+        if ($role === 'primary') {
+            $st = json_decode((string) setting('reserve_status', ''), true);
+            $st = is_array($st) ? $st : [];
+            $seen = (int) strtotime((string) setting('reserve_seen', ''));
+            $snap = (int) ($st['snap_at'] ?? 0);
+            $full = (int) ($st['full_at'] ?? 0);
+            $other = (string) setting('reserve_url', '');
+            $otherV = (string) setting('reserve_version', '');
+            $active = ($st['state'] ?? '') === 'active' ? 'reserve' : 'primary';
+        } else {
+            $seen = (int) strtotime((string) setting('reserve_primary_seen', ''));
+            $snap = (int) setting('reserve_snap_at', '0');
+            $full = (int) setting('reserve_full_at', '0');
+            $other = (string) setting('reserve_primary_url', '');
+            $otherV = (string) setting('reserve_primary_version', '');
+            $active = self::active() ? 'reserve' : 'primary';
+        }
+        $paired = (int) strtotime((string) setting('reserve_paired_at', ''));
+        $why = [];
+        $level = 'ok';
+        if ($active === 'reserve') {
+            $level = 'active';
+            $why[] = t('de reserve doet het werk sinds {t}', ['t' => date('d-m H:i', (int) strtotime((string) setting($role === 'reserve' ? 'reserve_active_since' : 'reserve_seen', '')))]);
+        } else {
+            $copyAge = $snap > 0 ? time() - $snap : null;
+            if (($copyAge === null && $paired > 0 && $paired < time() - 3600) || ($copyAge !== null && $copyAge > 3600)) {
+                $level = 'bad';
+                $why[] = $snap > 0 ? t('geen kopie sinds {t}', ['t' => date('d-m H:i', $snap)]) : t('nog geen kopie');
+            }
+            if ($seen < time() - 600) {
+                $level = $level === 'bad' ? 'bad' : 'warn';
+                $why[] = $role === 'primary' ? t('geen contact met de reserve sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?'])
+                    : t('geen contact met de hoofdserver sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?']);
+            }
+            if ($otherV !== '' && $otherV !== RZMON_VERSION) {
+                $level = $level === 'bad' ? 'bad' : 'warn';
+                $why[] = t('andere versie ({a} en {b})', ['a' => RZMON_VERSION, 'b' => $otherV]);
+            }
+        }
+        $ts = static fn(int $t) => $t > 0 ? date('Y-m-d H:i:s', $t) : '';
+        return ['role' => $role, 'active' => $active, 'level' => $level, 'why' => $why, 'other_url' => $other, 'other_seen' => $ts($seen),
+            'other_version' => $otherV, 'version' => RZMON_VERSION, 'snap_at' => $ts($snap), 'full_at' => $ts($full),
+            'agents' => self::agentCount(), 'after' => self::agentAfter()];
+    }
+
+    /** 1.370.0: na hoeveel mislukte rapporten een agent de reserve probeert (1-10, standaard 3) */
+    public static function agentAfter(): int
+    {
+        return max(1, min(10, (int) setting('reserve_agent_after', '3')));
+    }
+
+    /** 1.370.0: op de hoofdserver: melden als de reserve een uur geen kopie kreeg, en als hij weer bijloopt */
+    private static function behindCheck(): void
+    {
+        $s = self::summary();
+        $bad = $s !== null && $s['active'] === 'primary' && $s['level'] === 'bad';
+        $was = (string) setting('reserve_behind', '') !== '';
+        if ($bad && !$was) {
+            save_setting('reserve_behind', now());
+            I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Reserve-RzSense loopt achter'),
+                t('De reserve {url} heeft geen recente kopie: {why}. Valt de hoofdserver nu weg, dan werkt de reserve met oude gegevens. Kijk bij Instellingen → Systeem → Reserve-RzSense.',
+                    ['url' => (string) $s['other_url'], 'why' => implode('; ', (array) $s['why'])]), STATUS_WARN, 'system'));
+        } elseif (!$bad && $was) {
+            save_setting('reserve_behind', '');
+            I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Reserve-RzSense loopt weer bij'),
+                t('De reserve {url} heeft weer een recente kopie.', ['url' => (string) setting('reserve_url', '')]), STATUS_OK, 'system'));
+        }
+    }
 
     /** @return array<string, mixed> */
     public static function overview(): array
