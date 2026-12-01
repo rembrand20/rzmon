@@ -294,13 +294,13 @@ func collectSelftestLinux(c *Config) map[string]any {
 	}
 	items := []map[string]string{}
 	add := func(k, ok, d string) { items = append(items, map[string]string{"k": k, "ok": ok, "d": cleanText(d)}) }
-	// Planning: de timer van de Go-agent
-	if active, known := systemctlActive("rzsense-shadow.timer"); !known {
+	// Planning: de daemon (0.39.0) of de timer van de Go-agent
+	if _, known := systemctlActive(daemonName); !known {
 		add("sched", "warn", "geen systemd gevonden: draait de Go-agent via cron?")
-	} else if active {
-		add("sched", "ok", "systemd-timer actief (rzsense-shadow.timer; de Go-agent doet het werk)")
+	} else if s, ok := schedText(); ok {
+		add("sched", "ok", s+"; de Go-agent doet het werk")
 	} else {
-		add("sched", "bad", "systemd-timer staat niet aan: sudo systemctl enable --now rzsense-shadow.timer")
+		add("sched", "bad", "de daemon draait niet: sudo systemctl enable --now "+daemonName)
 	}
 	// Instellingenbestand (dat van de bash-agent): alleen leesbaar voor root
 	if st, err := os.Stat(bashConfPath()); err == nil {
@@ -367,7 +367,7 @@ func collectSelftestLinux(c *Config) map[string]any {
 	add("queue", "ok", "de Go-agent bewaart geen wachtrij")
 	// Fouten in het log van de agent (laatste uur)
 	if haveCmd("journalctl") {
-		out, _ := stdoutOf(10*time.Second, "journalctl", "-u", "rzsense-shadow.service", "-p", "err", "--since", "-1h", "-q", "--no-pager", "-o", "cat")
+		out, _ := stdoutOf(10*time.Second, "journalctl", "-u", schedUnit(), "-p", "err", "--since", "-1h", "-q", "--no-pager", "-o", "cat")
 		if ls := lines(out); len(ls) > 0 {
 			add("log", "warn", fmt.Sprintf("%d fout(en), laatste: %s", len(ls), cutRunes(ls[len(ls)-1], 160)))
 		} else {

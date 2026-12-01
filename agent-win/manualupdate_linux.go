@@ -51,9 +51,22 @@ func unitHardened(s string, podman bool) (string, bool) {
 	return strings.Join(lines, "\n"), true
 }
 
-// refreshUnit: de dienst goed zetten als dat nodig is. changed = hij is aangepast.
+// refreshUnit: de diensten goed zetten als dat nodig is (de proefdienst en de daemon). changed = er is iets aangepast.
 func refreshUnit() (changed bool, err error) {
-	p := unitPath()
+	for _, p := range []string{unitPath(), daemonUnitPath()} {
+		c, err := refreshUnitAt(p)
+		if err != nil {
+			return changed, err
+		}
+		if c && p == daemonUnitPath() && os.Getenv("RZSENSE_TEST_UNIT") == "" {
+			_, _ = run(30*time.Second, "systemctl", "try-restart", "--no-block", daemonName) // de nieuwe afscherming geldt pas na herstarten
+		}
+		changed = changed || c
+	}
+	return changed, nil
+}
+
+func refreshUnitAt(p string) (changed bool, err error) {
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return false, nil // geen dienst (cron of geen systemd): niets te doen
@@ -62,7 +75,7 @@ func refreshUnit() (changed bool, err error) {
 	if !ok {
 		return false, nil
 	}
-	tmp := filepath.Join(filepath.Dir(p), ".rzsense-shadow.service.new")
+	tmp := filepath.Join(filepath.Dir(p), "."+filepath.Base(p)+".new")
 	if err := os.WriteFile(tmp, []byte(s), 0o644); err != nil {
 		return false, err
 	}
@@ -82,23 +95,30 @@ func unitRefreshAuto() {
 	if conf, _ := readShellConf(bashConfPath()); conf["REMOTE_UPDATE"] == "0" {
 		return
 	}
-	b, err := os.ReadFile(unitPath())
-	if err != nil {
-		return
+	need := daemonWanted() && underSystemd() // 0.39.0: van de timer naar de daemon
+	for _, p := range []string{unitPath(), daemonUnitPath()} {
+		if b, err := os.ReadFile(p); err == nil {
+			if _, ok := unitHardened(string(b), haveCmd("podman")); ok {
+				need = true
+			}
+		}
 	}
-	if _, ok := unitHardened(string(b), haveCmd("podman")); !ok {
+	if !need {
 		return
 	}
 	stamp := time.Now().Format("2006-01-02 15:04:05")
+	// Niet elke minuut opnieuw proberen als het niet lukt: eens per uur
+	if last := int64(atoiDef(readState("unit.try"), 0)); time.Now().Unix()-last < 3600 {
+		return
+	}
+	writeState("unit.try", fmt.Sprint(time.Now().Unix()))
 	if sandboxed() {
-		if _, ok := outsideSelf(60*time.Second, "unit-refresh"); !ok {
-			writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden voor podman")
+		if _, ok := outsideSelf(90*time.Second, "unit-refresh"); !ok {
+			writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden")
 		}
 		return
 	}
-	if _, err := refreshUnit(); err != nil {
-		writeState("unit.last", stamp+" ✘ de dienst kon niet aangepast worden voor podman: "+err.Error())
-	}
+	_ = cmdUnitRefresh()
 }
 
 // cmdUnitRefresh: "rzsense unit-refresh" (door de agent zelf gestart, buiten de afscherming)
@@ -111,6 +131,17 @@ func cmdUnitRefresh() int {
 	}
 	if changed {
 		writeState("unit.last", stamp+" ✔ de dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
+	}
+	// 0.39.0: van de timer naar de daemon
+	moved, err := toDaemon()
+	if err != nil {
+		writeState("unit.last", stamp+" ✘ overstappen naar de daemon niet gelukt (de timer blijft): "+err.Error())
+		fmt.Fprintln(os.Stderr, "✘ Overstappen naar de daemon niet gelukt (de timer blijft):", err)
+		return 1
+	}
+	if moved {
+		writeState("unit.last", stamp+" ✔ overgestapt van de timer naar de daemon ("+daemonName+")")
+		fmt.Println("✔ De Go-agent draait nu als daemon (" + daemonName + ")")
 	}
 	return 0
 }
@@ -207,12 +238,8 @@ func cmdUpdate(check bool) int {
 		}
 		return rc
 	}
-	if changed, err := refreshUnit(); err != nil {
-		fmt.Fprintln(os.Stderr, "✘ De dienst aanpassen voor podman niet gelukt:", err)
+	if cmdUnitRefresh() != 0 { // podman en (0.39.0) de daemon
 		rc = 1
-	} else if changed {
-		writeState("unit.last", time.Now().Format("2006-01-02 15:04:05")+" ✔ de dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
-		fmt.Println("✔ De dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
 	}
 	return rc
 }

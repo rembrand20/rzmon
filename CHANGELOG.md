@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
 - **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
 - **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
 - **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
 - **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
-- **1.371.0**: **De reserve-RzSense is alleen-lezen**, met eigen https, Let's Encrypt en (als je wilt) e-mail en meldkanalen, en per account wie er mag inloggen.
+
+## 1.376.0 – 2026-12-01
+### Nieuw
+- **De Go-agent voor Linux draait als daemon** (`rzsense.service`): één dienst die blijft draaien en elke minuut zelf een ronde start, net zoals de Windows-agent een service is. Servers met de Go-agent stappen bij de volgende automatische update vanzelf over van de timer naar de daemon; nieuwe installaties krijgen meteen de daemon. Zie *Linux-agent → De daemon*.
+- Nieuwe Go-agent 0.39.0.
 
 ## 1.375.0 – 2026-12-01
 ### Nieuw

@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.39.0 – 2026-12-01
+- **Linux: de Go-agent draait als daemon** (`rzsense.service`) in plaats van een timer. De daemon blijft draaien en start elke minuut zelf een ronde, op een vaste plek in de minuut per server. Elke ronde is een apart proces (eigen procesgroep, tijdslimiet 5 minuten); loopt er nog een, dan wordt de volgende overgeslagen. Na bijwerken stopt de daemon na de ronde en start systemd hem met de nieuwe versie. Bestaande servers stappen bij de eerste ronde vanzelf over van `rzsense-shadow.timer` naar de daemon, met dezelfde afscherming (niet met `REMOTE_UPDATE=0`; dan `sudo rzsense unit-refresh`). Nieuw: `rzsense daemon`; `rzsense status` laat zien hoe hij draait en hoe de laatste ronde ging.
+- Nooit twee rondes tegelijk (een slot in de datamap), ook niet tijdens het overstappen of bij een ronde met de hand.
+- Windows: niets veranderd; daar was de agent al een service (*RzSense Agent*).
+
 ## 0.38.0 – 2026-12-01
 - **Pas na een aantal mislukte rapporten naar de reserve-RzSense** (Windows en Linux), zoals de bash-agent: RzSense geeft het aantal mee (standaard 3), `RESERVE_AFTER` in de instellingen wint. `MONITOR_URL_RESERVE` zet een eigen adres.
 - **De agent meldt wat hij van de reserve weet**, voor de Agent Manager.

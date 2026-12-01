@@ -68,7 +68,18 @@ func cliLinux(args []string) bool {
 			os.Exit(0)
 		}
 		os.Exit(cmdRun(has("--quiet")))
+	case "daemon": // 0.39.0: de dienst rzsense.service: elke minuut een ronde (--probe: kan deze versie dat?)
+		if has("--probe") {
+			os.Exit(0)
+		}
+		os.Exit(cmdDaemon())
 	case "shadow":
+		// 0.39.0: niet twee rondes tegelijk (timer en daemon bij het overstappen, of een ronde met de hand)
+		release, ok := roundLock()
+		if !ok {
+			os.Exit(0)
+		}
+		defer release()
 		// 0.13.0: dezelfde timer voor beide: doet de Go-agent het werk, dan is dit de echte ronde
 		if modeActive() {
 			os.Exit(cmdRun(has("--quiet")))
@@ -321,7 +332,7 @@ func cliLinux(args []string) bool {
 		os.Exit(cmdBack())
 	case "update": // 0.37.0: met de hand bijwerken (het automatische bijwerken blijft de gewone weg)
 		os.Exit(cmdUpdate(has("--check")))
-	case "unit-refresh": // door de agent zelf gestart (buiten de afscherming): de dienst goed zetten voor podman
+	case "unit-refresh": // door de agent zelf gestart (buiten de afscherming): de dienst goed zetten (podman, daemon)
 		os.Exit(cmdUnitRefresh())
 	default:
 		fmt.Println(`rzsense ` + Version + ` – de agent van RzSense (proef naast de bash-agent)
@@ -331,6 +342,8 @@ func cliLinux(args []string) bool {
   rzsense doctor     alles nalopen: wat is er mis en hoe los je het op
   rzsense collect    laten zien wat de Go-agent meet (zonder te versturen)
   rzsense shadow     één ronde: een proefronde, of het echte rapport als de Go-agent het werk doet
+  rzsense daemon     de dienst (rzsense.service): elke minuut een ronde
+  rzsense unit-refresh  de dienst goed zetten: van de timer naar de daemon, en de afscherming voor podman
   rzsense back       terug naar de bash-agent (als de Go-agent het werk had overgenomen)
   rzsense update     nu bijwerken naar de nieuwste versie uit RzSense (--check: alleen kijken)
                      (bijwerken gaat ook vanzelf; dit is voor als je niet wilt wachten)
@@ -567,13 +580,18 @@ func cmdStatus() int {
 	}
 	fmt.Printf("  Instellingen: %s\n  Adres:        %s\n  Reserve:      %s\n  Vastgezet:    %v\n  Eigen sleutel: %v\n",
 		bashConfPath(), dash(c.URL), dash(c.URLFallback), c.Pin != "", c.Key != "")
-	// 0.9.0: ook zonder systemd (cron) goed melden
-	if active, _ := systemctlActive("rzsense-shadow.timer"); active {
-		fmt.Println("  Proef:        loopt (rzsense-shadow.timer, elke minuut)")
-	} else if _, err := os.Stat("/etc/cron.d/rzsense-shadow"); err == nil {
-		fmt.Println("  Proef:        loopt (cronjob /etc/cron.d/rzsense-shadow, elke minuut)")
+	// 0.9.0: ook zonder systemd (cron) goed melden; 0.39.0: de daemon
+	work := "proefrondes naast de bash-agent"
+	if modeActive() {
+		work = "de Go-agent doet het werk"
+	}
+	if s, ok := schedText(); ok {
+		fmt.Printf("  Draait:       %s – %s\n", s, work)
 	} else {
-		fmt.Println("  Proef:        loopt niet (geen timer en geen cronjob)")
+		fmt.Println("  Draait:       niet (" + s + ")")
+	}
+	if d := readState("daemon.last"); d != "" {
+		fmt.Println("  Laatste ronde:", d)
 	}
 	if last := readState("shadow.last"); last != "" {
 		fmt.Println("  Laatste proefronde:", last)

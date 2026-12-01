@@ -725,8 +725,8 @@ de server. Het script:
 1. kiest het bestand voor de processor (amd64, arm64 of armv7; op een andere processor stopt het en blijft de server op
    de bash-agent);
 2. controleert de **handtekening van de ontwikkelaar** en installeert niets als die niet klopt;
-3. zet `/usr/local/bin/rzsense` neer en een timer (`rzsense-shadow.timer`, zonder systemd een cronjob) die elke minuut
-   een proefronde draait;
+3. zet `/usr/local/bin/rzsense` neer en de dienst **`rzsense.service`**: een daemon die blijft draaien en elke minuut
+   zelf een ronde start (zonder systemd: een cronjob). Zie *De daemon* hieronder;
 4. zet een bewakertje neer (`rzsense-fallback.timer`) voor de terugval op de bash-agent. Dat doet pas iets als de
    Go-agent het werk heeft overgenomen.
 
@@ -762,6 +762,34 @@ kijkt alleen. `REMOTE_UPDATE=0` geldt hier niet, want dat zet alleen het bijwerk
 Staat podman op de server, dan heeft de dienst van de Go-agent dezelfde afscherming nodig als die van de bash-agent,
 anders kan hij niet bij de containers. Een dienst die nog strenger afgeschermd was, past de Go-agent zelf één keer aan
 (ook bij `sudo rzsense update`, maar niet met `REMOTE_UPDATE=0`). In `rzsense status` staat dat onder *Dienst*.
+
+### De daemon
+
+De Go-agent draait als **daemon**: de dienst `rzsense.service` blijft draaien en start elke minuut zelf een ronde, op
+een vaste plek in de minuut (per server anders, zodat niet alle servers tegelijk sturen). In de proef is dat een
+proefronde, na het overnemen het echte rapport.
+
+- **Elke ronde is een apart proces** met een tijdslimiet van 5 minuten. Hangt een ronde, dan breekt de daemon hem af;
+  loopt er nog een, dan slaat hij de volgende over. Zo begint elke ronde schoon en raakt een probleem in een ronde de
+  daemon niet.
+- **Bijwerken:** is de agent bijgewerkt (vanzelf of met `sudo rzsense update`), dan stopt de daemon na de ronde en start
+  systemd hem meteen opnieuw, nu met de nieuwe versie.
+- **Valt hij uit**, dan start systemd hem na 10 seconden opnieuw (`Restart=always`). Het bewakertje voor de terugval
+  (`rzsense-fallback.timer`) blijft daarnaast bestaan.
+- Hij heeft dezelfde afscherming als de dienst van de bash-agent. Realtime en EDR lopen in hun eigen watcher
+  (`rzsense-watch`).
+- **Overstappen:** een server die de Go-agent al had (met de timer `rzsense-shadow.timer`) stapt bij de eerste ronde
+  met de nieuwe versie vanzelf over: de agent zet `rzsense.service` neer met dezelfde afscherming, zet hem aan en de
+  timer uit. Lukt dat niet, dan blijft de timer en staat de reden in `rzsense status`. Met `REMOTE_UPDATE=0` gebeurt dat
+  niet vanzelf; dan met de hand: `sudo rzsense unit-refresh`.
+
+Bekijken op de server:
+
+```bash
+systemctl status rzsense.service          # draait hij?
+journalctl -u rzsense.service -n 30       # de laatste meldingen (alleen een regel bij een fout)
+sudo rzsense status                       # onder "Draait" en "Laatste ronde"
+```
 
 ### Overnemen: de Go-agent doet het werk
 
@@ -845,12 +873,14 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 
 | Commando | Wat het doet |
 |---|---|
-| `rzsense status` | de versies, het adres van RzSense, wie het werk doet, of de proef loopt en de laatste proefronde |
+| `rzsense status` | de versies, het adres van RzSense, wie het werk doet, hoe hij draait (daemon, timer of cronjob), de laatste ronde en de laatste proefronde |
 | `rzsense test` | kan deze server RzSense bereiken, en herkent RzSense hem? |
 | `rzsense doctor` | loopt alles na: instellingen, adres, sleutel, DNS, verbinding, of RzSense de server herkent en de planning van de bash-agent. Bij elk probleem staat hoe je het oplost |
 | `rzsense collect` | laat zien wat de Go-agent meet, zonder iets te versturen |
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |
 | `rzsense back` | terug naar de bash-agent, als de Go-agent het werk had overgenomen |
+| `rzsense daemon` | de daemon zelf (zo start `rzsense.service` hem); niet met de hand nodig |
+| `rzsense unit-refresh` | de dienst goed zetten: van de timer naar de daemon, en de afscherming voor podman |
 | `rzsense update` | nu bijwerken naar de nieuwste versie uit RzSense, met dezelfde controles als het automatische bijwerken; `--check` kijkt alleen |
 
 Start ze met `sudo`: de sleutel van de agent is alleen voor root leesbaar.

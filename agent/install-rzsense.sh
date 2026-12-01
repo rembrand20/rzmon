@@ -5,7 +5,8 @@
 #   Weghalen:     curl -fsSL '<adres van RzSense>/api.php?action=agent_go_install' | sudo bash -s -- --remove
 #
 # Wat dit doet: het bestand /usr/local/bin/rzsense neerzetten (alleen als de handtekening van de ontwikkelaar klopt) en
-# een timer maken die elke minuut "rzsense shadow" draait. Die proefronde meet hetzelfde als de bash-agent en stuurt het
+# de dienst rzsense.service (een daemon, RzSense 1.376.0) die elke minuut een ronde ("rzsense shadow") draait. Kan de
+# agent dat nog niet (oudere versie), dan een timer. Die proefronde meet hetzelfde als de bash-agent en stuurt het
 # naar RzSense om te vergelijken. De bash-agent, zijn instellingen en zijn sleutel blijven zoals ze zijn: de Go-agent
 # leest alleen mee. Weghalen kan altijd; daarna is de server precies zoals hij was.
 set -u
@@ -16,6 +17,7 @@ BIN=/usr/local/bin/rzsense
 LINK=/usr/bin/rzsense   # sudo zoekt op RHEL, Rocky en Alma niet in /usr/local/bin
 DATA=/var/lib/rzsense
 UNIT=/etc/systemd/system/rzsense-shadow
+DAEMON=/etc/systemd/system/rzsense.service
 FALLBACK=/etc/systemd/system/rzsense-fallback
 FALLBACK_BIN=/usr/local/sbin/rzsense-fallback
 CRON=/etc/cron.d/rzsense-shadow
@@ -46,8 +48,8 @@ remove_all() {
             systemctl enable --now rzmon-agent.timer >/dev/null 2>&1 && ok "De bash-agent doet het werk weer (rzmon-agent.timer)"
             systemctl enable --now rzmon-agent-guard.timer >/dev/null 2>&1
         fi
-        systemctl disable --now rzsense-shadow.timer rzsense-fallback.timer >/dev/null 2>&1
-        rm -f "$UNIT.service" "$UNIT.timer" "$FALLBACK.service" "$FALLBACK.timer" "$FALLBACK_BIN"
+        systemctl disable --now rzsense.service rzsense-shadow.timer rzsense-fallback.timer >/dev/null 2>&1
+        rm -f "$DAEMON" "$UNIT.service" "$UNIT.timer" "$FALLBACK.service" "$FALLBACK.timer" "$FALLBACK_BIN"
         systemctl daemon-reload >/dev/null 2>&1
     fi
     if [ -L "$LINK" ] && [ "$(readlink "$LINK")" = "$BIN" ]; then rm -f "$LINK"; fi
@@ -186,7 +188,38 @@ OnUnitActiveSec=2min
 [Install]
 WantedBy=timers.target
 EOF
-    cat >"$UNIT.timer" <<EOF
+    if "$BIN" daemon --probe >/dev/null 2>&1; then
+        # RzSense 1.376.0: een daemon die blijft draaien en zelf elke minuut een ronde start (elke ronde een apart
+        # proces, met een tijdslimiet). Dezelfde afscherming als de proefdienst hierboven (die blijft als voorbeeld).
+        cat >"$DAEMON" <<EOF
+[Unit]
+Description=RzSense Go-agent (daemon): elke minuut een ronde
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$BIN daemon
+Restart=always
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=45
+Nice=10
+PrivateTmp=yes
+$hardening
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        systemctl disable --now rzsense-shadow.timer >/dev/null 2>&1
+        rm -f "$UNIT.timer"
+        systemctl daemon-reload >/dev/null 2>&1
+        systemctl enable rzsense.service >/dev/null 2>&1 || die "De dienst rzsense.service kan niet aan."
+        systemctl restart rzsense.service >/dev/null 2>&1 || die "De dienst rzsense.service start niet: journalctl -u rzsense.service"
+        sched="Dienst rzsense.service draait (daemon, elke minuut een ronde)"
+    else
+        cat >"$UNIT.timer" <<EOF
 [Unit]
 Description=RzSense Go-agent: elke minuut een proefronde
 
@@ -198,10 +231,12 @@ Persistent=false
 [Install]
 WantedBy=timers.target
 EOF
-    systemctl daemon-reload >/dev/null 2>&1
-    systemctl enable --now rzsense-shadow.timer >/dev/null 2>&1 || die "De timer rzsense-shadow.timer start niet."
+        systemctl daemon-reload >/dev/null 2>&1
+        systemctl enable --now rzsense-shadow.timer >/dev/null 2>&1 || die "De timer rzsense-shadow.timer start niet."
+        sched="Timer rzsense-shadow.timer loopt (elke minuut een proefronde)"
+    fi
     systemctl enable --now rzsense-fallback.timer >/dev/null 2>&1 || info "Het bewakertje rzsense-fallback.timer start niet; overnemen kan dan niet."
-    ok "Timer rzsense-shadow.timer loopt (elke minuut een proefronde)"
+    ok "$sched"
 else
     printf '* * * * * root %s shadow --quiet >/dev/null 2>&1\n' "$BIN" >"$CRON"
     chmod 644 "$CRON"

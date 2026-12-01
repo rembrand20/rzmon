@@ -2913,3 +2913,35 @@ echo $(($(date +%s) - 700)) >"$work/data/last_ok"
 RZSENSE_DATA="$work/data" sh "$work/fallback.sh"
 { [ "$(cat "$work/data/mode")" = shadow ] && [ -e "$work/units/rzmon-agent.timer" ]; } || fail "het bewakertje zette de bash-agent niet weer aan"
 echo "✔ het bewakertje zet de bash-agent weer aan als de Go-agent 10 minuten niets meldt"
+
+# 1.376.0: de daemon (rzsense.service): blijft draaien en start zelf elke minuut een ronde, als apart proces. Is het
+# bestand vervangen (bijwerken), dan stopt hij na de ronde netjes, zodat systemd hem met de nieuwe versie start.
+echo shadow >"$work/data/mode"
+rm -f "$work/data/daemon.last"
+cp "$work/rzsense" "$work/rzsense-d"
+"$work/rzsense-d" daemon --probe || fail "rzsense daemon --probe hoort te slagen"
+before_round=$(cat "$work/data/shadow.last" 2>/dev/null || true)
+"$work/rzsense-d" daemon >"$work/daemon.log" 2>&1 &
+dpid=$!
+for _ in $(seq 1 90); do [ -s "$work/data/daemon.last" ] && break; sleep 1; done
+grep -q '✔ ronde klaar' "$work/data/daemon.last" 2>/dev/null || { kill "$dpid" 2>/dev/null; fail "de daemon draaide binnen 90 seconden geen goede ronde: $(cat "$work/data/daemon.last" 2>/dev/null) / $(tail -3 "$work/daemon.log")"; }
+[ "$(cat "$work/data/shadow.last" 2>/dev/null)" != "$before_round" ] || { kill "$dpid" 2>/dev/null; fail "de ronde van de daemon kwam niet bij RzSense aan"; }
+kill -0 "$dpid" 2>/dev/null || fail "de daemon hoort na een ronde door te draaien"
+grep -q 'gestart als daemon' "$work/daemon.log" || fail "de daemon meldt zijn start niet: $(head -3 "$work/daemon.log")"
+echo "✔ daemon: blijft draaien en stuurt elke minuut zelf een ronde (als apart proces)"
+# Bijwerken: nieuw bestand op dezelfde plek
+cp "$work/rzsense" "$work/rzsense-d.new" && echo >>"$work/rzsense-d.new" && mv "$work/rzsense-d.new" "$work/rzsense-d"
+for _ in $(seq 1 90); do kill -0 "$dpid" 2>/dev/null || break; sleep 1; done
+if kill -0 "$dpid" 2>/dev/null; then kill "$dpid"; fail "de daemon stopte niet na het vervangen van het bestand"; fi
+wait "$dpid" || fail "de daemon stopte met een fout na bijwerken: $(tail -3 "$work/daemon.log")"
+grep -q 'nieuwe versie van de agent' "$work/daemon.log" || fail "de daemon zegt niet waarom hij stopt: $(tail -3 "$work/daemon.log")"
+echo "✔ daemon: na bijwerken stopt hij netjes na de ronde (systemd start hem met de nieuwe versie)"
+# Stoppen (SIGTERM, zoals systemctl stop): netjes, zonder fout
+"$work/rzsense" daemon >"$work/daemon2.log" 2>&1 &
+dpid=$!
+sleep 2
+kill -TERM "$dpid"
+for _ in $(seq 1 40); do kill -0 "$dpid" 2>/dev/null || break; sleep 1; done
+wait "$dpid" || fail "de daemon stopte met een fout na SIGTERM: $(tail -3 "$work/daemon2.log")"
+grep -q 'gestopt' "$work/daemon2.log" || fail "de daemon meldt niet dat hij gestopt is: $(tail -3 "$work/daemon2.log")"
+echo "✔ daemon: stopt netjes (zoals systemctl stop)"
