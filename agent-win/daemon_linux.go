@@ -201,15 +201,6 @@ func (t *tailBuf) last() string {
 	return strings.TrimSpace(ls[len(ls)-1])
 }
 
-// exeStamp: om te zien of het bestand van de agent vervangen is (bijwerken)
-func exeStamp(p string) string {
-	st, err := os.Stat(p)
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprintf("%d/%d", st.Size(), st.ModTime().UnixNano())
-}
-
 // daemonKick: meteen een ronde vragen (bv. na een verzoek om de verbinding te testen); nil buiten de daemon
 var daemonKick chan<- struct{}
 

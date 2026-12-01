@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
 - **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 - **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
-- **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
+
+## 1.380.0 – 2026-12-01
+### Nieuw
+- **Inzicht in de Windows-agent**, zoals bij de Go-agent op Linux: in de Agent Manager de tegel **🧠 Service** en de uitklaprij **Service en verbinding** (workers, verbindingen, TLS, versleuteling, de hash van `rzsense-agent.exe` naast het ondertekende bestand) met **🔎 Nu testen**. Op de server `rzsense-agent.exe status`, `connect` en `test` (zie *Windows-agent → Op de server zelf*).
+- Nieuwe Go-agent 0.42.0.
 
 ## 1.379.0 – 2026-12-01
 ### Nieuw

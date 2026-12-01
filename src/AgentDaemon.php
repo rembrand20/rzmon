@@ -45,7 +45,7 @@ final class AgentDaemon
             'poll' => ['every' => $i($p['every'] ?? 0), 'last' => $i($p['last'] ?? 0), 'state' => $s($p['state'] ?? '', 160), 'n' => $i($p['n'] ?? 0), 'kicks' => $i($p['kicks'] ?? 0)],
             'watch' => $s($d['watch'] ?? '', 20), 'conns' => $conns, 'queue' => $i($d['queue'] ?? 0),
             'exe' => preg_match('/^[0-9a-f]{64}$/', (string) ($d['exe'] ?? '')) ? (string) $d['exe'] : '',
-            'arch' => in_array($d['arch'] ?? '', AgentShadow::ARCHS, true) ? (string) $d['arch'] : ''];
+            'arch' => in_array($d['arch'] ?? '', [...AgentShadow::ARCHS, 'windows'], true) ? (string) $d['arch'] : ''];
     }
 
     /**
@@ -81,7 +81,7 @@ final class AgentDaemon
         $arch = (string) ($d['arch'] ?? '');
         $exe = (string) ($d['exe'] ?? '');
         $built = trim((string) @file_get_contents(SM_ROOT . '/agent-win/dist/VERSION'));
-        if ($exe === '' || !in_array($arch, AgentShadow::ARCHS, true) || !is_file(AgentShadow::file($arch))) {
+        if ($exe === '' || !in_array($arch, [...AgentShadow::ARCHS, 'windows'], true) || !is_file(self::distFile($arch))) {
             return ['state' => 'unknown', 'version' => $built];
         }
         if (($d['version'] ?? '') !== $built) {
@@ -90,10 +90,16 @@ final class AgentDaemon
         return ['state' => hash_equals(self::distSha($arch), $exe) ? 'ok' : 'bad', 'version' => $built];
     }
 
+    /** Het ondertekende bestand voor deze processor; 1.380.0: ook de Windows-agent (.exe) */
+    private static function distFile(string $arch): string
+    {
+        return $arch === 'windows' ? SM_ROOT . '/agent-win/dist/rzsense-agent.exe' : AgentShadow::file($arch);
+    }
+
     /** SHA-256 van het ondertekende bestand (bewaard zolang het bestand niet verandert) */
     private static function distSha(string $arch): string
     {
-        $f = AgentShadow::file($arch);
+        $f = self::distFile($arch);
         $key = $arch . ':' . (int) @filemtime($f) . ':' . (int) @filesize($f);
         $cache = json_decode((string) setting('go_dist_sha', ''), true) ?: [];
         if (!isset($cache[$key])) {

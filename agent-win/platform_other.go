@@ -23,6 +23,12 @@ func unprotect(b []byte) ([]byte, error) {
 func lockDown(string) error        { return nil }
 func logf(format string, a ...any) { fmt.Printf(format+"\n", a...) }
 func restartForUpdate()            {}
+
+// serviceReport: alleen de Windows-service stuurt dit mee (op Linux doet de daemon dat zelf)
+func serviceReport() map[string]any { return nil }
+
+// printService: alleen voor de Windows-service (op Linux toont rzsense status de daemon)
+func printService() {}
 func collectBasics() map[string]any {
 	return map[string]any{"hostname": "test", "os_info": map[string]any{}}
 }

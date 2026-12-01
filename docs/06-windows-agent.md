@@ -301,11 +301,17 @@ Open PowerShell als beheerder in `C:\Program Files\RzSense`.
 | --- | --- |
 | `rzsense-agent.exe once` | Verstuurt één rapport en zegt wat er misgaat. Met `--show` zie je ook wat er verstuurd wordt |
 | `rzsense-agent.exe collect` | Laat zien wat de agent meet, zonder iets te versturen |
-| `rzsense-agent.exe status` | Toont de instellingen en de laatste 10 meldingen |
+| `rzsense-agent.exe status` | Toont de instellingen, de laatste 10 meldingen, en de service: sinds wanneer hij draait, zijn workers (rondes, snel vragen) en de verbindingen met RzSense (open, keep-alive, verzoeken en fouten, TLS, vastgezette vingerafdruk, versleuteling) |
+| `rzsense-agent.exe connect` | Test de verbinding live, per adres: DNS, TCP, TLS-versie en cipher, het certificaat, de vastgezette vingerafdruk, de versleuteling (eigen sleutel, ondertekend antwoord, nonce) en het klokverschil met RzSense. `--json` voor scripts |
+| `rzsense-agent.exe test` | Alles op een rij: de verbinding, of RzSense de server herkent, de hash en handtekening van het eigen bestand, de sleutel, en de service (draait, start automatisch, herstelacties). `--json` voor scripts |
 | `rzsense-agent.exe uninstall` | Verwijdert de service; met `--purge` ook de instellingen en de sleutel |
 | `rzsense-agent.exe audit` | Zet procesaudit en PowerShell-scriptlogging aan |
 | `rzsense-agent.exe sysmon <pad>` | Installeert Sysmon met de instelling van RzSense |
 | `rzsense-agent.exe version` | Toont de versie |
+
+In de **Agent Manager** staat dat in de tegel **🧠 Service** en de uitklaprij **Service en verbinding**, met de knop
+**🔎 Nu testen** (de agent voert `connect` en `test` uit; binnen ongeveer 15 seconden staat de uitkomst erbij). RzSense
+legt daar ook de hash van `rzsense-agent.exe` naast het ondertekende bestand dat hij zelf aanbiedt.
 
 **Logboek van de agent:** *Logboeken → Windows-logboeken → Toepassing*, bron **RzSenseAgent**, of het bestand
 `C:\ProgramData\RzSense\agent.log` (hooguit 1 MB).

@@ -3,7 +3,9 @@
 //	rzsense-agent.exe install --url https://rzsense.voorbeeld --pair K7QF-M2XA-9RTD-HC4P-WE8N [--pin sha256//…] [--fallback URL]
 //	rzsense-agent.exe uninstall [--purge]   service verwijderen (--purge: ook de instellingen en de sleutel)
 //	rzsense-agent.exe once                  één ronde in dit venster, met wat er verstuurd wordt
-//	rzsense-agent.exe status                instellingen en de laatste meldingen
+//	rzsense-agent.exe status                instellingen, de service, zijn workers en de verbindingen
+//	rzsense-agent.exe connect [--json]      de verbinding live per adres (DNS, TCP, TLS, certificaat, versleuteling, klok)
+//	rzsense-agent.exe test [--json]         alles op een rij (verbinding, hash en handtekening, service)
 //	rzsense-agent.exe collect               laat zien wat de agent meet (zonder te versturen)
 //	rzsense-agent.exe sysmon <Sysmon64.exe> Sysmon installeren met de configuratie van RzSense
 //	rzsense-agent.exe audit                 procescontrole (4688) en PowerShell-scripts (4104) laten loggen
@@ -116,6 +118,11 @@ func main() {
 				fmt.Println("  " + strings.TrimSpace(l))
 			}
 		}
+		printService() // 0.42.0: de service, zijn workers en de verbindingen (uit daemon.json)
+	case "connect": // 0.42.0
+		os.Exit(cmdConnect(len(os.Args) > 2 && os.Args[2] == "--json"))
+	case "test": // 0.42.0
+		os.Exit(cmdTestFull(len(os.Args) > 2 && os.Args[2] == "--json"))
 	case "version", "--version", "-v":
 		fmt.Println(Version)
 	default:
@@ -139,6 +146,8 @@ func usage() {
   rzsense-agent.exe uninstall [--purge]
   rzsense-agent.exe once [--show]
   rzsense-agent.exe status
+  rzsense-agent.exe connect [--json]
+  rzsense-agent.exe test [--json]
   rzsense-agent.exe collect
   rzsense-agent.exe sysmon C:\pad\Sysmon64.exe
   rzsense-agent.exe audit

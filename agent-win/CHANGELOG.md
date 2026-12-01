@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.42.0 – 2026-12-01
+- **Inzicht in de Windows-service**, zoals op Linux: `rzsense-agent.exe status` toont ook de service, zijn workers (rondes, snel vragen) en de verbindingen met RzSense; nieuw `rzsense-agent.exe connect` (de verbinding live per adres: DNS, TCP, TLS, certificaat, vingerafdruk, versleuteling, klok) en `rzsense-agent.exe test` (verbinding, herkenning, hash en handtekening, sleutel, service: draait, start automatisch, herstelacties). De service schrijft zijn stand elke 20 seconden in `daemon.json` in de datamap.
+- De kern van die stand gaat mee in het rapport, en op verzoek van RzSense (*Nu testen*) de uitkomst van `connect` en `test`.
+- Het gedeelde deel van Linux en Windows staat nu in één bestand (`diag.go`).
+
 ## 0.41.0 – 2026-12-01
 - **Inzicht in de worker** (Linux): `rzsense status` laat de daemon zien, zijn workers (rondes, snel vragen, watcher, wat er op de achtergrond loopt) en de verbindingen met RzSense (open, keep-alive, verzoeken en fouten, TLS, vastgezette vingerafdruk, laatste gecontroleerde versleuteling). De daemon schrijft die stand elke 20 seconden in `daemon.json` (alleen voor root).
 - **`rzsense connect`**: de verbinding live per adres (hoofdadres, tweede adres, reserve): DNS, TCP, TLS-versie en cipher, certificaat, vingerafdruk, versleuteling (eigen sleutel, ondertekend antwoord, nonce) en klokverschil.

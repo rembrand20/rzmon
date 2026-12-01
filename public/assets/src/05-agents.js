@@ -2519,10 +2519,11 @@ function dmSection(d) {
     rows.push(dmRow('info', L('Nog niet'), esc(L('klik op Nu testen'))));
   }
   const bad = (d.conns || []).some((c) => c.last_err || c.seal_err) || ig.state === 'bad' || (tst && [...(tst.test || []), ...(tst.addrs || []).flatMap((a) => a.lines || [])].some((l) => l.ok === 'bad'));
-  return `<details class="audit-box al-sec dm-sec"><summary>🧠 <b>${L('Daemon en verbinding')}</b> <span class="al-sum">${bad ? `<span class="warn-txt">${L('aandacht nodig')}</span> · ` : ''}${esc(L('{k} · draait {d} · {m} MB', { k: (d.kind || '').replace(/ \(.*$/, ''), d: dur, m: d.mem_mb }))}</span></summary>
+  return `<details class="audit-box al-sec dm-sec"><summary>🧠 <b>${d.arch === 'windows' ? L('Service en verbinding') : L('Daemon en verbinding')}</b> <span class="al-sum">${bad ? `<span class="warn-txt">${L('aandacht nodig')}</span> · ` : ''}${esc(L('{k} · draait {d} · {m} MB', { k: (d.kind || '').replace(/ \(.*$/, ''), d: dur, m: d.mem_mb }))}</span></summary>
     <div class="dm-list">${rows.join('')}</div>
     ${isAdmin() ? `<div class="btn-row"><button type="button" class="btn small-btn" data-agent-conntest ${d.test_req ? 'disabled' : ''}>🔎 ${d.test_req ? L('Test gevraagd…') : L('Nu testen')}</button>
-      <span class="muted small">${L('Op de server zelf:')} <code>sudo rzsense status</code> · <code>sudo rzsense connect</code> · <code>sudo rzsense test</code></span></div>` : ''}</details>`;
+      <span class="muted small">${L('Op de server zelf:')} ${d.arch === 'windows' ? '<code>rzsense-agent.exe status</code> · <code>rzsense-agent.exe connect</code> · <code>rzsense-agent.exe test</code>'
+        : '<code>sudo rzsense status</code> · <code>sudo rzsense connect</code> · <code>sudo rzsense test</code>'}</span></div>` : ''}</details>`;
 }
 
 /** Live-status van de agent in het venster, elke 5 s zolang het open is. */
@@ -2591,7 +2592,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
       const dm = s.daemon;
       if (dm) {
         const dOk = !dm.stale && dm.rounds && (dm.rounds.ok || !dm.rounds.n);
-        tiles.push(tile('🧠 ' + L('Daemon'), dm.stale ? L('geen nieuwe stand') : L('draait'), dm.started ? L('sinds {t}', { t: esc(dmWhen(dm.started)) }) : '', dOk ? 'ok' : 'warn'));
+        tiles.push(tile('🧠 ' + (dm.arch === 'windows' ? L('Service') : L('Daemon')), dm.stale ? L('geen nieuwe stand') : L('draait'), dm.started ? L('sinds {t}', { t: esc(dmWhen(dm.started)) }) : '', dOk ? 'ok' : 'warn'));
       }
       // De knop rechts in de kopregel
       if (isAdmin() && u.pending) {

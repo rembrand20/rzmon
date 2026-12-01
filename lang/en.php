@@ -12519,4 +12519,5 @@ return [
     'Op de server zelf:' => 'On the server itself:',
     'Daemon' => 'Daemon',
     'geen nieuwe stand' => 'no new status',
+    'Service en verbinding' => 'Service and connection',
 ];

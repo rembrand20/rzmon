@@ -113,17 +113,28 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 	st <- svc.Status{State: svc.StartPending}
 	st <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	logf("RzSense-agent %s gestart", Version)
+	// 0.42.0: de stand van de service, voor status en het rapport
+	dState.mu.Lock()
+	dState.started, dState.kind = time.Now(), "service (rondes in het proces, één verbinding)"
+	dState.mu.Unlock()
+	snapTick := time.NewTicker(20 * time.Second)
+	defer snapTick.Stop()
+	writeSnap(serviceSnap())
 	next := time.NewTimer(5 * time.Second)
 	done := make(chan int, 1)
 	busy := false
 	force := true
 	// 0.40.0: snel vragen of er iets klaarstaat bij RzSense; zo ja, meteen een ronde
 	kick := make(chan struct{}, 1)
+	serviceKick = kick
 	stopPoll := make(chan struct{})
 	defer close(stopPoll)
 	go func() {
 		for {
 			every := pollEvery()
+			dState.mu.Lock()
+			dState.pollEvery = every
+			dState.mu.Unlock()
 			wait := every
 			if wait <= 0 {
 				wait = time.Minute
@@ -140,17 +151,26 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 			if err != nil {
 				continue
 			}
-			if goNow, why, err := pollOnce(c, "windows"); err == nil && goNow {
+			goNow, why, err := pollOnce(c, "windows")
+			switch {
+			case err != nil:
+				dState.pollNote("✘ "+clip(err.Error(), 120), false)
+			case goNow:
+				dState.pollNote("→ meteen een ronde ("+why+")", true)
 				logf("RzSense heeft iets klaarstaan (%s): meteen een ronde", why)
 				select {
 				case kick <- struct{}{}:
 				default:
 				}
+			default:
+				dState.pollNote("niets klaar", false)
 			}
 		}
 	}()
 	for {
 		select {
+		case <-snapTick.C:
+			writeSnap(serviceSnap())
 		case <-kick:
 			if !busy {
 				next.Reset(0)
@@ -161,23 +181,33 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 				continue
 			}
 			busy = true
+			dState.roundStart()
 			go func(f bool) {
 				defer func() {
 					if r := recover(); r != nil {
 						logf("Fout in de ronde: %v", r)
+						dState.roundEnd(false, fmt.Sprintf("fout in de ronde: %v", r))
 						done <- 60
 					}
 				}()
 				c, err := loadConfig()
 				if err != nil || c.URL == "" || c.Key == "" {
 					logf("Niet ingesteld of niet gekoppeld (%s): rzsense-agent.exe install --url … --pair …", configPath())
+					dState.roundEnd(false, "niet ingesteld of niet gekoppeld")
 					done <- 300
 					return
 				}
 				tick, err := round(c, f)
 				if err != nil {
 					logf("%v", err)
+					dState.roundEnd(false, clip(err.Error(), 200))
+				} else {
+					dState.roundEnd(true, "")
 				}
+				dState.mu.Lock()
+				dState.next = time.Now().Add(time.Duration(tick) * time.Second)
+				dState.mu.Unlock()
+				writeSnap(serviceSnap())
 				done <- tick
 			}(force)
 			force = false

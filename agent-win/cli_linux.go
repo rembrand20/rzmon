@@ -408,23 +408,6 @@ func systemctlActive(unit string) (active, known bool) {
 	return strings.TrimSpace(string(out)) == "active", true
 }
 
-// checkAgent: de signed test bij RzSense (agent_check); het antwoord moet met onze sleutel versleuteld zijn
-func checkAgent(c *Config) (host, ip string, err error) {
-	b, err := signedGet(c, "agent_check", 15*time.Second)
-	if err != nil {
-		return "", "", err
-	}
-	var r struct {
-		OK     bool   `json:"ok"`
-		Host   string `json:"host"`
-		YourIP string `json:"your_ip"`
-	}
-	if err := json.Unmarshal(b, &r); err != nil || !r.OK {
-		return "", "", fmt.Errorf("onverwacht antwoord van RzSense")
-	}
-	return r.Host, r.YourIP, nil
-}
-
 // explain: een foutmelding van de verbinding in gewone taal, met wat je eraan doet
 func explain(err error) (detail, fix string) {
 	s := err.Error()

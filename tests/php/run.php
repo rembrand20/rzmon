@@ -4349,7 +4349,9 @@ if (is_file(AgentShadow::file('amd64')) && $dmBuilt !== '') {
     ok(AgentDaemon::integrity(['arch' => 'amd64', 'exe' => $dmGood, 'version' => $dmBuilt])['state'] === 'ok'
         && AgentDaemon::integrity(['arch' => 'amd64', 'exe' => str_repeat('b', 64), 'version' => $dmBuilt])['state'] === 'bad'
         && AgentDaemon::integrity(['arch' => 'amd64', 'exe' => $dmGood, 'version' => '0.0.1'])['state'] === 'other'
-        && AgentDaemon::integrity(['arch' => 'mips', 'exe' => $dmGood, 'version' => $dmBuilt])['state'] === 'unknown',
+        && AgentDaemon::integrity(['arch' => 'mips', 'exe' => $dmGood, 'version' => $dmBuilt])['state'] === 'unknown'
+        && (!is_file("$dmDir/rzsense-agent.exe") || AgentDaemon::integrity(['arch' => 'windows', 'exe' => hash_file('sha256', "$dmDir/rzsense-agent.exe"), 'version' => $dmBuilt])['state'] === 'ok')
+        && AgentDaemon::clean(['arch' => 'windows'])['arch'] === 'windows',
         'daemon: de hash van het bestand op de server naast het ondertekende bestand (gelijk, anders, andere versie)');
 }
 q("INSERT INTO hosts (name, address, mode) VALUES ('dm-ci', '192.0.2.78', 'agent')");

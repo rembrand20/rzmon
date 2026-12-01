@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.41.0"
+const Version = "0.42.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -318,6 +318,14 @@ func round(c *Config, force bool) (int, error) {
 	parts := map[string]int{}
 	rep := buildReport(c, t, parts)
 	rep["timing"] = map[string]any{"total": int(time.Since(start).Milliseconds()), "parts": parts}
+	// 0.42.0: de stand van de service, en de verbindingstest als RzSense daarom vroeg
+	if d := serviceReport(); d != nil {
+		rep["daemon"] = d
+	}
+	connTest := readState("conntest.want") != ""
+	if connTest {
+		rep["conn_test"] = map[string]any{"at": time.Now().Unix(), "addrs": connectAll(c), "test": testAll(c)}
+	}
 	// 0.40.0: metingen die eerder niet aankwamen gaan mee (de wachtrij)
 	backlog, qn := queueTake()
 	if qn > 0 {
@@ -345,6 +353,9 @@ func round(c *Config, force bool) (int, error) {
 		return t.Tick, fmt.Errorf("rapport niet geaccepteerd (HTTP %d): %s", code, shortErr(body))
 	}
 	queueDrop(qn)
+	if connTest {
+		dropState("conntest.want")
+	}
 	dropState("update.result")
 	handleReply(c, t, body)
 	shipLogs(c, t) // logboeken naar de pagina Logs (eigen verzoek, zoals de Linux-agent)
@@ -367,6 +378,7 @@ type reply struct {
 	} `json:"reserve"`
 	ReserveAfter int       `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
 	Poll         *int      `json:"poll"`          // 0.40.0: hoe vaak snel vragen of er iets klaarstaat (seconden; 0 = niet)
+	ConnTest     bool      `json:"conn_test"`     // 0.42.0: RzSense vraagt de verbinding te testen (knop Nu testen)
 	URLSet       *urlSet   `json:"url_set"`       // fase 4: overstappen naar een ander adres
 	PkgUpgrade   *struct { // fase 4: Windows-updates installeren (patchbeheer)
 		ID   string `json:"id"`
@@ -420,6 +432,10 @@ func handleReply(c *Config, t tests, body []byte) {
 	}
 	setReserveAfter(r.ReserveAfter)
 	setPollEvery(r.Poll) // 0.40.0
+	if r.ConnTest {      // 0.42.0: test bij de volgende ronde, en die meteen
+		writeState("conntest.want", "1")
+		kickNow()
+	}
 	if r.URLSet != nil {
 		switchURL(c, *r.URLSet)
 	}
