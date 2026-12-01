@@ -769,9 +769,21 @@ De Go-agent draait als **daemon**: de dienst `rzsense.service` blijft draaien en
 een vaste plek in de minuut (per server anders, zodat niet alle servers tegelijk sturen). In de proef is dat een
 proefronde, na het overnemen het echte rapport.
 
-- **Elke ronde is een apart proces** met een tijdslimiet van 5 minuten. Hangt een ronde, dan breekt de daemon hem af;
-  loopt er nog een, dan slaat hij de volgende over. Zo begint elke ronde schoon en raakt een probleem in een ronde de
-  daemon niet.
+- **Een worker:** de rondes lopen in de daemon zelf, met **één verbinding** naar RzSense die open blijft (geen nieuwe
+  TLS-handdruk bij elk verzoek). Elke ronde heeft foutopvang en een tijdslimiet van 5 minuten; loopt er nog een, dan
+  slaat hij de volgende over. Hangt een ronde toch, dan stopt de daemon en start systemd hem opnieuw. Tussen de rondes
+  geeft hij zijn geheugen terug, en boven 512 MB start hij opnieuw.
+- **De systemd-watchdog** (`Type=notify`, `WatchdogSec=120`): de daemon meldt zich elke 20 seconden bij systemd. Blijft
+  dat uit, dan start systemd hem opnieuw.
+- **Snel vragen:** doet de Go-agent het werk, dan vraagt hij elke 15 seconden met een heel klein, versleuteld verzoek of
+  er iets klaarstaat: een andere testlijst (bijvoorbeeld een nieuwe check), bijwerken of herstellen. Zo ja, dan stuurt
+  hij meteen een rapport in plaats van bij de volgende minuut. Dat telt niet als rapport en gaat alleen naar het gewone
+  adres. In de proef vraagt hij niets.
+- **Wachtrij:** komt een rapport niet aan (RzSense of het netwerk even weg), dan bewaart de agent de kern ervan (CPU,
+  geheugen, schijven) en stuurt die met de volgende rapporten mee, zoals de bash-agent. RzSense zet ze op hun eigen tijd
+  bij de checks. Hooguit twee dagen.
+- Liever elke ronde als **apart proces** (zoals eerder)? Zet `RZSENSE_ROUNDS=process` in `/etc/default/rzmon-agent`; de
+  daemon gebruikt het na een herstart (`sudo systemctl restart rzsense.service`).
 - **Bijwerken:** is de agent bijgewerkt (vanzelf of met `sudo rzsense update`), dan stopt de daemon na de ronde en start
   systemd hem meteen opnieuw, nu met de nieuwe versie.
 - **Valt hij uit**, dan start systemd hem na 10 seconden opnieuw (`Restart=always`). Het bewakertje voor de terugval
@@ -788,7 +800,7 @@ Bekijken op de server:
 ```bash
 systemctl status rzsense.service          # draait hij?
 journalctl -u rzsense.service -n 30       # de laatste meldingen (alleen een regel bij een fout)
-sudo rzsense status                       # onder "Draait" en "Laatste ronde"
+sudo rzsense status                       # "Draait", "Laatste ronde", "Snel vragen" en "Wachtrij"
 ```
 
 ### Overnemen: de Go-agent doet het werk
@@ -818,8 +830,8 @@ bash-agent, en heartbeats van `rzmon-hb` stuurt hij door. *Zelf herstellen* doet
 container starten of een eigen herstelcommando uit `HEAL_DIR` uitvoeren, met dezelfde grenzen (één poging per 10 minuten,
 3 per dag per check; `HEAL=0` zet het uit). Ook de waakhond werkt: een bericht via Pushover of ntfy als RzSense een
 tijd onbereikbaar is of als de checks stilstaan (`WATCHDOG=0` zet het uit). Tijdens een aangekondigde update van RzSense
-wacht de Go-agent: geen alarm en geen terugval op de bash-agent. Anders dan de bash-agent bewaart hij in die minuten
-geen metingen in een wachtrij. Op een Proxmox-host leest hij de guests, opslag, ZFS-pools en back-ups uit, en op TrueNAS
+wacht de Go-agent: geen alarm en geen terugval op de bash-agent. De metingen van die minuten bewaart hij in zijn wachtrij
+(zie *De daemon*). Op een Proxmox-host leest hij de guests, opslag, ZFS-pools en back-ups uit, en op TrueNAS
 de meldingen, taken, apps, temperaturen en of er een update is; in beide gevallen alleen lezen. Databasechecks
 (MariaDB/MySQL en PostgreSQL, lokaal of in een container) doet hij met dezelfde alleen-lezen query's; het wachtwoord
 gaat via de omgeving naar de client, nooit op de opdrachtregel. Ook WireGuard-peers en het netwerkverkeer van de

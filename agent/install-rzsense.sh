@@ -189,8 +189,15 @@ OnUnitActiveSec=2min
 WantedBy=timers.target
 EOF
     if "$BIN" daemon --probe >/dev/null 2>&1; then
-        # RzSense 1.376.0: een daemon die blijft draaien en zelf elke minuut een ronde start (elke ronde een apart
-        # proces, met een tijdslimiet). Dezelfde afscherming als de proefdienst hierboven (die blijft als voorbeeld).
+        # RzSense 1.376.0: een daemon die blijft draaien en zelf elke minuut een ronde start, met een tijdslimiet.
+        # Dezelfde afscherming als de proefdienst hierboven (die blijft als voorbeeld). RzSense 1.378.0: een worker met
+        # de systemd-watchdog (Type=notify), als de agent dat kan.
+        svc_type="Type=simple"
+        if "$BIN" caps 2>/dev/null | grep -qw notify; then
+            svc_type="Type=notify
+NotifyAccess=main
+WatchdogSec=120"
+        fi
         cat >"$DAEMON" <<EOF
 [Unit]
 Description=RzSense Go-agent (daemon): elke minuut een ronde
@@ -199,7 +206,7 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
-Type=simple
+$svc_type
 ExecStart=$BIN daemon
 Restart=always
 RestartSec=10

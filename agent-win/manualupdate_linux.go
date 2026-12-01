@@ -72,7 +72,8 @@ func refreshUnitAt(p string) (changed bool, err error) {
 		return false, nil // geen dienst (cron of geen systemd): niets te doen
 	}
 	s, ok := unitHardened(string(b), haveCmd("podman"))
-	if !ok {
+	s, ok2 := unitNotify(s) // 0.40.0: de daemon met de systemd-watchdog
+	if !ok && !ok2 {
 		return false, nil
 	}
 	tmp := filepath.Join(filepath.Dir(p), "."+filepath.Base(p)+".new")
@@ -99,6 +100,9 @@ func unitRefreshAuto() {
 	for _, p := range []string{unitPath(), daemonUnitPath()} {
 		if b, err := os.ReadFile(p); err == nil {
 			if _, ok := unitHardened(string(b), haveCmd("podman")); ok {
+				need = true
+			}
+			if _, ok := unitNotify(string(b)); ok {
 				need = true
 			}
 		}

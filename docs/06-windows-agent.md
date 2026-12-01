@@ -290,6 +290,8 @@ Net als bij de Linux-agent:
   `C:\ProgramData\RzSense\agent.conf`.
 - De service draait als **LocalSystem** en herstart vanzelf na een fout (na 30, 60 en 120 seconden, via de herstelopties
   van de service). Dat vervangt de bewaker van de Linux-agent.
+- De service houdt **één verbinding** met RzSense open, vraagt elke 15 seconden met een klein, versleuteld verzoek of er
+  iets klaarstaat (dan meteen een rapport), en bewaart metingen in een **wachtrij** als RzSense even niet bereikbaar is.
 
 ## Op de server zelf
 

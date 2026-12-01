@@ -364,7 +364,11 @@ func collectSelftestLinux(c *Config) map[string]any {
 			add("disk", "ok", fmt.Sprintf("%d MB vrij", free))
 		}
 	}
-	add("queue", "ok", "de Go-agent bewaart geen wachtrij")
+	if n := queueLen(); n > 0 { // 0.40.0: de wachtrij (metingen die nog naar RzSense moeten)
+		add("queue", "warn", fmt.Sprintf("%d meting(en) in de wachtrij: RzSense was even niet bereikbaar", n))
+	} else {
+		add("queue", "ok", "wachtrij leeg")
+	}
 	// Fouten in het log van de agent (laatste uur)
 	if haveCmd("journalctl") {
 		out, _ := stdoutOf(10*time.Second, "journalctl", "-u", schedUnit(), "-p", "err", "--since", "-1h", "-q", "--no-pager", "-o", "cat")

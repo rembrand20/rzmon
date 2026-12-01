@@ -68,6 +68,20 @@ func cliLinux(args []string) bool {
 			os.Exit(0)
 		}
 		os.Exit(cmdRun(has("--quiet")))
+	case "poll-test": // voor de tests: één keer snel vragen bij RzSense (go, why of de fout)
+		c, err := loadBashConfig()
+		if err != nil {
+			fmt.Println("fout", err)
+			os.Exit(1)
+		}
+		goNow, why, err := pollOnce(c, "linux")
+		if err != nil {
+			fmt.Println("fout", err)
+			os.Exit(1)
+		}
+		fmt.Println(goNow, why)
+	case "caps": // 0.40.0: wat deze versie kan (voor install-rzsense.sh)
+		fmt.Println("daemon notify worker poll queue")
 	case "daemon": // 0.39.0: de dienst rzsense.service: elke minuut een ronde (--probe: kan deze versie dat?)
 		if has("--probe") {
 			os.Exit(0)
@@ -592,6 +606,15 @@ func cmdStatus() int {
 	}
 	if d := readState("daemon.last"); d != "" {
 		fmt.Println("  Laatste ronde:", d)
+	}
+	if k := readState("daemon.kind"); k != "" {
+		fmt.Println("  Daemon:       ", k)
+	}
+	if p := readState("poll.last"); p != "" && modeActive() {
+		fmt.Printf("  Snel vragen:   elke %s · %s\n", pollEvery(), p)
+	}
+	if n := queueLen(); n > 0 {
+		fmt.Printf("  Wachtrij:      %d meting(en) die nog naar RzSense moeten\n", n)
 	}
 	if last := readState("shadow.last"); last != "" {
 		fmt.Println("  Laatste proefronde:", last)

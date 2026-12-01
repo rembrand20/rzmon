@@ -12478,4 +12478,5 @@ return [
     'Windows Update' => 'Windows Update',
     '{n} klaar' => '{n} ready',
     'wordt bevraagd' => 'being queried',
+    'Geweigerd: snel vragen alleen versleuteld met de eigen sleutel van de server' => 'Refused: polling only encrypted with the server\'s own key',
 ];

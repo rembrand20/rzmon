@@ -2927,8 +2927,8 @@ for _ in $(seq 1 90); do [ -s "$work/data/daemon.last" ] && break; sleep 1; done
 grep -q '✔ ronde klaar' "$work/data/daemon.last" 2>/dev/null || { kill "$dpid" 2>/dev/null; fail "de daemon draaide binnen 90 seconden geen goede ronde: $(cat "$work/data/daemon.last" 2>/dev/null) / $(tail -3 "$work/daemon.log")"; }
 [ "$(cat "$work/data/shadow.last" 2>/dev/null)" != "$before_round" ] || { kill "$dpid" 2>/dev/null; fail "de ronde van de daemon kwam niet bij RzSense aan"; }
 kill -0 "$dpid" 2>/dev/null || fail "de daemon hoort na een ronde door te draaien"
-grep -q 'gestart als daemon' "$work/daemon.log" || fail "de daemon meldt zijn start niet: $(head -3 "$work/daemon.log")"
-echo "✔ daemon: blijft draaien en stuurt elke minuut zelf een ronde (als apart proces)"
+grep -q 'gestart als daemon: worker' "$work/daemon.log" || fail "de daemon meldt zijn start niet als worker: $(head -3 "$work/daemon.log")"
+echo "✔ daemon: blijft draaien en stuurt elke minuut zelf een ronde (worker: in het proces, één verbinding)"
 # Bijwerken: nieuw bestand op dezelfde plek
 cp "$work/rzsense" "$work/rzsense-d.new" && echo >>"$work/rzsense-d.new" && mv "$work/rzsense-d.new" "$work/rzsense-d"
 for _ in $(seq 1 90); do kill -0 "$dpid" 2>/dev/null || break; sleep 1; done
@@ -2945,3 +2945,15 @@ for _ in $(seq 1 40); do kill -0 "$dpid" 2>/dev/null || break; sleep 1; done
 wait "$dpid" || fail "de daemon stopte met een fout na SIGTERM: $(tail -3 "$work/daemon2.log")"
 grep -q 'gestopt' "$work/daemon2.log" || fail "de daemon meldt niet dat hij gestopt is: $(tail -3 "$work/daemon2.log")"
 echo "✔ daemon: stopt netjes (zoals systemctl stop)"
+
+# 1.378.0 (Go 0.40.0): snel vragen of er iets klaarstaat (een klein, versleuteld verzoek; telt niet als rapport)
+rev=$(php -r 'require "src/bootstrap.php"; define("RZ_API", 1); require "src/api/functies.php"; echo agent_tests_rev((int) q("SELECT id FROM hosts WHERE name = ?", ["go-e2e"])->fetchColumn(), true);')
+printf '%s' "$rev" >"$work/data/tests.rev"
+seen_before=$(php -r 'require "src/bootstrap.php"; echo q("SELECT agent_seen FROM hosts WHERE name = ?", ["go-e2e"])->fetchColumn();')
+[ "$("$work/rzsense" poll-test)" = "false " ] || fail "snel vragen: met de goede testlijst hoort er niets klaar te staan: $("$work/rzsense" poll-test)"
+printf 'aaaaaaaaaaaa' >"$work/data/tests.rev"
+[ "$("$work/rzsense" poll-test)" = "true testlijst" ] || fail "snel vragen: een andere testlijst hoort klaar te staan: $("$work/rzsense" poll-test)"
+got=$(php -r 'require "src/bootstrap.php"; $h = q("SELECT agent_seen, agent_poll FROM hosts WHERE name = ?", ["go-e2e"])->fetch(); echo $h["agent_seen"], "|", $h["agent_poll"] ? "gevraagd" : "niet";')
+[ "$got" = "$seen_before|gevraagd" ] || fail "snel vragen hoort alleen het tijdstip van vragen te zetten, niet het contactmoment: $got (was $seen_before)"
+printf '%s' "$rev" >"$work/data/tests.rev"
+echo "✔ snel vragen: RzSense zegt versleuteld of er iets klaarstaat (andere testlijst), zonder dat het als rapport telt"

@@ -117,8 +117,44 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 	done := make(chan int, 1)
 	busy := false
 	force := true
+	// 0.40.0: snel vragen of er iets klaarstaat bij RzSense; zo ja, meteen een ronde
+	kick := make(chan struct{}, 1)
+	stopPoll := make(chan struct{})
+	defer close(stopPoll)
+	go func() {
+		for {
+			every := pollEvery()
+			wait := every
+			if wait <= 0 {
+				wait = time.Minute
+			}
+			select {
+			case <-stopPoll:
+				return
+			case <-time.After(wait):
+			}
+			if every <= 0 {
+				continue
+			}
+			c, err := loadConfig()
+			if err != nil {
+				continue
+			}
+			if goNow, why, err := pollOnce(c, "windows"); err == nil && goNow {
+				logf("RzSense heeft iets klaarstaan (%s): meteen een ronde", why)
+				select {
+				case kick <- struct{}{}:
+				default:
+				}
+			}
+		}
+	}()
 	for {
 		select {
+		case <-kick:
+			if !busy {
+				next.Reset(0)
+			}
 		case <-next.C:
 			if busy {
 				next.Reset(30 * time.Second)

@@ -311,6 +311,14 @@ if ($action === 'agent') {
         out(['ok' => true, 'light' => AgentQueue::backlog($host, $items)]);
     }
     // 1.319.0 (agent 1.119.0): levensteken van de bewaker als het rapport uitblijft; telt niet als rapport. Alleen versleuteld.
+    // 1.378.0 (Go-agent 0.40.0): snel vragen of er iets klaarstaat; geen rapport. Alleen versleuteld met de eigen sleutel.
+    if (!empty($in['poll'])) {
+        if (!$encrypted || empty($GLOBALS['agent_own'])) {
+            out(['error' => t('Geweigerd: snel vragen alleen versleuteld met de eigen sleutel van de server')], 403);
+        }
+        $GLOBALS['agent_noreply'] = true;
+        out(AgentPoll::answer($host, $in));
+    }
     if (!empty($in['alive'])) {
         $GLOBALS['agent_noreply'] = true;
         out(['ok' => true, 'alive' => $encrypted ? AgentQueue::alive($host, $in) : false]);
@@ -755,6 +763,9 @@ if ($action === 'agent') {
     $resp += agent_enc_fields($host, $capVersion);
     if (!Reserve::active() && ($u = agent_url_report($host, $in, $capVersion, $encrypted))) {   // 1.287.0: een actieve reserve verandert geen adressen
         $resp['url_set'] = $u;
+    }
+    if ($encrypted && (!empty($in['go']) || ($in['os'] ?? '') === 'windows')) {
+        $resp['poll'] = AgentPoll::interval();   // 1.378.0 (Go-agent 0.40.0): zo vaak snel vragen (0 = niet)
     }
     if ($encrypted && ($rf = Reserve::agentField($capVersion)) !== null) {
         $resp['reserve'] = $rf;   // 1.287.0 (agent 1.111.0): het adres van de reserve-RzSense

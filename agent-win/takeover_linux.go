@@ -132,7 +132,8 @@ type runReply struct {
 		URL string `json:"url"`
 		Pin string `json:"pin"`
 	} `json:"reserve"`
-	ReserveAfter int `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
+	ReserveAfter int  `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
+	Poll         *int `json:"poll"`          // 0.40.0: hoe vaak snel vragen of er iets klaarstaat (seconden; 0 = niet)
 	GoUpdate     *struct {
 		Version string `json:"version"`
 		SHA     string `json:"sha256"`
@@ -356,7 +357,13 @@ func runOnce(c *Config) (*runReply, error) {
 		}
 		writeState("tests.rev", rev)
 	}
-	plain, err := json.Marshal(buildRun(c, t0))
+	run := buildRun(c, t0)
+	// 0.40.0: metingen die eerder niet aankwamen gaan mee (de wachtrij, zoals bij de bash-agent)
+	backlog, qn := queueTake()
+	if qn > 0 {
+		run["backlog"] = backlog
+	}
+	plain, err := json.Marshal(run)
 	if err != nil {
 		return nil, err
 	}
@@ -370,13 +377,16 @@ func runOnce(c *Config) (*runReply, error) {
 	body, code, err := sealedCall(c, "agent", plain, nil, 50*time.Second)
 	if err != nil {
 		healSent(false)
+		queueAdd(queueItem(run, t0))
 		return nil, fmt.Errorf("rapport niet verstuurd: %w", err)
 	}
 	var r runReply
 	if code != 200 || json.Unmarshal(body, &r) != nil || !r.OK {
 		healSent(false)
+		queueAdd(queueItem(run, t0))
 		return nil, fmt.Errorf("rapport niet aangenomen (HTTP %d): %s", code, shortErr(body))
 	}
+	queueDrop(qn)
 	healSent(true)
 	return &r, nil
 }
@@ -401,6 +411,7 @@ func afterRun(c *Config, r *runReply) {
 		setReserve(r.Reserve.URL, r.Reserve.Pin)
 	}
 	setReserveAfter(r.ReserveAfter)
+	setPollEvery(r.Poll) // 0.40.0
 	if hexKeyRe.MatchString(r.AgentKey) && r.AgentKey != c.Key {
 		if err := saveKey(c, r.AgentKey); err != nil {
 			writeState("takeover.last", time.Now().Format("2006-01-02 15:04:05")+" nieuwe sleutel niet bewaard: "+err.Error())

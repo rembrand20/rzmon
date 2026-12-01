@@ -14,6 +14,12 @@ package main
 // Bijwerken: is het bestand van de agent vervangen (automatisch of met "rzsense update"), dan stopt de daemon na de
 // ronde netjes; systemd start hem meteen opnieuw, nu met de nieuwe versie.
 //
+// 0.40.0: de daemon is een worker. De rondes lopen in het proces zelf (zoals de Windows-service), met één verbinding naar
+// RzSense die open blijft; elke ronde met foutopvang en een tijdslimiet (hangt er een, dan stopt de daemon en start
+// systemd hem opnieuw). De systemd-watchdog (Type=notify, WatchdogSec) ziet het als de daemon zelf vastloopt. Doet de
+// Go-agent het werk, dan vraagt hij elke paar seconden of er iets klaarstaat (queue.go) en draait hij dan meteen een
+// ronde. Met RZSENSE_ROUNDS=process in de instellingen (of in de omgeving) weer elke ronde als apart proces.
+//
 // Overstappen: bestaande servers hebben een timer (rzsense-shadow.timer). Bij de eerste ronde met deze versie schrijft
 // de agent (buiten zijn afscherming, als bijwerken vanuit RzSense aan staat) rzsense.service met dezelfde afscherming,
 // zet hem aan en de timer uit. Lukt dat niet, dan blijft de timer. Met de hand: sudo rzsense unit-refresh.
@@ -23,10 +29,13 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -66,13 +75,24 @@ func nextRound(now time.Time, every, off time.Duration) time.Time {
 	return t
 }
 
-// daemonLoop: de planning. round draait één ronde (met zijn eigen tijdslimiet); stop zegt na een ronde of de daemon
-// moet stoppen (nieuwe versie). Geeft terug waarom hij stopte: "" (ctx klaar) of de reden van stop.
-func daemonLoop(ctx context.Context, every, off time.Duration, round func(ctx context.Context), stop func() string) string {
+// daemonLoop: de planning. round draait één ronde (met zijn eigen tijdslimiet); kick vraagt meteen een ronde (snel
+// vragen: er staat iets klaar); beat wordt elke 20 seconden aangeroepen vanuit de lus zelf (de systemd-watchdog: zo is
+// zeker dat de lus nog loopt); stop zegt na een ronde of de daemon moet stoppen (nieuwe versie, te veel geheugen).
+// Geeft terug waarom hij stopte: "" (ctx klaar) of de reden van stop.
+func daemonLoop(ctx context.Context, every, off time.Duration, kick <-chan struct{}, beat func(), round func(ctx context.Context), stop func() string) string {
 	t := time.NewTimer(time.Until(nextRound(time.Now(), every, off)))
 	defer t.Stop()
+	hb := time.NewTicker(20 * time.Second)
+	defer hb.Stop()
 	done := make(chan struct{}, 1)
 	busy := false
+	start := func() {
+		busy = true
+		go func() {
+			defer func() { done <- struct{}{} }()
+			round(ctx)
+		}()
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -81,13 +101,17 @@ func daemonLoop(ctx context.Context, every, off time.Duration, round func(ctx co
 				<-done
 			}
 			return ""
+		case <-hb.C:
+			if beat != nil {
+				beat()
+			}
+		case <-kick:
+			if !busy {
+				start()
+			}
 		case <-t.C:
 			if !busy {
-				busy = true
-				go func() {
-					defer func() { done <- struct{}{} }()
-					round(ctx)
-				}()
+				start()
 			}
 			t.Reset(time.Until(nextRound(time.Now(), every, off)))
 		case <-done:
@@ -104,7 +128,7 @@ func daemonLoop(ctx context.Context, every, off time.Duration, round func(ctx co
 func runRoundChild(ctx context.Context, self string) {
 	start := time.Now()
 	cmd := exec.Command(self, "shadow", "--quiet")
-	cmd.Env = os.Environ()
+	cmd.Env = os.Environ() // NOTIFY_SOCKET en WATCHDOG_* zijn bij het starten van de daemon al weggehaald
 	var out tailBuf
 	cmd.Stdout, cmd.Stderr = &out, &out
 	// Eigen procesgroep: stoppen raakt de hele ronde (ook wat die startte), en Wait wacht niet eindeloos op de uitvoer
@@ -184,6 +208,159 @@ func exeStamp(p string) string {
 	return fmt.Sprintf("%d/%d", st.Size(), st.ModTime().UnixNano())
 }
 
+// roundInProc: één ronde in het proces zelf (zoals "rzsense shadow --quiet"), met foutopvang
+func roundInProc() (rc int, msg string) {
+	defer func() {
+		if r := recover(); r != nil {
+			rc, msg = 2, fmt.Sprintf("fout in de ronde: %v", r)
+			fmt.Fprintln(os.Stderr, "✘", msg)
+		}
+	}()
+	release, ok := roundLock()
+	if !ok {
+		return 0, "overgeslagen (er liep al een ronde)"
+	}
+	defer release()
+	resetRoundState()
+	if modeActive() {
+		return cmdRun(true), ""
+	}
+	return cmdShadow(true), ""
+}
+
+// resetRoundState: wat een ronde onthoudt tot na het versturen, leeg aan het begin van elke ronde (in het proces zelf)
+func resetRoundState() {
+	lastVia = ""
+	sentHbFiles = nil
+	sentPkgsHash = ""
+	sentPkgID = ""
+	sentIds = idsRun{}
+	sentAct = false
+	sentEdr = edrRun{}
+}
+
+// runRoundWorker: een ronde in het proces, met tijdslimiet. Hangt hij, dan stopt de daemon (systemd start hem opnieuw):
+// een vastgelopen ronde in het proces zelf kun je niet afbreken.
+func runRoundWorker(ctx context.Context) {
+	start := time.Now()
+	stamp := start.Format("2006-01-02 15:04:05")
+	type res struct {
+		rc  int
+		msg string
+	}
+	done := make(chan res, 1)
+	go func() {
+		rc, msg := roundInProc()
+		done <- res{rc, msg}
+	}()
+	limit := time.NewTimer(roundLimit)
+	defer limit.Stop()
+	select {
+	case r := <-done:
+		secs := time.Since(start).Round(100 * time.Millisecond)
+		if r.rc == 0 {
+			writeState("daemon.last", fmt.Sprintf("%s ✔ ronde klaar in %s%s", stamp, secs, map[bool]string{true: " (" + r.msg + ")", false: ""}[r.msg != ""]))
+		} else {
+			m := r.msg
+			if m == "" {
+				m = lineOne(readState("shadow.last"))
+			}
+			writeState("daemon.last", fmt.Sprintf("%s ✘ ronde mislukt na %s: %s", stamp, secs, cutRunes(m, 300)))
+		}
+	case <-limit.C:
+		writeState("daemon.last", fmt.Sprintf("%s ✘ ronde na %s afgebroken: de daemon start opnieuw", stamp, roundLimit))
+		fmt.Fprintf(os.Stderr, "✘ ronde hangt (langer dan %s): opnieuw starten\n", roundLimit)
+		os.Exit(3) // systemd (Restart=always) start de daemon opnieuw
+	case <-ctx.Done():
+		select {
+		case <-done:
+		case <-time.After(stopGrace):
+			writeState("daemon.last", stamp+" ✘ ronde afgebroken (de dienst stopt)")
+		}
+	}
+	debug.FreeOSMemory() // tussen de rondes zo weinig mogelijk geheugen vasthouden
+}
+
+func lineOne(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// sdNotify: een bericht aan systemd (Type=notify): READY=1, WATCHDOG=1, STOPPING=1. Zonder NOTIFY_SOCKET niets.
+func sdNotify(sock, state string) bool {
+	if sock == "" {
+		return false
+	}
+	if sock[0] == '@' {
+		sock = "\x00" + sock[1:]
+	}
+	conn, err := net.DialUnix("unixgram", nil, &net.UnixAddr{Name: sock, Net: "unixgram"})
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte(state))
+	return err == nil
+}
+
+// roundsAsProcess: elke ronde als apart proces (RZSENSE_ROUNDS=process), zoals 0.39.0
+func roundsAsProcess() bool {
+	if os.Getenv("RZSENSE_ROUNDS") == "process" {
+		return true
+	}
+	conf, _ := readShellConf(bashConfPath())
+	return conf["RZSENSE_ROUNDS"] == "process"
+}
+
+// memLimit: gebruikt de daemon meer, dan na de ronde opnieuw starten (een lek mag nooit de server raken)
+const memLimit = 512 << 20
+
+// pollLoop: doet de Go-agent het werk, dan elke paar seconden vragen of er iets klaarstaat; zo ja, kick
+func pollLoop(ctx context.Context, off time.Duration, kick chan<- struct{}) {
+	last := ""
+	note := func(s string) {
+		if s != last { // alleen bij een verandering naar schijf
+			last = s
+			writeState("poll.last", time.Now().Format("2006-01-02 15:04:05")+" "+s)
+		}
+	}
+	for {
+		every := pollEvery()
+		wait := every
+		if wait <= 0 {
+			wait = time.Minute // uit: af en toe kijken of RzSense het weer aanzet
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Until(nextRound(time.Now(), wait, off%wait))):
+		}
+		if every <= 0 || !modeActive() {
+			continue
+		}
+		c, err := loadBashConfig()
+		if err != nil {
+			continue
+		}
+		goNow, why, err := pollOnce(c, "linux")
+		switch {
+		case err != nil:
+			note("✘ " + cutRunes(err.Error(), 120))
+		case goNow:
+			note("→ meteen een ronde (" + why + ")")
+			last = "" // de volgende "niets" weer opschrijven
+			select {
+			case kick <- struct{}{}:
+			default:
+			}
+		default:
+			note("✔ niets klaar")
+		}
+	}
+}
+
 // cmdDaemon: "rzsense daemon" (de dienst rzsense.service)
 func cmdDaemon() int {
 	self, err := os.Executable()
@@ -194,6 +371,11 @@ func cmdDaemon() int {
 	if r, err := filepath.EvalSymlinks(self); err == nil {
 		self = r
 	}
+	// systemd: alleen de daemon zelf praat met systemd, niet wat hij start
+	sock := os.Getenv("NOTIFY_SOCKET")
+	for _, k := range []string{"NOTIFY_SOCKET", "WATCHDOG_USEC", "WATCHDOG_PID"} {
+		_ = os.Unsetenv(k)
+	}
 	// Zo lang hij draait, de timer uit (anders twee rondes per minuut); systemd doet dat zelf, buiten de afscherming
 	if active, _ := systemctlActive(shadowTimer); active {
 		_, _ = run(30*time.Second, "systemctl", "disable", "--now", shadowTimer)
@@ -202,14 +384,32 @@ func cmdDaemon() int {
 	defer cancel()
 	host, _ := os.Hostname()
 	stamp := exeStamp(self)
-	fmt.Printf("rzsense %s gestart als daemon: elke minuut een ronde (op %ds)\n", Version, int(daemonOffset(host).Seconds()))
+	off := daemonOffset(host)
+	worker := !roundsAsProcess()
+	kind := "worker (rondes in het proces, één verbinding)"
+	round := runRoundWorker
+	if !worker {
+		kind = "elke ronde een apart proces"
+		round = func(ctx context.Context) { runRoundChild(ctx, self) }
+	}
+	fmt.Printf("rzsense %s gestart als daemon: %s, elke minuut een ronde (op %ds)\n", Version, kind, int(off.Seconds()))
 	writeState("daemon.start", time.Now().Format("2006-01-02 15:04:05")+" "+Version)
-	why := daemonLoop(ctx, time.Minute, daemonOffset(host), func(ctx context.Context) { runRoundChild(ctx, self) }, func() string {
+	writeState("daemon.kind", kind)
+	kick := make(chan struct{}, 1)
+	go pollLoop(ctx, off, kick)
+	sdNotify(sock, "READY=1\nSTATUS=elke minuut een ronde")
+	why := daemonLoop(ctx, time.Minute, off, kick, func() { sdNotify(sock, "WATCHDOG=1") }, round, func() string {
 		if s := exeStamp(self); s != "" && s != stamp {
 			return "nieuwe versie van de agent"
 		}
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		if m.Sys > memLimit {
+			return fmt.Sprintf("te veel geheugen (%d MB)", m.Sys>>20)
+		}
 		return ""
 	})
+	sdNotify(sock, "STOPPING=1")
 	if why != "" {
 		// systemd (Restart=always) start de daemon meteen opnieuw, nu met het nieuwe bestand
 		fmt.Println("rzsense: opnieuw starten:", why)
@@ -260,7 +460,9 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
-Type=simple
+Type=notify
+NotifyAccess=main
+WatchdogSec=120
 ExecStart=` + bin + ` daemon
 Restart=always
 RestartSec=10
@@ -271,6 +473,14 @@ TimeoutStopSec=45
 [Install]
 WantedBy=multi-user.target
 `
+}
+
+// unitNotify: een daemon-dienst van 0.39.0 (Type=simple) krijgt de systemd-watchdog (0.40.0). ok = er verandert iets.
+func unitNotify(s string) (string, bool) {
+	if !strings.Contains(s, "Description=RzSense Go-agent (daemon)") || !strings.Contains(s, "\nType=simple\n") {
+		return s, false
+	}
+	return strings.Replace(s, "\nType=simple\n", "\nType=notify\nNotifyAccess=main\nWatchdogSec=120\n", 1), true
 }
 
 // toDaemon: de daemon neerzetten en aanzetten, de timer uit. changed = er is overgestapt.

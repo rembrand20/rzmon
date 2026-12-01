@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.39.0"
+const Version = "0.40.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -318,6 +318,11 @@ func round(c *Config, force bool) (int, error) {
 	parts := map[string]int{}
 	rep := buildReport(c, t, parts)
 	rep["timing"] = map[string]any{"total": int(time.Since(start).Milliseconds()), "parts": parts}
+	// 0.40.0: metingen die eerder niet aankwamen gaan mee (de wachtrij)
+	backlog, qn := queueTake()
+	if qn > 0 {
+		rep["backlog"] = backlog
+	}
 	plain, err := json.Marshal(rep)
 	if err != nil {
 		return t.Tick, err
@@ -332,11 +337,14 @@ func round(c *Config, force bool) (int, error) {
 	}
 	body, code, err := sealedCall(c, "agent", plain, nil, 50*time.Second)
 	if err != nil {
+		queueAdd(queueItem(rep, start))
 		return t.Tick, fmt.Errorf("rapport niet verstuurd: %w", err)
 	}
 	if code != 200 {
+		queueAdd(queueItem(rep, start))
 		return t.Tick, fmt.Errorf("rapport niet geaccepteerd (HTTP %d): %s", code, shortErr(body))
 	}
+	queueDrop(qn)
 	dropState("update.result")
 	handleReply(c, t, body)
 	shipLogs(c, t) // logboeken naar de pagina Logs (eigen verzoek, zoals de Linux-agent)
@@ -358,6 +366,7 @@ type reply struct {
 		Pin string `json:"pin"`
 	} `json:"reserve"`
 	ReserveAfter int       `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
+	Poll         *int      `json:"poll"`          // 0.40.0: hoe vaak snel vragen of er iets klaarstaat (seconden; 0 = niet)
 	URLSet       *urlSet   `json:"url_set"`       // fase 4: overstappen naar een ander adres
 	PkgUpgrade   *struct { // fase 4: Windows-updates installeren (patchbeheer)
 		ID   string `json:"id"`
@@ -410,6 +419,7 @@ func handleReply(c *Config, t tests, body []byte) {
 		setReserve(r.Reserve.URL, r.Reserve.Pin)
 	}
 	setReserveAfter(r.ReserveAfter)
+	setPollEvery(r.Poll) // 0.40.0
 	if r.URLSet != nil {
 		switchURL(c, *r.URLSet)
 	}

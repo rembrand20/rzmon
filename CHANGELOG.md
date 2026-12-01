@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 - **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
 - **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
 - **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
-- **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
+
+## 1.378.0 – 2026-12-01
+### Nieuw
+- **De Go-agent als worker** (Go-agent 0.40.0): één verbinding met RzSense die open blijft, rondes in de daemon zelf met foutopvang en de systemd-watchdog, en een **wachtrij** voor metingen als RzSense even niet bereikbaar is (Windows en Linux).
+- **Snel vragen:** de Go-agent vraagt elke 15 seconden met een klein, versleuteld verzoek of er iets klaarstaat (een nieuwe check, bijwerken, herstellen). Zo ja, dan stuurt hij meteen een rapport: een wijziging staat binnen seconden op de server in plaats van bij de volgende minuut. Het vragen telt niet als rapport.
+- Nieuwe Go-agent 0.40.0.
 
 ## 1.377.0 – 2026-12-01
 ### Nieuw

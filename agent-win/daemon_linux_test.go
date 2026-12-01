@@ -34,7 +34,7 @@ func TestNextRound(t *testing.T) {
 func TestDaemonLoop(t *testing.T) {
 	// Elke 100 ms een ronde; na 3 rondes "nieuwe versie": de lus stopt met die reden
 	var n atomic.Int32
-	why := daemonLoop(context.Background(), 100*time.Millisecond, 0, func(context.Context) { n.Add(1) }, func() string {
+	why := daemonLoop(context.Background(), 100*time.Millisecond, 0, nil, nil, func(context.Context) { n.Add(1) }, func() string {
 		if n.Load() >= 3 {
 			return "nieuwe versie"
 		}
@@ -47,7 +47,7 @@ func TestDaemonLoop(t *testing.T) {
 	var busy, max, rounds atomic.Int32
 	ctx, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
 	defer cancel()
-	daemonLoop(ctx, 50*time.Millisecond, 0, func(context.Context) {
+	daemonLoop(ctx, 50*time.Millisecond, 0, nil, nil, func(context.Context) {
 		if b := busy.Add(1); b > max.Load() {
 			max.Store(b)
 		}
@@ -62,7 +62,23 @@ func TestDaemonLoop(t *testing.T) {
 	var finished atomic.Bool
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	go func() { time.Sleep(130 * time.Millisecond); cancel2() }()
-	daemonLoop(ctx2, 100*time.Millisecond, 0, func(context.Context) { time.Sleep(150 * time.Millisecond); finished.Store(true) }, func() string { return "" })
+	daemonLoop(ctx2, 100*time.Millisecond, 0, nil, nil, func(context.Context) { time.Sleep(150 * time.Millisecond); finished.Store(true) }, func() string { return "" })
+	// 0.40.0: kick (er staat iets klaar bij RzSense): meteen een ronde, niet pas bij de volgende periode
+	kick := make(chan struct{}, 1)
+	var kicked atomic.Int32
+	ctx3, cancel3 := context.WithTimeout(context.Background(), 900*time.Millisecond)
+	defer cancel3()
+	go func() { time.Sleep(100 * time.Millisecond); kick <- struct{}{} }()
+	t0 := time.Now()
+	var first atomic.Int64
+	daemonLoop(ctx3, time.Hour, 0, kick, nil, func(context.Context) {
+		if kicked.Add(1) == 1 {
+			first.Store(int64(time.Since(t0)))
+		}
+	}, func() string { return "" })
+	if kicked.Load() != 1 || time.Duration(first.Load()) > 500*time.Millisecond {
+		t.Fatalf("kick: %d rondes, eerste na %s", kicked.Load(), time.Duration(first.Load()))
+	}
 	if !finished.Load() {
 		t.Fatal("bij stoppen hoort de lopende ronde af te maken")
 	}
@@ -71,7 +87,7 @@ func TestDaemonLoop(t *testing.T) {
 func TestDaemonUnitFrom(t *testing.T) {
 	shadow := "[Unit]\nDescription=RzSense Go-agent: proefronde naast de bash-agent\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/rzsense shadow --quiet\nNice=10\nTimeoutStartSec=5min\nPrivateTmp=yes\nNoNewPrivileges=no\nProtectSystem=full\nProtectHome=no\nReadWritePaths=/usr/local/bin -/etc/containers\n"
 	u := daemonUnitFrom(shadow, "/usr/local/bin/rzsense")
-	for _, want := range []string{"Description=RzSense Go-agent (daemon): elke minuut een ronde", "Type=simple", "ExecStart=/usr/local/bin/rzsense daemon", "Restart=always",
+	for _, want := range []string{"Description=RzSense Go-agent (daemon): elke minuut een ronde", "Type=notify", "WatchdogSec=120", "NotifyAccess=main", "ExecStart=/usr/local/bin/rzsense daemon", "Restart=always",
 		"ProtectSystem=full", "ProtectHome=no", "NoNewPrivileges=no", "ReadWritePaths=/usr/local/bin -/etc/containers", "PrivateTmp=yes", "WantedBy=multi-user.target"} {
 		if !strings.Contains(u, want+"\n") {
 			t.Fatalf("%q ontbreekt in:\n%s", want, u)
@@ -83,6 +99,14 @@ func TestDaemonUnitFrom(t *testing.T) {
 	// Onbekende dienst: de strenge afscherming
 	if u := daemonUnitFrom("", "/x"); !strings.Contains(u, "ProtectSystem=strict\n") || !strings.Contains(u, "NoNewPrivileges=yes\n") {
 		t.Fatalf("zonder proefdienst hoort de strenge afscherming:\n%s", u)
+	}
+	// 0.40.0: een daemon-dienst van 0.39.0 krijgt de watchdog; een nieuwe niet nog eens
+	old := strings.Replace(u, "Type=notify\nNotifyAccess=main\nWatchdogSec=120\n", "Type=simple\n", 1)
+	if s, ok := unitNotify(old); !ok || !strings.Contains(s, "\nType=notify\nNotifyAccess=main\nWatchdogSec=120\n") {
+		t.Fatalf("watchdog erbij: %v\n%s", ok, s)
+	}
+	if _, ok := unitNotify(u); ok {
+		t.Fatal("een dienst met watchdog hoort niet nog eens aangepast te worden")
 	}
 	// De afscherming voor podman geldt ook voor de daemon
 	strict := daemonUnitFrom("", "/x")

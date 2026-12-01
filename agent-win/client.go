@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,8 +21,28 @@ import (
 
 const maxBody = 32 << 20
 
+// 0.40.0: één transport per vingerafdruk, hergebruikt: de verbinding met RzSense blijft open (keep-alive), dus niet bij
+// elk verzoek een nieuwe TLS-handdruk. In de daemon (die blijft draaien) geldt dat ook tussen de rondes.
+var (
+	trMu    sync.Mutex
+	trCache = map[string]*http.Transport{}
+)
+
 func httpClient(pin string, timeout time.Duration) *http.Client {
+	trMu.Lock()
+	defer trMu.Unlock()
+	if tr, ok := trCache[pin]; ok {
+		return &http.Client{Transport: tr, Timeout: timeout}
+	}
+	tr := newTransport(pin)
+	trCache[pin] = tr
+	return &http.Client{Transport: tr, Timeout: timeout}
+}
+
+func newTransport(pin string) *http.Transport {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.MaxIdleConnsPerHost = 2
+	tr.IdleConnTimeout = 150 * time.Second // langer dan een ronde: de volgende ronde gebruikt dezelfde verbinding
 	tr.Proxy = http.ProxyFromEnvironment
 	// Fase 4: ook twee vingerafdrukken ("sha256//A;sha256//B"): het huidige en een klaargezet nieuw certificaat
 	var wants []string
@@ -54,7 +75,7 @@ func httpClient(pin string, timeout time.Duration) *http.Client {
 	} else {
 		tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
-	return &http.Client{Transport: tr, Timeout: timeout}
+	return tr
 }
 
 var errPin = errors.New("certificaat van RzSense past niet bij de vastgezette vingerafdruk (PIN)")

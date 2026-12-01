@@ -206,7 +206,8 @@ final class Installer
         ['ids_state', 'fim_count', 'INT UNSIGNED NULL'],
         ['ids_state', 'fim_cand', 'VARCHAR(1000) NULL'],     // voorstellen die op de server bestaan (/usr/local/bin, /var/www…)
         ['users', 'email', 'VARCHAR(190) NULL'],
-        ['users', 'reserve_login', 'TINYINT(1) NOT NULL DEFAULT 0'],   // 1.371.0: mag inloggen op de reserve-RzSense         // voor "wachtwoord vergeten"
+        ['users', 'reserve_login', 'TINYINT(1) NOT NULL DEFAULT 0'],
+        ['hosts', 'agent_poll', 'DATETIME NULL'],   // 1.378.0: wanneer de Go-agent het laatst snel vroeg of er iets klaarstond   // 1.371.0: mag inloggen op de reserve-RzSense         // voor "wachtwoord vergeten"
         ['users', 'pw_changed_at', 'DATETIME NULL'],     // sessies van vóór dit moment worden uitgelogd
         ['users', 'lang', 'VARCHAR(5) NULL'],            // taal van de interface (nl/en); NULL = die van de browser
         // Agent bijwerken vanuit RzSense: gevraagd (knop), naar de agent gestuurd, uitkomst, en hoe de agent dat kan

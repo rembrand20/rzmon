@@ -4315,6 +4315,26 @@ ok(Reserve::agentAfter() === 3 && Reserve::setAgentAfter(0) !== null && Reserve:
     && Reserve::setAgentAfter(3) === null, 'reserve: agents stappen over na een instelbaar aantal mislukte rapporten');
 ok(Reserve::setAgentUrl('ftp://x') !== null && Reserve::setAgentUrl('http://reserve2.ci.lan/') === null && Reserve::agentField('1.111.0')['url'] === 'http://reserve2.ci.lan',
     'reserve: eigen adres voor de agents');
+// 1.378.0: snel vragen (Go-agent 0.40.0): hoe vaak, en wat er klaarstaat
+save_setting('agent_poll_sec', '15');
+$apOk = AgentPoll::interval() === 15;
+save_setting('agent_poll_sec', '0');
+$apOk = $apOk && AgentPoll::interval() === 0;
+save_setting('agent_poll_sec', '2');
+$apOk = $apOk && AgentPoll::interval() === 5;
+save_setting('agent_poll_sec', '15');
+ok($apOk, 'snel vragen: standaard 15 s, 0 = uit, minstens 5 s');
+q("INSERT INTO hosts (name, address, mode) VALUES ('poll-ci', '192.0.2.77', 'agent')");
+$apId = (int) db()->lastInsertId();
+$apRev = agent_tests_rev($apId, true);
+ok(AgentPoll::pending($apId, $apRev) === '' && AgentPoll::pending($apId, 'aaaaaaaaaaaa') === 'testlijst' && AgentPoll::pending($apId, 'onzin') === '',
+    'snel vragen: een andere testlijst staat klaar, dezelfde niet');
+q('UPDATE hosts SET agent_update_req = ?, agent_update_sent = NULL WHERE id = ?', [now(), $apId]);
+$apAns = AgentPoll::answer(['id' => $apId], ['tests_rev' => $apRev]);
+ok(AgentPoll::pending($apId, $apRev) === 'bijwerken' && $apAns['go'] === true && $apAns['why'] === 'bijwerken'
+    && q('SELECT agent_poll FROM hosts WHERE id = ?', [$apId])->fetchColumn() !== null && q('SELECT agent_seen FROM hosts WHERE id = ?', [$apId])->fetchColumn() === null,
+    'snel vragen: bijwerken staat klaar; het vragen telt niet als rapport');
+q('DELETE FROM hosts WHERE id = ?', [$apId]);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
 [$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
 $rcPin = (string) OwnCert::spkiPin($rcCrt);

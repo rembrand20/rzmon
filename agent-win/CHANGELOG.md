@@ -5,6 +5,14 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.40.0 – 2026-12-01
+- **Linux: de daemon is een worker.** De rondes lopen in de daemon zelf (zoals de Windows-service), met foutopvang en een tijdslimiet per ronde; hangt er een, dan start systemd de daemon opnieuw. Tussen de rondes geeft hij zijn geheugen terug, boven 512 MB start hij opnieuw. `RZSENSE_ROUNDS=process` zet weer elke ronde in een apart proces.
+- **De systemd-watchdog** (`Type=notify`, `WatchdogSec=120`): bestaande daemon-diensten krijgen die vanzelf (niet met `REMOTE_UPDATE=0`).
+- **Eén verbinding met RzSense** die open blijft (keep-alive), Windows en Linux: niet bij elk verzoek een nieuwe TLS-handdruk.
+- **Snel vragen** (Windows en Linux, als de Go-agent het werk doet): elke 15 seconden een klein, versleuteld verzoek of er iets klaarstaat (andere testlijst, bijwerken, herstellen); zo ja, meteen een rapport. RzSense bepaalt hoe vaak (0 = uit).
+- **Wachtrij** (Windows en Linux): komt een rapport niet aan, dan gaan CPU, geheugen en schijven later mee, zoals bij de bash-agent (hooguit 2880 metingen).
+- `rzsense status` laat ook zien hoe de daemon draait, het snelle vragen en de wachtrij; nieuw `rzsense caps`.
+
 ## 0.39.0 – 2026-12-01
 - **Linux: de Go-agent draait als daemon** (`rzsense.service`) in plaats van een timer. De daemon blijft draaien en start elke minuut zelf een ronde, op een vaste plek in de minuut per server. Elke ronde is een apart proces (eigen procesgroep, tijdslimiet 5 minuten); loopt er nog een, dan wordt de volgende overgeslagen. Na bijwerken stopt de daemon na de ronde en start systemd hem met de nieuwe versie. Bestaande servers stappen bij de eerste ronde vanzelf over van `rzsense-shadow.timer` naar de daemon, met dezelfde afscherming (niet met `REMOTE_UPDATE=0`; dan `sudo rzsense unit-refresh`). Nieuw: `rzsense daemon`; `rzsense status` laat zien hoe hij draait en hoe de laatste ronde ging.
 - Nooit twee rondes tegelijk (een slot in de datamap), ook niet tijdens het overstappen of bij een ronde met de hand.
