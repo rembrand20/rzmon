@@ -7,3 +7,5 @@ __pycache__/
 
 # 1.313.0: lokaal gebouwde Windows-agent (de echte staat in agent-win/dist, gebouwd en ondertekend door GitHub Actions)
 agent-win/rzsense-agent.exe
+# 1.378.0: lokaal gebouwd met "go build" (Linux); de echte bestanden bouwt en ondertekent GitHub Actions
+agent-win/rzsense-agent
