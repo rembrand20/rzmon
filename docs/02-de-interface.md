@@ -333,8 +333,11 @@ Op *Monitoring* brengt **⚙️ Op Servers** (in de balk onder een server) je na
 
 De **Agent Manager** van een server opent met de knop op zijn kaart.
 
-- **Bovenaan** staan de stand van de agent (versie, contact, verbinding) en de knoppen **🔗 Installeren of koppelen**,
-  **🧪 Test** en **＋ Aanbevolen checks**.
+- **Bovenaan** staat de stand van de agent: een gekleurde stip (groen = online), wanneer het laatste rapport kwam en
+  vanaf welk adres, en rechts *Opnieuw installeren* of *Bijwerken*. Daaronder tegels met de **versie**, de **laatste run**,
+  **Realtime**, de **verbinding** en de **stiltes** van de laatste 7 dagen (oranje = aandacht). De details staan in
+  uitklaprijen: *Verbindingscontrole*, *Laatste run* (wat het langst duurde) en *Stiltes* (met de reden). Verder de knoppen
+  **🔗 Installeren of koppelen**, **🧪 Test** en **＋ Aanbevolen checks**.
 - Daaronder staat een strook **Aandacht**, alleen als er iets is: bijvoorbeeld logs met een fout, updates die klaarstaan
   of een agent die nog geen eigen sleutel heeft. Met **Bekijken** open je dat onderdeel.
 - Dan volgen de onderdelen als **tegels**, in vier groepen: *Monitoren*, *Beveiliging*, *Beheer* en *Verbinding en

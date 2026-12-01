@@ -12471,4 +12471,11 @@ return [
     'Leeg = automatisch: het adres dat de reserve zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.' => 'Empty = automatic: the address the standby reports, or without a reverse proxy https on its IP address with the shared certificate.',
     'Het certificaat van de hoofdserver komt bij het volgende contact' => 'The primary server\'s certificate arrives at the next contact',
     'Deze reserve gebruikt weer een eigen certificaat' => 'This standby uses its own certificate again',
+    'Nog geen rapport ontvangen' => 'No report received yet',
+    'De agent rapporteert niet meer' => 'The agent no longer reports',
+    'bestanden ontbreken' => 'files missing',
+    'de watcher draait (nog) niet' => 'the watcher is not running (yet)',
+    'Windows Update' => 'Windows Update',
+    '{n} klaar' => '{n} ready',
+    'wordt bevraagd' => 'being queried',
 ];

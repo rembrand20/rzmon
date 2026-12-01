@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 - **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
 - **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
 - **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
 - **1.373.0**: **Met de hand overdragen aan de reserve en teruggeven**, voor gepland onderhoud aan de hoofdserver.
-- **1.372.0**: **Agents gaan pas na een aantal mislukte rapporten naar de reserve**, en de Agent Manager toont per agent de passieve node.
+
+## 1.377.0 – 2026-12-01
+### Nieuw
+- **De stand van de agent in een modern jasje** (bovenaan de Agent Manager): een kopregel met een gekleurde stip (online of niet), wanneer het laatste rapport kwam en vanaf welk adres, en de knop *Opnieuw installeren* of *Bijwerken* rechts. Daaronder tegels met de versie, de laatste run, Realtime, de verbinding en de stiltes van de laatste 7 dagen (op Windows ook de Windows-versie en Windows Update). De details (verbindingscontrole, duur per onderdeel, stiltes met hun reden) zijn uitklaprijen. Ook op een telefoon en in donker.
 
 ## 1.376.0 – 2026-12-01
 ### Nieuw

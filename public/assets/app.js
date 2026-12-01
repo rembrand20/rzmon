@@ -10680,28 +10680,70 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
     const s = await api('agent_status', null, { id: hostId });
     const age = s.seen ? Math.round((new Date(s.now.replace(' ', 'T')) - new Date(s.seen.replace(' ', 'T'))) / 1000) : null;
     const fresh = age !== null && age < 180;
-    let html = s.mode !== 'agent'
-      ? `<b class="bad">${L('✘ Deze server staat op type "{mode}".', { mode: esc(s.mode) })}</b> ${L('Een agent werkt alleen bij type <b>Remote met agent</b> (✎ Bewerken).')}`
-      : s.seen
-        ? `<b class="${fresh ? 'good' : 'bad'}">${fresh ? '✔' : '⚠'} ${L('Laatste rapport {ago}', { ago: ago(s.seen) })}</b>${s.ip ? ' ' + L('vanaf {ip}', { ip: `<code>${esc(s.ip)}</code>` }) : ''}${fresh ? '' : ' — ' + L('de agent rapporteert niet meer')}`
-        : '<b class="wait">' + L('⏳ Nog geen rapport ontvangen') + '</b> <span class="muted small">' + L('(wordt elke 5 s bijgewerkt)') + '</span>';
+    // 1.377.0: modern: een kopregel (stip, laatste rapport, knop), tegels met de kern en uitklaprijen voor de details
+    const tile = (k, v, sub, cls = '', tip = '') => `<div class="al-tile${cls ? ' ' + cls : ''}"${tip ? ` title="${esc(tip)}"` : ''}><span class="al-k">${k}</span><b class="al-v">${v}</b>${sub ? `<span class="al-s">${sub}</span>` : ''}</div>`;
+    const tiles = [];
+    let head, btn = '', note = '';
+    if (s.mode !== 'agent') {
+      head = `<span class="al-dot bad"></span><div class="al-h-t"><b class="bad">${L('✘ Deze server staat op type "{mode}".', { mode: esc(s.mode) })}</b><span class="al-h-s">${L('Een agent werkt alleen bij type <b>Remote met agent</b> (✎ Bewerken).')}</span></div>`;
+    } else if (!s.seen) {
+      head = `<span class="al-dot wait"></span><div class="al-h-t"><b>${L('Nog geen rapport ontvangen')}</b><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
+    } else {
+      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>
+        <span class="al-h-s">${L('Laatste rapport {ago}', { ago: ago(s.seen) })}${s.ip ? ` · <code>${esc(s.ip)}</code>` : ''}</span></div>`;
+    }
     if (s.mode === 'agent' && s.seen) {
       const old = !s.agent_version || verCmp(s.agent_version, s.version) < 0;
       const u = s.update || {};
       const canRemote = u.via === 'systemd' || u.via === 'direct' || u.via === 'winsvc';   // 1.313.0: ook de Windows-agent
-      html += `<div class="small">${L('Agent-versie <b>{v}</b>', { v: s.agent_version ? esc(s.agent_version) : L('onbekend (ouder dan 1.6.0)') })}${old ? ', ' + L('nieuwste agent {v}', { v: esc(s.version) }) : ' ✔ ' + L('nieuwste')}</div>`;
-      if (u.status) html += `<div class="small agent-upd-status">${esc(u.status)}</div>`;
+      tiles.push(tile(L('Versie'), s.agent_version ? esc(s.agent_version) : L('onbekend'), old ? L('nieuwste agent {v}', { v: esc(s.version) }) : '✔ ' + L('nieuwste'), old ? 'warn' : ''));
+      // Laatste run
+      if (s.timing && s.timing.total) {
+        const tot = s.timing.total;
+        tiles.push(tile(L('Laatste run'), dec((tot / 1000).toFixed(tot < 10000 ? 1 : 0)) + ' s', s.busy ? '⏳ ' + L('bezig') : '', tot > 30000 ? 'warn' : ''));
+      } else if (s.busy) {
+        tiles.push(tile(L('Laatste run'), '⏳', L('bezig')));
+      }
+      // Realtime
+      const rt = s.realtime, rs = rt && rt.status;
+      if (rt && rt.on && rs && rs.state === 'active') {
+        const parts = [rs.journal === 'ok' ? L('systemlog') + ' ✔' : rs.journal === 'supervisor' ? 'Supervisor ✔' : L('systemlog') + ' –',
+          rs.files === 'ok' ? L('bestanden') + ' ✔' : rs.files === 'missing' ? L('bestanden ontbreken') : null].filter(Boolean);
+        const miss = rs.files === 'missing';
+        tiles.push(tile('⚡ ' + L('Realtime'), L('actief'), miss ? L('bestanden ontbreken') : L('sinds {t}', { t: new Date(rs.since * 1000).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
+          miss ? 'warn' : 'ok', parts.join(' · ')));
+      } else if (rt && rt.on) {
+        tiles.push(tile('⚡ ' + L('Realtime'), L('niet actief'), L('de watcher draait (nog) niet'), 'warn'));
+      } else {
+        tiles.push(tile('⚡ ' + L('Realtime'), L('uit'), ''));
+      }
+      // Verbinding
+      if (s.audit && s.audit.length) {
+        const nb = s.audit.filter((i) => i.ok === false).length;
+        tiles.push(tile('🔐 ' + L('Verbinding'), nb ? L('{n} aandachtspunt(en)', { n: nb }) : L('in orde'), '', nb ? 'warn' : 'ok'));
+      }
+      // Stiltes
+      const gaps = s.gaps || [];
+      tiles.push(tile('🌙 ' + L('Stiltes (7 dagen)'), String(gaps.length), gaps.length ? L('laatste: {t}', { t: esc(fmtDateTime(gaps[0].gap_from)) }) : L('geen'), gaps.length > 3 ? 'warn' : ''));
       if (s.win) {   // 1.314.0: Windows-versie en Windows Update
         const wi = s.win.info || {}, wu = s.win.wu;
-        const when = wu && wu.at ? new Date(wu.at * 1000).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '';
-        html += `<div class="small">⊞ ${esc(wi.name || 'Windows')}${wi.version ? ' ' + esc(wi.version) : ''}${wi.build ? ' · build ' + esc(wi.build) + (wi.ubr ? '.' + esc(wi.ubr) : '') : ''}</div>`;
-        html += `<div class="small">${!wu ? L('Windows Update: wordt bevraagd (op de achtergrond, eens per 6 uur)')
-          : wu.error ? `<span class="warn-txt">${esc(wu.error)}</span>`
-          : wu.n ? `<span class="warn-txt">${L('Windows Update: {n} update(s) klaar', { n: wu.n })}${wu.crit || wu.imp ? ' (' + L('{c} kritiek, {i} belangrijk', { c: wu.crit, i: wu.imp }) + ')' : ''}</span>`
-          : '✔ ' + L('Windows Update: alles bijgewerkt')}${when ? ` <span class="muted">· ${L('bevraagd {t}', { t: esc(when) })}</span>` : ''}</div>`;
-        if (wu && wu.n && wu.list && wu.list.length) html += `<details class="small"><summary>${L('Welke updates')}</summary><ul class="small">${wu.list.map((x) => `<li>${esc(x.t)}${x.s ? ` <span class="muted">(${esc(x.s)})</span>` : ''}</li>`).join('')}</ul></details>`;
+        tiles.push(tile('⊞ ' + esc(wi.name || 'Windows'), esc(wi.version || '–'), wi.build ? 'build ' + esc(wi.build) + (wi.ubr ? '.' + esc(wi.ubr) : '') : ''));
+        tiles.push(tile(L('Windows Update'), !wu ? '…' : wu.error ? '⚠' : wu.n ? L('{n} klaar', { n: wu.n }) : L('bijgewerkt'),
+          !wu ? L('wordt bevraagd') : wu.error ? esc(wu.error) : wu.n && (wu.crit || wu.imp) ? L('{c} kritiek, {i} belangrijk', { c: wu.crit, i: wu.imp })
+            : wu.at ? L('bevraagd {t}', { t: esc(new Date(wu.at * 1000).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })) }) : '', wu && (wu.n || wu.error) ? 'warn' : wu ? 'ok' : ''));
       }
-      html += `<div class="small">${realtimeText(s.realtime)}</div>`;
+      // De knop rechts in de kopregel
+      if (isAdmin() && u.pending) {
+        btn = `<button type="button" class="btn small-btn" data-agent-upd="cancel">${L('Bijwerken annuleren')}</button>`;
+      } else if (isAdmin() && (old || canRemote)) {
+        const why = canRemote ? L('De agent werkt zichzelf bij binnen een minuut.')
+          : u.via === 'ha' ? L('Home Assistant-add-on: bijwerken via de add-on winkel.')
+          : u.via === 'off' ? L('Op afstand bijwerken staat uit op deze server (REMOTE_UPDATE=0).')
+          : L('Deze agent kan dat nog niet: werk hem één keer bij op de server met <code>sudo rzmon-agent-setup --update</code>.');
+        btn = `<button type="button" class="btn small-btn ${old ? 'primary' : ''}" data-agent-upd="go" title="${esc(why.replace(/<[^>]+>/g, ''))}">⬆ ${old ? L('Bijwerken naar {v}', { v: esc(s.version) }) : L('Opnieuw installeren')}</button>`;
+        if (!canRemote) note += `<div class="al-note">${why}</div>`;
+      }
+      if (u.status) note += `<div class="al-note">${esc(u.status)}</div>`;
       // 🐕 Waakhond: werkt alleen met Pushover en een versleutelde verbinding (de gegevens gaan naar de agent)
       const wdi = $('#host-wd-info');
       if (wdi && s.watchdog) {
@@ -10712,23 +10754,19 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
           : L('deze agent stuurt zelf een pushbericht (Pushover of ntfy) als RzSense onbereikbaar is of de checks stilstaan');
       }
       const tw = toolsWarning(s.realtime && s.realtime.tools, s.update && s.update.via);
-      if (tw) html += `<div class="small tools-warn">${tw}</div>`;
-      if (isAdmin() && u.pending) {
-        html += '<div class="btn-row agent-upd"><button type="button" class="btn" data-agent-upd="cancel">' + L('Bijwerken annuleren') + '</button></div>';
-      } else if (isAdmin() && (old || canRemote)) {
-        html += `<div class="btn-row agent-upd"><button type="button" class="btn ${old ? 'primary' : ''}" data-agent-upd="go">⬆ ${old ? L('Bijwerken naar {v}', { v: esc(s.version) }) : L('Opnieuw installeren')}</button>
-          <span class="muted small">${canRemote ? L('De agent werkt zichzelf bij binnen een minuut.')
-            : u.via === 'ha' ? L('Home Assistant-add-on: bijwerken via de add-on winkel.')
-            : u.via === 'off' ? L('Op afstand bijwerken staat uit op deze server (REMOTE_UPDATE=0).')
-            : L('Deze agent kan dat nog niet: werk hem één keer bij op de server met <code>sudo rzmon-agent-setup --update</code>.')}</span></div>`;
+      if (tw) note += `<div class="al-note tools-warn">${tw}</div>`;
+      if (rt && rt.on && !(rs && rs.state === 'active')) note += `<div class="al-note">${realtimeText(rt)}</div>`;
+      if (s.win && s.win.wu && s.win.wu.n && s.win.wu.list && s.win.wu.list.length) {
+        note += `<details class="al-sec"><summary>${L('Welke updates')}</summary><ul class="small">${s.win.wu.list.map((x) => `<li>${esc(x.t)}${x.s ? ` <span class="muted">(${esc(x.s)})</span>` : ''}</li>`).join('')}</ul></details>`;
       }
     }
+    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${note}`;
     // Verbindingscontrole (1.100.0)
     if (s.mode === 'agent' && s.seen && s.audit && s.audit.length) {
       const bad = s.audit.filter((i) => i.ok === false);
       const fixable = bad.some((i) => ['config', 'token', 'integrity', 'version'].includes(i.key));
-      html += `<details class="audit-box"><summary class="small">🔐 <b>${L('Verbindingscontrole')}</b>: ${bad.length
-        ? `<span class="warn-txt">${L('{n} aandachtspunt(en)', { n: bad.length })}</span>` : `<span class="good">${L('alles in orde')}</span>`}</summary>
+      html += `<details class="audit-box al-sec"><summary>🔐 <b>${L('Verbindingscontrole')}</b> <span class="al-sum">${bad.length
+        ? `<span class="warn-txt">${L('{n} aandachtspunt(en)', { n: bad.length })}</span>` : `<span class="good">${L('alles in orde')}</span>`}</span></summary>
         <ul class="audit-list">${s.audit.map((i) => `<li class="small"><span>${i.ok === true ? '✅' : i.ok === false ? '⚠️' : '·'}</span> <b>${esc(i.label)}</b> <span class="muted">${esc(i.detail)}</span></li>`).join('')}</ul>
         ${isAdmin() ? `<div class="btn-row">${fixable ? `<button type="button" class="btn small-btn primary" data-agent-clean>🧹 ${L('Opruimen')}</button>` : ''}
           ${s.audit.some((i) => i.key === 'https' && i.ok === false) ? `<button type="button" class="btn small-btn" data-agent-https>🌐 ${L('Naar https')}</button>` : ''}
@@ -10736,7 +10774,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
     }
     // 1.137.0 (agent 1.69.0): bezig (hartslag), duur van de laatste run per onderdeel, en wat de agent hier kan
     if (s.mode === 'agent' && s.busy) {
-      html += `<div class="small agent-busy">⏳ ${L('Bezig met een run sinds {t}: de agent meldt elke tik dat hij leeft, het rapport volgt.', { t: fmtUntil(s.busy) })}</div>`;
+      html += `<div class="al-note agent-busy">⏳ ${L('Bezig met een run sinds {t}: de agent meldt elke tik dat hij leeft, het rapport volgt.', { t: fmtUntil(s.busy) })}</div>`;
     }
     if (s.mode === 'agent' && s.timing && s.timing.total) {
       const tot = s.timing.total, top = Object.entries(s.timing.parts || {}).filter(([, ms]) => ms >= 200).slice(0, 5);
@@ -10745,20 +10783,20 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         services: L('Services'), svc_deep: L('Diepere service-checks'), commands: L('Commando-checks'), logs: L('Logbestanden'), logins: L('Logins'), ids: 'IDS',
         weblogs: L('Logs van webdiensten'), edr: L('Endpoint-bewaking'), proxmox: 'Proxmox', certs: L('Certificaten'), cert_search: L('Certificaten zoeken'),
         procs: L('Processen'), software: L('Software'), ha: 'Home Assistant', ha_os: 'Home Assistant OS' })[k] || k;
-      html += `<details class="audit-box agent-timing"${tot > 30000 ? ' open' : ''}><summary class="small">⏱ <b>${L('Laatste run')}</b>: ${secs(tot)}${top.length ? ` · ${L('traagst')}: ${esc(name(top[0][0]))} ${secs(top[0][1])}` : ''}</summary>
+      html += `<details class="audit-box agent-timing al-sec"${tot > 30000 ? ' open' : ''}><summary>⏱ <b>${L('Laatste run')}</b> <span class="al-sum">${secs(tot)}${top.length ? ` · ${L('traagst')}: ${esc(name(top[0][0]))} ${secs(top[0][1])}` : ''}</span></summary>
         ${top.length ? `<table class="kv small">${top.map(([k, ms]) => `<tr><th>${esc(name(k))}</th><td><span class="tbar"><i style="width:${Math.max(2, Math.round(ms / tot * 100))}%"></i></span> ${secs(ms)}</td></tr>`).join('')}</table>` : ''}
         ${xpHtml(L('Een trage commando-check houdt het rapport niet op.'), L('Commando-checks draaien op de achtergrond, dus een trage check houdt het rapport niet op. Duurt een run langer dan de tik, dan meldt de agent tussendoor dat hij nog leeft.'))}</details>`;
     }
     // 1.291.0: stiltes van de laatste 7 dagen met hun reden, en wanneer podman/docker niet antwoordde
     if (s.mode === 'agent' && ((s.gaps && s.gaps.length) || (s.ctr_busy && s.ctr_busy.to > Date.now() / 1000 - 7 * 86400))) {
       const hm = (t) => new Date(t * 1000).toLocaleString(LOCALE, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-      html += `<details class="audit-box agent-gaps" open><summary class="small">🌙 <b>${L('Stiltes (7 dagen)')}</b>: ${(s.gaps || []).length}</summary>
-        ${(s.gaps || []).map((g) => `<div class="small"><b>${esc(fmtDateTime(g.gap_from))} – ${esc(fmtDateTime(g.gap_to).replace(/^.*?, /, ''))}</b><br><span class="muted">${esc(g.reason || L('reden onbekend (agent van vóór 1.113.0)'))}</span></div>`).join('')}
+      html += `<details class="audit-box agent-gaps al-sec"><summary>🌙 <b>${L('Stiltes (7 dagen)')}</b> <span class="al-sum">${(s.gaps || []).length}</span></summary>
+        ${(s.gaps || []).map((g) => `<div class="al-gap"><b>${esc(fmtDateTime(g.gap_from))} – ${esc(fmtDateTime(g.gap_to).replace(/^.*?, /, ''))}</b><span class="muted">${esc(g.reason || L('reden onbekend (agent van vóór 1.113.0)'))}</span></div>`).join('')}
         ${s.ctr_busy && s.ctr_busy.to > Date.now() / 1000 - 7 * 86400 ? `<div class="small warn-txt">⚠ ${L('{e} antwoordde niet van {a} tot {b}; de agent sloeg de containeronderdelen toen over en bleef rapporteren.', { e: esc(s.ctr_busy.engines), a: esc(hm(s.ctr_busy.from)), b: esc(hm(s.ctr_busy.to)) })}</div>` : ''}
         ${xpHtml(L('Waarom was de agent stil?'), L('De reden komt uit het eerste rapport na de stilte. <b>Een lange ronde</b>: welk onderdeel het langst duurde. <b>podman/docker antwoordde niet</b>: bijvoorbeeld \'s nachts een image-update (podman-auto-update) die de opslag op slot zet; vanaf agent 1.113.0 slaat de agent de containeronderdelen dan over en blijft hij rapporteren. <b>Metingen nagestuurd</b>: de agent kon RzSense niet bereiken.'))}</details>`;
     }
     if (s.mode === 'agent' && s.update_sig) {
-      html += `<div class="small">${{ ok: `🔏 ${L('Laatste update: handtekening van de ontwikkelaar gecontroleerd')}`, old_openssl: `⚠️ ${L('Laatste update: handtekening niet te controleren (OpenSSL op de server is ouder dan 3.0; alleen het controlegetal)')}`,
+      html += `<div class="al-note">${{ ok: `🔏 ${L('Laatste update: handtekening van de ontwikkelaar gecontroleerd')}`, old_openssl: `⚠️ ${L('Laatste update: handtekening niet te controleren (OpenSSL op de server is ouder dan 3.0; alleen het controlegetal)')}`,
         off: `⚠️ ${L('Handtekeningen staan uit op deze server (UPDATE_UNSIGNED=1)')}`, bad: `<b class="bad">✘ ${L('Laatste update geweigerd: de handtekening klopte niet')}</b>` }[s.update_sig] || ''}</div>`;
     }
     if (s.mode === 'agent' && s.caps && s.caps.length) {

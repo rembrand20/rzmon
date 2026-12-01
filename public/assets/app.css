@@ -418,6 +418,37 @@ ol.steps li { margin-bottom: .45rem; }
 .agent-live { border: 1px solid var(--border); background: var(--card-2); border-radius: 10px; padding: .65rem .8rem; margin-bottom: 1rem; font-size: .9rem; }
 .agent-live .good { color: var(--ok); } .agent-live .bad { color: var(--warn); } .agent-live .wait { color: var(--muted); }
 .agent-live .fails { margin-top: .5rem; padding-top: .5rem; border-top: 1px dashed var(--border); color: var(--warn); }
+/* 1.377.0: de stand van de agent, modern: kopregel, tegels en uitklaprijen */
+.agent-live { display: grid; gap: .6rem; padding: .8rem .9rem; border-radius: 14px; background: var(--card); }
+.al-head { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.al-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 4px color-mix(in srgb, var(--muted) 18%, transparent); }
+.al-dot.ok { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
+.al-dot.bad { background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 20%, transparent); }
+.al-h-t { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.al-h-t > b { font-size: 1rem; }
+.al-h-s { color: var(--muted); font-size: .84rem; overflow-wrap: anywhere; }
+.al-act { flex: none; display: flex; gap: .4rem; }
+.al-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .5rem; }
+.al-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card-2); }
+.al-tile.ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); }
+.al-tile.warn { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 7%, var(--card-2)); }
+.al-k { color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .02em; }
+.al-v { font-size: 1.05rem; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.al-s { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.al-note { font-size: .84rem; color: var(--muted); overflow-wrap: anywhere; }
+.agent-live details.al-sec { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.agent-live details.al-sec > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; padding: .55rem .75rem; font-size: .88rem; }
+.agent-live details.al-sec > summary::-webkit-details-marker { display: none; }
+.agent-live details.al-sec > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+.agent-live details.al-sec[open] > summary::after { transform: rotate(45deg); }
+.agent-live details.al-sec > summary:hover { background: var(--card-2); border-radius: 12px; }
+.agent-live details.al-sec > :not(summary) { margin: 0 .75rem .6rem; }
+.al-sum { color: var(--muted); font-weight: 400; flex: 1 1 auto; min-width: 0; }
+.agent-live details.al-sec > summary::after { flex: none; }
+@media (max-width: 480px) { .al-head .al-act { width: 100%; } .al-tiles { grid-template-columns: 1fr 1fr; } .al-v { font-size: 1rem; } .al-tile { padding: .5rem .6rem; } }
+.al-gap { display: flex; flex-direction: column; gap: 1px; font-size: .84rem; padding: .35rem 0; border-top: 1px dashed var(--border); }
+.al-gap:first-of-type { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .agent-live details.al-sec > summary::after { transition: none; } }
 
 /* ---------- Port scan ---------- */
 .scan-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; align-items: end; }
