@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"runtime"
 	"strings"
@@ -42,7 +43,8 @@ func httpClient(pin string, timeout time.Duration) *http.Client {
 func newTransport(pin string) *http.Transport {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.MaxIdleConnsPerHost = 2
-	tr.IdleConnTimeout = 150 * time.Second // langer dan een ronde: de volgende ronde gebruikt dezelfde verbinding
+	tr.IdleConnTimeout = 150 * time.Second                                                             // langer dan een ronde: de volgende ronde gebruikt dezelfde verbinding
+	tr.DialContext = countingDial(&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}) // 0.41.0: open verbindingen tellen
 	tr.Proxy = http.ProxyFromEnvironment
 	// Fase 4: ook twee vingerafdrukken ("sha256//A;sha256//B"): het huidige en een klaargezet nieuw certificaat
 	var wants []string
@@ -83,6 +85,7 @@ var errPin = errors.New("certificaat van RzSense past niet bij de vastgezette vi
 type resp struct {
 	Code int
 	Body []byte
+	Date string // 0.41.0: de klok van RzSense (kopregel Date), voor rzsense connect
 }
 
 // call: één verzoek naar base/api.php?action=…
@@ -104,6 +107,7 @@ func call(base, pin, method, action string, body []byte, hdr map[string]string, 
 		req.Header.Set(k, v)
 	}
 	r, err := httpClient(pin, timeout).Do(req)
+	noteRequest(base, pin, r, err) // 0.41.0
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +116,7 @@ func call(base, pin, method, action string, body []byte, hdr map[string]string, 
 	if err != nil {
 		return nil, err
 	}
-	return &resp{Code: r.StatusCode, Body: b}, nil
+	return &resp{Code: r.StatusCode, Body: b, Date: r.Header.Get("Date")}, nil
 }
 
 // unreachable: geen verbinding of de proxy ervoor geeft 502-504: dan het reserve-adres proberen (zoals de Linux-agent)
@@ -149,6 +153,7 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 			return r.Body, r.Code, fmt.Errorf("HTTP %d: %s", r.Code, shortErr(r.Body)), false
 		}
 		out, err := openReply(r.Body, c.Key, nonce, time.Now())
+		noteSeal(base, err) // 0.41.0
 		return out, r.Code, err, false
 	}
 	lastVia = ""
@@ -188,9 +193,12 @@ func signedGet(c *Config, action string, timeout time.Duration) ([]byte, error) 
 		return nil, fmt.Errorf("HTTP %d: %s", r.Code, shortErr(r.Body))
 	}
 	if !isSealed(r.Body) {
+		noteSeal(c.URL, errors.New("antwoord niet versleuteld"))
 		return nil, errors.New("antwoord niet versleuteld: niet te vertrouwen")
 	}
-	return openReply(r.Body, c.Key, nonce, time.Now())
+	out, err := openReply(r.Body, c.Key, nonce, time.Now())
+	noteSeal(c.URL, err)
+	return out, err
 }
 
 func shortErr(b []byte) string {

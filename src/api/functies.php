@@ -659,3 +659,23 @@ function tab_badges(array $user, array $hosts, string $seen): ?array
     $alerts = (int) q("SELECT COUNT(*) FROM alerts WHERE created_at > ? AND kind IN ('notify', 'ids', 'sec')", [$u['seen_alerts']])->fetchColumn();
     return ['dashboard' => $dash, 'dashboard_status' => $worst, 'alerts' => $alerts];
 }
+
+/**
+ * 1.379.0 (Go-agent 0.41.0): de stand van de daemon, de controle van de hash en de laatste verbindingstest, voor de
+ * Agent Manager. Alleen als de Go-agent het werk doet en dat meldt.
+ * @param array<string, mixed> $h
+ * @return array<string, mixed>
+ */
+function agent_daemon_status(int $id, array $h): array
+{
+    $d = json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'daemon'", [$id])->fetchColumn(), true);
+    if (!is_array($d)) {
+        return [];
+    }
+    $d['integrity'] = AgentDaemon::integrity($d);
+    $d['test'] = json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'conn_test'", [$id])->fetchColumn(), true) ?: null;
+    $d['test_req'] = AgentDaemon::testRequested($id);
+    $d['poll_at'] = $h['agent_poll'] ?? null;
+    unset($d['exe']);   // alleen de uitkomst gaat naar de browser
+    return ['daemon' => $d];
+}

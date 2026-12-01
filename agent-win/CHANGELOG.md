@@ -5,6 +5,12 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.41.0 – 2026-12-01
+- **Inzicht in de worker** (Linux): `rzsense status` laat de daemon zien, zijn workers (rondes, snel vragen, watcher, wat er op de achtergrond loopt) en de verbindingen met RzSense (open, keep-alive, verzoeken en fouten, TLS, vastgezette vingerafdruk, laatste gecontroleerde versleuteling). De daemon schrijft die stand elke 20 seconden in `daemon.json` (alleen voor root).
+- **`rzsense connect`**: de verbinding live per adres (hoofdadres, tweede adres, reserve): DNS, TCP, TLS-versie en cipher, certificaat, vingerafdruk, versleuteling (eigen sleutel, ondertekend antwoord, nonce) en klokverschil.
+- **`rzsense test`** loopt nu alles na: verbinding, herkenning, hash en handtekening van het eigen bestand, testlijst, rechten, systemd (daemon, watchdog, terugval). Het oude korte antwoord met `--quick`; `--json` bij beide.
+- De kern van die stand gaat mee in het rapport, en op verzoek van RzSense (*Nu testen*) ook de uitkomst van `connect` en `test`.
+
 ## 0.40.0 – 2026-12-01
 - **Linux: de daemon is een worker.** De rondes lopen in de daemon zelf (zoals de Windows-service), met foutopvang en een tijdslimiet per ronde; hangt er een, dan start systemd de daemon opnieuw. Tussen de rondes geeft hij zijn geheugen terug, boven 512 MB start hij opnieuw. `RZSENSE_ROUNDS=process` zet weer elke ronde in een apart proces.
 - **De systemd-watchdog** (`Type=notify`, `WatchdogSec=120`): bestaande daemon-diensten krijgen die vanzelf (niet met `REMOTE_UPDATE=0`).

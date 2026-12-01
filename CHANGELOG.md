@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 - **1.376.0**: **De Go-agent voor Linux draait als daemon** (`rzsense.service`), zoals de Windows-agent een service is.
 - **1.375.0**: **Eén certificaat voor hoofdserver en reserve**: agents vertrouwen de reserve ook zonder reverse proxy, ook in de container.
-- **1.374.0**: **De Agent Manager opnieuw ingedeeld**: tegels per onderdeel met een venster, en alleen wat aan staat in beeld.
+
+## 1.379.0 – 2026-12-01
+### Nieuw
+- **Inzicht in de Go-agent (daemon):** in de Agent Manager de tegel **🧠 Daemon** en de uitklaprij **Daemon en verbinding**: de workers (rondes, snel vragen, watcher), de verbindingen met RzSense (open, keep-alive, verzoeken en fouten, TLS, vastgezette vingerafdruk, versleuteling met de eigen sleutel), de **integriteit** (RzSense legt de hash van het bestand op de server naast het ondertekende bestand dat hij aanbiedt) en de laatste **verbindingstest**. Met **🔎 Nu testen** test de agent binnen ongeveer 15 seconden.
+- Op de server: `sudo rzsense status`, `sudo rzsense connect` en `sudo rzsense test` (zie *Linux-agent → Inzicht in de daemon*).
+- Nieuwe Go-agent 0.41.0.
 
 ## 1.378.0 – 2026-12-01
 ### Nieuw

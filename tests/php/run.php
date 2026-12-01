@@ -4335,6 +4335,29 @@ ok(AgentPoll::pending($apId, $apRev) === 'bijwerken' && $apAns['go'] === true &&
     && q('SELECT agent_poll FROM hosts WHERE id = ?', [$apId])->fetchColumn() !== null && q('SELECT agent_seen FROM hosts WHERE id = ?', [$apId])->fetchColumn() === null,
     'snel vragen: bijwerken staat klaar; het vragen telt niet als rapport');
 q('DELETE FROM hosts WHERE id = ?', [$apId]);
+// 1.379.0: de daemon van de Go-agent: opschonen, de hash naast het ondertekende bestand, de knop Nu testen
+$dmIn = ['at' => time(), 'version' => '0.41.0', 'started' => time() - 60, 'kind' => 'worker <b>', 'mem_mb' => 14, 'work' => 'active', 'onbekend' => 'weg',
+    'rounds' => ['n' => 3, 'ok' => true], 'poll' => ['every' => 15, 'state' => 'niets klaar'], 'exe' => str_repeat('a', 64), 'arch' => 'amd64',
+    'conns' => [['addr' => 'rz:443', 'open' => 1, 'tls' => ['version' => 'TLS 1.3', 'pinned' => true], 'geheim' => 'x']]];
+$dm = AgentDaemon::clean($dmIn);
+ok(is_array($dm) && !isset($dm['onbekend']) && !isset($dm['conns'][0]['geheim']) && $dm['conns'][0]['tls']['pinned'] === true && $dm['rounds']['n'] === 3
+    && AgentDaemon::clean('x') === null && AgentDaemon::clean(['exe' => 'kort'])['exe'] === '', 'daemon: alleen bekende velden worden bewaard');
+$dmDir = SM_ROOT . '/agent-win/dist';
+$dmBuilt = trim((string) @file_get_contents("$dmDir/VERSION"));
+if (is_file(AgentShadow::file('amd64')) && $dmBuilt !== '') {
+    $dmGood = hash_file('sha256', AgentShadow::file('amd64'));
+    ok(AgentDaemon::integrity(['arch' => 'amd64', 'exe' => $dmGood, 'version' => $dmBuilt])['state'] === 'ok'
+        && AgentDaemon::integrity(['arch' => 'amd64', 'exe' => str_repeat('b', 64), 'version' => $dmBuilt])['state'] === 'bad'
+        && AgentDaemon::integrity(['arch' => 'amd64', 'exe' => $dmGood, 'version' => '0.0.1'])['state'] === 'other'
+        && AgentDaemon::integrity(['arch' => 'mips', 'exe' => $dmGood, 'version' => $dmBuilt])['state'] === 'unknown',
+        'daemon: de hash van het bestand op de server naast het ondertekende bestand (gelijk, anders, andere versie)');
+}
+q("INSERT INTO hosts (name, address, mode) VALUES ('dm-ci', '192.0.2.78', 'agent')");
+$dmId = (int) db()->lastInsertId();
+AgentDaemon::requestTest($dmId);
+ok(AgentDaemon::testRequested($dmId) && AgentPoll::pending($dmId, agent_tests_rev($dmId, true)) === 'verbindingstest', 'daemon: Nu testen staat klaar bij het snelle vragen');
+q('DELETE FROM hosts WHERE id = ?', [$dmId]);
+q('DELETE FROM agent_data WHERE host_id = ?', [$dmId]);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
 [$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
 $rcPin = (string) OwnCert::spkiPin($rcCrt);

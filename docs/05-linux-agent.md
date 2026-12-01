@@ -800,8 +800,23 @@ Bekijken op de server:
 ```bash
 systemctl status rzsense.service          # draait hij?
 journalctl -u rzsense.service -n 30       # de laatste meldingen (alleen een regel bij een fout)
-sudo rzsense status                       # "Draait", "Laatste ronde", "Snel vragen" en "Wachtrij"
+sudo rzsense status                       # de daemon, zijn workers, de verbindingen en de wachtrij
+sudo rzsense connect                      # de verbinding live per adres
+sudo rzsense test                         # alles op een rij
 ```
+
+### Inzicht in de daemon
+
+`sudo rzsense status` laat zien hoe de daemon draait (sinds wanneer, geheugen), zijn **workers** (de rondes, het snelle
+vragen, de watcher, en wat er op de achtergrond loopt) en de **verbindingen** met RzSense: hoeveel er openstaan
+(keep-alive), het aantal verzoeken en fouten, de TLS-versie, of de vingerafdruk vastgezet is en wanneer het laatste
+antwoord goed ontsleuteld en gecontroleerd is. De daemon schrijft die stand elke 20 seconden in
+`/var/lib/rzsense/daemon.json` (alleen voor root); er komt geen poort of socket bij.
+
+In de **Agent Manager** staat dat bij een server waar de Go-agent het werk doet in de tegel **🧠 Daemon** en de uitklaprij
+**Daemon en verbinding**: de workers, de verbindingen, de **integriteit** (RzSense legt de hash van het bestand op de
+server naast het ondertekende bestand dat hij zelf aanbiedt) en de laatste **verbindingstest**. Met **🔎 Nu testen** voert
+de agent `rzsense connect` en `rzsense test` uit; binnen ongeveer 15 seconden staat de uitkomst erbij.
 
 ### Overnemen: de Go-agent doet het werk
 
@@ -886,7 +901,8 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 | Commando | Wat het doet |
 |---|---|
 | `rzsense status` | de versies, het adres van RzSense, wie het werk doet, hoe hij draait (daemon, timer of cronjob), de laatste ronde en de laatste proefronde |
-| `rzsense test` | kan deze server RzSense bereiken, en herkent RzSense hem? |
+| `rzsense test` | alles op een rij: de verbinding, of RzSense de server herkent, de hash en handtekening van het eigen bestand, de testlijst, de rechten op instellingen en sleutel, en systemd (daemon, watchdog, terugval). `--quick`: alleen herkennen; `--json` voor scripts |
+| `rzsense connect` | de verbinding live testen, per adres (hoofdadres, tweede adres, reserve): DNS, TCP, TLS-versie en cipher, het certificaat, de vastgezette vingerafdruk, de versleuteling (eigen sleutel, ondertekend antwoord, nonce) en het klokverschil met RzSense. `--json` voor scripts |
 | `rzsense doctor` | loopt alles na: instellingen, adres, sleutel, DNS, verbinding, of RzSense de server herkent en de planning van de bash-agent. Bij elk probleem staat hoe je het oplost |
 | `rzsense collect` | laat zien wat de Go-agent meet, zonder iets te versturen |
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |

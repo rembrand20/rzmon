@@ -178,6 +178,7 @@ func pollOnce(c *Config, osName string) (bool, string, error) {
 		return false, "", fmt.Errorf("HTTP %d", r.Code)
 	}
 	out, err := openReply(r.Body, c.Key, nonce, time.Now())
+	noteSeal(c.URL, err) // 0.41.0
 	if err != nil {
 		return false, "", err
 	}

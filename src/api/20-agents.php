@@ -550,9 +550,19 @@ switch ($action) {
         q('UPDATE hosts SET agent_update_req = NULL, agent_update_sent = NULL, agent_update_status = NULL WHERE id = ?', [(int) (input()['id'] ?? 0)]);
         out(['ok' => true]);
 
+    case 'agent_conn_test':
+        // 1.379.0 (Go-agent 0.41.0): de agent laten testen (verbinding, TLS, versleuteling, hash) bij het volgende snelle vragen
+        $id = (int) (input()['id'] ?? 0);
+        if (!q("SELECT 1 FROM hosts WHERE id = ? AND mode = 'agent'", [$id])->fetchColumn()) {
+            out(['error' => t('Server niet gevonden')], 404);
+        }
+        AgentDaemon::requestTest($id);
+        AgentCommands::audit($user['username'], 'Verbindingstest van de agent gevraagd', (string) $id);
+        out(['ok' => true]);
+
     case 'agent_status':
         $id = (int) ($_GET['id'] ?? 0);
-        $h = q('SELECT id, os, agent_seen, agent_busy, agent_ip, agent_version, mode, agent_update_req, agent_update_status, agent_update_via, realtime, watchdog, watchdog_min, enc_seen FROM hosts WHERE id = ?', [$id])->fetch();
+        $h = q('SELECT id, os, agent_seen, agent_busy, agent_ip, agent_version, mode, agent_update_req, agent_update_status, agent_update_via, realtime, watchdog, watchdog_min, enc_seen, agent_poll FROM hosts WHERE id = ?', [$id])->fetch();
         if (!$h) {
             out(['error' => t('Server niet gevonden')], 404);
         }
@@ -580,7 +590,8 @@ switch ($action) {
                  'tools' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'tools'", [$id])->fetchColumn(), true)],
              'watchdog' => ['on' => (bool) $h['watchdog'], 'min' => (int) ($h['watchdog_min'] ?: 5), 'enc' => (bool) $h['enc_seen'],
                  'pushover' => Push::names() !== '', 'push' => Push::names()],
-             'heal_cmds' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'heal_cmds'", [$id])->fetchColumn(), true) ?: []]);
+             'heal_cmds' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'heal_cmds'", [$id])->fetchColumn(), true) ?: []]
+             + agent_daemon_status($id, $h));
 
     case 'path_info':
         // 1.177.0: popup van een pad-check

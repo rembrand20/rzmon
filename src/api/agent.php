@@ -673,6 +673,14 @@ if ($action === 'agent') {
     if ($salvaged) {
         $st->execute([$host['id'], 'report_warn', json_encode($salvaged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $now]);
     }
+    // 1.379.0 (Go-agent 0.41.0): de stand van de daemon (workers, verbindingen, hash) en een verbindingstest op verzoek
+    if ($goAgent && ($dm = AgentDaemon::clean($in['daemon'] ?? null)) !== null && AgentDaemon::fits((string) ($dmJson = json_encode($dm, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)))) {
+        $st->execute([$host['id'], 'daemon', $dmJson, $now]);
+    }
+    if ($goAgent && ($ct = AgentDaemon::cleanTest($in['conn_test'] ?? null)) !== null) {
+        $st->execute([$host['id'], 'conn_test', json_encode($ct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $now]);
+        AgentData::put((int) $host['id'], 'conn_test_req', null);
+    }
     // 1.107.0: zelf herstellen (uitkomsten, herstelcommando's op de server) en de waakhond
     Heal::fromAgent($host, $in, $st, $now);
     Ransom::fromAgent($host, $in, $st, $now);   // 1.228.0: ransomware (agent 1.90.0)
@@ -766,6 +774,9 @@ if ($action === 'agent') {
     }
     if ($encrypted && (!empty($in['go']) || ($in['os'] ?? '') === 'windows')) {
         $resp['poll'] = AgentPoll::interval();   // 1.378.0 (Go-agent 0.40.0): zo vaak snel vragen (0 = niet)
+        if ($goAgent && AgentDaemon::testRequested((int) $host['id'])) {
+            $resp['conn_test'] = true;   // 1.379.0 (Go-agent 0.41.0): knop Nu testen
+        }
     }
     if ($encrypted && ($rf = Reserve::agentField($capVersion)) !== null) {
         $resp['reserve'] = $rf;   // 1.287.0 (agent 1.111.0): het adres van de reserve-RzSense

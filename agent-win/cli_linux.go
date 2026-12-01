@@ -57,8 +57,13 @@ func cliLinux(args []string) bool {
 		fmt.Println(string(b))
 	case "status":
 		os.Exit(cmdStatus())
-	case "test":
-		os.Exit(cmdTest())
+	case "test": // 0.41.0: alles op een rij (verbinding, hash en handtekening, testlijst, rechten, systemd); --quick: alleen herkennen
+		if has("--quick") {
+			os.Exit(cmdTest())
+		}
+		os.Exit(cmdTestFull(has("--json")))
+	case "connect": // 0.41.0: de verbinding live testen, per adres
+		os.Exit(cmdConnect(has("--json")))
 	case "doctor":
 		os.Exit(cmdDoctor(has("--json")))
 	case "watch": // 0.30.0: de dienst voor Realtime en de endpoint-sensoren (door de agent zelf gestart)
@@ -352,7 +357,8 @@ func cliLinux(args []string) bool {
 		fmt.Println(`rzsense ` + Version + ` – de agent van RzSense (proef naast de bash-agent)
 
   rzsense status     hoe de agent ervoor staat
-  rzsense test       kan deze server RzSense bereiken, en vertrouwt RzSense hem?
+  rzsense test       alles op een rij: verbinding, hash en handtekening, testlijst, rechten, systemd (--quick: kort)
+  rzsense connect    de verbinding live per adres: DNS, TCP, TLS, certificaat, vingerafdruk, versleuteling, klok
   rzsense doctor     alles nalopen: wat is er mis en hoe los je het op
   rzsense collect    laten zien wat de Go-agent meet (zonder te versturen)
   rzsense shadow     één ronde: een proefronde, of het echte rapport als de Go-agent het werk doet
@@ -616,6 +622,7 @@ func cmdStatus() int {
 	if n := queueLen(); n > 0 {
 		fmt.Printf("  Wachtrij:      %d meting(en) die nog naar RzSense moeten\n", n)
 	}
+	printWorkers() // 0.41.0: workers en verbindingen (uit daemon.json)
 	if last := readState("shadow.last"); last != "" {
 		fmt.Println("  Laatste proefronde:", last)
 	}

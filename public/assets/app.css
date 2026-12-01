@@ -449,6 +449,16 @@ ol.steps li { margin-bottom: .45rem; }
 .al-gap { display: flex; flex-direction: column; gap: 1px; font-size: .84rem; padding: .35rem 0; border-top: 1px dashed var(--border); }
 .al-gap:first-of-type { border-top: 0; }
 @media (prefers-reduced-motion: reduce) { .agent-live details.al-sec > summary::after { transition: none; } }
+/* 1.379.0: de daemon van de Go-agent */
+.dm-list { display: grid; gap: .15rem; }
+.dm-h { margin-top: .5rem; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.dm-h:first-child { margin-top: 0; }
+.dm-sub { font-size: .82rem; margin-top: .3rem; overflow-wrap: anywhere; }
+.dm-row { display: grid; grid-template-columns: 1.2rem minmax(7rem, max-content) 1fr; gap: .2rem .5rem; align-items: baseline; font-size: .84rem; padding: .15rem 0; }
+.dm-row b { font-weight: 600; overflow-wrap: anywhere; }
+.dm-d { color: var(--muted); overflow-wrap: anywhere; min-width: 0; }
+.dm-row.ok .dm-m { color: var(--ok); } .dm-row.warn .dm-m, .dm-row.bad .dm-m { color: var(--warn); } .dm-row.bad .dm-d { color: var(--warn); }
+@media (max-width: 480px) { .dm-row { grid-template-columns: 1.2rem 1fr; } .dm-row .dm-d { grid-column: 2; } }
 
 /* ---------- Port scan ---------- */
 .scan-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; align-items: end; }

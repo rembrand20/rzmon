@@ -42,7 +42,7 @@ printf '%s\n' "$key" >"$work/keys/agent.key"
 before=$(cat "$work/rzmon-agent" "$work/keys/agent.key" "$work/cache/tests.cache" "$work/certs/fullchain.pem" | sha256sum)
 export RZSENSE_BASH_CONF="$work/rzmon-agent" RZSENSE_BASH_KEYS="$work/keys" RZSENSE_DATA="$work/data" RZSENSE_BASH_CACHE="$work/cache"
 
-out=$("$work/rzsense" test) || fail "rzsense test: $out"
+out=$("$work/rzsense" test --quick) || fail "rzsense test --quick: $out"
 grep -q 'herkent deze server als "go-e2e"' <<<"$out" || fail "rzsense test herkent de server niet: $out"
 echo "✔ rzsense test: RzSense herkent de server, het antwoord is versleuteld met de eigen sleutel"
 
@@ -2957,3 +2957,21 @@ got=$(php -r 'require "src/bootstrap.php"; $h = q("SELECT agent_seen, agent_poll
 [ "$got" = "$seen_before|gevraagd" ] || fail "snel vragen hoort alleen het tijdstip van vragen te zetten, niet het contactmoment: $got (was $seen_before)"
 printf '%s' "$rev" >"$work/data/tests.rev"
 echo "✔ snel vragen: RzSense zegt versleuteld of er iets klaarstaat (andere testlijst), zonder dat het als rapport telt"
+
+# 1.379.0 (Go 0.41.0): inzicht in de worker: connect (live per adres), test (alles op een rij) en status (uit daemon.json)
+out=$("$work/rzsense" connect) || true
+grep -q '✔ Versleuteling *eigen sleutel' <<<"$out" || fail "rzsense connect: de versleuteling is niet gecontroleerd: $out"
+grep -q 'herkent deze server als "go-e2e"' <<<"$out" || fail "rzsense connect: RzSense herkent de server niet: $out"
+grep -q '⚠ TLS *geen https' <<<"$out" || fail "rzsense connect: http hoort als waarschuwing te staan: $out"
+grep -q '✔ Klok' <<<"$out" || fail "rzsense connect: de klok is niet vergeleken: $out"
+"$work/rzsense" connect --json | python3 -I -c 'import json,sys; d=json.load(sys.stdin); assert d[0]["role"]=="main" and any(l["k"]=="seal" and l["ok"]=="ok" for l in d[0]["lines"]), d' \
+    || fail "rzsense connect --json klopt niet"
+echo "✔ rzsense connect: DNS, TCP, TLS, versleuteling (eigen sleutel, nonce), klok en herkenning, ook als JSON"
+"$work/rzsense" test --json >"$work/test.json" || true
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); k={l["k"]: l["ok"] for l in d}; assert k.get("host")=="ok" and "exe" in k and k.get("perm") in ("ok","bad"), d' "$work/test.json" \
+    || fail "rzsense test --json klopt niet: $(head -c 600 "$work/test.json")"
+echo "✔ rzsense test: verbinding, herkenning, hash en handtekening van het eigen bestand, rechten"
+out=$("$work/rzsense" status 2>&1) || true
+grep -q '^Daemon: ' <<<"$out" && grep -q '^Workers' <<<"$out" && grep -q '^Verbindingen' <<<"$out" || fail "rzsense status laat de workers en verbindingen niet zien: $out"
+grep -q '127.0.0.1:8099' <<<"$out" || fail "rzsense status: de verbinding met RzSense ontbreekt: $out"
+echo "✔ rzsense status: de daemon, zijn workers en de verbindingen (uit daemon.json)"

@@ -141,6 +141,8 @@ func runRoundChild(ctx context.Context, self string) {
 		return
 	}
 	wait := make(chan error, 1)
+	dState.roundStart()
+	defer func() { dState.roundEnd(strings.Contains(readState("daemon.last"), "✔"), ""); writeDaemonSnap() }()
 	go func() { wait <- cmd.Wait() }()
 	limit := time.NewTimer(roundLimit)
 	defer limit.Stop()
@@ -208,6 +210,19 @@ func exeStamp(p string) string {
 	return fmt.Sprintf("%d/%d", st.Size(), st.ModTime().UnixNano())
 }
 
+// daemonKick: meteen een ronde vragen (bv. na een verzoek om de verbinding te testen); nil buiten de daemon
+var daemonKick chan<- struct{}
+
+func kickNow() {
+	if daemonKick == nil {
+		return
+	}
+	select {
+	case daemonKick <- struct{}{}:
+	default:
+	}
+}
+
 // roundInProc: één ronde in het proces zelf (zoals "rzsense shadow --quiet"), met foutopvang
 func roundInProc() (rc int, msg string) {
 	defer func() {
@@ -249,6 +264,7 @@ func runRoundWorker(ctx context.Context) {
 		msg string
 	}
 	done := make(chan res, 1)
+	dState.roundStart()
 	go func() {
 		rc, msg := roundInProc()
 		done <- res{rc, msg}
@@ -257,6 +273,7 @@ func runRoundWorker(ctx context.Context) {
 	defer limit.Stop()
 	select {
 	case r := <-done:
+		dState.roundEnd(r.rc == 0, r.msg)
 		secs := time.Since(start).Round(100 * time.Millisecond)
 		if r.rc == 0 {
 			writeState("daemon.last", fmt.Sprintf("%s ✔ ronde klaar in %s%s", stamp, secs, map[bool]string{true: " (" + r.msg + ")", false: ""}[r.msg != ""]))
@@ -279,6 +296,7 @@ func runRoundWorker(ctx context.Context) {
 		}
 	}
 	debug.FreeOSMemory() // tussen de rondes zo weinig mogelijk geheugen vasthouden
+	writeDaemonSnap()
 }
 
 func lineOne(s string) string {
@@ -328,6 +346,9 @@ func pollLoop(ctx context.Context, off time.Duration, kick chan<- struct{}) {
 	}
 	for {
 		every := pollEvery()
+		dState.mu.Lock()
+		dState.pollEvery = every
+		dState.mu.Unlock()
 		wait := every
 		if wait <= 0 {
 			wait = time.Minute // uit: af en toe kijken of RzSense het weer aanzet
@@ -348,8 +369,10 @@ func pollLoop(ctx context.Context, off time.Duration, kick chan<- struct{}) {
 		switch {
 		case err != nil:
 			note("✘ " + cutRunes(err.Error(), 120))
+			dState.pollNote("✘ "+cutRunes(err.Error(), 120), false)
 		case goNow:
 			note("→ meteen een ronde (" + why + ")")
+			dState.pollNote("→ meteen een ronde ("+why+")", true)
 			last = "" // de volgende "niets" weer opschrijven
 			select {
 			case kick <- struct{}{}:
@@ -357,6 +380,7 @@ func pollLoop(ctx context.Context, off time.Duration, kick chan<- struct{}) {
 			}
 		default:
 			note("✔ niets klaar")
+			dState.pollNote("niets klaar", false)
 		}
 	}
 }
@@ -395,10 +419,21 @@ func cmdDaemon() int {
 	fmt.Printf("rzsense %s gestart als daemon: %s, elke minuut een ronde (op %ds)\n", Version, kind, int(off.Seconds()))
 	writeState("daemon.start", time.Now().Format("2006-01-02 15:04:05")+" "+Version)
 	writeState("daemon.kind", kind)
+	dState.mu.Lock()
+	dState.started, dState.kind, dState.next = time.Now(), kind, nextRound(time.Now(), time.Minute, off)
+	dState.mu.Unlock()
 	kick := make(chan struct{}, 1)
+	daemonKick = kick
 	go pollLoop(ctx, off, kick)
+	writeDaemonSnap()
 	sdNotify(sock, "READY=1\nSTATUS=elke minuut een ronde")
-	why := daemonLoop(ctx, time.Minute, off, kick, func() { sdNotify(sock, "WATCHDOG=1") }, round, func() string {
+	why := daemonLoop(ctx, time.Minute, off, kick, func() {
+		sdNotify(sock, "WATCHDOG=1")
+		dState.mu.Lock()
+		dState.next = nextRound(time.Now(), time.Minute, off)
+		dState.mu.Unlock()
+		writeDaemonSnap() // 0.41.0: de stand voor rzsense status
+	}, round, func() string {
 		if s := exeStamp(self); s != "" && s != stamp {
 			return "nieuwe versie van de agent"
 		}

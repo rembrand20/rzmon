@@ -134,6 +134,7 @@ type runReply struct {
 	} `json:"reserve"`
 	ReserveAfter int  `json:"reserve_after"` // 0.38.0: na hoeveel mislukte rapporten de reserve
 	Poll         *int `json:"poll"`          // 0.40.0: hoe vaak snel vragen of er iets klaarstaat (seconden; 0 = niet)
+	ConnTest     bool `json:"conn_test"`     // 0.41.0: RzSense vraagt de verbinding te testen (knop Nu testen)
 	GoUpdate     *struct {
 		Version string `json:"version"`
 		SHA     string `json:"sha256"`
@@ -358,6 +359,14 @@ func runOnce(c *Config) (*runReply, error) {
 		writeState("tests.rev", rev)
 	}
 	run := buildRun(c, t0)
+	// 0.41.0: de stand van de daemon (workers, verbindingen, hash), en de verbindingstest als RzSense daarom vroeg
+	if d := daemonReport(); d != nil {
+		run["daemon"] = d
+	}
+	connTest := readState("conntest.want") != ""
+	if connTest {
+		run["conn_test"] = map[string]any{"at": time.Now().Unix(), "addrs": connectAll(c), "test": testAll(c)}
+	}
 	// 0.40.0: metingen die eerder niet aankwamen gaan mee (de wachtrij, zoals bij de bash-agent)
 	backlog, qn := queueTake()
 	if qn > 0 {
@@ -387,6 +396,9 @@ func runOnce(c *Config) (*runReply, error) {
 		return nil, fmt.Errorf("rapport niet aangenomen (HTTP %d): %s", code, shortErr(body))
 	}
 	queueDrop(qn)
+	if connTest {
+		dropState("conntest.want")
+	}
 	healSent(true)
 	return &r, nil
 }
@@ -412,6 +424,10 @@ func afterRun(c *Config, r *runReply) {
 	}
 	setReserveAfter(r.ReserveAfter)
 	setPollEvery(r.Poll) // 0.40.0
+	if r.ConnTest {      // 0.41.0: test bij de volgende ronde, en die meteen
+		writeState("conntest.want", "1")
+		kickNow()
+	}
 	if hexKeyRe.MatchString(r.AgentKey) && r.AgentKey != c.Key {
 		if err := saveKey(c, r.AgentKey); err != nil {
 			writeState("takeover.last", time.Now().Format("2006-01-02 15:04:05")+" nieuwe sleutel niet bewaard: "+err.Error())

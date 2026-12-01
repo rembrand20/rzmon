@@ -49,6 +49,9 @@ final class AgentPoll
         if (Heal::runList($hostId)) {
             return 'herstellen';
         }
+        if (AgentDaemon::testRequested($hostId)) {
+            return 'verbindingstest';   // 1.379.0: knop Nu testen
+        }
         return '';
     }
 }

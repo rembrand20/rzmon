@@ -2059,6 +2059,12 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
   if (pairNow && isAdmin()) makePair();
   $('#agent-live').onclick = async (e) => {
     if (e.target.closest('[data-agent-https]')) return agentUrlDialog(findHost(h.id));
+    const ct = e.target.closest('[data-agent-conntest]');
+    if (ct) {   // 1.379.0: de agent laten testen (bij het volgende snelle vragen, binnen ongeveer 15 seconden)
+      ct.disabled = true;
+      try { await api('agent_conn_test', { id: h.id }); toast(L('Gevraagd: de agent test binnen ongeveer 15 seconden')); } catch (ex) { toast(ex.message, 'err'); }
+      return pollAgentStatus(h.id);
+    }
     const cl = e.target.closest('[data-agent-clean]');
     if (cl) {
       if (!confirm(L('Opruimen: RzSense wist het oude token van deze server, en de agent installeert zichzelf opnieuw (eerst een reservekopie van de huidige agent en instellingen, daarna zonder overbodige regels). Doorgaan?'))) return;
@@ -2458,6 +2464,67 @@ async function loadEdrHost(h, poll = false, gen = modalGen) {
   if (busy || poll) setTimeout(() => loadEdrHost(h, busy, gen), 4000);
 }
 
+// ---------------------------------------------------------------- 🧠 de daemon van de Go-agent (1.379.0, Go-agent 0.41.0)
+const dmWhen = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const dmAgo = (t) => (t ? ago(new Date(t * 1000).toISOString()) : L('nog niet'));
+const dmMark = (ok) => ({ ok: '✔', warn: '⚠', bad: '✘', info: '·' })[ok] || '·';
+const dmRow = (ok, label, detail) => `<div class="dm-row ${esc(ok)}"><span class="dm-m">${dmMark(ok)}</span><b>${label}</b><span class="dm-d">${detail}</span></div>`;
+const DM_ROLE = { main: L('hoofdadres'), fallback: L('tweede adres'), reserve: L('reserve') };
+
+/** De uitklaprij "Daemon en verbinding": workers, verbindingen, hash en de laatste verbindingstest */
+function dmSection(d) {
+  const r = d.rounds || {}, p = d.poll || {};
+  const up = d.started ? Math.max(0, Math.round(Date.now() / 1000 - d.started)) : 0;
+  const dur = up >= 86400 ? L('{d} d {h} u', { d: Math.floor(up / 86400), h: Math.floor((up % 86400) / 3600) }) : up >= 3600 ? L('{h} u {m} min', { h: Math.floor(up / 3600), m: Math.floor((up % 3600) / 60) }) : L('{m} min', { m: Math.floor(up / 60) });
+  const rows = [];
+  rows.push(`<div class="dm-h">${L('Workers')}</div>`);
+  rows.push(dmRow(r.n && !r.ok ? 'bad' : 'ok', L('Rondes'), esc(L('{n} gedaan ({f} mislukt) · laatste {t}, {ms} ms', { n: r.n || 0, f: r.fails || 0, t: dmAgo(r.last), ms: r.ms || 0 })) + (r.busy ? ' · ⏳ ' + esc(L('nu bezig')) : '')));
+  rows.push(d.work === 'active'
+    ? dmRow(/^✘/.test(p.state || '') ? 'bad' : 'ok', L('Snel vragen'), esc(L('elke {s} s · laatste {t} · {st} · {k}× meteen een ronde', { s: p.every || 0, t: dmAgo(p.last), st: p.state || '–', k: p.kicks || 0 })))
+    : dmRow('info', L('Snel vragen'), esc(L('alleen als de Go-agent het werk doet'))));
+  rows.push(dmRow(d.watch === 'actief' ? 'ok' : 'info', L('Watcher'), esc(L('Realtime en EDR: {s}', { s: d.watch === 'actief' ? L('actief') : L('uit') }))));
+  rows.push(`<div class="dm-h">${L('Verbindingen')}</div>`);
+  if (!(d.conns || []).length) rows.push(dmRow('info', L('Nog geen'), esc(L('de eerste ronde volgt'))));
+  for (const c of d.conns || []) {
+    const t = c.tls;
+    const bits = [L('{n} open', { n: c.open }) + (c.opened_at ? ' (' + L('keep-alive sinds {t}', { t: dmWhen(c.opened_at) }) + ')' : ''),
+      L('{r} verzoeken, {e} fouten', { r: c.requests, e: c.errors })];
+    if (t) bits.push(`${t.version}${t.cipher ? ' · ' + t.cipher : ''}`, t.pinned ? L('vingerafdruk vastgezet ✔') : L('gewone certificaatcontrole'));
+    if (t && t.not_after) bits.push(L('certificaat geldig tot {t}', { t: new Date(t.not_after * 1000).toLocaleDateString(LOCALE, { dateStyle: 'medium' }) }));
+    if (c.seal_at) bits.push(L('versleuteld met eigen sleutel ✔ {t}', { t: dmAgo(c.seal_at) }));
+    if (c.seal_err) bits.push(L('versleuteling ✘ {e}', { e: c.seal_err }));
+    if (c.last_err) bits.push(L('laatste fout: {e}', { e: c.last_err }));
+    rows.push(dmRow(c.last_err || c.seal_err ? 'bad' : 'ok', esc(c.addr), esc(bits.join(' · '))));
+  }
+  const ig = d.integrity || {};
+  rows.push(`<div class="dm-h">${L('Integriteit')}</div>`);
+  rows.push(ig.state === 'ok' ? dmRow('ok', L('Hash'), esc(L('het bestand op de server is precies de ondertekende {v} die RzSense aanbiedt', { v: d.version })))
+    : ig.state === 'bad' ? dmRow('bad', L('Hash'), esc(L('het bestand op de server wijkt af van de ondertekende {v}: werk de agent opnieuw bij (⬆) en kijk wie er aan de server zat', { v: d.version })))
+    : ig.state === 'other' ? dmRow('info', L('Hash'), esc(L('de server heeft {v}, RzSense biedt {w} aan: na bijwerken te vergelijken', { v: d.version, w: ig.version || '?' })))
+    : dmRow('info', L('Hash'), esc(L('nog niet te vergelijken'))));
+  const tst = d.test;
+  rows.push(`<div class="dm-h">${L('Verbindingstest')}</div>`);
+  if (tst) {
+    rows.push(`<div class="dm-sub">${esc(L('{t} uitgevoerd op de server', { t: dmAgo(tst.at) }))}</div>`);
+    for (const a of tst.addrs || []) {
+      rows.push(`<div class="dm-sub"><b>${esc(a.url)}</b> <span class="muted">(${esc(DM_ROLE[a.role] || a.role)})</span></div>`);
+      for (const l of a.lines || []) rows.push(dmRow(l.ok, esc(l.label), esc(l.detail)));
+    }
+    const extra = (tst.test || []).filter((l) => !['conn', 'host'].includes(l.k));
+    if (extra.length) {
+      rows.push(`<div class="dm-sub"><b>${L('Op de server')}</b></div>`);
+      for (const l of extra) rows.push(dmRow(l.ok, esc(l.label), esc(l.detail)));
+    }
+  } else {
+    rows.push(dmRow('info', L('Nog niet'), esc(L('klik op Nu testen'))));
+  }
+  const bad = (d.conns || []).some((c) => c.last_err || c.seal_err) || ig.state === 'bad' || (tst && [...(tst.test || []), ...(tst.addrs || []).flatMap((a) => a.lines || [])].some((l) => l.ok === 'bad'));
+  return `<details class="audit-box al-sec dm-sec"><summary>🧠 <b>${L('Daemon en verbinding')}</b> <span class="al-sum">${bad ? `<span class="warn-txt">${L('aandacht nodig')}</span> · ` : ''}${esc(L('{k} · draait {d} · {m} MB', { k: (d.kind || '').replace(/ \(.*$/, ''), d: dur, m: d.mem_mb }))}</span></summary>
+    <div class="dm-list">${rows.join('')}</div>
+    ${isAdmin() ? `<div class="btn-row"><button type="button" class="btn small-btn" data-agent-conntest ${d.test_req ? 'disabled' : ''}>🔎 ${d.test_req ? L('Test gevraagd…') : L('Nu testen')}</button>
+      <span class="muted small">${L('Op de server zelf:')} <code>sudo rzsense status</code> · <code>sudo rzsense connect</code> · <code>sudo rzsense test</code></span></div>` : ''}</details>`;
+}
+
 /** Live-status van de agent in het venster, elke 5 s zolang het open is. */
 let agentPollGen = 0;
 async function pollAgentStatus(hostId, gen = ++agentPollGen) {
@@ -2520,6 +2587,12 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
           !wu ? L('wordt bevraagd') : wu.error ? esc(wu.error) : wu.n && (wu.crit || wu.imp) ? L('{c} kritiek, {i} belangrijk', { c: wu.crit, i: wu.imp })
             : wu.at ? L('bevraagd {t}', { t: esc(new Date(wu.at * 1000).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })) }) : '', wu && (wu.n || wu.error) ? 'warn' : wu ? 'ok' : ''));
       }
+      // 1.379.0 (Go-agent 0.41.0): de daemon
+      const dm = s.daemon;
+      if (dm) {
+        const dOk = !dm.stale && dm.rounds && (dm.rounds.ok || !dm.rounds.n);
+        tiles.push(tile('🧠 ' + L('Daemon'), dm.stale ? L('geen nieuwe stand') : L('draait'), dm.started ? L('sinds {t}', { t: esc(dmWhen(dm.started)) }) : '', dOk ? 'ok' : 'warn'));
+      }
       // De knop rechts in de kopregel
       if (isAdmin() && u.pending) {
         btn = `<button type="button" class="btn small-btn" data-agent-upd="cancel">${L('Bijwerken annuleren')}</button>`;
@@ -2549,6 +2622,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
       }
     }
     let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${note}`;
+    if (s.mode === 'agent' && s.daemon) html += dmSection(s.daemon);
     // Verbindingscontrole (1.100.0)
     if (s.mode === 'agent' && s.seen && s.audit && s.audit.length) {
       const bad = s.audit.filter((i) => i.ok === false);
