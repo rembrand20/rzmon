@@ -8,11 +8,24 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.387.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
 - **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
-- **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
+
+## 1.387.0 – 2026-12-02
+### Nieuw
+- **Let's Encrypt via DNS.** Staat er op hetzelfde IP-adres al iets op poort 80 en 443, zoals een mailserver met webmail, dan kan RzSense het certificaat nu via de DNS aanvragen. Kies bij *Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt-certificaat* de optie *Via DNS*. Je hebt geen API van je DNS-provider nodig.
+- **Hoe het werkt:** één keer een NS-record dat `_acme-challenge.<domein>` aan de server geeft. Bij een aanvraag of vernieuwing start RzSense een klein DNS-servertje dat alleen op die ene naam de controlecode van Let's Encrypt geeft (op elke andere vraag weigert het), en het stopt na een minuut weer. Vernieuwen gaat vanzelf.
+- **De proefaanvraag test eerst zelf** of een DNS-vraag van buiten bij RzSense aankomt (via de openbare DNS), en zegt anders precies wat er mist: het NS-record, het A-record van de DNS-server of poort 53. Foutmeldingen van Let's Encrypt over de DNS staan in gewone taal op de kaart.
+- **Https op een eigen poort**: het veld *Poort voor https van buiten* (bv. 9443 als 443 al bezet is). Het stappenplan en *Als beheeradres gebruiken* nemen die poort mee.
+- Het stappenplan toont via DNS de drie records en de firewall-commando's, ingevuld met jouw domein, IP-adres en poorten.
+
+### Goed om te weten
+- **Container:** de nieuwe image luistert voor het DNS-servertje op poort **8053** (`RZMON_DNS_PORT`), zonder root. Laat de firewall van de host 53 (UDP en TCP) daarheen sturen; de commando's staan op de kaart.
+- **Gewone installatie:** ook daar op poort 8053, via de hulpdienst; de firewall stuurt 53 door.
+- Een certificaat dat via poort 80 is aangevraagd, blijft zo vernieuwd worden. Kies je een andere manier, dan vraagt *Aanvragen en koppelen* het certificaat opnieuw aan.
 
 ## 1.386.0 – 2026-12-02
 ### Nieuw

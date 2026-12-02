@@ -15,6 +15,7 @@
 //                                                      met vastgezette agents eerst klaarzetten, --activate wisselt, --now meteen)
 //         sudo php install/install.php --acme test|issue <domein> [e-mail]   (Let's Encrypt: proefaanvraag, of aanvragen en koppelen)
 //         sudo php install/install.php --acme renew [--force] | remove | deploy | status   (vernieuwen, loskoppelen, opnieuw koppelen)
+//         (Let's Encrypt via DNS: de methode en de naam van de DNS-server komen uit de instellingen; --acme-hook is voor certbot)
 //         sudo php install/install.php --restore <zip> [--with-config] [--password=…]
 //              (database terugzetten; met --with-config, of op een nieuwe server zonder config.php,
 //               ook config.php plus de databasegebruiker)
@@ -320,6 +321,33 @@ if (($argv[1] ?? '') === '--renew-cert') {
     }
     exit('Nieuw certificaat, geldig tot ' . date('d-m-Y', $r['to']) . ' voor: ' . implode(', ', $r['names']) . ".\n"
         . "Agents met een vastgezet certificaat krijgen de nieuwe vingerafdruk vanzelf. Je browser vraagt bij https://<IP> opnieuw om \"toch doorgaan\".\n");
+}
+if (($argv[1] ?? '') === '--acme-hook') {
+    // Let's Encrypt via DNS: aangeroepen door certbot (--manual-auth-hook / --manual-cleanup-hook). Zet of haalt de
+    // controlecode voor het DNS-servertje (src/AcmeDns.php); dat geeft hem aan Let's Encrypt. Geen database nodig.
+    $dom = strtolower((string) getenv('CERTBOT_DOMAIN'));
+    $val = (string) getenv('CERTBOT_VALIDATION');
+    if (!LetsEncrypt::validDomain($dom)) {
+        fwrite(STDERR, "CERTBOT_DOMAIN ontbreekt of is ongeldig\n");
+        exit(1);
+    }
+    if (($argv[2] ?? '') === 'cleanup') {
+        AcmeDns::removeToken($dom, $val);
+        exit(0);
+    }
+    if (!AcmeDns::addToken($dom, $val)) {
+        fwrite(STDERR, "Ongeldige controlecode\n");
+        exit(1);
+    }
+    // Geeft het servertje hem al? (het leest het bestand bij elke vraag)
+    for ($i = 0; $i < 10; $i++) {
+        if (in_array($val, AcmeDns::ask($dom, AcmeDns::port()) ?? [], true)) {
+            exit(0);
+        }
+        sleep(1);
+    }
+    fwrite(STDERR, 'Het DNS-servertje op poort ' . AcmeDns::port() . " geeft de controlecode niet\n");
+    exit(1);
 }
 if (($argv[1] ?? '') === '--acme') {
     // Let's Encrypt. --helper: aangeroepen door de hulpdienst (of in de container op de achtergrond) na de knop in RzSense.

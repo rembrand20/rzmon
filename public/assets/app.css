@@ -1466,6 +1466,8 @@ a.btn { text-decoration: none; }
 .cert-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .cert-dl .fp { font-size: .74rem; }
 .https-steps { padding-left: 1.2rem; margin: .4rem 0; display: grid; gap: .35rem; }
+.le-dns-tbl { border-collapse: collapse; margin: .35rem 0; max-width: 100%; display: block; overflow-x: auto; }
+.le-dns-tbl th, .le-dns-tbl td { text-align: left; padding: .2rem .6rem .2rem 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .https-conf { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: .6rem .7rem; overflow-x: auto; white-space: pre; margin: .4rem 0; }
 @media (max-width: 560px) {
   .cert-dl { grid-template-columns: 1fr; }
