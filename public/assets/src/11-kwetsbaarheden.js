@@ -155,7 +155,7 @@ function renderLeaks() {
   if ($('#it-n-leak')) $('#it-n-leak').textContent = open.length || '';   // 1.330.0: bij IDS
   // Meldingen bovenaan: geen sleutel, fouten
   $('#leak-banner').innerHTML = [
-    !d.has_key ? `<div class="v-banner info">ℹ️ <span>${L('Geen API-sleutel: alleen de wachtwoorden van RzSense-accounts worden gecontroleerd. Een sleutel vul je in bij Instellingen → Toegang tot RzSense → Datalekken.')}</span></div>` : '',
+    !d.has_key ? `<div class="v-banner info">ℹ️ <span>${L('Geen API-sleutel: alleen de wachtwoorden van RzSense-accounts worden gecontroleerd. Een sleutel vul je in bij Instellingen → Web en buitenkant → Datalekken.')}</span></div>` : '',
     d.last_error ? `<div class="v-banner">⚠️ <span><b>HIBP:</b> ${esc(d.last_error)}</span></div>` : '',
     d.domain_error ? `<div class="v-banner">⚠️ <span><b>${L('Domein')}:</b> ${esc(d.domain_error)}</span></div>` : '',
   ].join('');

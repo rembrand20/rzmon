@@ -854,11 +854,15 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
     <section id="tab-settings" class="tab-panel" role="tabpanel" hidden>
       <div class="set-layout">
       <nav class="set-side" id="set-side" aria-label="<?= th('Instellingen') ?>">
+        <!-- 1.382.0: op een telefoon opent het menu als paneel -->
+        <div class="set-sheet-h"><b><?= th('Instellingen') ?></b><button type="button" class="icon-btn" id="set-sheet-x" aria-label="<?= th('Sluiten') ?>">✕</button></div>
         <div class="set-search"><input type="search" id="set-search" placeholder="<?= th('🔍 Zoek een instelling…') ?>" autocomplete="off" spellcheck="false" aria-label="<?= th('Zoek een instelling') ?>"></div>
         <div id="set-navlist"></div>
       </nav>
       <div class="set-main">
-      <div class="set-mobile"><select id="set-mselect" aria-label="<?= th('Onderdeel') ?>"></select></div>
+      <div class="set-mobile"><button type="button" class="set-picker" id="set-picker" aria-haspopup="dialog" aria-expanded="false" aria-label="<?= th('Kies een onderdeel') ?>"></button>
+        <button type="button" class="set-msearch" id="set-msearch" aria-label="<?= th('Zoek een instelling') ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <select id="set-mselect" aria-label="<?= th('Onderdeel') ?>" hidden></select></div>
       <div class="set-crumb muted small"><span id="set-crumb"></span> <span class="autosave-state" id="save-state" aria-live="polite"></span>
         <span class="seg set-mode" id="set-mode" role="group" aria-label="<?= th('Hoeveel instellingen je ziet') ?>"><button type="button" class="seg-btn" data-set-mode="simple" title="<?= th('Alleen wat de meeste mensen nodig hebben') ?>"><?= th('Eenvoudig') ?></button><button type="button" class="seg-btn" data-set-mode="full" title="<?= th('Alle instellingen en alle onderdelen') ?>"><?= th('Uitgebreid') ?></button></span></div>
       <h1 class="set-title" id="set-title"></h1>

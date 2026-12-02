@@ -72,20 +72,25 @@ RzSense onthoudt de stand en de breedte voor je account.
 ### De beheerportal Instellingen
 
 Klik onderaan de zijbalk op **Instellingen** (of kies het in het accountmenu). De zijbalk wordt dan het menu van de
-instellingen, met bovenaan **← Terug naar RzSense**. Op een telefoon is het menu een keuzelijst bovenaan.
+instellingen, met bovenaan **← Terug naar RzSense** en een zoekveld. Het menu heeft vier delen, elk met een eigen kleur:
+**Algemeen**, **Bewaken**, **Beveiligen** en **Beheer**. Klik op een groep om hem open te klappen; het onderdeel waar je
+bent heeft een gekleurde streep. Op een telefoon staat bovenaan een knop met de groep en het onderdeel waar je bent: tik
+erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je meteen een instelling.
 
-| Groep | Onderdelen |
-|---|---|
-| **Status en functies** | (bovenaan, één onderdeel) wat aandacht nodig heeft, en alle functies |
-| **Monitoring** | Sjablonen · Slimme drempels en advies · Logs verzamelen |
-| **Meldingen en rapporten** | Kanalen · Wanneer melden · IDS-pushmeldingen · Beveiligingskanaal · Systeemmeldingen · Rapporten |
-| **Toegang tot RzSense** | Inloggen · Beheer van buiten · Gebruikers · Datalekken |
-| **IDS en EDR** | IDS algemeen (met jagen op sporen) · Beschermingen · Endpoint-bewaking (EDR) · Dreigingsinformatie · DNS, Suricata en YARA · Ransomware · Programma's · Netwerk en weblogs · IDS per server |
-| **Web en buitenkant** | Reverse proxy en WAF · Van buitenaf · E-mailbeveiliging |
-| **Kwetsbaarheden en updates** | Kwetsbaarheden · Updatebeleid |
-| **Netwerk** | Netwerkscan · Internetcheck · UniFi · AdGuard Home · SNMP |
-| **Agents** | Standaard voor alle agents · Netwerken en relays · Tijdelijk sudo · Commando-checks · Home Assistant (MQTT) |
-| **Systeem** | Weergave · Bijwerken · Back-up · Reserve-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · AI-advies · REST API · Statuspagina en schermlink · Exporteren en importeren |
+| Deel | Groep | Onderdelen |
+|---|---|---|
+| Algemeen | **Status en functies** | wat aandacht nodig heeft, en alle functies |
+| Bewaken | **Monitoring** | Sjablonen · Commando-checks · Slimme drempels en advies · Logs verzamelen |
+| | **Meldingen en rapporten** | Kanalen · Wanneer melden · IDS-pushmeldingen · Beveiligingskanaal · Systeemmeldingen · Rapporten |
+| | **Netwerk** | Netwerkscan · Internetcheck · UniFi · AdGuard Home · SNMP |
+| Beveiligen | **IDS en EDR** | IDS algemeen (met jagen op sporen) · Beschermingen · IDS per server · Netwerk en weblogs · DNS, Suricata en YARA · Dreigingsinformatie · Endpoint-bewaking (EDR) · Ransomware · Programma's |
+| | **Web en buitenkant** | Reverse proxy en WAF · Van buitenaf · E-mailbeveiliging · Datalekken |
+| | **Kwetsbaarheden en updates** | Kwetsbaarheden · Updatebeleid |
+| Beheer | **Agents** | Standaard voor alle agents · Netwerken en relays · Tijdelijk sudo |
+| | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Gebruikers |
+| | **Koppelingen** | Home Assistant (MQTT) · AI-advies · REST API |
+| | **Weergave en delen** | Weergave · Statuspagina en schermlink |
+| | **Systeem** | Bijwerken · Back-up · Reserve-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Exporteren en importeren |
 
 *Alle checks* staat als tabblad op de pagina **Servers**, de NIS2-instellingen op het tabblad **Instellingen** van
 **Compliance**. Een oud adres (bijvoorbeeld in een melding of een bladwijzer) gaat vanzelf naar de nieuwe plek.
@@ -444,7 +449,7 @@ balkje met wat er nu in beeld is. Met **Esc** of *Schermmodus uit* ga je terug.
 
 Wil je geen account op het scherm ingelogd laten, gebruik dan de schermlink: een aparte pagina met een geheime link.
 
-1. Ga naar *Instellingen → Systeem → Statuspagina en schermlink* en zet in de kaart **🖥️ Schermlink** de schakelaar
+1. Ga naar *Instellingen → Weergave en delen → Statuspagina en schermlink* en zet in de kaart **🖥️ Schermlink** de schakelaar
    **Schermlink aan**.
 2. Kopieer de **geheime link** en open hem op het scherm.
 
@@ -634,7 +639,7 @@ Een AI legt een storing of incident uit en stelt een oplossing voor. Het staat s
 
 ### Zo zet je het aan
 
-1. Ga naar *Instellingen → Systeem → AI-advies* en zet **AI-advies aan**.
+1. Ga naar *Instellingen → Koppelingen → AI-advies* en zet **AI-advies aan**.
 2. Kies de **aanbieder**:
    - **Ollama**: lokaal of op een eigen server. Gratis, en je gegevens blijven thuis. Vul het adres in.
    - **Claude**, **ChatGPT**, **Gemini** of **Grok**: in de cloud, met een API-sleutel. De sleutel gaat nooit naar de
@@ -861,8 +866,8 @@ account**; *Mijn account* is er dan niet. Zie [Toegang en beheer](11-toegang-en-
 
 Bij *Mijn account → Weergave* stel je in hoe RzSense eruitziet. Wijzigingen zie je meteen. De meeste keuzes gelden voor
 je **account**, dus op al je apparaten. Wat per scherm logisch is (paginabreedte, de tijden van het dagritme, de
-TV-modus) geldt **per apparaat**. Een beheerder kiest de standaard voor nieuwe accounts bij *Instellingen → Systeem →
-Weergave*.
+TV-modus) geldt **per apparaat**. Een beheerder kiest de standaard voor nieuwe accounts bij *Instellingen → Weergave en
+delen → Weergave*.
 
 ### Lay-out
 

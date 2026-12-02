@@ -1020,7 +1020,7 @@ path traversal, scanners. RzSense gebruikt **CrowdSec AppSec**. De WAF werkt all
 
 De AI bekijkt je sites en wat de WAF zag, en stelt per site het beleid voor, met een reden.
 
-1. Zet **AI-advies** aan en kies een model (*Instellingen → Systeem → AI-advies*).
+1. Zet **AI-advies** aan en kies een model (*Instellingen → Koppelingen → AI-advies*).
 2. Zet bij *Reverse proxy en WAF → AI-advies voor de instellingen per site* het advies aan.
 3. Kies wie het doorvoert: **Zelf beheren** (standaard; jij kiest **Toepassen**, **Negeren** of **Alles toepassen**) of
    **Automatisch** (behalve bij sites die je zelf hebt ingesteld).
@@ -1160,7 +1160,7 @@ RzSense controleert eens per 3 uur, met een score van 0 tot 100. **↻ Nu checke
 ## Datalekken (Have I Been Pwned)
 
 RzSense controleert of **wachtwoorden** van RzSense-accounts en **e-mailadressen** in bekende datalekken staan, via
-[Have I Been Pwned](https://haveibeenpwned.com) (HIBP). Instellen bij *Instellingen → Toegang tot RzSense →
+[Have I Been Pwned](https://haveibeenpwned.com) (HIBP). Instellen bij *Instellingen → Web en buitenkant →
 Datalekken*; de gevonden lekken staan bij *IDS → Datalekken*. De hoofdschakelaar **Controle op datalekken** staat standaard uit; dan gaat er niets naar HIBP.
 
 ### Wachtwoorden (gratis)

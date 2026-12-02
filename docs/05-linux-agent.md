@@ -523,7 +523,7 @@ Met een **Commando**-check voert de agent een commando uit, en vergelijkt RzSens
 | `! test -f /var/run/reboot-required` | exitcode is 0 | – |
 | `curl -s localhost:8080/health` | bevat | `"status":"up"` |
 
-**Eerst aanzetten.** Standaard voert geen agent commando's uit. Zet het aan bij *Instellingen → Agents → Commando-checks*: *Uit*, *Toestaan, als gebruiker nobody* (genoeg voor de meeste commando's) of *Toestaan, als root*. Per server kan het anders: Agent Manager → *Commando-checks*. Ruimer maken vraagt je wachtwoord en komt in het logboek. Op de server zelf kun je het altijd inperken met `COMMANDS=0` (nooit) of `COMMANDS=nobody` (nooit als root).
+**Eerst aanzetten.** Standaard voert geen agent commando's uit. Zet het aan bij *Instellingen → Monitoring → Commando-checks*: *Uit*, *Toestaan, als gebruiker nobody* (genoeg voor de meeste commando's) of *Toestaan, als root*. Per server kan het anders: Agent Manager → *Commando-checks*. Ruimer maken vraagt je wachtwoord en komt in het logboek. Op de server zelf kun je het altijd inperken met `COMMANDS=0` (nooit) of `COMMANDS=nobody` (nooit als root).
 
 **Toevoegen:** *＋ Check → Commando*. Vul het commando in, hoe het vergeleken wordt (*is gelijk aan*, *bevat*, *komt overeen met (regex)* of *exitcode is 0*), het verwachte antwoord, critical of warning, en de time-out (1–60 s, standaard 10). Bij *Voorinstelling* staan kant-en-klare checks voor TrueNAS/ZFS, Proxmox en Linux (mislukte services, herstart nodig, updates, klok, inodes, temperatuur, RAID, SMART). Voorinstellingen met *(root)* werken alleen als root mag.
 

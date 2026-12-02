@@ -852,7 +852,7 @@ scripts. Alles gaat met een API-sleutel, ook op je LAN.
 
 ### Een sleutel maken
 
-1. Ga naar *Instellingen → Systeem → REST API*.
+1. Ga naar *Instellingen → Koppelingen → REST API*.
 2. Vul een naam in (bijvoorbeeld *Home Assistant*) en kies de rechten:
 
    | Recht | Mag |
@@ -975,8 +975,8 @@ Sensoren, knoppen en de netwerkkaart in Home Assistant staan in [Home Assistant]
 
 ## Statuspagina
 
-Een eenvoudige pagina voor huisgenoten of klanten, zonder inloggen. Je stelt hem in op *Instellingen → Systeem →
-Statuspagina*.
+Een eenvoudige pagina voor huisgenoten of klanten, zonder inloggen. Je stelt hem in op *Instellingen → Weergave en delen →
+Statuspagina en schermlink*.
 
 1. Maak **onderdelen** ("Internet", "NAS", "Plex" …), elk met de checks die erbij horen. Het ergste van die checks
    telt; checks in onderhoud tonen *Onderhoud*.

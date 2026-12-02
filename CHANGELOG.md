@@ -8,11 +8,24 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 - **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
 - **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
 - **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
-- **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
+
+## 1.382.0 – 2026-12-02
+### Nieuw
+- **Instellingen in een nieuw jasje.** Het menu heeft vier delen met elk een eigen kleur: *Algemeen*, *Bewaken*, *Beveiligen* en *Beheer*. Elke groep heeft een gekleurde icoontegel en een pijltje dat draait als je hem openklapt; het onderdeel waar je bent heeft een gekleurde streep, en de titel van de pagina dezelfde icoontegel.
+- **Nieuwe indeling: wat bij elkaar hoort, staat samen.**
+  - *Commando-checks* staat nu bij **Monitoring** (was Agents).
+  - *Datalekken* staat nu bij **Web en buitenkant** (was Toegang tot RzSense).
+  - Nieuwe groep **Koppelingen**: *Home Assistant (MQTT)* (was Agents), *AI-advies* en *REST API* (waren Systeem).
+  - Nieuwe groep **Weergave en delen**: *Weergave* en *Statuspagina en schermlink* (waren Systeem).
+  - **IDS en EDR** op volgorde: eerst het IDS (algemeen, beschermingen, per server, netwerk, DNS, dreigingsinformatie), dan de bescherming op de servers zelf (EDR, ransomware, programma's).
+  - **Systeem** houdt alleen het beheer van RzSense zelf: bijwerken, back-up, reserve, database, prestaties, achtergrondtaken en exporteren.
+  Oude links en bladwijzers blijven werken; de verwijzingen in meldingen en de handleiding zijn bijgewerkt.
+- **Telefoon:** in plaats van een keuzelijst een knop met de groep en het onderdeel waar je bent. Tik erop en het hele menu opent als paneel; het vergrootglas ernaast zoekt meteen een instelling.
 
 ## 1.381.4 – 2026-12-02
 ### Opgelost

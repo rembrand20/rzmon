@@ -7001,3 +7001,65 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 #tab-settings [data-sk].rs-ro { opacity: .72; }
 #reserve-card label.rs-after { display: block; font-weight: 400; margin: .6rem 0 0; }   /* 1.372.0 */
 #reserve-card label.rs-after input { display: inline-block; width: 4.5em; margin: 0 .35em; vertical-align: middle; }
+
+/* ---------------------------------------------------------------- 1.382.0: Instellingen in een nieuw jasje
+   Vier delen met een kopje (Algemeen, Bewaken, Beveiligen, Beheer), elk met een eigen kleur; per groep een icoontegel en een
+   pijltje; het gekozen onderdeel met een streep in de kleur van het deel. Op een telefoon een keuzeknop die het
+   menu als paneel opent (met zoeken). */
+[data-sec="start"] { --sec: var(--primary); }
+[data-sec="watch"] { --sec: #0ea5b7; }
+[data-sec="guard"] { --sec: #7c5cff; }
+[data-sec="admin"] { --sec: #e8890c; }
+.set-nav-sec { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 1.05rem .55rem .4rem; }
+#set-navlist > .set-nav-sec:first-child { padding-top: .25rem; }
+.set-nav-group { margin-bottom: 2px; }
+.set-nav-head { gap: .65rem; padding: .38rem .5rem; border-radius: 11px; font-weight: 600; font-size: .93rem; transition: background .15s, color .15s; }
+.set-nav-ic { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; flex: none;
+  background: color-mix(in srgb, var(--sec, var(--primary)) 14%, transparent); transition: background .15s; }
+.set-nav-ic .set-ic, .set-nav-head.cur .set-ic { width: 17px; height: 17px; color: var(--sec, var(--primary)); }
+.set-nav-head.cur .set-nav-ic { background: var(--sec, var(--primary)); box-shadow: 0 4px 12px color-mix(in srgb, var(--sec, var(--primary)) 35%, transparent); }
+.set-nav-head.cur .set-nav-ic .set-ic { color: #fff; }
+.set-nav-head.cur { background: none; }
+.set-nav-l { flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.set-nav-head .set-dot { margin-left: 0; }
+.set-nav-chev { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.set-nav-group.open .set-nav-chev { transform: rotate(90deg); }
+.set-nav-subs { margin: .15rem 0 .55rem 1.45rem; padding-left: .8rem; border-left: 1.5px solid var(--border); }
+.set-nav-subs button { position: relative; padding: .36rem .65rem; border-radius: 8px; font-size: .9rem; transition: background .15s, color .15s; }
+.set-nav-subs button:hover { color: var(--text); }
+.set-nav-subs button.active, body.sk-s .set-nav-subs button.active { background: color-mix(in srgb, var(--sec, var(--primary)) 13%, transparent); color: var(--text); font-weight: 650; }
+.set-nav-subs button.active::before { content: ""; position: absolute; left: calc(-.8rem - 2px); top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--sec, var(--primary)); }
+.set-nav-subs .set-nav-more { margin-top: .15rem; }
+.set-results button b { display: flex; align-items: center; gap: .45rem; }
+.set-title { display: flex; align-items: center; gap: .75rem; }
+.set-title .set-nav-ic { width: 42px; height: 42px; border-radius: 12px; background: var(--sec, var(--primary)); box-shadow: 0 6px 16px color-mix(in srgb, var(--sec, var(--primary)) 30%, transparent); }
+.set-title .set-nav-ic .set-ic { width: 22px; height: 22px; color: #fff; }
+.set-title + .set-lead { margin-top: .45rem; }
+@media (prefers-reduced-motion: reduce) { .set-nav-chev, .set-nav-ic { transition: none; } }
+/* telefoon en smal scherm: keuzeknop + zoekknop; het menu opent als paneel over de hele breedte */
+.set-sheet-h { display: none; }
+@media (max-width: 820px) {
+  .set-mobile { display: flex; gap: .5rem; align-items: stretch; }
+  .set-picker { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow); }
+  .set-picker .set-nav-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--sec, var(--primary)); }
+  .set-picker .set-nav-ic .set-ic { color: #fff; width: 19px; height: 19px; }
+  .set-pick-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .set-pick-t small { color: var(--muted); font-size: .74rem; }
+  .set-pick-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-msearch { flex: none; width: 52px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--text); cursor: pointer; box-shadow: var(--shadow); }
+  .set-msearch svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .set-side { display: none; }
+  .set-side.sheet { display: block; position: fixed; inset: 0; z-index: 60; margin: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+    padding: env(safe-area-inset-top) 1rem calc(1.5rem + env(safe-area-inset-bottom)); animation: set-sheet-in .22s ease-out; }
+  .set-side.sheet .set-sheet-h { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: .85rem 0 .5rem; }
+  .set-side.sheet .set-sheet-h b { font-size: 1.35rem; letter-spacing: -.01em; }
+  .set-side.sheet .set-search { position: sticky; top: 3.3rem; z-index: 2; background: var(--bg); padding-bottom: .5rem; margin: 0; }
+  .set-side.sheet #set-navlist, .set-side.sheet.searching #set-navlist { display: block; background: none; border: 0; padding: 0; margin: 0; }
+  .set-side.sheet .set-nav-head { padding: .5rem .45rem; font-size: 1rem; }
+  .set-side.sheet .set-nav-subs button { padding: .55rem .7rem; font-size: .97rem; }
+  body.set-sheet-on { overflow: hidden; }
+  .set-title { display: none; }   /* staat al in de keuzeknop */
+}
+@keyframes set-sheet-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .set-side.sheet { animation: none; } }

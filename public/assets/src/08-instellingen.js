@@ -825,13 +825,15 @@ function initMainTabs() {
 // [groep, icoon, naam, [[sleutel, titel, kaarten, korte omschrijving, tabbladen?], …]]
 const SET_IC = (d) => `<svg class="tab-ic set-ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SET_NAV = [
-  // 1.276.0: dagelijks werk (Servers, Logboek, Compliance) staat in het hoofdmenu
-  // 1.330.0: Bescherming (17 onderdelen) in drie groepen, een eigen groep Netwerk; Status en functies als losse ingang bovenaan
+  // 1.382.0: nieuwe indeling in vier delen (zie SET_SEC). Wat bij elkaar hoort staat samen: Commando-checks bij Monitoring,
+  // Datalekken bij Web en buitenkant, nieuwe groepen Koppelingen (Home Assistant, AI, REST API) en Weergave en delen; Systeem
+  // houdt alleen het beheer van RzSense zelf. De sleutels van de onderdelen blijven gelijk, dus oude links werken.
   ['overzicht', SET_IC('<path d="M3 12h4l3 8 4-16 3 8h4"/>'), L('Status en functies'), [
     ['overview', L('Status en functies'), ['overview', 'features'], L('Wat er nog aandacht nodig heeft, en alle functies met wat er aan staat en waar je het instelt.'),
       [['status', L('Status'), ['overview']], ['functies', L('Functies'), ['features']]]]]],
   ['checks', SET_IC('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/>'), L('Monitoring'), [
     ['templates', L('Sjablonen'), ['templates'], L('Vaste sets checks voor een nieuwe server.')],
+    ['commands', L('Commando-checks'), ['commands'], L('Eigen commando\'s die agents mogen uitvoeren.')],
     ['advice', L('Slimme drempels en advies'), ['selftune', 'smart', 'advice', 'smartmore', 'cleanup'], L('Zelf instellen, slimme drempels, voorstellen en checks om op te schonen.'),
       [['drempels', L('Slimme drempels'), ['selftune', 'smart']], ['voorstellen', L('Voorstellen'), ['advice', 'smartmore']], ['opschonen', L('Opschonen'), ['cleanup']]]],
     ['logs', L('Logs verzamelen'), ['logs'], L('Logs van je servers verzamelen: hoe vaak, hoe lang bewaren, hoeveel, maskeren en wat er binnenkomt.')]]],
@@ -843,43 +845,47 @@ const SET_NAV = [
     ['secch', L('Beveiligingskanaal'), ['secch'], L('Wat nú je aandacht nodig heeft: door Niet storen heen, tot iemand bevestigt.')],   // 1.320.0
     ['sysinfo', L('Systeemmeldingen'), ['sysinfo'], L('Meldingen over RzSense zelf, zoals updates en certificaten.')],
     ['reports', L('Rapporten'), ['reports', 'morning'], L('Alle overzichten die RzSense per e-mail of push verstuurt, het Maandoverzicht en de ochtendsamenvatting.')]]],
-  ['toegang', SET_IC('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), L('Toegang tot RzSense'), [
-    ['access', L('Inloggen'), ['access'], L('Lokaal netwerk, uitloggen en blokkeren na mislukte pogingen.')],
-    ['outside', L('Beheer van buiten'), ['https', 'letsencrypt', 'outside'], L('Veilig beheren van buiten je netwerk: https, een Let\'s Encrypt-certificaat, toegestane apparaten en de noodlink.')],
-    ['users', L('Gebruikers'), ['users', 'confirmpw'], L('Accounts, rollen, tweestapsverificatie en bevestigen bij acties.')],
-    ['hibp', L('Datalekken'), ['hibp'], L('Welke e-mailadressen RzSense controleert op datalekken. De lekken zelf staan bij IDS → Datalekken.')]]],   // 1.330.0
-  ['bescherming', SET_IC('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'), L('IDS en EDR'), [
-    ['ids', L('IDS algemeen'), ['ids', 'hunt'], L('Aan of uit, leren of blokkeren, brute force, honeypot en jagen op sporen.')],
-    ['prot', L('Beschermingen'), ['prot'], L('Alle beschermingen van het IDS op een rij: wat aan staat, met hun drempels.')],
-    ['ids_edr', L('Endpoint-bewaking (EDR)'), ['ids_edr', 'ids_rules'], L('Processen, bestanden en netwerk op je servers; afwijkingen en aanvalsketens.'),
-      [['bewaking', L('Bewaking'), ['ids_edr']], ['regels', L('Regels en uitzonderingen'), ['ids_rules']]]],
-    ['ids_ti', L('Dreigingsinformatie'), ['ids_ti'], L('Bekende aanvallers en malware opzoeken in openbare bronnen (threat intelligence).')],
-    ['ids_dns', L('DNS, Suricata en YARA'), ['ids_net', 'dnsbl'], L('Aanvallen in het netwerkverkeer en in nieuwe bestanden herkennen, en de blokkadelijst voor AdGuard.')],
-    ['ids_ransom', L('Ransomware'), ['ransom'], L('Mappen bewaken op versleutelen, met lokaasbestanden, snapshot en stoppen.')],
-    ['ids_apps', L('Programma\'s'), ['apps'], L('Welke programma\'s er draaien; onbekende vallen op na een leerperiode. Toestaan, blokkeren en stoppen.')],
-    ['ids_attack', L('Netwerk en weblogs'), ['ids_attack'], L('Blocklists, landen, uitgaand verkeer en de logs van webdiensten.')],
-    ['ids_servers', L('IDS per server'), ['ids_servers'], L('Welke servers het IDS gebruiken, en wat ze bewaken.')]]],
-  ['web', SET_IC('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'), L('Web en buitenkant'), [
-    ['proxy', L('Reverse proxy en WAF'), ['proxy'], L('De apps achter je reverse proxy beschermen: wie mag erbij, bots, te veel verzoeken, WAF, ClamAV en Suricata.')],
-    ['exposure', L('Van buitenaf'), ['exposure'], L('Wat er van je netwerk open staat op internet: je publieke IP en je domeinen, met een melding als er iets nieuws open gaat.')],
-    ['mailsec', L('E-mailbeveiliging'), ['mailsec'], L('SPF, DKIM en DMARC van je domeinen: kan iemand mailen namens jou?')]]],
-  ['kwetsbaar', SET_IC('<path d="m8 2 1.9 1.9M16 2l-1.9 1.9"/><path d="M9 7.1V6a3 3 0 1 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/>'), L('Kwetsbaarheden en updates'), [
-    ['vulns', L('Kwetsbaarheden'), ['vulns', 'eol', 'cvebuzz'], L('Bekende lekken en verouderde software op je servers.')],
-    ['patch', L('Updatebeleid'), ['patch'], L('Hoe updates worden geïnstalleerd: met de hand, in het onderhoudsvenster of elke dag; Home Assistant met back-up.')]]],
   ['netwerk', SET_IC('<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-2.5a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5V17"/>'), L('Netwerk'), [
     ['netscan', L('Netwerkscan'), ['netscan'], L('Nieuwe apparaten en open poorten in je netwerk.')],
     ['internet', L('Internetcheck'), ['internet'], L('Snelheid, ping en responstijd van je internetlijn.')],
     ['unifi', 'UniFi', ['unifi'], L('Namen, wifi, verkeer en weren van je apparaten uit je UniFi-controller.')],
     ['adguard', 'AdGuard Home', ['adguard'], L('Namen, DNS-verzoeken en DNS-blokkeren uit AdGuard Home, en de DNS-controle van het IDS.')],
     ['snmp', 'SNMP', ['snmp'], L('Eén SNMP-instelling voor al je apparaten, met per apparaat een uitzondering.')]]],
+  ['bescherming', SET_IC('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'), L('IDS en EDR'), [
+    ['ids', L('IDS algemeen'), ['ids', 'hunt'], L('Aan of uit, leren of blokkeren, brute force, honeypot en jagen op sporen.')],
+    ['prot', L('Beschermingen'), ['prot'], L('Alle beschermingen van het IDS op een rij: wat aan staat, met hun drempels.')],
+    ['ids_servers', L('IDS per server'), ['ids_servers'], L('Welke servers het IDS gebruiken, en wat ze bewaken.')],
+    ['ids_attack', L('Netwerk en weblogs'), ['ids_attack'], L('Blocklists, landen, uitgaand verkeer en de logs van webdiensten.')],
+    ['ids_dns', L('DNS, Suricata en YARA'), ['ids_net', 'dnsbl'], L('Aanvallen in het netwerkverkeer en in nieuwe bestanden herkennen, en de blokkadelijst voor AdGuard.')],
+    ['ids_ti', L('Dreigingsinformatie'), ['ids_ti'], L('Bekende aanvallers en malware opzoeken in openbare bronnen (threat intelligence).')],
+    ['ids_edr', L('Endpoint-bewaking (EDR)'), ['ids_edr', 'ids_rules'], L('Processen, bestanden en netwerk op je servers; afwijkingen en aanvalsketens.'),
+      [['bewaking', L('Bewaking'), ['ids_edr']], ['regels', L('Regels en uitzonderingen'), ['ids_rules']]]],
+    ['ids_ransom', L('Ransomware'), ['ransom'], L('Mappen bewaken op versleutelen, met lokaasbestanden, snapshot en stoppen.')],
+    ['ids_apps', L('Programma\'s'), ['apps'], L('Welke programma\'s er draaien; onbekende vallen op na een leerperiode. Toestaan, blokkeren en stoppen.')]]],
+  ['web', SET_IC('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'), L('Web en buitenkant'), [
+    ['proxy', L('Reverse proxy en WAF'), ['proxy'], L('De apps achter je reverse proxy beschermen: wie mag erbij, bots, te veel verzoeken, WAF, ClamAV en Suricata.')],
+    ['exposure', L('Van buitenaf'), ['exposure'], L('Wat er van je netwerk open staat op internet: je publieke IP en je domeinen, met een melding als er iets nieuws open gaat.')],
+    ['mailsec', L('E-mailbeveiliging'), ['mailsec'], L('SPF, DKIM en DMARC van je domeinen: kan iemand mailen namens jou?')],
+    ['hibp', L('Datalekken'), ['hibp'], L('Welke e-mailadressen RzSense controleert op datalekken. De lekken zelf staan bij IDS → Datalekken.')]]],
+  ['kwetsbaar', SET_IC('<path d="m8 2 1.9 1.9M16 2l-1.9 1.9"/><path d="M9 7.1V6a3 3 0 1 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9"/>'), L('Kwetsbaarheden en updates'), [
+    ['vulns', L('Kwetsbaarheden'), ['vulns', 'eol', 'cvebuzz'], L('Bekende lekken en verouderde software op je servers.')],
+    ['patch', L('Updatebeleid'), ['patch'], L('Hoe updates worden geïnstalleerd: met de hand, in het onderhoudsvenster of elke dag; Home Assistant met back-up.')]]],
   ['agents', SET_IC('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), L('Agents'), [
     ['agentdef', L('Standaard voor alle agents'), ['agentdef', 'enc'], L('Wat voor alle agents geldt: bijwerken, ritme, versleuteling en certificaat. Per server stel je het in bij Servers.')],
     ['relays', L('Netwerken en relays'), ['relays'], L('Servers in een ander netwerk via een relay laten rapporteren: welke relay, welke netwerken, welke servers.')],
-    ['sudo', L('Tijdelijk sudo'), ['sudo'], L('Een gebruiker voor korte tijd sudo geven op één server, met je wachtwoord en 2FA.')],
-    ['commands', L('Commando-checks'), ['commands'], L('Eigen commando\'s die agents mogen uitvoeren.')],
-    ['mqtt', L('Home Assistant (MQTT)'), ['mqtt'], L('Sensoren en meldingen in Home Assistant.')]]],
-  ['systeem', SET_IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), L('Systeem'), [
+    ['sudo', L('Tijdelijk sudo'), ['sudo'], L('Een gebruiker voor korte tijd sudo geven op één server, met je wachtwoord en 2FA.')]]],
+  ['toegang', SET_IC('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), L('Toegang tot RzSense'), [
+    ['access', L('Inloggen'), ['access'], L('Lokaal netwerk, uitloggen en blokkeren na mislukte pogingen.')],
+    ['outside', L('Beheer van buiten'), ['https', 'letsencrypt', 'outside'], L('Veilig beheren van buiten je netwerk: https, een Let\'s Encrypt-certificaat, toegestane apparaten en de noodlink.')],
+    ['users', L('Gebruikers'), ['users', 'confirmpw'], L('Accounts, rollen, tweestapsverificatie en bevestigen bij acties.')]]],
+  ['koppelingen', SET_IC('<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'), L('Koppelingen'), [
+    ['mqtt', L('Home Assistant (MQTT)'), ['mqtt'], L('Sensoren en meldingen in Home Assistant.')],
+    ['ai', L('AI-advies'), ['ai'], L('Advies van Claude, ChatGPT, Gemini, Grok of Ollama bij storingen.')],
+    ['api', L('REST API'), ['api'], L('API-sleutels voor andere toepassingen.')]]],
+  ['weergave', SET_IC('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), L('Weergave en delen'), [
     ['looks', L('Weergave'), ['looks'], L('De standaard weergave voor accounts die zelf nog niets kozen.')],
+    ['statuspage', L('Statuspagina en schermlink'), ['statuspage', 'screen'], L('Een openbare pagina met de status en een scherm voor aan de muur, elk via een geheime link.')]]],
+  ['systeem', SET_IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), L('Systeem'), [
     ['update', L('Bijwerken'), ['update'], L('Nieuwe versies van RzSense, met of zonder automatisch bijwerken.')],
     ['backup', L('Back-up'), ['backup'], L('Automatische back-ups en terugzetten.')],
     ['reserve', L('Reserve-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
@@ -887,11 +893,11 @@ const SET_NAV = [
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
     ['conn', L('Achtergrondtaken'), ['conn'], L('Verbindingen en taken die RzSense elke minuut uitvoert.')],   // 1.330.0: was bij Overzicht
-    ['ai', L('AI-advies'), ['ai'], L('Advies van Claude, ChatGPT, Gemini, Grok of Ollama bij storingen.')],
-    ['api', L('REST API'), ['api'], L('API-sleutels voor andere toepassingen.')],
-    ['statuspage', L('Statuspagina en schermlink'), ['statuspage', 'screen'], L('Een openbare pagina met de status en een scherm voor aan de muur, elk via een geheime link.')],
     ['transfer', L('Exporteren en importeren'), ['transfer'], L('Servers, checks en instellingen overzetten.')]]],
 ];
+/** 1.382.0: het menu in vier delen; een kopje staat boven de eerste groep van elk deel (sleutel = die groep) */
+const SET_SEC = { overzicht: ['start', L('Algemeen')], checks: ['watch', L('Bewaken')], bescherming: ['guard', L('Beveiligen')], agents: ['admin', L('Beheer')] };
+const SET_SEC_OF = (() => { const m = {}; let cur = 'start'; for (const [g] of SET_NAV) { if (SET_SEC[g]) cur = SET_SEC[g][0]; m[g] = cur; } return m; })();
 /* 1.181.0: de rol gebruiker ziet alleen deze onderdelen, om te bekijken (de rest is voor beheerders) */
 const SET_USER = { overview: null, reports: null, advice: ['smart', 'advice'], actlog: null };
 if (document.body.dataset.role === 'user') {
@@ -956,7 +962,9 @@ function showSettingsSection(id, focusEl) {
   // De knop "Instellingen opslaan" alleen bij onderdelen uit dat formulier
   const inForm = cards.some((k) => { const c = $(`#tab-settings [data-sk="${k}"]`); return c && c.closest('#settings-form') && !c.hasAttribute('data-nodirty'); });
   $('#settings-form').classList.toggle('set-noform', !inForm);
-  $('#set-title').textContent = f.sub[1];
+  // 1.382.0: de titel met de icoontegel van de groep, in de kleur van het deel van het menu
+  $('#set-title').dataset.sec = SET_SEC_OF[f.g] || 'start';
+  $('#set-title').innerHTML = `<span class="set-nav-ic">${f.icon}</span><span>${esc(f.sub[1])}</span>`;
   $('#set-lead').textContent = (!isAdmin() ? '👁 ' + L('Alleen bekijken') + ' · ' : '') + (f.sub[3] || '');
   if (!isAdmin()) {
     $('#settings-form').classList.add('set-noform');
@@ -984,6 +992,7 @@ function showSettingsSection(id, focusEl) {
   renderSettingsNav();
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden
   if (document.body.classList.contains('side-admin-on')) { const a = $('#side-admin-body .set-nav-subs .active') || $('#side-admin-body .set-nav-head.cur'); if (a) a.scrollIntoView({ block: 'nearest' }); }
+  setPickerSet(f);
   $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all.filter(([k]) => !setAdvHidden(k))]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
   history.replaceState(null, '', '#settings/' + setSection);
   renderSetAttn();
@@ -1089,6 +1098,26 @@ function renderCardDots(items) {
 const dotFor = (st, why = []) => (st === 'bad' || st === 'warn'
   ? `<i class="set-dot ${st}" title="${esc((why.length ? why : [st === 'bad' ? L('Hier moet iets gebeuren') : L('Aandachtspunt')]).join('\n') + '\n\n' + L('Alles staat bij Status en functies → Status'))}"></i>` : '');
 
+/** 1.382.0: telefoon: de knop boven de pagina toont de groep en het onderdeel; tik = het menu als paneel */
+function setPickerSet(f) {
+  const p = $('#set-picker');
+  if (!p || !f) return;
+  p.dataset.sec = SET_SEC_OF[f.g] || 'start';
+  p.innerHTML = `<span class="set-nav-ic">${f.icon}</span><span class="set-pick-t"><small>${esc(f.group)}</small><b>${esc(f.sub[1])}</b></span>
+    <svg class="set-nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+}
+function setSheet(on, search = false) {
+  const side = $('#set-side');
+  side.classList.toggle('sheet', on);
+  document.body.classList.toggle('set-sheet-on', on);
+  $('#set-picker')?.setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) {
+    renderSettingsNav();
+    if (search) $('#set-search').focus();
+    else { const a = $('#set-navlist .set-nav-subs .active') || $('#set-navlist .set-nav-head.cur'); if (a) a.scrollIntoView({ block: 'center' }); }
+  }
+}
+
 function renderSettingsNav() {
   const q = setSearchNorm($('#set-search').value);
   const side = $('#set-side');
@@ -1102,14 +1131,22 @@ function renderSettingsNav() {
     return;
   }
   const f = setFind(setSection);
+  const chev = '<svg class="set-nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  let sec = '';
   $('#set-navlist').innerHTML = SET_NAV.map(([g, icon, label, all]) => {
     // 1.336.0: in Eenvoudig alleen de onderdelen die de meeste mensen gebruiken; de rest staat achter "meer in Uitgebreid"
     const subs = all.filter(([k]) => !setAdvHidden(k)), more = all.length - subs.length;
     if (!subs.length) return '';
     const worst = all.map(([k]) => setHealth[k]).find((s) => s === 'bad') || all.map(([k]) => setHealth[k]).find((s) => s === 'warn');
     const why = all.flatMap(([k]) => setHealthWhy[k] || []);
-    return `<div class="set-nav-group ${g === f.g ? 'open' : ''}">
-      <button type="button" data-set-go="${subs[0][0]}" class="set-nav-head ${g === f.g ? 'cur' : ''}"><span>${icon}</span> ${esc(label)}${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}</button>
+    // 1.382.0: een kopje boven elk deel (Algemeen, Bewaken, Beveiligen, Beheer); per groep een gekleurde icoontegel en een
+    // pijltje dat draait als de groep open is
+    const s0 = SET_SEC_OF[g], secHead = s0 !== sec ? `<div class="set-nav-sec">${esc((Object.values(SET_SEC).find((x) => x[0] === s0) || ['', ''])[1])}</div>` : '';
+    sec = s0;
+    const one = subs.length === 1 && !more;
+    return `${secHead}<div class="set-nav-group ${g === f.g ? 'open' : ''}" data-sec="${s0}">
+      <button type="button" data-set-go="${subs[0][0]}" class="set-nav-head ${g === f.g ? 'cur' : ''}" ${g === f.g ? 'aria-current="true"' : ''}><span class="set-nav-ic">${icon}</span><span class="set-nav-l">${esc(label)}</span>${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}${
+        one ? '' : chev}</button>
       <div class="set-nav-subs">${subs.length > 1 || more ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}${
         more ? `<button type="button" class="set-nav-more" data-set-mode="full" title="${esc(all.filter(([k]) => setAdvHidden(k)).map(([, l]) => l).join(' · '))}">＋ ${esc(L('{n} meer in Uitgebreid', { n: more }))}</button>` : ''}</div></div>`;
   }).join('');
@@ -1440,8 +1477,14 @@ function initSettingsNav() {
     if (!b) return;
     const hit = b.dataset.hit != null ? $('#set-side')._hits[+b.dataset.hit] : null;
     if (hit) $('#set-search').value = '';
+    if ($('#set-side').classList.contains('sheet')) { setSheet(false); $('#set-search').value = ''; }
     showSettingsSection(b.dataset.setGo, hit?.el);
+    if (!$('#set-side').classList.contains('sheet') && matchMedia('(max-width: 820px)').matches) window.scrollTo({ top: 0 });
   });
+  $('#set-picker')?.addEventListener('click', () => setSheet(true));
+  $('#set-msearch')?.addEventListener('click', () => setSheet(true, true));
+  $('#set-sheet-x')?.addEventListener('click', () => setSheet(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#set-side').classList.contains('sheet')) setSheet(false); });
   $('#set-overview').addEventListener('click', (e) => {
     const b = e.target.closest('[data-set-go]');
     if (b) showSettingsSection(b.dataset.setGo);
@@ -1460,6 +1503,7 @@ function initSettingsNav() {
       const hit = ($('#set-side')._hits || [])[0];
       if (!hit || !search.value.trim()) return;
       search.value = '';
+      if ($('#set-side').classList.contains('sheet')) setSheet(false);
       showSettingsSection(hit.sub[0], hit.el);
     } else if (e.key === 'Escape') { search.value = ''; renderSettingsNav(); }
   });

@@ -1490,7 +1490,7 @@ document.addEventListener('click', async (e) => {
   }
 }, true);
 
-// ---- Instellingen → Systeem → AI-advies
+// ---- Instellingen → Koppelingen → AI-advies
 function aiFormVals() {
   const f = $('#settings-form');
   const out = {};

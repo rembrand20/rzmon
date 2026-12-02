@@ -56,7 +56,7 @@ function initScreen() {
   if (/[?&]scherm=1/.test(location.hash)) setTimeout(scrStart, 800);   // #dashboard?scherm=1: meteen in schermmodus
 }
 
-/** Instellingen → Systeem → Statuspagina: de kaart Schermlink */
+/** Instellingen → Weergave en delen → Statuspagina: de kaart Schermlink */
 async function loadScreenSet() {
   const el = $('#screen-body');
   if (!el) return;

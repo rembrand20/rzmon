@@ -584,7 +584,7 @@ function cmdkBuild(q, loose = false) {
   if (user && qt.length >= 8 && words.length >= 2) {
     const isQ = /\?\s*$/.test(qt) || CMDK_QWORDS.includes(words[0]);
     if (aiOn() && state.ai.ask) items.push({ score: isQ ? 120 : 1, icon: '✨', label: L('Vraag het RzSense: {q}', { q: qt }), sub: L('antwoord in gewone taal, uit je eigen gegevens'), run: () => cmdkAsk(qt), keep: true });
-    else if (admin && isQ) items.push({ score: 1, icon: '✨', label: L('Vragen stellen in gewone taal?'), sub: L('Zet AI-advies aan met je eigen sleutel: Instellingen › Systeem › AI-advies'), run: () => showTab('settings/ai') });
+    else if (admin && isQ) items.push({ score: 1, icon: '✨', label: L('Vragen stellen in gewone taal?'), sub: L('Zet AI-advies aan met je eigen sleutel: Instellingen › Koppelingen › AI-advies'), run: () => showTab('settings/ai') });
   }
   // Een hele zin vindt als geheel niets: dan zoeken op de losse woorden (zonder vraagwoorden), zodat "waarom is nas traag?"
   // toch de server nas vindt, ook zonder AI
@@ -1131,7 +1131,7 @@ async function loadReports() {
   try { repData = await api('reports_get'); } catch (ex) { box.innerHTML = `<p class="bad small">${esc(ex.message)}</p>`; return; }
   const r = repData;
   const ro = !r.admin;
-  const need = { ai_week: r.ai ? '' : L('AI-advies staat uit (Instellingen → Systeem → AI-advies).'), ids_week: r.ids ? '' : L('Het IDS staat uit.'),
+  const need = { ai_week: r.ai ? '' : L('AI-advies staat uit (Instellingen → Koppelingen → AI-advies).'), ids_week: r.ids ? '' : L('Het IDS staat uit.'),
     vulns: r.vulns ? '' : L('Kwetsbaarheden staat uit.'), leaks: r.hibp ? '' : L('Datalekken staat uit.'), nis2: r.nis2 ? '' : L('Het NIS2-overzicht staat uit (de pagina Compliance).') };
   const card = (m) => {
     const c = r.cfg[m.key];
@@ -2256,7 +2256,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
         const m = (r.hosts.find((x) => x.id === +h.id) || {}).mode || 'off';
         cmdMode = m;
         $('#cmd-mode-info').innerHTML = m === 'off'
-          ? L('<b class="warn-txt">⚠️ Commando\'s staan voor {name} uit.</b> De check blijft onbekend tot je ze aanzet: Instellingen → Agents → Commando-checks, of per server in de Agent Manager.', { name: esc(h.name) })
+          ? L('<b class="warn-txt">⚠️ Commando\'s staan voor {name} uit.</b> De check blijft onbekend tot je ze aanzet: Instellingen → Monitoring → Commando-checks, of per server in de Agent Manager.', { name: esc(h.name) })
           : L('Commando\'s op {name}: <b>{mode}</b>.', { name: esc(h.name), mode: esc(CMD_MODES[m]) });
       }).catch(() => {});
     }

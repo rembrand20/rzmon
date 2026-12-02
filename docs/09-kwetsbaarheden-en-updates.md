@@ -143,7 +143,7 @@ Zo gaat het:
 
 Goed om te weten:
 
-- Het kan alleen als **commando's als root** aan staan voor die server (*Instellingen → Agents → Commando-checks*, of per server in de Agent Manager) en de agent als root draait. Kan het niet, dan krijg je het commando om zelf uit te voeren.
+- Het kan alleen als **commando's als root** aan staan voor die server (*Instellingen → Monitoring → Commando-checks*, of per server in de Agent Manager) en de agent als root draait. Kan het niet, dan krijg je het commando om zelf uit te voeren.
 - Op de server zelf blokkeer je het altijd met een regel in `/etc/default/rzmon-agent`:
 
   ```
@@ -221,7 +221,7 @@ De meeste aanvallen gebruiken lekken waarvoor al lang een update is. Op de pagin
 
 1. Ga naar *Instellingen → Kwetsbaarheden en updates → Updatebeleid*.
 2. Zet **Updates installeren** aan.
-3. Zet voor elke Linux-server **commando's als root** aan (*Instellingen → Agents → Commando-checks*, of per server in de Agent Manager).
+3. Zet voor elke Linux-server **commando's als root** aan (*Instellingen → Monitoring → Commando-checks*, of per server in de Agent Manager).
 
 Staat het uit, dan zie je op de pagina Updates wel wat er klaarstaat, maar installeert RzSense niets.
 

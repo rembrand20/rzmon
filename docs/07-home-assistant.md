@@ -141,7 +141,7 @@ sleutel kan hebben, lees je in [Toegang en beheer](11-toegang-en-beheer.md).
 
 ### Sensoren
 
-1. Maak in RzSense een API-sleutel bij *Instellingen → Systeem → REST API*, met alleen
+1. Maak in RzSense een API-sleutel bij *Instellingen → Koppelingen → REST API*, met alleen
    **Status lezen**. Kopieer de sleutel (`rzm_…`) meteen; je ziet hem maar één keer.
 2. Zet in Home Assistant in `secrets.yaml`:
    ```yaml
@@ -222,7 +222,7 @@ Assistant, en ververst elke minuut (en meteen als je het dashboard weer opent).
 
 ### Zo zet je hem erin
 
-1. Maak in RzSense een API-sleutel bij *Instellingen → Systeem → REST API*, met alleen
+1. Maak in RzSense een API-sleutel bij *Instellingen → Koppelingen → REST API*, met alleen
    **Status lezen** (en **IDS lezen** voor de IDS-tegel). Het venster met de nieuwe sleutel toont meteen de YAML voor de
    kaart, en onder de API-sleutels staat de juiste URL van de kaart.
 2. In Home Assistant: *Instellingen → Dashboards → ⋮ → Bronnen → Bron toevoegen*. URL: `https://<rzsense>/ha-card.php`,

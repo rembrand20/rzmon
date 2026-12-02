@@ -1,6 +1,6 @@
 <?php
 /**
- * Schermlink (1.337.0): /screen.php?k=<geheime sleutel> (Instellingen → Systeem → Statuspagina, kaart Schermlink).
+ * Schermlink (1.337.0): /screen.php?k=<geheime sleutel> (Instellingen → Weergave en delen → Statuspagina, kaart Schermlink).
  * Een pagina voor een scherm aan de muur: Monitoring, Netwerk en IDS om de beurt, zonder inloggen en alleen lezen.
  * Standaard alleen vanaf het eigen netwerk; met een verkeerde sleutel een gewone 404 (niet herkenbaar als RzSense).
  */
