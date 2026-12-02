@@ -122,7 +122,7 @@ Veranderingen worden 90 dagen bewaard, de aanwezigheid 30 dagen.
 ### Meldingen
 
 - Een nieuw apparaat geeft de melding *Nieuw apparaat op je netwerk*, standaard alleen op de meldingenpagina. Komen er meer dan 5 tegelijk, dan krijg je één bericht. De **eerste scan is de basismeting** en geeft geen meldingen.
-- Wil je het via Pushover, e-mail of een ander kanaal, zet het dan aan bij *Instellingen → Meldingen en rapporten → Systeemmeldingen → Nieuw apparaat op het netwerk*. Zie [Meldingen](03-meldingen.md).
+- Wil je het via Pushover, e-mail of een ander kanaal, zet het dan aan bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → Nieuw apparaat op het netwerk*. Zie [Meldingen](03-meldingen.md).
 
 ## UniFi en AdGuard Home koppelen
 
@@ -167,7 +167,7 @@ Vertrouw je een apparaat niet, dan kun je het als beheerder van je netwerk weren
 3. Kies hoe lang: **1 dag**, **7 dagen** of **Tot ik het weer toelaat**, en eventueel een reden.
 4. Bevestig met je wachtwoord.
 
-**✅ Weer toelaten** draait alles terug. Is de tijd om, dan doet RzSense dat vanzelf. Elk weren en toelaten komt in het logboek en geeft een melding (*Systeemmeldingen → IP geblokkeerd* en *Blokkade opgeheven*).
+**✅ Weer toelaten** draait alles terug. Is de tijd om, dan doet RzSense dat vanzelf. Elk weren en toelaten komt in het logboek en geeft een melding (*Wat krijg ik waar → Systeem → IP geblokkeerd* en *Blokkade opgeheven*).
 
 **Nooit te weren**: het apparaat waarmee je nu werkt, de RzSense-server, je router, de UniFi-controller en de AdGuard-servers, servers die in RzSense staan, en adressen op de whitelist.
 
@@ -209,7 +209,7 @@ Elke nacht kijkt RzSense naar de dag ervoor, zodra er minstens 7 dagen gegevens 
 - **📈 Ongewoon veel verkeer**: op een dag minstens 5× zoveel upload of download als normaal, en minstens 300 MB;
 - **🌙 Verkeer 's nachts**: minstens 50 MB tussen 0 en 6 uur, terwijl het apparaat 's nachts normaal (bijna) stil is.
 
-Ze staan in *Ontdekken → Veranderingen*, en komen ook als melding (*Instellingen → Meldingen en rapporten → Systeemmeldingen → Ongewoon netwerkverkeer*, standaard alleen op de meldingenpagina). Zet daar Pushover of e-mail aan als je ze meteen wilt weten.
+Ze staan in *Ontdekken → Veranderingen*, en komen ook als melding (*Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → Ongewoon netwerkverkeer*, standaard alleen op de meldingenpagina). Zet daar Pushover of e-mail aan als je ze meteen wilt weten.
 
 ### Goed om te weten
 
@@ -224,7 +224,7 @@ Op *Netwerk → Overzicht* staat naast *Verkeer vandaag* het verbruik van je int
 
 ### Datalimiet
 
-Heb je een abonnement met een limiet, vul die dan in bij *Instellingen → Netwerk → Netwerkscan → Datalimiet van je internetabonnement* (GB per maand, download en upload samen). Er komt een balk bij, met een streepje waar je naar verwachting uitkomt. Bij **80%** en bij **100%** krijg je één keer per maand een melding (*Systeemmeldingen → Datalimiet internet bijna of helemaal op*).
+Heb je een abonnement met een limiet, vul die dan in bij *Instellingen → Netwerk → Netwerkscan → Datalimiet van je internetabonnement* (GB per maand, download en upload samen). Er komt een balk bij, met een streepje waar je naar verwachting uitkomt. Bij **80%** en bij **100%** krijg je één keer per maand een melding (*Wat krijg ik waar → Systeem → Datalimiet internet bijna of helemaal op*).
 
 ## Verkeer als check en in een rapport
 
@@ -323,7 +323,7 @@ route met een doorvoertest, dan staat de gemeten doorvoer erbij.
 Een melding is niet nodig om het overzicht te gebruiken, maar je kunt hem per route aanzetten bij *Routes beheren →
 Melding*. Je krijgt dan één melding als een link terugvalt, het doel onbereikbaar is of de smalste schakel onder de
 grens zakt die je invulde, en één melding als het weer in orde is. De melding gaat via je gewone kanalen; welke dat
-zijn, stel je in bij *Instellingen → Meldingen en rapporten → Systeemmeldingen → Netwerksnelheid*.
+zijn, stel je in bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → Netwerksnelheid*.
 
 ### Op het dashboard
 

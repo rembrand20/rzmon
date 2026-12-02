@@ -1943,7 +1943,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
       </div></section>
       ${swsOpen({ id: 'confirm-wrap', cb: 'id="confirm-sw"', icon: '⏳', title: L('Status bevestigen'), on: c.confirm_fails != null || c.confirm_ok != null,
         sub: `<span id="confirm-label">${c.confirm_fails != null || c.confirm_ok != null ? L('eigen aantallen') : L('standaard (algemene instellingen)')}</span>` })}
-        ${xpHtml(L('Pas van status wisselen na een paar controles achter elkaar.'), L('Leeg = de algemene instelling (Instellingen → Meldingen en rapporten → Wanneer melden). 1 = meteen. Warning, critical en onbekend tellen samen; is de check tussendoor één keer goed, dan begint de telling opnieuw.'))}
+        ${xpHtml(L('Pas van status wisselen na een paar controles achter elkaar.'), L('Leeg = de algemene instelling (Instellingen → Meldingen en rapporten → Minder meldingen → Bevestigen). 1 = meteen. Warning, critical en onbekend tellen samen; is de check tussendoor één keer goed, dan begint de telling opnieuw.'))}
         <div class="conf-row">
           <label>${L('Warning of critical pas na … mislukte controles')} <span class="hint">${L('(leeg = standaard, nu {n})', { n: +state.confirm_fails > 1 ? state.confirm_fails : L('meteen') })}</span>
             <input name="confirm_fails" type="number" min="1" max="100" value="${c.confirm_fails ?? ''}" placeholder="${+state.confirm_fails || 1}" style="max-width:8rem"></label>
@@ -1953,7 +1953,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
       </div></section>
       ${swsOpen({ id: 'quiet-wrap', cb: 'id="quiet-sw"', icon: '🌙', title: L('Stille uren'), on: !!quietOwn, sub: `<span id="quiet-mode-label">${quietOwn ? esc(quietLabel(quietOwn)) : L('volgt de server') + (c.quiet_eff ? ': ' + esc(c.quiet_eff.name) : '')}</span>` })}
         <label>${L('Stille uren voor deze check')}<select id="quiet-sel">${quietOptions(quietOwn ? (quietOwn.mode === 'never' || quietOwn.mode === 'mute' ? quietOwn.mode : quietOwn.mode === 'profile' ? 'p:' + quietOwn.id : '') : '', null)}</select></label>
-        <span class="hint">${L('Profielen maak je bij Instellingen → Meldingen en rapporten → Wanneer melden → Stille uren.')}</span>
+        <span class="hint">${L('Profielen maak je bij Instellingen → Meldingen en rapporten → Minder meldingen → Stille uren.')}</span>
       </div></section>
       <div class="row3" id="thr-wrap">
         <label><span class="thr-word">${L('Warning vanaf')}</span> <span class="hint unit"></span><input name="warn_threshold" type="number" step="any" value="${c.warn_threshold ?? ''}"></label>

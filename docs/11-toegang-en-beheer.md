@@ -492,7 +492,7 @@ sudo php /var/www/rzmon/install/install.php --unblock-all          # alle IP-blo
   het IP meteen op de blokkadelijst.
 - **Info:** elke geslaagde login (wie, IP, apparaat, hoe), mislukte pogingen, en agents die (opnieuw) verbinden.
 
-Waar elke melding heen gaat, kies je bij *Instellingen → Meldingen en rapporten → Systeemmeldingen*. Zie
+Waar elke melding heen gaat, kies je bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem*. Zie
 [Meldingen](03-meldingen.md).
 
 ## Beveiligde verbinding met de agents

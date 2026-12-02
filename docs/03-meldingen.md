@@ -19,7 +19,7 @@ Een melding doorloopt een paar stappen. Elke stap filtert ruis weg:
 Bovenaan het venster van een check zie je waar hij staat, bijvoorbeeld
 *Meting CRITICAL › Bevestigen ●○○ 1/3 › Melden na N 0/1 › Meldregel direct · ⏳ melding over ±40 s*, of *🔔 gemeld om 14:32*.
 
-Met **📖 Hoe werken meldingen?** (bij *Wanneer melden*) zie je wat er met jouw instellingen per status waarheen gaat,
+Met **📖 Hoe werken meldingen?** (bij *Wat krijg ik waar*) zie je wat er met jouw instellingen per status waarheen gaat,
 ook wat je nog niet bewaard hebt. Daaronder staat wanneer elke soort melding verstuurd wordt en wat stille uren doen.
 
 ## Taal van meldingen
@@ -27,7 +27,7 @@ ook wat je nog niet bewaard hebt. Daaronder staat wanneer elke soort melding ver
 RzSense schrijft meldingen in het Nederlands of het Engels. Dat is één keuze voor iedereen, los van de taal van je
 interface.
 
-1. Ga naar *Instellingen → Meldingen en rapporten → Wanneer melden*.
+1. Ga naar *Instellingen → Meldingen en rapporten → Wat krijg ik waar*.
 2. Kies bij **Taal van meldingen en checkberichten** *Nederlands* of *English*.
 
 **Goed om te weten:**
@@ -247,7 +247,7 @@ wachtwoord: maak het lang en onvoorspelbaar.
 4. Klik op **🏠 Testbericht naar Home Assistant**.
 
 Welke meldingen naar Home Assistant gaan, kies je in de meldregels (kolom *Home Assistant*, zie
-[Wanneer melden](#wanneer-melden)).
+[Wat krijg ik waar](#wat-krijg-ik-waar)).
 
 **Inhoud van het bericht** (`trigger.json` in Home Assistant):
 
@@ -292,10 +292,22 @@ het ook als RzSense zelf uitvalt. MQTT blijft gewoon werken tijdens stille uren 
 Welke sensoren er komen, voorbeelden van automatiseringen, TLS en de prefix staan in
 [Home Assistant](07-home-assistant.md).
 
-## Wanneer melden
+## Wat krijg ik waar
 
-Bij *Instellingen → Meldingen en rapporten → Wanneer melden* bepaal je wanneer een probleem een melding wordt en
-waarheen hij gaat. De algemene instellingen gelden voor alle checks; per check kun je ze aanpassen.
+*Meldingen en rapporten* heeft vier onderdelen:
+
+| Onderdeel | Wat je er regelt |
+|---|---|
+| **Kanalen** | Waar meldingen heen gaan (Pushover, ntfy, Web Push, e-mail, Home Assistant, Discord, Slack, Teams), de meldketen testen, en op het tabblad **Escalatie**: escaleren en het beveiligingskanaal |
+| **Wat krijg ik waar** | Welke melding via welk kanaal gaat. Tabbladen **Storingen** (de regels per status, de taal), **Systeem** (meldingen over RzSense zelf) en **IDS** (pushmeldingen van het IDS) |
+| **Minder meldingen** | **Bevestigen** (pas van status wisselen én pas melden na een aantal mislukte controles, samen op één plek, met de som eronder), **Bundelen** en **Stille uren** |
+| **Rapporten** | Overzichten per e-mail of push en de ochtendsamenvatting |
+
+*Alarmgedrag* (waarschuwen voordat een disk vol is, een trend of de UPS) staat bij *Monitoring → Vooruitkijken*. Oude
+links en bladwijzers komen vanzelf op de nieuwe plek uit.
+
+Bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar* (tabblad *Storingen*) bepaal je wanneer een probleem een
+melding wordt en waarheen hij gaat. De algemene instellingen gelden voor alle checks; per check kun je ze aanpassen.
 
 ### Per status: melden, herhalen en kanalen
 
@@ -356,7 +368,7 @@ melding zonder check (systeem, info, logbewaking, IDS) telt binnen een pauze van
 ### Status bevestigen
 
 Een check wisselt pas van status na een aantal controles **achter elkaar**. Eén time-out of een kort piekje maakt een
-check zo niet meteen rood. Dit staat in het blok **⏳ Status bevestigen** bij *Wanneer melden*.
+check zo niet meteen rood. Dit staat in het blok **⏳ Status bevestigen** bij *Minder meldingen → Bevestigen*, samen met *melden na …*.
 
 | Instelling | Uitleg |
 |---|---|
@@ -483,7 +495,7 @@ escalatie, ook niet als hij erger wordt.
 ## Stille uren
 
 In stille uren gaan er **geen meldingen** naar buiten, bijvoorbeeld 's nachts of in het weekend. Je stelt ze in bij
-*Instellingen → Meldingen en rapporten → Wanneer melden → Stille uren*.
+*Instellingen → Meldingen en rapporten → Minder meldingen → Stille uren*.
 
 ### Wat er gebeurt tijdens stille uren
 
@@ -561,7 +573,7 @@ Hoe je onderhoud plant en hoe afhankelijkheden tussen servers meldingen onderdru
 ## IDS-pushmeldingen en de dagsamenvatting
 
 Het IDS (inbraakdetectie) ziet veel aanvallen van buiten die al vanzelf tegengehouden worden. Je wilt niet dat elke
-daarvan je telefoon laat trillen. Bij *Instellingen → Meldingen en rapporten → IDS-pushmeldingen* kies je wanneer dat
+daarvan je telefoon laat trillen. Bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → IDS* kies je wanneer dat
 wel gebeurt.
 
 **Pushmelding bij een aanval:**
@@ -592,7 +604,7 @@ Het staat standaard **uit**.
 
 ### Aanzetten
 
-1. Ga naar *Instellingen → Meldingen en rapporten → Beveiligingskanaal* en zet **Beveiligingskanaal aan** aan.
+1. Ga naar *Instellingen → Meldingen en rapporten → Kanalen → Escalatie* en zet **Beveiligingskanaal aan** aan.
 2. Kies bij **Welke incidenten** *Alleen als je iets moet doen (aanbevolen)* of *Elke critical*.
 3. Vink aan welke soorten erdoor gaan:
 
@@ -653,7 +665,7 @@ Het token blijft op de server van RzSense en gaat nooit naar de browser. Dit sta
 ## Systeemmeldingen
 
 Systeemmeldingen gaan over RzSense zelf, niet over een check: updates, logins, blokkades, certificaten, agents. Bij
-*Instellingen → Meldingen en rapporten → Systeemmeldingen* (kaart **ℹ️ Systeeminfo**) kies je per soort waarheen hij
+*Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem* (kaart **ℹ️ Systeeminfo**) kies je per soort waarheen hij
 gaat.
 
 **Per soort** vink je aan: **📲 Pushover / ntfy**, **📱 Web Push**, **📧 E-mail**, **🏠 Home Assistant** en
@@ -696,7 +708,7 @@ belangrijkste eerst.
 - **Waar je hem ziet:** die dag bovenaan het dashboard (*☀️ Vanochtend*), en als melding.
 - **Instellen:** *Instellingen → Meldingen en rapporten → Rapporten*, kaart **☀️ Ochtendsamenvatting**: aan of uit en
   het tijdstip (standaard 07:30).
-- **Kanalen:** de melding is een systeemmelding. Bij *Systeemmeldingen → RzSense → Ochtendsamenvatting* kies je de
+- **Kanalen:** de melding is een systeemmelding. Bij *Wat krijg ik waar → Systeem → RzSense → Ochtendsamenvatting* kies je de
   kanalen, of zet je alleen de melding uit.
 - **Stille uren:** valt het tijdstip in je stille uren, dan wacht de melding tot die voorbij zijn. Op het dashboard
   staat de samenvatting er wel meteen.
@@ -770,5 +782,5 @@ Push, e-mail, de Home Assistant-webhook, Discord/Slack/Teams, MQTT en de melding
   De tegel *Niet verzonden* toont de meest voorkomende reden van de laatste 24 uur.
 - Staat er 🔕 of *[niet verzonden: …]*, dan stond het kanaal of de meldregel uit, of was het stil (stille uren,
   onderhoud, *altijd stil*, bevestigd).
-- Open **📖 Hoe werken meldingen?** bij *Wanneer melden* om te zien wat je instellingen per status doen.
+- Open **📖 Hoe werken meldingen?** bij *Wat krijg ik waar* om te zien wat je instellingen per status doen.
 - Het beveiligingskanaal test je apart met **Proefmelding sturen**.

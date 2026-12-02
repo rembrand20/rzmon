@@ -8,11 +8,22 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
 - **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
-- **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
+
+## 1.386.0 – 2026-12-02
+### Nieuw
+- **Meldingen en rapporten opnieuw ingedeeld:** vier onderdelen in plaats van zes.
+  - **Kanalen**, met een tabblad **Escalatie**: escaleren (was een deel van *Wanneer melden*) en het beveiligingskanaal.
+  - **Wat krijg ik waar**: welke melding via welk kanaal gaat, met de tabbladen *Storingen* (de regels per status en de taal), *Systeem* (was *Systeemmeldingen*) en *IDS* (was *IDS-pushmeldingen*).
+  - **Minder meldingen**: *Bevestigen*, *Bundelen* (was een deel van *Wanneer melden*) en *Stille uren*.
+  - **Rapporten**, zoals het was.
+- **Bevestigen en melden na N op één plek.** *Status bevestigen* en *Melden na … mislukte checks* stonden op twee plekken en telden samen op. Nu staan ze samen onder *Minder meldingen → Bevestigen*, met de som eronder: *"Samen: je krijgt pas een melding na 4 mislukte controles achter elkaar (3 om de status te bevestigen, dan 2 om te melden)"*. Het blijven twee getallen: de ruiscontrole stelt *melden na N* per check bij, en bevestigen kun je per soort check instellen.
+- **Alarmgedrag** (waarschuwen voordat een disk vol is, trends, UPS) staat nu bij *Monitoring → Vooruitkijken*: het is vooruitkijken, geen melding.
+- Oude links en bladwijzers komen vanzelf op de nieuwe plek uit; de verwijzingen in de interface en de handleiding zijn bijgewerkt.
 
 ## 1.385.0 – 2026-12-02
 ### Nieuw

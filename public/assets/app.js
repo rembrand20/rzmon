@@ -1914,11 +1914,11 @@ function showTab(name) {
   if (name === 'settings/blocks') name = 'ids/blk';   // 1.92.0: blokkades en whitelist staan in het IDS-tabblad
   // 1.276.0: nieuwe indeling; oude adressen (ook in meldingen en e-mails) sturen door naar de nieuwe plek
   const MOVED = { 'settings/agents': 'servers', 'settings/actlog': 'logboek', 'settings/changelog': 'logboek', 'settings/nis2': 'compliance',
-    'vulns/patch': 'updates', 'ids/prot': 'settings/prot', 'settings/quiet': 'settings/rules',
+    'vulns/patch': 'updates', 'ids/prot': 'settings/prot', 'settings/quiet': 'settings/less',
     // 1.330.0: nieuwe indeling
     'dashboard/paths': 'net/paths', 'incidents/ids': 'ids/inc', 'vulns/leak': 'ids/leak', 'settings/allchecks': 'servers/checks', 'dashboard/allchecks': 'servers/checks', 'settings/nis2set': 'compliance/set', 'settings/ids_hunt': 'ids/hunt' };
   if (MOVED[name] && !(name === 'ids/inc' && document.body.dataset.role === 'readonly')) {
-    if (name === 'settings/quiet') setTab.rules = 'stil';
+    if (name === 'settings/quiet') setTab.less = 'stil';   // 1.386.0: Stille uren staat bij Minder meldingen
     name = MOVED[name];
   }
   if (/^incidents\/(all|check|ids|vuln)$/.test(name)) { incSrc = name.slice(10); name = 'incidents'; }
@@ -7342,7 +7342,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
       </div></section>
       ${swsOpen({ id: 'confirm-wrap', cb: 'id="confirm-sw"', icon: '⏳', title: L('Status bevestigen'), on: c.confirm_fails != null || c.confirm_ok != null,
         sub: `<span id="confirm-label">${c.confirm_fails != null || c.confirm_ok != null ? L('eigen aantallen') : L('standaard (algemene instellingen)')}</span>` })}
-        ${xpHtml(L('Pas van status wisselen na een paar controles achter elkaar.'), L('Leeg = de algemene instelling (Instellingen → Meldingen en rapporten → Wanneer melden). 1 = meteen. Warning, critical en onbekend tellen samen; is de check tussendoor één keer goed, dan begint de telling opnieuw.'))}
+        ${xpHtml(L('Pas van status wisselen na een paar controles achter elkaar.'), L('Leeg = de algemene instelling (Instellingen → Meldingen en rapporten → Minder meldingen → Bevestigen). 1 = meteen. Warning, critical en onbekend tellen samen; is de check tussendoor één keer goed, dan begint de telling opnieuw.'))}
         <div class="conf-row">
           <label>${L('Warning of critical pas na … mislukte controles')} <span class="hint">${L('(leeg = standaard, nu {n})', { n: +state.confirm_fails > 1 ? state.confirm_fails : L('meteen') })}</span>
             <input name="confirm_fails" type="number" min="1" max="100" value="${c.confirm_fails ?? ''}" placeholder="${+state.confirm_fails || 1}" style="max-width:8rem"></label>
@@ -7352,7 +7352,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
       </div></section>
       ${swsOpen({ id: 'quiet-wrap', cb: 'id="quiet-sw"', icon: '🌙', title: L('Stille uren'), on: !!quietOwn, sub: `<span id="quiet-mode-label">${quietOwn ? esc(quietLabel(quietOwn)) : L('volgt de server') + (c.quiet_eff ? ': ' + esc(c.quiet_eff.name) : '')}</span>` })}
         <label>${L('Stille uren voor deze check')}<select id="quiet-sel">${quietOptions(quietOwn ? (quietOwn.mode === 'never' || quietOwn.mode === 'mute' ? quietOwn.mode : quietOwn.mode === 'profile' ? 'p:' + quietOwn.id : '') : '', null)}</select></label>
-        <span class="hint">${L('Profielen maak je bij Instellingen → Meldingen en rapporten → Wanneer melden → Stille uren.')}</span>
+        <span class="hint">${L('Profielen maak je bij Instellingen → Meldingen en rapporten → Minder meldingen → Stille uren.')}</span>
       </div></section>
       <div class="row3" id="thr-wrap">
         <label><span class="thr-word">${L('Warning vanaf')}</span> <span class="hint unit"></span><input name="warn_threshold" type="number" step="any" value="${c.warn_threshold ?? ''}"></label>
@@ -15464,14 +15464,16 @@ const SET_NAV = [
     ['commands', L('Commando-checks'), ['commands'], L('Eigen commando\'s die agents mogen uitvoeren.')],
     ['advice', L('Slimme drempels en advies'), ['noisewk', 'selftune', 'smart', 'advice', 'smartmore', 'cleanup'], L('Ruis deze week, zelf instellen, slimme drempels, voorstellen en checks om op te schonen.'),
       [['ruis', L('Ruis deze week'), ['noisewk']], ['drempels', L('Slimme drempels'), ['selftune', 'smart']], ['voorstellen', L('Voorstellen'), ['advice', 'smartmore']], ['opschonen', L('Opschonen'), ['cleanup']]]],
+    ['forecast', L('Vooruitkijken'), ['alarm'], L('Waarschuwen voordat een disk vol is, een trend een grens bereikt of de UPS te kort meegaat.')],   // 1.386.0: was Wanneer melden
     ['logs', L('Logs verzamelen'), ['logs'], L('Logs van je servers verzamelen: hoe vaak, hoe lang bewaren, hoeveel, maskeren en wat er binnenkomt.')]]],
   ['meldingen', SET_IC('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'), L('Meldingen en rapporten'), [
-    ['channels', L('Kanalen'), ['pushover', 'ntfy', 'webpush', 'email', 'webhook', 'chat', 'chain'], L('Waar meldingen heen gaan: Pushover, ntfy, Web Push, e-mail, webhooks, Discord, Slack en Teams.')],
-    ['rules', L('Wanneer melden'), ['confirm', 'notify', 'alarm', 'quiet'], L('Wanneer een probleem een melding wordt, en wanneer het stil moet zijn.'),
-      [['wanneer', L('Wanneer melden'), ['confirm', 'notify', 'alarm']], ['stil', L('Stille uren'), ['quiet']]]],
-    ['idspush', L('IDS-pushmeldingen'), ['idspush'], L('Wanneer een aanval je telefoon laat trillen, en de dagelijkse samenvatting.')],
-    ['secch', L('Beveiligingskanaal'), ['secch'], L('Wat nú je aandacht nodig heeft: door Niet storen heen, tot iemand bevestigt.')],   // 1.320.0
-    ['sysinfo', L('Systeemmeldingen'), ['sysinfo'], L('Meldingen over RzSense zelf, zoals updates en certificaten.')],
+    // 1.386.0: vier onderdelen in plaats van zes: waar meldingen heen gaan, wat je waar krijgt, minder meldingen en rapporten
+    ['channels', L('Kanalen'), ['pushover', 'ntfy', 'webpush', 'email', 'webhook', 'chat', 'chain', 'escalate', 'secch'], L('Waar meldingen heen gaan, en hoe een belangrijke melding harder doorkomt: escaleren en het beveiligingskanaal.'),
+      [['kanalen', L('Kanalen'), ['pushover', 'ntfy', 'webpush', 'email', 'webhook', 'chat', 'chain']], ['escalatie', L('Escalatie'), ['escalate', 'secch']]]],
+    ['rules', L('Wat krijg ik waar'), ['notify', 'sysinfo', 'idspush'], L('Welke melding via welk kanaal gaat: storingen van checks, meldingen over RzSense zelf en van het IDS.'),
+      [['storingen', L('Storingen'), ['notify']], ['systeem', L('Systeem'), ['sysinfo']], ['ids', L('IDS'), ['idspush']]]],
+    ['less', L('Minder meldingen'), ['confirm', 'bundle', 'quiet'], L('Pas melden als het echt mis is, bundelen en stille uren. RzSense dempt daarnaast zelf ruis (Monitoring → Slimme drempels en advies).'),
+      [['bevestigen', L('Bevestigen'), ['confirm']], ['bundelen', L('Bundelen'), ['bundle']], ['stil', L('Stille uren'), ['quiet']]]],
     ['reports', L('Rapporten'), ['reports', 'morning'], L('Alle overzichten die RzSense per e-mail of push verstuurt, het Maandoverzicht en de ochtendsamenvatting.')]]],
   ['netwerk', SET_IC('<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-2.5a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5V17"/>'), L('Netwerk'), [
     ['netscan', L('Netwerkscan'), ['netscan'], L('Nieuwe apparaten en open poorten in je netwerk.')],
@@ -15543,9 +15545,11 @@ if (document.body.dataset.role === 'user') {
   }
 }
 /** Oude adressen (vóór 1.92.0) → nieuwe plek */
-const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', https: 'outside', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', alarm: 'rules', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
-  quiet: 'rules', ids_prot: 'prot', dnsbl: 'ids_dns', hunt: 'ids' };   // 1.330.0: Datalekken eigen onderdeel bij Toegang   // 1.276.0: nieuwe indeling   // 1.120.0: samengevoegde onderdelen
-const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels', cleanup: 'opschonen', syscheck: 'server', setup: 'server', quiet: 'stil' };   // oude adressen → tabblad op de pagina Advies
+const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', https: 'outside', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
+  quiet: 'less', ids_prot: 'prot', dnsbl: 'ids_dns', hunt: 'ids',
+  idspush: 'rules', sysinfo: 'rules', secch: 'channels', confirm: 'less', alarm: 'forecast', escalate: 'channels', bundle: 'less' };   // 1.386.0: nieuwe indeling Meldingen   // 1.330.0: Datalekken eigen onderdeel bij Toegang   // 1.276.0: nieuwe indeling   // 1.120.0: samengevoegde onderdelen
+const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels', cleanup: 'opschonen', syscheck: 'server', setup: 'server', quiet: 'stil',
+  idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen' };   // 1.386.0   // oude adressen → tabblad op de pagina Advies
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
 let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'actlog', 'changelog', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
@@ -15635,6 +15639,7 @@ function showSettingsSection(id, focusEl) {
   if (setSection === 'statuspage') { loadStatusPage(); loadScreenSet(); }
   if (setSection === 'internet') loadInet();
   if (setSection === 'logs') loadLogsOverview();   // 1.210.0
+  if (setSection === 'less') confTotal();   // 1.386.0
   if (setSection === 'ai') loadAiSettings();   // 1.171.0
   if (setSection === 'snmp') loadSnmpGlobal();   // 1.178.0
   if (setSection === 'reports') loadReports();   // 1.180.0
@@ -15645,7 +15650,7 @@ function showSettingsSection(id, focusEl) {
   if (setSection === 'ids_ransom') loadRansomSet();   // 1.228.0
   if (setSection === 'ids_apps') loadAppsSet();   // 1.229.0
   if (setSection === 'patch') loadPatchSet();   // 1.230.0
-  if (setSection === 'secch') loadSecCh();   // 1.320.0
+  if (cards.includes('secch')) loadSecCh();   // 1.320.0; 1.386.0: bij Kanalen → Escalatie
   if (setSection === 'sudo') loadSudoSet();   // 1.231.0
   if (setSection === 'relays') loadRelaySet();   // 1.282.0
   if (setSection === 'reserve') loadReserveSet();   // 1.286.0
@@ -15826,7 +15831,23 @@ function confTypes(vals) {
       <label class="ct-i" title="${esc(L('Weer OK pas na … goede controles'))}">✔<input type="number" min="1" max="100" data-ct="${esc(t)}" data-k="o" value="${v(t, 'o')}" placeholder="${esc(String(state && state.confirm_ok || '–'))}"></label></div>`).join('');
   const f = $('#settings-form');
   if (f && f.confirm_types) f.confirm_types.value = JSON.stringify(confTypeVals);
+  confTotal();
 }
+/**
+ * 1.386.0: bevestigen en melden na N staan samen; eronder de som: na hoeveel mislukte controles je een melding krijgt.
+ * Melden na N telt pas vanaf het moment dat de status bevestigd is: 3 en 2 geeft 4.
+ */
+function confTotal() {
+  const el = $('#conf-total'), f = $('#settings-form');
+  if (!el || !f || !f.notify_fails) return;
+  const c = Math.max(1, +(f.confirm_fails && f.confirm_fails.value) || 1), nf = Math.max(1, +f.notify_fails.value || 1);
+  const n = c + nf - 1;
+  el.textContent = n === 1 ? L('Samen: je krijgt een melding bij de eerste mislukte controle.')
+    : L('Samen: je krijgt pas een melding na {n} mislukte controles achter elkaar ({c} om de status te bevestigen, dan {m} om te melden). Per soort check of per check kan dat anders zijn.', { n, c, m: nf });
+}
+document.addEventListener('input', (e) => {
+  if (e.target && ['confirm_fails', 'notify_fails'].includes(e.target.name) && e.target.closest('#settings-form')) confTotal();
+});
 document.addEventListener('change', (e) => {
   const i = e.target.closest && e.target.closest('#conf-types input[data-ct]');
   if (!i) return;
@@ -26318,11 +26339,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && at
 // Er verhuizen alleen elementen binnen hun kaart (namen en waarden blijven), dus opslaan werkt zoals altijd.
 // Per onderdeel aan te zetten (CS2_SECS); de thema's (Standaard, @S, Liquid Glass, Neo) kleuren het zelf in.
 
-const CS2_SECS = ['channels', 'rules', 'idspush', 'sysinfo', 'reports'];
+const CS2_SECS = ['channels', 'rules', 'less', 'forecast', 'reports'];   // 1.386.0: nieuwe indeling Meldingen
 const CS2_EYEBROW = () => ({
   pushover: L('Push · telefoon'), ntfy: L('Push · telefoon'), webpush: L('Push · zonder app'), email: L('E-mail'), webhook: L('Koppeling · automatisering'),
   chat: L('Chat · team'), chain: L('Test'), confirm: L('Bevestigen'), notify: L('Regels'), alarm: L('Alarm'), quiet: L('Rust'),
-  idspush: L('IDS'), sysinfo: L('RzSense zelf'), reports: L('Overzichten'),
+  idspush: L('IDS'), sysinfo: L('RzSense zelf'), reports: L('Overzichten'), escalate: L('Escalatie'), secch: L('Escalatie'), bundle: L('Rust'),
 });
 
 /** De hoofdschakelaar van een kaart: de eerste aan/uit-schakelaar (naam op _enabled) direct na de titel en de uitleg */
@@ -26502,7 +26523,7 @@ async function winEnroll() {
   }, { signal: modalSignal() });
 }
 // ---------------------------------------------------------------- 1.320.0: het beveiligingskanaal
-// Instellingen → Meldingen en rapporten → Beveiligingskanaal, en bovenaan IDS een balk met meldingen die nog op bevestiging
+// Instellingen → Meldingen en rapporten → Kanalen → Escalatie, en bovenaan IDS een balk met meldingen die nog op bevestiging
 // wachten ("Ik kijk ernaar" stopt het herhalen overal). De knop in de melding zelf opent alleen RzSense.
 
 const SEC_KINDS = () => [
@@ -27415,7 +27436,7 @@ const SET_BASIC = {
   storage: ['retention_days', 'logs_days'],
   access: ['lan_no_login', 'session_idle', 'login_lock_fails', 'login_lock_minutes'],
 };
-const SET_ADV = new Set(['logs', 'secch', 'hibp', 'ids_ti', 'ids_dns', 'ids_ransom', 'ids_apps', 'ids_attack', 'mailsec', 'snmp', 'relays', 'sudo', 'commands',
+const SET_ADV = new Set(['logs', 'hibp', 'ids_ti', 'ids_dns', 'ids_ransom', 'ids_apps', 'ids_attack', 'mailsec', 'snmp', 'relays', 'sudo', 'commands',
   'reserve', 'db', 'perf', 'conn', 'api', 'transfer']);
 const SET_FIELDS = 'input[name]:not([type=hidden]), select[name], textarea[name]';
 let setSimpleBusy = false, setSimpleTimer = null;

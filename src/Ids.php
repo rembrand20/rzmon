@@ -1081,7 +1081,7 @@ final class Ids
     /**
      * Gewone geslaagde login (1.80.0). Van buiten je netwerk: 🔑 incident (warning, met melding), dat open blijft tot
      * "Gezien" of "Dit is normaal"; zelfde gebruiker en IP binnen 24 uur telt op. Van binnen (en aan de console): een
-     * ℹ️ systeeminfo-bericht, per kanaal aan of uit (Instellingen → Meldingen en rapporten → Systeemmeldingen).
+     * ℹ️ systeeminfo-bericht, per kanaal aan of uit (Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem).
      */
     private static function loginSeen(array $ctx, string $kind, string $user, string $ip, string $method): void
     {

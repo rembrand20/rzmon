@@ -151,7 +151,7 @@ Per agent staat in de Agent Manager een lijst met ✅ of ⚠️; op de pagina *S
 
 - **🧹 Opruimen** (Agent Manager): de agent installeert zichzelf opnieuw bij zijn volgende rapport, met reservekopie en opgeruimde instellingen.
 - **🌐 Naar https:** de agent test het nieuwe adres eerst en gaat pas over als het werkt.
-- **Melding:** verbindt een agent niet meer veilig (geen eigen sleutel, onversleuteld, script gewijzigd, certificaat niet gecontroleerd), dan krijg je een ⚠️. De kanalen kies je bij *Instellingen → Meldingen en rapporten → Systeemmeldingen* → *Agent verbindt niet veilig*.
+- **Melding:** verbindt een agent niet meer veilig (geen eigen sleutel, onversleuteld, script gewijzigd, certificaat niet gecontroleerd), dan krijg je een ⚠️. De kanalen kies je bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem* → *Agent verbindt niet veilig*.
 
 Meer over sleutels en blokkades staat in [Toegang en beheer](11-toegang-en-beheer.md).
 
@@ -440,7 +440,7 @@ De agent kan logbestanden tellen op een zoekpatroon, bijvoorbeeld mislukte login
 4. **Bron:** een logbestand (`/var/log/secure`, `/var/log/auth.log`), `journal` (het hele systemlog), `journal:sshd` (één service) of `kernel`.
 5. **Drempels:** het aantal treffers in de periode, bijvoorbeeld warning bij 5 en critical bij 20.
 
-De periode is standaard 15 minuten. Je stelt hem in bij *Instellingen → Meldingen en rapporten → Wanneer melden* → *Alarmgedrag* → *Geavanceerd* (5 minuten tot 24 uur).
+De periode is standaard 15 minuten. Je stelt hem in bij *Instellingen → Monitoring → Vooruitkijken* → *Geavanceerd* (5 minuten tot 24 uur).
 
 | Voorinstelling | Bron | Zoekt naar |
 |---|---|---|

@@ -118,7 +118,7 @@ programma's en jagen op sporen hun eigen incidenten. Die staan verderop.
   op (*3×*). Het blijft open tot je **✔ Gezien** of **Dit is normaal** kiest (dan niet meer voor die gebruiker en dat IP
   op die server).
 - **Van binnen** (je *Lokale netwerken*) en aan de **console**: een systeembericht *SSH-login* of *Console-login*. Per
-  kanaal in te stellen bij *Instellingen → Meldingen en rapporten → Systeemmeldingen → Login op een server, van binnen*.
+  kanaal in te stellen bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → Login op een server, van binnen*.
 - Geeft een login al een incident (*Root-login*, *nieuw IP*, *Inlog na brute force*), dan komt er niets dubbel bij.
 - Login-incidenten van binnen (*nieuw IP*, *Root-login*) sluiten na 24 uur vanzelf. Die van buiten blijven open, en
   *Inlog na brute force* ook.
@@ -1191,7 +1191,7 @@ binnen de limiet van je abonnement.
 
 **Meldingen**: een warning bij een **nieuw lek met wachtwoorden**; een info-melding bij een nieuw lek zonder wachtwoorden,
 en bij de eerste controle van een adres één samenvatting van de oude lekken. Kanalen bij *Instellingen → Meldingen en
-rapporten → Systeemmeldingen → Datalek*.
+rapporten → Wat krijg ik waar → Systeem → Datalek*.
 
 ### Resultaten en per account
 
@@ -1227,7 +1227,7 @@ RzSense telt af vanaf het moment dat het incident bekend was:
 3. het **eindverslag**: binnen **een maand** na de incidentmelding.
 
 Vink per stap *verstuurd* aan. Komt een termijn binnen 6 uur (eindverslag: 3 dagen) of is hij verlopen, dan krijg je een
-melding (*Instellingen → Meldingen en rapporten → Systeemmeldingen → NIS2*). Vul bij **CSIRT** in waar je meldt (het NCSC
+melding (*Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → NIS2*). Vul bij **CSIRT** in waar je meldt (het NCSC
 of het CSIRT van je sector).
 
 **Rapport**: *NIS2-rapport (afdrukken als PDF)* zet alles op één pagina. Automatisch versturen (standaard elk kwartaal,

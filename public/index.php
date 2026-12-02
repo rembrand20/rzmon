@@ -941,6 +941,12 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <h3 class="set-sub"><?= th('Per soort check') ?> <span class="muted small"><?= th('(leeg = de waarde hierboven; een check met een eigen waarde gaat voor)') ?></span></h3>
           <input type="hidden" name="confirm_types">
           <div id="conf-types" class="conf-types"></div>
+          <!-- 1.386.0: melden na N staat hier, naast bevestigen: samen bepalen ze wanneer je een melding krijgt -->
+          <h3 class="set-sub"><?= th('En dan pas melden') ?></h3>
+          <label><?= th('Melden na … mislukte checks achter elkaar') ?> <span class="muted small"><?= th('(1 = bij de eerste; per check aan te passen)') ?></span>
+            <input type="number" name="notify_fails" min="1" max="100" style="max-width:8rem"></label>
+          <?= xp(t('Hoe het aantal mislukte checks en de regels hieronder samenwerken.'), t('De telling loopt per status: wordt een warning een critical, dan begint de telling opnieuw. <i>Onbekend</i> telt ook mee. Er gaat pas een melding uit als het aantal <b>én</b> de regel hieronder allebei kloppen. Wil je alleen op het aantal letten, zet de regel dan op <i>direct</i>. Herstel wordt gemeld zoals hieronder ingesteld.')) ?>
+          <p class="conf-total" id="conf-total" aria-live="polite"></p>
           <div class="conf-adv">
             <button type="button" class="btn need-admin" id="conf-advice">✨ <?= th('Advies toepassen') ?></button>
             <span class="muted small"><?= th('Critical direct, warning na 10 minuten, onbekend na 15 minuten, herstel direct; melden na 1; langzame checks meteen geldig. Je ziet eerst wat er verandert.') ?></span>
@@ -950,21 +956,18 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <div data-sk="notify" class="card notify-card">
           <h2><?= th('🔔 Meldingen') ?></h2>
           <?= xp(t('Per status kies je: nooit melden, direct, of pas als het een tijdje zo blijft.'), t('<b>Wat het doet:</b> voor elke status (warning, critical, onbekend, hersteld) bepaal je wanneer er een melding uitgaat: <b>nooit</b>, <b>direct</b>, of pas <b>na X minuten</b> onafgebroken in die status. Herstelt het eerder, dan krijg je niets. Bij <i>Hersteld</i> betekent X: pas melden als het X minuten goed blijft. <b>Goed om te weten:</b> per check kun je dit anders instellen (✎ → Meldingen).')) ?>
-          <label><?= th('Melden na … mislukte checks achter elkaar') ?> <span class="muted small"><?= th('(1 = bij de eerste; per check aan te passen)') ?></span>
-            <input type="number" name="notify_fails" min="1" max="100" style="max-width:8rem"></label>
-          <?= xp(t('Hoe het aantal mislukte checks en de regels hieronder samenwerken.'), t('De telling loopt per status: wordt een warning een critical, dan begint de telling opnieuw. <i>Onbekend</i> telt ook mee. Er gaat pas een melding uit als het aantal <b>én</b> de regel hieronder allebei kloppen. Wil je alleen op het aantal letten, zet de regel dan op <i>direct</i>. Herstel wordt gemeld zoals hieronder ingesteld.')) ?>
           <label class="switch"><input type="checkbox" name="notify_unknown"><span></span> <?= th('Melden bij ONBEKEND') ?></label>
           <label><?= th('Taal van meldingen en checkberichten') ?> <span class="muted small">(<?= th('Pushover, e-mail, Home Assistant en de berichten van checks; voor iedereen hetzelfde') ?>)</span>
             <select name="notify_lang" style="max-width:12rem"><option value="nl">Nederlands</option><option value="en">English</option></select></label>
+          <label class="switch" style="align-self:end"><input type="checkbox" name="notify_recovery_acked"><span></span> <?= th('Ook herstel melden na een bevestigde storing') ?></label>
           <p><button type="button" class="btn small-btn" id="notify-help">📖 <?= th('Hoe werken meldingen?') ?></button></p>
           <div id="notify-editor"></div>
           <input type="hidden" name="notify_rules"><input type="hidden" name="notify_channels"><input type="hidden" name="notify_flap">
-          <div class="row2">
-            <label><?= th('Meldingen per server bundelen binnen … seconden') ?> <span class="muted small"><?= th('(0 = niet bundelen)') ?></span><input type="number" name="notify_group_seconds" min="0" max="3600"></label>
-            <label class="switch" style="align-self:end"><input type="checkbox" name="notify_recovery_acked"><span></span> <?= th('Ook herstel melden na een bevestigde storing') ?></label>
-          </div>
-          <?= xp(t('Meerdere storingen op één server tegelijk? Dan krijg je één bericht.'), t('Gaan op één server binnen deze tijd meerdere checks mis (of herstellen ze), dan stuurt RzSense één bericht met alles erin, in plaats van een rij losse berichten. De eerste melding wacht daardoor hooguit zo lang. <b>Goed om te weten:</b> Home Assistant krijgt wel een bericht per check, zodat je automatiseringen blijven werken. 0 = niet bundelen.')) ?>
-          <h3 class="small" style="margin:1rem 0 .3rem">⏫ <?= th('Escaleren') ?></h3>
+        </div>
+
+        <!-- 1.386.0: Escaleren en Bundelen als eigen kaarten (Meldingen → Escalatie en Minder meldingen) -->
+        <div data-sk="escalate" class="card">
+          <h2>⏫ <?= th('Escaleren') ?></h2>
           <label class="switch"><input type="checkbox" name="esc_on"><span></span> <?= t('<b>Escaleren</b>: een storing die niemand bevestigt, na een tijd nog een keer melden, een stap hoger') ?></label>
           <div class="row3">
             <label><?= th('Warning: na … min') ?> <span class="muted small"><?= th('(0 = nooit)') ?></span><input type="number" name="esc_warn_min" min="0" max="1440"></label>
@@ -973,6 +976,14 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           </div>
           <label class="switch"><input type="checkbox" name="esc_quiet"><span></span> <?= th('Niet escaleren tijdens de stille uren') ?></label>
           <?= xp(t('Een storing die niemand bevestigt, wordt na een tijd nog eens gemeld, een stap hoger.'), t('Is een storing na de ingestelde tijd nog niet bevestigd, dan meldt RzSense hem opnieuw met een hogere prioriteit: een warning gaat dan als critical (met de prioriteit van je critical-meldingen), een critical krijgt de prioriteit die je hierboven kiest. Dat gebeurt één keer per storing. <b>Bevestigen</b> stopt het escaleren.')) ?>
+        </div>
+
+        <div data-sk="bundle" class="card">
+          <h2>🧺 <?= th('Bundelen') ?></h2>
+          <div>
+            <label><?= th('Meldingen per server bundelen binnen … seconden') ?> <span class="muted small"><?= th('(0 = niet bundelen)') ?></span><input type="number" name="notify_group_seconds" min="0" max="3600"></label>
+          </div>
+          <?= xp(t('Meerdere storingen op één server tegelijk? Dan krijg je één bericht.'), t('Gaan op één server binnen deze tijd meerdere checks mis (of herstellen ze), dan stuurt RzSense één bericht met alles erin, in plaats van een rij losse berichten. De eerste melding wacht daardoor hooguit zo lang. <b>Goed om te weten:</b> Home Assistant krijgt wel een bericht per check, zodat je automatiseringen blijven werken. 0 = niet bundelen.')) ?>
           <label class="switch"><input type="checkbox" name="notify_bundle_hosts"><span></span> <?= t('🔗 <b>Ook over servers heen bundelen</b>, met de waarschijnlijke oorzaak') ?></label>
           <?= xp(t('Vallen meerdere servers tegelijk uit, dan krijg je één bericht met de waarschijnlijke oorzaak.'), t('Gaan er binnen het bundelvenster meerdere servers mis, dan komt er één bericht, bijvoorbeeld <i>"🔴 CRITICAL: 5 servers tegelijk · waarschijnlijk: ze hangen allemaal aan Switch-zolder (UniFi)"</i>. <b>Hoe RzSense de oorzaak zoekt:</b> via je afhankelijkheden, via UniFi (welk access point of welke switch), via agents die allemaal tegelijk stil zijn en via je Proxmox-clusters.')) ?>
         </div>
@@ -1260,7 +1271,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
               <label class="switch"><input type="checkbox" name="ai_cache"><span></span> <?= t('<b>♻️ Niet twee keer betalen</b>: dezelfde storing binnen de ingestelde tijd krijgt het bestaande advies; <i>Opnieuw vragen</i> vraagt altijd een nieuw.') ?></label>
               <label class="ai-sub"><?= th('Bewaren (uren)') ?><input type="number" name="ai_cache_hours" min="1" max="72"></label>
               <label class="switch"><input type="checkbox" name="ai_fallback"><span></span> <?= t('<b>🏠 Terugvallen op Ollama</b>: is de cloud onbereikbaar, het tegoed op of de daglimiet of het budget bereikt, dan gaat de vraag naar Ollama (vul daarvoor het adres en een model van Ollama in).') ?></label>
-              <label class="switch"><input type="checkbox" name="ai_notify"><span></span> <?= t('<b>🔔 Samenvatting in de melding</b>: bij automatisch advies een korte melding met de waarschijnlijke oorzaak (kanalen: Meldingen en rapporten → Systeemmeldingen).') ?></label>
+              <label class="switch"><input type="checkbox" name="ai_notify"><span></span> <?= t('<b>🔔 Samenvatting in de melding</b>: bij automatisch advies een korte melding met de waarschijnlijke oorzaak (kanalen: Meldingen en rapporten → Wat krijg ik waar → Systeem).') ?></label>
               <p class="small muted"><?= t('<b>📅 Weekoverzicht</b>: één keer per week in gewone taal wat er speelde, wat terugkwam en waar je eens naar moet kijken.') ?> <?= th('Aan of uit, de dag en de kanalen stel je in bij Rapporten.') ?> <a href="#settings/reports" data-goto="settings/reports"><?= th('Naar Rapporten') ?></a></p>
               <div class="btn-row ai-sub"><button type="button" class="btn small-btn" id="ai-week-open">📅 <?= th('Weekoverzicht bekijken') ?></button></div>
               <label class="switch"><input type="checkbox" name="ai_triage"><span></span> <?= t('<b>🏷️ Oordeel bij IDS-incidenten</b>: nieuwe IDS-incidenten krijgen een label <i>lijkt onschuldig</i>, <i>verdacht</i> of <i>lijkt echt</i> met de reden. Alleen een label: de AI handelt nooit iets af. Slim: eerst jouw eigen keuzes (👤), dan regels (⚙️) en eerdere oordelen over dezelfde soort (♻️); alleen wat dan nog onzeker is, gaat naar de AI (🤖), één vraag per soort.') ?></label>
@@ -1741,7 +1752,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <label class="switch"><input type="checkbox" name="disk_jump_on"><span></span> <?= t('<b>Disk groeit hard</b>: ℹ️ als een disk in een uur zoveel procentpunt groeit:') ?> <input type="number" name="disk_jump_pct" min="1" max="50" style="width:4.5rem;display:inline-block"></label>
           <label class="switch"><input type="checkbox" name="context_on"><span></span> <?= t('<b>Oorzaak erbij</b>: in de melding wat er vlak ervoor gebeurde (update, herstart, wijziging)') ?></label>
           <label class="switch"><input type="checkbox" name="hb_learn"><span></span> <?= t('<b>Heartbeats leren hun ritme</b>: warning als hij later is dan normaal, of de meegestuurde waarde veel kleiner of groter') ?></label>
-          <p class="muted small"><?= th('Afwijkingen en "disk groeit hard" staan bij Meldingen en rapporten → Systeemmeldingen; standaard alleen op de meldingenpagina.') ?></p>
+          <p class="muted small"><?= th('Afwijkingen en "disk groeit hard" staan bij Meldingen en rapporten → Wat krijg ik waar → Systeem; standaard alleen op de meldingenpagina.') ?></p>
         </div>
 
         <div data-sk="confirmpw" class="card" id="confirmpw-card">

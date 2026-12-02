@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- 1.320.0: het beveiligingskanaal
-// Instellingen → Meldingen en rapporten → Beveiligingskanaal, en bovenaan IDS een balk met meldingen die nog op bevestiging
+// Instellingen → Meldingen en rapporten → Kanalen → Escalatie, en bovenaan IDS een balk met meldingen die nog op bevestiging
 // wachten ("Ik kijk ernaar" stopt het herhalen overal). De knop in de melding zelf opent alleen RzSense.
 
 const SEC_KINDS = () => [

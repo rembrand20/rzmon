@@ -5,11 +5,11 @@
 // Er verhuizen alleen elementen binnen hun kaart (namen en waarden blijven), dus opslaan werkt zoals altijd.
 // Per onderdeel aan te zetten (CS2_SECS); de thema's (Standaard, @S, Liquid Glass, Neo) kleuren het zelf in.
 
-const CS2_SECS = ['channels', 'rules', 'idspush', 'sysinfo', 'reports'];
+const CS2_SECS = ['channels', 'rules', 'less', 'forecast', 'reports'];   // 1.386.0: nieuwe indeling Meldingen
 const CS2_EYEBROW = () => ({
   pushover: L('Push · telefoon'), ntfy: L('Push · telefoon'), webpush: L('Push · zonder app'), email: L('E-mail'), webhook: L('Koppeling · automatisering'),
   chat: L('Chat · team'), chain: L('Test'), confirm: L('Bevestigen'), notify: L('Regels'), alarm: L('Alarm'), quiet: L('Rust'),
-  idspush: L('IDS'), sysinfo: L('RzSense zelf'), reports: L('Overzichten'),
+  idspush: L('IDS'), sysinfo: L('RzSense zelf'), reports: L('Overzichten'), escalate: L('Escalatie'), secch: L('Escalatie'), bundle: L('Rust'),
 });
 
 /** De hoofdschakelaar van een kaart: de eerste aan/uit-schakelaar (naam op _enabled) direct na de titel en de uitleg */

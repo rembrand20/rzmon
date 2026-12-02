@@ -170,7 +170,7 @@ Soms los je een lek bewust niet op. In het venster van een CVE accepteer je het 
 
 ### Meldingen
 
-Deze meldingen zet je aan of uit bij *Instellingen → Meldingen en rapporten → Systeemmeldingen*:
+Deze meldingen zet je aan of uit bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem*:
 
 | Melding | Wanneer |
 |---|---|
@@ -209,7 +209,7 @@ Een besturingssysteem of programma dat geen updates meer krijgt, krijgt ook geen
 
 ### Meldingen en uitzetten
 
-- Je krijgt een ℹ️-melding 90 en 30 dagen vooraf en op de dag zelf, één keer per stap, en een regel in het logboek van de server. De melding zet je aan of uit bij *Instellingen → Meldingen en rapporten → Systeemmeldingen → End-of-life*.
+- Je krijgt een ℹ️-melding 90 en 30 dagen vooraf en op de dag zelf, één keer per stap, en een regel in het logboek van de server. De melding zet je aan of uit bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem → End-of-life*.
 - Uitzetten: *Instellingen → Kwetsbaarheden en updates → Kwetsbaarheden → End-of-life*, of *Instellingen → Status en functies → Functies*.
 - Windows-servers vallen hier (nog) niet onder.
 

@@ -83,8 +83,8 @@ erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je met
 | Deel | Groep | Onderdelen |
 |---|---|---|
 | Algemeen | **Status en functies** | wat aandacht nodig heeft, en alle functies |
-| Bewaken | **Monitoring** | Sjablonen · Commando-checks · Slimme drempels en advies · Logs verzamelen |
-| | **Meldingen en rapporten** | Kanalen · Wanneer melden · IDS-pushmeldingen · Beveiligingskanaal · Systeemmeldingen · Rapporten |
+| Bewaken | **Monitoring** | Sjablonen · Commando-checks · Slimme drempels en advies · Vooruitkijken · Logs verzamelen |
+| | **Meldingen en rapporten** | Kanalen (met *Escalatie*: escaleren en het beveiligingskanaal) · Wat krijg ik waar (*Storingen*, *Systeem*, *IDS*) · Minder meldingen (*Bevestigen*, *Bundelen*, *Stille uren*) · Rapporten |
 | | **Netwerk** | Netwerkscan · Internetcheck · UniFi · AdGuard Home · SNMP |
 | Beveiligen | **IDS en EDR** | IDS algemeen (met jagen op sporen) · Beschermingen · IDS per server · Netwerk en weblogs · DNS, Suricata en YARA · Dreigingsinformatie · Endpoint-bewaking (EDR) · Ransomware · Programma's |
 | | **Web en buitenkant** | Reverse proxy en WAF · Van buitenaf · E-mailbeveiliging · Datalekken |
@@ -632,7 +632,7 @@ de drie belangrijkste.
 **Goed om te weten:**
 
 - Raakt een trend binnen 30 dagen een grens, dan krijg je een melding (*Instellingen → Meldingen en rapporten →
-  Systeemmeldingen → Trend*), hooguit één keer per 14 dagen per trend.
+  Wat krijg ik waar → Systeem → Trend*), hooguit één keer per 14 dagen per trend.
 - Sommige waarden (UPS-looptijd, SSD-slijtage, grootte van de database) bewaart RzSense pas sinds kort elke dag. Daarvan
   zie je na 14 dagen een trend.
 
@@ -705,7 +705,7 @@ Elke extra heeft een eigen schakelaar onder **Extra's**:
 | **📝 Verslag na een incident** | bij een opgelost incident de knop *📝 AI-verslag*: wat er gebeurde, hoe erg, wat hielp en hoe je het voorkomt | aan |
 
 De meldingen over AI-advies (samenvatting, budget, tegoed) stel je in bij *Instellingen → Meldingen en rapporten →
-Systeemmeldingen*.
+Wat krijg ik waar → Systeem*.
 
 ### Goed om te weten
 
@@ -950,7 +950,7 @@ RzSense is er in het **Nederlands** en het **Engels**. Kies de taal in het accou
 taal van je browser.
 
 De taal van de **meldingen** en de berichten van checks (Pushover, e-mail, Home Assistant) is voor iedereen hetzelfde.
-Die stel je in bij *Instellingen → Meldingen en rapporten → Wanneer melden*.
+Die stel je in bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar*.
 
 ## Logo, icoon en op je telefoon
 

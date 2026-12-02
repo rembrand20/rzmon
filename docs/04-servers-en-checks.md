@@ -162,7 +162,7 @@ Je opent de popup ook door op een melding op de pagina *Meldingen* te klikken.
   ping-check tellen de TCP- en HTTP-checks.
 - **Diskvoorspelling:** RzSense trekt een lijn door de diskmetingen van de afgelopen 7 dagen, bijvoorbeeld *vol over
   ~12 dagen (+0,8%/dag)*. Raakt de disk binnen 7 dagen vol, dan wordt de check WARNING, ook onder de drempel. Het aantal
-  dagen stel je in bij *Instellingen → Meldingen en rapporten → Wanneer melden*, kaart *Alarmgedrag* (0 = uit). Er is
+  dagen stel je in bij *Instellingen → Monitoring → Vooruitkijken* (0 = uit). Er is
   minstens een dag aan metingen nodig.
 
 ## Poortscan
@@ -212,7 +212,7 @@ storing gaat **alleen die check** automatisch in onderhoud:
 - bij de check staat **🔧 auto, tot opgelost**;
 - is de check weer OK, dan stopt het onderhoud vanzelf en krijg je een herstelmelding.
 
-Aan- en uitzetten en het aantal meldingen: *Instellingen → Meldingen en rapporten → Wanneer melden*, kaart *Alarmgedrag*
+Aan- en uitzetten en het aantal meldingen: *Instellingen → Monitoring → Vooruitkijken*
 (standaard aan, na 3). Alleen meldingen die echt via een kanaal zijn verstuurd tellen mee. Bevestig je een storing, dan
 stoppen de meldingen al eerder. Staan herhalingen uit, dan wordt de drempel van 3 meestal niet gehaald.
 
