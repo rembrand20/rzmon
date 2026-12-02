@@ -87,7 +87,7 @@ final class Certs
             throw new InvalidArgumentException(t('Geen certificaat gevonden (PEM: -----BEGIN CERTIFICATE-----)'));
         }
         if (!$key) {
-            throw new InvalidArgumentException(t('Geen sleutel gevonden: de privésleutel hoort erbij (PEM: -----BEGIN PRIVATE KEY-----)'));
+            throw new InvalidArgumentException(t('Geen sleutel gevonden: de privésleutel hoort erbij (PEM: begint met BEGIN PRIVATE KEY)'));
         }
         // Het certificaat dat bij de sleutel hoort; de rest is de keten
         $leaf = null;

@@ -27,6 +27,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **Gewone installatie:** ook daar op poort 8053, via de hulpdienst; de firewall stuurt 53 door.
 - Een certificaat dat via poort 80 is aangevraagd, blijft zo vernieuwd worden. Kies je een andere manier, dan vraagt *Aanvragen en koppelen* het certificaat opnieuw aan.
 
+## 1.388.1 – 2026-12-02
+### Opgelost
+- De uitleg bij *Eigen certificaat toevoegen* noemde de kop van een PEM-sleutel letterlijk; de controle op geheimen in de repo zag dat als een echte sleutel. De tekst zegt nu "begint met BEGIN PRIVATE KEY".
+
 ## 1.388.0 – 2026-12-02
 ### Nieuw
 - **Certificaten (SSL/TLS) op één pagina:** *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)*, met de tabbladen *Overzicht*, *Https* en *Let's Encrypt* (die stonden bij *Beheer van buiten*).
