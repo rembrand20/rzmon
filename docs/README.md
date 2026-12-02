@@ -10,7 +10,7 @@ elk hoofdstuk los lezen.
 3. [Meldingen](03-meldingen.md) — Pushover, ntfy, Web Push, e-mail, Home Assistant, MQTT, Discord, Slack en Teams;
    wanneer er gemeld wordt, stille uren, bevestigen en het beveiligingskanaal.
 4. [Servers en checks](04-servers-en-checks.md) — servers toevoegen, alle soorten checks, onderhoud, afhankelijkheden,
-   SNMP en heartbeats.
+   SNMP, heartbeats, zelf instellen en de ruiscontrole tegen onterechte meldingen.
 5. [Linux-agent](05-linux-agent.md) — installeren en koppelen, wat hij bewaakt, de bewaker, Proxmox, TrueNAS en relays.
 6. [Windows-agent](06-windows-agent.md) — Windows Server 2019–2025: installeren, uitrollen met groepsbeleid, IDS,
    Windows Update.

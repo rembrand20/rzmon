@@ -21,6 +21,7 @@ final class Notify
      *  - ids: true = een IDS-melding (Discord/Slack/Teams alleen als daar "ook IDS" aan staat)
      *  - previous: de status ervoor (1.301.0: het herstel van een critical gaat ook naar een pushdienst die alleen critical krijgt)
      *  - passive_ok: ook versturen op een passieve node (1.381.2; alleen voor de melding van het teruggeven zelf)
+     *  - damp: sleutel voor dempen (1.383.0, Noise::key): dezelfde melding zonder check binnen de pauze gaat niet nog eens uit
      * @return array{push: ?bool, email: ?bool, webhook: ?bool, chat: ?bool, errors: list<string>, receipt: ?string, push_skipped: bool}
      * @param array<mixed> $o
      */
@@ -35,6 +36,12 @@ final class Notify
         // niets: de actieve node meldt. De melding komt wel op de pagina Meldingen, met de reden.
         if (empty($o['passive_ok']) && Reserve::passive()) {
             $out['errors'][] = t('passieve node: de actieve node verstuurt de meldingen');
+            $out['push_skipped'] = true;
+            return $out;
+        }
+        // 1.383.0: dezelfde melding zonder check kwam net al: niet nog eens (op de pagina Meldingen staat hij wel, met de reden)
+        if (!empty($o['damp']) && Noise::damp((string) $o['damp'], $title, (string) ($o['event'] ?? ''))) {
+            $out['errors'][] = t('gedempt: dezelfde melding kwam net al');
             $out['push_skipped'] = true;
             return $out;
         }

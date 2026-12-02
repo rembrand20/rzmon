@@ -8,11 +8,23 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 - **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
 - **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
 - **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
-- **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
+
+## 1.383.0 – 2026-12-02
+### Nieuw
+- **Ruiscontrole: minder onterechte meldingen.** Elke nacht (vanaf 4:30) bekijkt RzSense de meldingen van de laatste 7 dagen: hoe vaak, hoe lang, vanzelf weer goed, en steeds rond hetzelfde tijdstip? Per lawaaimaker de kleinste ingreep die werkt. Dit bouwt op *Zelf instellen*, *Slimme drempels* en *Slimme voorstellen*; er komt niets dubbel.
+  - **Ruis dempen is ruimer:** 80% van de storingen binnen 15 minuten vanzelf weer goed is genoeg (was: elke storing binnen 5 minuten). *Melden na N* wordt zo gekozen dat je nooit langer wacht dan die grens.
+  - **Steeds rond hetzelfde tijdstip een te hoge meetwaarde** (warnings: CPU, RAM, ping-tijd …): de check gaat naar *slim met vangnet*, die per uur van de week leert wat normaal is.
+  - **Steeds rond hetzelfde tijdstip onbereikbaar of kapot** (critical, bv. tijdens een back-up of herstart): een stil venster voor alleen die check. Is het daarna nog mis, dan komt de melding alsnog.
+  - **Net boven een vaste drempel:** de warning iets hoger, hooguit 10% per week en altijd onder critical. Critical blijft komen.
+  - **Meldingen zonder check** (systeem, info, logbewaking, IDS, beveiliging): dezelfde melding binnen 15 minuten telt als één. Komt hij in een week vaak terug, dan wordt de pauze langer (tot 6 uur). Op de pagina Meldingen staat hij wel, met *gedempt*.
+- **Proefweek:** de eerste week stelt RzSense alleen voor (bij Advies en op het tabblad Voorstellen); daarna past RzSense het zelf aan, met een ℹ️-melding en een regel in het Logboek. Terugzetten of negeren = RzSense stelt die check niet meer zelf in. Een stil venster van de ruiscontrole is nu ook terug te zetten in het Logboek.
+- **Ruis deze week:** een nieuw eerste tabblad bij *Instellingen → Monitoring → Slimme drempels en advies*, met de totalen en de grootste lawaaimakers, en wat RzSense deed of voorstelt. Ook de ochtendsamenvatting noemt de ruis van de week.
+- **Zelf instellen:** een nieuwe schakelaar *Drempelwaarden*, en twee getallen: wanneer een storing kort is (standaard 15 minuten) en de pauze voor dezelfde melding zonder check (standaard 15 minuten, 0 = uit).
 
 ## 1.382.0 – 2026-12-02
 ### Nieuw

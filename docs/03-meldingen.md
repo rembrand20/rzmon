@@ -349,6 +349,10 @@ Bijvoorbeeld een back-upcheck die pas na een dag meldt, of een ping die critical
 RzSense kan deze waarde ook zelf voorstellen en instellen (*Melden na N zelf aangepast*, zie
 [Zelf instellen](04-servers-en-checks.md#zelf-instellen)).
 
+**Te veel onterechte meldingen?** De [ruiscontrole](04-servers-en-checks.md#ruiscontrole) kijkt elke nacht naar de
+meldingen van de week en past aan wat steeds vanzelf weer goed was of steeds rond hetzelfde tijdstip kwam. Dezelfde
+melding zonder check (systeem, info, logbewaking, IDS) telt binnen een pauze van 15 minuten als één.
+
 ### Status bevestigen
 
 Een check wisselt pas van status na een aantal controles **achter elkaar**. Eén time-out of een kort piekje maakt een

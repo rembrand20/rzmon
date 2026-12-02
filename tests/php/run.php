@@ -5864,5 +5864,152 @@ ok(str_contains(LetsEncrypt::explain("Detail: Timeout during connect (likely fir
     && str_contains(LetsEncrypt::explain('urn:ietf:params:acme:error:dns :: NXDOMAIN looking up A', 'rz.nl')[0], 'DNS')
     && str_contains(LetsEncrypt::explain('too many certificates already issued', 'rz.nl')[0], 'te veel'), 'fouten van certbot in gewone taal');
 
+section('Ruiscontrole (1.383.0)');
+// Tijdpatroon: 4 dagen rond 03:10 → één cluster; verspreid → niets; over middernacht heen → ook
+$nzDay = static fn(int $d, string $hm): int => (int) strtotime(date('Y-m-d', time() - $d * 86400) . " $hm:00");
+$nzC = Noise::cluster([[$nzDay(1, '03:10'), 600], [$nzDay(2, '03:05'), 300], [$nzDay(3, '03:20'), 900], [$nzDay(4, '03:12'), 400]]);
+ok($nzC !== null && $nzC['times'] === 4 && $nzC['days'] === 4 && $nzC['start'] === '03:00' && $nzC['minutes'] >= 30 && $nzC['minutes'] <= 120, 'tijdpatroon: 4 dagen rond 3:10 → stil venster vanaf 3:00');
+ok(Noise::cluster([[$nzDay(1, '01:00'), 60], [$nzDay(2, '09:00'), 60], [$nzDay(3, '15:00'), 60], [$nzDay(4, '21:00'), 60]]) === null, 'tijdpatroon: verspreid over de dag → geen patroon');
+ok(Noise::cluster([[$nzDay(1, '03:10'), 60], [$nzDay(1, '03:40'), 60], [$nzDay(1, '03:20'), 60]]) === null, 'tijdpatroon: allemaal op één dag telt niet');
+$nzM = Noise::cluster([[$nzDay(1, '23:50'), 300], [$nzDay(2, '00:05'), 300], [$nzDay(3, '23:55'), 300]]);
+ok($nzM !== null && $nzM['start'] === '23:45', 'tijdpatroon over middernacht heen');
+ok(Noise::key('sys', 'Titel', 'Om 03:10 waren er 5 fouten') === Noise::key('sys', 'Titel', 'Om 04:22 waren er 17 fouten')
+    && Noise::key('sys', 'Titel', 'a') !== Noise::key('sys', 'Ander', 'a'), 'sleutel voor dempen: getallen tellen niet mee, de titel wel');
+
+$nzOld = [];
+foreach (['self_tune', 'noise_auto', 'value_auto', 'smart_auto', 'noise_trial_until', 'noise2_trial_until', 'advice_day', 'noise_short_min', 'notify_damp_min'] as $nzK) {
+    $nzOld[$nzK] = setting($nzK, '');
+}
+foreach (['self_tune' => '1', 'noise_auto' => '1', 'value_auto' => '1', 'smart_auto' => '1', 'noise_short_min' => '15', 'notify_damp_min' => '15',
+    'noise_trial_until' => (string) (time() - 10), 'noise2_trial_until' => (string) (time() + 86400)] as $nzK => $nzV) {
+    save_setting($nzK, $nzV);
+}
+q("INSERT INTO hosts (name, address, mode, enabled) VALUES ('nz-unit', '192.0.2.31', 'remote', 1)");
+$nzH = (int) db()->lastInsertId();
+$nzMk = static function (string $type, string $name, ?float $w = null, ?float $c = null) use ($nzH): int {
+    q("INSERT INTO checks (host_id, type, name, target, interval_sec, enabled, notify_fails, thresh_mode, warn_threshold, crit_threshold) VALUES (?, ?, ?, '192.0.2.31', 60, 1, 1, 'manual', ?, ?)",
+        [$nzH, $type, $name, $w, $c]);
+    return (int) db()->lastInsertId();
+};
+$nzEp = static function (int $id, int $t, int $dur, int $st = 2): void {
+    q('INSERT INTO status_changes (check_id, from_status, to_status, message, created_at) VALUES (?, 0, ?, ?, ?)', [$id, $st, 'x', date('Y-m-d H:i:s', $t)]);
+    q('INSERT INTO status_changes (check_id, from_status, to_status, message, created_at) VALUES (?, ?, 0, ?, ?)', [$id, $st, 'x', date('Y-m-d H:i:s', $t + $dur)]);
+    q("INSERT INTO alerts (check_id, status, title, message, sent_ok, created_at) VALUES (?, ?, 'x', 'x', 1, ?)", [$id, $st, date('Y-m-d H:i:s', $t)]);
+};
+// 1. ruimer dempen: 5 van de 6 storingen duurden 10 minuten (vroeger: alles binnen 5 minuten)
+$nzWide = $nzMk('ping', 'nz-wijd');
+foreach ([1, 2, 3, 4, 5] as $i) {
+    $nzEp($nzWide, time() - $i * 21000, 600);
+}
+$nzEp($nzWide, time() - 6 * 21000, 7200);
+// 2. rond hetzelfde tijdstip, geen meetwaarde (ping-storing): stil venster
+$nzWin = $nzMk('ping', 'nz-venster');
+foreach ([1, 2, 3, 4] as $i) {
+    $nzEp($nzWin, $nzDay($i, '02:40'), 420);
+}
+// 3. rond hetzelfde tijdstip, een meetwaarde (cpu, handmatig): slim met vangnet
+$nzSm = $nzMk('cpu', 'nz-slim', 80, 95);
+foreach ([1, 2, 3, 4] as $i) {
+    $nzEp($nzSm, $nzDay($i, '04:05'), 300, 1);
+}
+// 4. net boven een vaste drempel, verspreid over de dag: warning iets hoger
+$nzVal = $nzMk('cpu', 'nz-waarde', 80, 95);
+foreach ([[1, '01:00', 82], [2, '09:00', 83], [3, '15:00', 81], [4, '21:00', 84]] as [$d, $hm, $v]) {
+    $t = $nzDay($d, $hm);
+    $nzEp($nzVal, $t, 180, 1);
+    q('INSERT INTO results (check_id, status, value, created_at) VALUES (?, 1, ?, ?), (?, 1, ?, ?), (?, 0, 50, ?)',
+        [$nzVal, $v - 1, date('Y-m-d H:i:s', $t), $nzVal, $v, date('Y-m-d H:i:s', $t + 60), $nzVal, date('Y-m-d H:i:s', $t + 180)]);
+}
+$nzEps = Advice::episodes(7);
+$nzN = array_values(array_filter(SelfTune::noise($nzEps), static fn($p) => $p[1] === $nzWide));
+ok($nzN && $nzN[0][3]['wide'] === true && $nzN[0][3]['n'] === 11 && $nzN[0][3]['short'] === 5 && $nzN[0][3]['lim'] === 15,
+    'ruimer dempen: 5 van de 6 binnen 15 minuten is genoeg; melden na 11 (storingen van 10 minuten)');
+$nzP = [];
+foreach (Noise::proposals($nzEps) as $p) {
+    $nzP[$p[1]] = $p;
+}
+ok(($nzP[$nzWin][0] ?? '') === 'twin' && $nzP[$nzWin][3]['start'] === '02:35', 'zelfde moment, geen meetwaarde: voorstel stil venster vanaf 2:35');
+ok(($nzP[$nzSm][0] ?? '') === 'tsmart', 'zelfde moment, een meetwaarde: voorstel slim met vangnet');
+ok(($nzP[$nzVal][0] ?? '') === 'value' && abs($nzP[$nzVal][3]['to'] - 86.0) < 0.001 && $nzP[$nzVal][3]['near'] === 4, 'net boven de drempel: warning van 80 naar 86 (critical 95 blijft)');
+ok(!isset($nzP[$nzWide]), 'kort en willekeurig: geen patroon-voorstel (dat blijft melden na N)');
+q('INSERT INTO results (check_id, status, value, created_at) VALUES (?, 2, 97, ?)', [$nzVal, date('Y-m-d H:i:s', time() - 3600)]);
+q('INSERT INTO results (check_id, status, value, created_at) VALUES (?, 0, 40, ?)', [$nzVal, date('Y-m-d H:i:s', time() - 3500)]);
+ok(Noise::valueFor(ChangeLog::checkRow($nzVal) + ['id' => $nzVal]) === null, 'ook echt critical geweest: de drempel blijft');
+q('DELETE FROM results WHERE check_id = ? AND value IN (97, 40)', [$nzVal]);
+
+// In de proefweek alleen voorstellen
+Advice::cron(true);
+$nzOpen = q("SELECT kind, ref_id FROM advice WHERE state = 'open' AND ref_id IN (?, ?, ?, ?)", [$nzWide, $nzWin, $nzSm, $nzVal])->fetchAll(PDO::FETCH_KEY_PAIR);
+ok(count(q("SELECT id FROM advice WHERE state = 'open' AND ref_id IN (?, ?, ?, ?)", [$nzWide, $nzWin, $nzSm, $nzVal])->fetchAll()) === 4, 'proefweek: vier voorstellen open, één per check');
+ok((int) q('SELECT notify_fails FROM checks WHERE id = ?', [$nzWide])->fetchColumn() === 1 && q("SELECT thresh_mode FROM checks WHERE id = ?", [$nzSm])->fetchColumn() === 'manual'
+    && !q("SELECT 1 FROM maint_windows WHERE scope = 'check' AND ref_id = ?", [$nzWin])->fetchColumn(), 'proefweek: nog niets aangepast');
+ok(!q("SELECT 1 FROM advice WHERE kind = 'maint' AND ref_id = ? AND state = 'open'", [$nzWin])->fetchColumn(), 'geen dubbel voorstel: het onderhoudsvenster komt niet naast het stille venster');
+ok((bool) array_filter(Advice::list(), static fn($a) => $a['kind'] === 'twin' && $a['ref_id'] === $nzWin && str_contains($a['text'], '02:35')), 'het voorstel staat bij Advies, met het tijdstip');
+
+// Na de proefweek: zelf toegepast
+save_setting('noise2_trial_until', (string) (time() - 10));
+Advice::cron(true);
+ok((int) q('SELECT notify_fails FROM checks WHERE id = ?', [$nzWide])->fetchColumn() === 11, 'na de proefweek: ruimer dempen toegepast (melden na 11)');
+ok(q('SELECT thresh_mode FROM checks WHERE id = ?', [$nzSm])->fetchColumn() === 'guard', 'na de proefweek: slim met vangnet');
+ok(abs((float) q('SELECT warn_threshold FROM checks WHERE id = ?', [$nzVal])->fetchColumn() - 86.0) < 0.001 && abs((float) q('SELECT crit_threshold FROM checks WHERE id = ?', [$nzVal])->fetchColumn() - 95.0) < 0.001,
+    'na de proefweek: warning 86, critical nog 95');
+$nzW = q("SELECT * FROM maint_windows WHERE scope = 'check' AND ref_id = ?", [$nzWin])->fetch();
+ok($nzW && $nzW['start'] === '02:35' && str_starts_with((string) $nzW['reason'], Noise::WIN_MARK), 'na de proefweek: stil venster voor alleen die check');
+Advice::resetWindows();
+ok(Advice::windowFor($nzWin, $nzH, $nzDay(0, '02:45')) !== null && Advice::windowFor($nzWin, $nzH, $nzDay(0, '12:00')) === null && Advice::windowFor($nzWide, $nzH, $nzDay(0, '02:45')) === null,
+    'het venster geldt alleen rond dat tijdstip en alleen voor die check');
+$nzWl = q("SELECT * FROM change_log WHERE kind = 'window' AND ref_id = ? ORDER BY id DESC LIMIT 1", [$nzW['id']])->fetch();
+ok($nzWl && (int) $nzWl['auto'] === 1 && ChangeLog::canUndoRow($nzWl), 'het venster staat in het logboek en is terug te zetten');
+ChangeLog::undo((int) $nzWl['id']);
+ok(!q('SELECT 1 FROM maint_windows WHERE id = ?', [$nzW['id']])->fetchColumn() && (int) q('SELECT self_tune FROM checks WHERE id = ?', [$nzWin])->fetchColumn() === 0,
+    'terugzetten: venster weg, en RzSense stelt die check niet meer zelf in');
+$nzVl = q("SELECT id FROM change_log WHERE kind = 'check' AND ref_id = ? AND auto = 1 ORDER BY id DESC LIMIT 1", [$nzVal])->fetchColumn();
+ChangeLog::undo((int) $nzVl);
+ok(abs((float) q('SELECT warn_threshold FROM checks WHERE id = ?', [$nzVal])->fetchColumn() - 80.0) < 0.001, 'terugzetten: de oude warning terug');
+
+// Negeren: niet meer zelf instellen
+q("INSERT INTO advice (kind, ref_id, fp, data, created_at) VALUES ('value', ?, 'w99', '{}', ?)", [$nzWide, now()]);
+Advice::decide((int) db()->lastInsertId(), false);
+ok((int) q('SELECT self_tune FROM checks WHERE id = ?', [$nzWide])->fetchColumn() === 0, 'een ruisvoorstel negeren: die check stelt RzSense niet meer zelf in');
+
+// Meldingen zonder check: dezelfde melding binnen de pauze telt als één
+q('DELETE FROM noise_log');
+q('DELETE FROM noise_keys');
+$nzK = Noise::key('sys:test', 'Testmelding', 'iets 1');
+ok(Noise::damp($nzK, 'Testmelding', 'test') === false && Noise::damp($nzK, 'Testmelding', 'test') === true, 'dezelfde melding: de eerste gaat uit, de tweede binnen 15 minuten niet');
+$nzS = Notify::send('Testmelding', 'iets 1', ['channels' => ['pushover' => false, 'webpush' => false, 'email' => false, 'webhook' => false], 'damp' => $nzK]);
+ok($nzS['push_skipped'] && str_contains(implode(' ', $nzS['errors']), 'gedempt'), 'via Notify: gedempt, met de reden');
+save_setting('notify_damp_min', '0');
+ok(Noise::damp($nzK, 'Testmelding', 'test') === false, 'pauze 0: dempen staat uit');
+save_setting('notify_damp_min', '15');
+$nzK2 = sha1(Noise::key('sys:x', 'Vaak', 'y'));
+for ($i = 1; $i <= 6; $i++) {
+    q("INSERT INTO noise_log (k, label, event, damped, at) VALUES (?, 'Vaak', 'x', 0, ?)", [$nzK2, date('Y-m-d H:i:s', time() - $i * 7200)]);
+}
+Noise::nightly();
+ok((int) q('SELECT cooldown FROM noise_keys WHERE k = ?', [$nzK2])->fetchColumn() === 60, 'vaak dezelfde melding in een week: een langere pauze (60 minuten)');
+Noise::nightly();
+ok((int) q('SELECT cooldown FROM noise_keys WHERE k = ?', [$nzK2])->fetchColumn() === 120, 'de volgende nacht nog steeds: het dubbele (hooguit 6 uur)');
+
+// Weekoverzicht en ochtendsamenvatting
+$nzWk = Noise::week();
+$nzLabels = array_column($nzWk['rows'], 'label');
+ok($nzWk['alerts'] >= 18 && $nzWk['damped'] >= 1 && in_array('nz-unit – nz-wijd', $nzLabels, true) && in_array('Vaak', $nzLabels, true), 'Ruis deze week: totalen en de lawaaimakers (checks en meldingen zonder check)');
+$nzRow = array_values(array_filter($nzWk['rows'], static fn($r) => $r['label'] === 'nz-unit – nz-slim'))[0] ?? null;
+ok($nzRow && $nzRow['at'] !== null && $nzRow['did'] !== null, 'bij een lawaaimaker: het tijdstip en wat RzSense deed');
+ok((bool) array_filter(Brief::facts(), static fn($f) => $f['k'] === 'noise' && str_contains($f['t'], 'gedempt')), 'in de ochtendsamenvatting: ruis deze week');
+
+foreach ($nzOld as $nzK => $nzV) {
+    save_setting($nzK, $nzV);
+}
+q("DELETE FROM change_log WHERE (kind = 'check' AND ref_id IN (?, ?, ?, ?)) OR kind = 'window'", [$nzWide, $nzWin, $nzSm, $nzVal]);
+q('DELETE FROM advice WHERE ref_id IN (?, ?, ?, ?)', [$nzWide, $nzWin, $nzSm, $nzVal]);
+q("DELETE FROM maint_windows WHERE scope = 'check' AND ref_id IN (?, ?, ?, ?)", [$nzWide, $nzWin, $nzSm, $nzVal]);
+q('DELETE FROM noise_log');
+q('DELETE FROM noise_keys');
+q('DELETE FROM hosts WHERE id = ?', [$nzH]);
+Advice::resetWindows();
+AdviceHub::forget();
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

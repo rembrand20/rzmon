@@ -380,14 +380,46 @@ async function loadSmartProposals() {
 // ---------------------------------------------------------------- 🤖 Zelf instellen (1.334.0)
 // Eén kaart voor wat RzSense zelf aanpast: de hoofdschakelaar, drie soorten, en de checks die je zelf instelt (omdat je
 // een aanpassing terugdraaide in het logboek). De schakelaars slaan meteen op.
+/** 1.383.0: Ruis deze week: totalen, de lawaaimakers en wat RzSense deed of voorstelt */
+async function loadNoiseWeek() {
+  const box = $('#noisewk-box');
+  if (!box) return;
+  let r;
+  try { r = await api('noise_week'); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
+  const day = (s) => new Date(String(s).replace(' ', 'T')).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+  const tile = (n, l, cls = '') => `<div class="nw-tile ${cls}"><b>${dec(n)}</b><span>${esc(l)}</span></div>`;
+  const rows = r.rows.map((x) => {
+    const what = x.src === 'check'
+      ? [x.n === 1 ? L('1 melding') : L('{n} meldingen', { n: x.n }), x.episodes ? L('{s} van de {e} storingen binnen {m} min vanzelf goed', { s: x.short, e: x.episodes, m: r.short_min }) : '',
+        x.at ? L('meestal rond {t}', { t: x.at }) : ''].filter(Boolean).join(' · ')
+      : [L('{n} keer', { n: x.n }), x.damped ? L('{d} gedempt', { d: x.damped }) : ''].filter(Boolean).join(' · ');
+    const act = x.did ? `<span class="nw-act did">✔ ${esc(x.did)}</span>` : x.plan ? `<span class="nw-act plan">💡 ${esc(x.plan)}</span>`
+      : `<span class="nw-act">${esc(x.src === 'check' ? L('nog geen patroon') : L('gewone pauze'))}</span>`;
+    return `<div class="nw-row"><span class="nw-ic" aria-hidden="true">${x.src === 'check' ? '📈' : '🔔'}</span>
+      <div class="nw-txt"><b>${esc(x.label)}</b><small>${esc(what)}</small></div>${act}</div>`;
+  }).join('');
+  box.innerHTML = `<div class="nw-tiles">${tile(r.alerts, L('meldingen in 7 dagen'))}${tile(r.damped, L('gedempt (zonder check)'), r.damped ? 'ok' : '')}
+      ${tile(r.changes, L('zelf aangepast'), r.changes ? 'ok' : '')}${tile(r.open, L('voorstellen open'), r.open ? 'warn' : '')}</div>
+    ${r.trial ? `<p class="nw-note">🧪 ${esc(L('Proefweek tot {d}: RzSense stelt alleen voor. Kijk bij Voorstellen of Advies op het dashboard.', { d: day(r.trial_until) }))}</p>` : ''}
+    ${rows ? `<h3 class="small nw-h">${esc(L('De grootste lawaaimakers'))}</h3><div class="nw-list">${rows}</div>`
+      : `<p class="muted small">✔ ${esc(L('Geen terugkerende meldingen deze week.'))}</p>`}
+    <p class="muted small">${esc(r.last ? L('Laatst bekeken: {d}. Elke nacht vanaf 4:30.', { d: r.last }) : L('De eerste keer vannacht, vanaf 4:30.'))}</p>`;
+}
+
 async function loadSelfTune() {
   const card = $('#selftune-card'), box = $('#st-manual');
   if (!card || !box) return;
   let r;
   try { r = await api('selftune_get'); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
   const kinds = $$('#st-kinds input', card);
-  $('#st-on').checked = r.on; $('#st-thresh').checked = r.thresh; $('#st-fails').checked = r.fails; $('#st-noise').checked = r.noise;
+  $('#st-on').checked = r.on; $('#st-thresh').checked = r.thresh; $('#st-fails').checked = r.fails; $('#st-noise').checked = r.noise; $('#st-value').checked = r.value;
+  $('#st-short').value = r.short_min; $('#st-damp').value = r.damp_min;
   const paint = () => { const on = $('#st-on').checked; $('#st-kinds').classList.toggle('off', !on); kinds.forEach((i) => (i.disabled = !on)); };
+  // 1.383.0: de grens voor "kort" en de pauze voor dezelfde melding zonder check
+  $$('[data-stn]', card).forEach((i) => (i.onchange = async () => {
+    try { await api('settings_save', { [i.dataset.stn]: String(i.value) }); toast(L('Opgeslagen')); }
+    catch (ex) { toast(ex.message, 'err'); }
+  }));
   paint();
   $$('[data-st]', card).forEach((i) => (i.onchange = async () => {
     try { await api('settings_save', { [i.dataset.st]: i.checked ? '1' : '0' }); toast(i.checked ? L('Aangezet') : L('Uitgezet')); paint(); }
@@ -395,7 +427,8 @@ async function loadSelfTune() {
   }));
   const day = (s) => new Date(String(s).replace(' ', 'T')).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
   $('#st-info').textContent = [
-    r.trial && r.noise ? L('Ruis dempen is in de proefweek tot {d}: tot dan zie je alleen voorstellen bij Advies op het dashboard.', { d: day(r.trial_until) }) : '',
+    r.trial && r.noise && !r.noise_trial ? L('Ruis dempen is in de proefweek tot {d}: tot dan zie je alleen voorstellen bij Advies op het dashboard.', { d: day(r.trial_until) }) : '',
+    r.noise_trial ? L('De ruiscontrole is in de proefweek tot {d}: tot dan alleen voorstellen (Ruis deze week en Advies), daarna past RzSense het zelf aan.', { d: day(r.noise_trial_until) }) : '',
     r.changes_30d ? L('De laatste 30 dagen paste RzSense {n} keer iets aan; {u} keer draaide je dat terug.', { n: r.changes_30d, u: r.undone_30d }) : L('De laatste 30 dagen paste RzSense niets zelf aan.'),
   ].filter(Boolean).join(' ');
   const n = $('#st-n');
@@ -413,7 +446,8 @@ async function loadSelfTune() {
 }
 
 // ---------------------------------------------------------------- 💡 Slimme voorstellen en vaste onderhoudsvensters (1.108.0)
-const ADVICE_KIND = { fails: ['🔔', L('Melden na N mislukte checks')], noise: ['🔕', L('Ruis dempen')], maint: ['🗓️', L('Vast onderhoudsvenster')], dep: ['🔗', L('Afhankelijkheid')] };
+const ADVICE_KIND = { fails: ['🔔', L('Melden na N mislukte checks')], noise: ['🔕', L('Ruis dempen')], maint: ['🗓️', L('Vast onderhoudsvenster')], dep: ['🔗', L('Afhankelijkheid')],
+  tsmart: ['🧠', L('Slim met vangnet tegen ruis')], twin: ['🤫', L('Stil venster tegen ruis')], value: ['🎚️', L('Drempelwaarde tegen ruis')] };   // 1.383.0
 const WIN_DAYS = () => [L('elke dag'), L('maandag'), L('dinsdag'), L('woensdag'), L('donderdag'), L('vrijdag'), L('zaterdag'), L('zondag')];
 async function loadAdvice() {
   const el = $('#advice-list');

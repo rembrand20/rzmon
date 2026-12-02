@@ -203,7 +203,7 @@ final class AdviceHub
     {
         $out = [];
         foreach (Advice::list() as $a) {
-            $out[] = ['id' => 'smart:' . $a['id'], 'sev' => 0, 'icon' => ['fails' => '🔔', 'noise' => '🔕', 'maint' => '🗓️', 'dep' => '🔗'][$a['kind']] ?? '💡', 'title' => (string) $a['label'], 'sub' => (string) $a['text'],
+            $out[] = ['id' => 'smart:' . $a['id'], 'sev' => 0, 'icon' => ['fails' => '🔔', 'noise' => '🔕', 'maint' => '🗓️', 'dep' => '🔗', 'tsmart' => '🧠', 'twin' => '🤫', 'value' => '🎚️'][$a['kind']] ?? '💡', 'title' => (string) $a['label'], 'sub' => (string) $a['text'],
                 'go' => 'settings/advice', 'acts' => $admin ? ['apply', 'ignore'] : ['go']];
         }
         return $out;

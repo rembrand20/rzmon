@@ -127,6 +127,15 @@ final class Brief
         });
 
         $try(static function () use ($add): void {
+            // 1.383.0: ruiscontrole: wat er deze week gedempt en aangepast is
+            $w = Noise::week();
+            if ($w['damped'] > 0 || $w['changes'] > 0) {
+                $add('noise', t('Ruis deze week: {a} meldingen, {d} gedempt, en RzSense paste {c} checks aan tegen ruis.', ['a' => $w['alerts'], 'd' => $w['damped'], 'c' => $w['changes']]),
+                    'settings/advice', $w['alerts'] >= 50 ? 35 : 12);
+            }
+        });
+
+        $try(static function () use ($add): void {
             $n = (int) q("SELECT COUNT(*) FROM change_log WHERE auto = 1 AND kind = 'check' AND undone_at IS NULL AND at >= NOW() - INTERVAL 24 HOUR")->fetchColumn();
             if ($n > 0) {
                 $add('auto', $n === 1 ? t('RzSense paste 1 ding zelf aan; het staat in het logboek.') : t('RzSense paste {n} dingen zelf aan; ze staan in het logboek.', ['n' => $n]), 'logboek', 30);

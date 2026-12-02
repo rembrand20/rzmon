@@ -530,6 +530,9 @@ switch ($action) {
     case 'advice_list':   // 1.108.0: slimme voorstellen en vaste onderhoudsvensters
         out(['list' => Advice::list(), 'windows' => Advice::windows(), 'last' => (string) setting('advice_day', '')]);
 
+    case 'noise_week':   // 1.383.0: ruis deze week (lawaaimakers, wat RzSense deed of voorstelt)
+        out(Noise::week());
+
     case 'selftune_get':   // 1.334.0: Zelf instellen: schakelaars, proefweek en de checks die je zelf instelt
         out(SelfTune::state());
 

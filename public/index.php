@@ -1684,6 +1684,12 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         </div>
 
         <!-- 1.334.0: Zelf instellen: één plek voor wat RzSense zelf aanpast (meteen opslaan, buiten de knop Opslaan) -->
+        <!-- 1.383.0: ruiscontrole: de lawaaimakers van deze week en wat RzSense eraan deed -->
+        <div data-sk="noisewk" class="card" id="noisewk-card" data-nodirty>
+          <h2>🤫 <?= th('Ruis deze week') ?></h2>
+          <?= xp(t('Elke nacht kijkt RzSense welke meldingen er de laatste 7 dagen waren, hoe vaak, en of ze vanzelf weer goed waren.'), t('<b>Wat RzSense doet:</b> per lawaaimaker de kleinste ingreep die werkt. Kort en op willekeurige momenten: <i>melden na N</i>. Steeds rond hetzelfde tijdstip: de check leert dat uur (<i>slim met vangnet</i>), of krijgt daar een stil venster; is het daarna nog mis, dan krijg je de melding alsnog. Steeds net boven een vaste drempel: de warning iets hoger (hooguit 10% per week, nooit tot critical). Meldingen zonder check: dezelfde melding binnen de pauze telt als één; komt hij vaak terug, dan wordt de pauze langer (tot 6 uur). <b>De eerste week</b> alleen voorstellen (hieronder en bij Advies); daarna past RzSense het zelf aan, met een ℹ️-melding. Alles staat in het logboek en is terug te zetten; een teruggezette check stelt RzSense niet meer zelf in.')) ?>
+          <div id="noisewk-box"><p class="muted"><?= th('Laden…') ?></p></div>
+        </div>
         <div data-sk="selftune" class="card need-admin" id="selftune-card" data-nodirty>
           <h2>🤖 <?= th('RzSense stelt zelf in') ?></h2>
           <?= xp(t('RzSense past drempels en meldingen zelf aan. Elke aanpassing staat in het logboek en is terug te zetten.'), t('<b>Wat het doet:</b> RzSense kijkt elke nacht naar de geschiedenis van je checks en past aan wat aantoonbaar minder onnodige meldingen geeft. <b>Je houdt de regie:</b> elke aanpassing staat in het <i>Logboek</i> met de knop <i>Terugzetten</i>, en je krijgt een ℹ️-melding. <b>Draai je er een terug</b>, dan stelt RzSense die check niet meer zelf in; hij staat dan hieronder bij <i>Hier stel jij zelf in</i>, met de knop <i>Weer slim</i>. <b>Grenzen:</b> hooguit één aanpassing per check per week; RzSense zet nooit een check uit en verschuift nooit een bestaand vangnet.')) ?>
@@ -1691,7 +1697,12 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <div class="st-kinds" id="st-kinds">
             <label class="switch"><input type="checkbox" id="st-thresh" data-st="smart_auto"><span></span> <span><?= t('<b>Drempels</b>: een handmatige check gaat na 7 dagen leren vanzelf naar <i>slim met vangnet</i> als dat minstens 2 dagen minder warnings had gegeven') ?></span></label>
             <label class="switch"><input type="checkbox" id="st-fails" data-st="alert_auto"><span></span> <span><?= t('<b>Melden na N</b>: een voorstel voor <i>melden na N</i> meteen toepassen') ?></span></label>
-            <label class="switch"><input type="checkbox" id="st-noise" data-st="noise_auto"><span></span> <span><?= t('<b>Ruis dempen</b>: een check die in 7 dagen 5 keer of vaker meldde en steeds binnen 5 minuten herstelde, meldt pas na een paar mislukte metingen') ?></span></label>
+            <label class="switch"><input type="checkbox" id="st-noise" data-st="noise_auto"><span></span> <span><?= t('<b>Ruis dempen</b>: een check die in 7 dagen vaak meldde en meestal snel vanzelf herstelde, meldt pas na een paar mislukte metingen. Komt het steeds rond hetzelfde tijdstip, dan leert hij dat uur (slim met vangnet) of krijgt hij daar een stil venster. Dezelfde melding zonder check telt binnen de pauze als één.') ?></span></label>
+            <label class="switch"><input type="checkbox" id="st-value" data-st="value_auto"><span></span> <span><?= t('<b>Drempelwaarden</b>: een warning die steeds net boven een vaste drempel komt en vanzelf weer goed is, krijgt een iets hogere drempel (hooguit 10% per week, nooit tot critical)') ?></span></label>
+            <div class="row2 st-nums">
+              <label><?= th('Kort = binnen zoveel minuten vanzelf weer goed') ?> <input type="number" min="5" max="60" step="5" id="st-short" data-stn="noise_short_min"></label>
+              <label><?= th('Pauze voor dezelfde melding zonder check (minuten, 0 = uit)') ?> <input type="number" min="0" max="120" step="5" id="st-damp" data-stn="notify_damp_min"></label>
+            </div>
           </div>
           <p class="muted small" id="st-info"></p>
           <h3 class="small" style="margin:1rem 0 .3rem"><?= th('Hier stel jij zelf in') ?> <span class="hd-count" id="st-n" hidden></span></h3>

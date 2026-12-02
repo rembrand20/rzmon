@@ -1040,7 +1040,7 @@ final class Monitor
     {
         $n = Notify::send($title, $message, ['prio' => $status === STATUS_OK ? 0 : min(1, (int) setting('pushover_priority_crit', 1)),   // geen emergency: niets te bevestigen
             'status' => $status, 'event' => $event, 'channels' => NotifyRules::channelsForStatus($status, $event), 'webhook_filter' => true,   // 1.381.1: de kanalen per niveau
-            'passive_ok' => $passiveOk]);   // 1.381.2: alleen voor het teruggeven door de reserve
+            'passive_ok' => $passiveOk, 'damp' => $passiveOk ? null : Noise::key('sys:' . $event, $title, $message)]);   // 1.381.2 / 1.383.0: dempen
         q('INSERT INTO alerts (check_id, status, title, message, sent_ok, webhook_ok, email_ok, chat_ok, kind) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)', [
             $status, mb_substr($title, 0, 250), mb_substr($message . Notify::errText($n['errors']), 0, 1000),
             $n['push'] ? 1 : 0, Notify::flag($n['webhook']), Notify::flag($n['email']), Notify::flag($n['chat']), 'system',
@@ -1083,9 +1083,13 @@ final class Monitor
      * buiten, maar komt de melding wel op de pagina (als die aangevinkt is). $cfg/$test: voor de testknop.
      * $force (1.278.1, isoleren): altijd via alle kanalen, ook tijdens stille uren, met minstens deze Pushover-prioriteit.
      */
+    /** 1.383.0: een test of een melding die er altijd door moet: niet dempen */
+    private static bool $noDamp = false;
+
     public static function sysInfo(string $event, ?int $hostId, ?string $hostName, string $title, callable $message, ?string $ip = null, ?array $detail = null,
         bool $pageOnly = false, ?array $cfg = null, bool $test = false, ?int $force = null): void
     {
+        self::$noDamp = $test || $force !== null;
         try {
             I18n::forNotify(function () use ($event, $hostId, $hostName, $title, $message, $ip, $detail, $pageOnly, $cfg, $test, $force) {
                 $c = $cfg ?? (NotifyRules::sysinfo()[$event] ?? null);
@@ -1104,6 +1108,7 @@ final class Monitor
         } catch (Throwable) {
             // Een melding mag een login of rapport nooit laten mislukken
         }
+        self::$noDamp = false;
     }
 
     /** @param string|null $hold reden om niet te versturen (stille uren, onderhoud) */
@@ -1120,6 +1125,7 @@ final class Monitor
             $errors[] = $hold;
         } else {
             $n = Notify::send($title, $message, ['channels' => $channels, 'prio' => $prio, 'status' => STATUS_OK, 'event' => 'info', 'host' => $hostName, 'host_id' => $hostId,   // prio -1 = stil
+                'damp' => $always || self::$noDamp ? null : Noise::key('info:' . ($check['id'] ?? '') . ':' . ($hostId ?? ''), $title, $message),   // 1.383.0: dezelfde info niet steeds opnieuw
                 'webhook' => $check ? self::webhookPayload($check, ['value' => $check['last_value'] ?? null], STATUS_OK, $title, $message, 'info', (int) $check['status']) : null]);
             [$pushover, $email, $webhook, $errors, $chat] = [$n['push'], $n['email'], $n['webhook'], $n['errors'], $n['chat']];
         }

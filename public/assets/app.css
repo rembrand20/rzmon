@@ -7063,3 +7063,21 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 }
 @keyframes set-sheet-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .set-side.sheet { animation: none; } }
+
+/* ---------------------------------------------------------------- 1.383.0: Ruis deze week */
+.nw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin: .4rem 0 .9rem; }
+.nw-tile { background: var(--card-2); border-radius: 12px; padding: .7rem .8rem; display: flex; flex-direction: column; gap: .15rem; }
+.nw-tile b { font-size: 1.45rem; font-weight: 750; line-height: 1.1; }
+.nw-tile span { color: var(--muted); font-size: .8rem; }
+.nw-tile.ok b { color: var(--ok); } .nw-tile.warn b { color: var(--warn); }
+.nw-note { background: color-mix(in srgb, var(--primary) 10%, transparent); border-radius: 10px; padding: .55rem .75rem; font-size: .9rem; margin: 0 0 .9rem; }
+.nw-h { margin: .2rem 0 .45rem; }
+.nw-list { display: grid; gap: .4rem; margin-bottom: .8rem; }
+.nw-row { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: .6rem; align-items: center; background: var(--card-2); border-radius: 10px; padding: .5rem .75rem; }
+.nw-txt { display: flex; flex-direction: column; min-width: 0; }
+.nw-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-txt small { color: var(--muted); }
+.nw-act { font-size: .8rem; color: var(--muted); text-align: right; max-width: 22rem; }
+.nw-act.did { color: var(--ok); } .nw-act.plan { color: var(--primary); }
+.st-nums { margin-top: .3rem; } .st-nums input { max-width: 7rem; display: block; margin-top: .25rem; }
+@media (max-width: 640px) { .nw-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-row { grid-template-columns: 1.6rem minmax(0, 1fr); } .nw-act { grid-column: 2; text-align: left; } }

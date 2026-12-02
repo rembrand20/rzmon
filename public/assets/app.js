@@ -5779,14 +5779,46 @@ async function loadSmartProposals() {
 // ---------------------------------------------------------------- 🤖 Zelf instellen (1.334.0)
 // Eén kaart voor wat RzSense zelf aanpast: de hoofdschakelaar, drie soorten, en de checks die je zelf instelt (omdat je
 // een aanpassing terugdraaide in het logboek). De schakelaars slaan meteen op.
+/** 1.383.0: Ruis deze week: totalen, de lawaaimakers en wat RzSense deed of voorstelt */
+async function loadNoiseWeek() {
+  const box = $('#noisewk-box');
+  if (!box) return;
+  let r;
+  try { r = await api('noise_week'); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
+  const day = (s) => new Date(String(s).replace(' ', 'T')).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
+  const tile = (n, l, cls = '') => `<div class="nw-tile ${cls}"><b>${dec(n)}</b><span>${esc(l)}</span></div>`;
+  const rows = r.rows.map((x) => {
+    const what = x.src === 'check'
+      ? [x.n === 1 ? L('1 melding') : L('{n} meldingen', { n: x.n }), x.episodes ? L('{s} van de {e} storingen binnen {m} min vanzelf goed', { s: x.short, e: x.episodes, m: r.short_min }) : '',
+        x.at ? L('meestal rond {t}', { t: x.at }) : ''].filter(Boolean).join(' · ')
+      : [L('{n} keer', { n: x.n }), x.damped ? L('{d} gedempt', { d: x.damped }) : ''].filter(Boolean).join(' · ');
+    const act = x.did ? `<span class="nw-act did">✔ ${esc(x.did)}</span>` : x.plan ? `<span class="nw-act plan">💡 ${esc(x.plan)}</span>`
+      : `<span class="nw-act">${esc(x.src === 'check' ? L('nog geen patroon') : L('gewone pauze'))}</span>`;
+    return `<div class="nw-row"><span class="nw-ic" aria-hidden="true">${x.src === 'check' ? '📈' : '🔔'}</span>
+      <div class="nw-txt"><b>${esc(x.label)}</b><small>${esc(what)}</small></div>${act}</div>`;
+  }).join('');
+  box.innerHTML = `<div class="nw-tiles">${tile(r.alerts, L('meldingen in 7 dagen'))}${tile(r.damped, L('gedempt (zonder check)'), r.damped ? 'ok' : '')}
+      ${tile(r.changes, L('zelf aangepast'), r.changes ? 'ok' : '')}${tile(r.open, L('voorstellen open'), r.open ? 'warn' : '')}</div>
+    ${r.trial ? `<p class="nw-note">🧪 ${esc(L('Proefweek tot {d}: RzSense stelt alleen voor. Kijk bij Voorstellen of Advies op het dashboard.', { d: day(r.trial_until) }))}</p>` : ''}
+    ${rows ? `<h3 class="small nw-h">${esc(L('De grootste lawaaimakers'))}</h3><div class="nw-list">${rows}</div>`
+      : `<p class="muted small">✔ ${esc(L('Geen terugkerende meldingen deze week.'))}</p>`}
+    <p class="muted small">${esc(r.last ? L('Laatst bekeken: {d}. Elke nacht vanaf 4:30.', { d: r.last }) : L('De eerste keer vannacht, vanaf 4:30.'))}</p>`;
+}
+
 async function loadSelfTune() {
   const card = $('#selftune-card'), box = $('#st-manual');
   if (!card || !box) return;
   let r;
   try { r = await api('selftune_get'); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
   const kinds = $$('#st-kinds input', card);
-  $('#st-on').checked = r.on; $('#st-thresh').checked = r.thresh; $('#st-fails').checked = r.fails; $('#st-noise').checked = r.noise;
+  $('#st-on').checked = r.on; $('#st-thresh').checked = r.thresh; $('#st-fails').checked = r.fails; $('#st-noise').checked = r.noise; $('#st-value').checked = r.value;
+  $('#st-short').value = r.short_min; $('#st-damp').value = r.damp_min;
   const paint = () => { const on = $('#st-on').checked; $('#st-kinds').classList.toggle('off', !on); kinds.forEach((i) => (i.disabled = !on)); };
+  // 1.383.0: de grens voor "kort" en de pauze voor dezelfde melding zonder check
+  $$('[data-stn]', card).forEach((i) => (i.onchange = async () => {
+    try { await api('settings_save', { [i.dataset.stn]: String(i.value) }); toast(L('Opgeslagen')); }
+    catch (ex) { toast(ex.message, 'err'); }
+  }));
   paint();
   $$('[data-st]', card).forEach((i) => (i.onchange = async () => {
     try { await api('settings_save', { [i.dataset.st]: i.checked ? '1' : '0' }); toast(i.checked ? L('Aangezet') : L('Uitgezet')); paint(); }
@@ -5794,7 +5826,8 @@ async function loadSelfTune() {
   }));
   const day = (s) => new Date(String(s).replace(' ', 'T')).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
   $('#st-info').textContent = [
-    r.trial && r.noise ? L('Ruis dempen is in de proefweek tot {d}: tot dan zie je alleen voorstellen bij Advies op het dashboard.', { d: day(r.trial_until) }) : '',
+    r.trial && r.noise && !r.noise_trial ? L('Ruis dempen is in de proefweek tot {d}: tot dan zie je alleen voorstellen bij Advies op het dashboard.', { d: day(r.trial_until) }) : '',
+    r.noise_trial ? L('De ruiscontrole is in de proefweek tot {d}: tot dan alleen voorstellen (Ruis deze week en Advies), daarna past RzSense het zelf aan.', { d: day(r.noise_trial_until) }) : '',
     r.changes_30d ? L('De laatste 30 dagen paste RzSense {n} keer iets aan; {u} keer draaide je dat terug.', { n: r.changes_30d, u: r.undone_30d }) : L('De laatste 30 dagen paste RzSense niets zelf aan.'),
   ].filter(Boolean).join(' ');
   const n = $('#st-n');
@@ -5812,7 +5845,8 @@ async function loadSelfTune() {
 }
 
 // ---------------------------------------------------------------- 💡 Slimme voorstellen en vaste onderhoudsvensters (1.108.0)
-const ADVICE_KIND = { fails: ['🔔', L('Melden na N mislukte checks')], noise: ['🔕', L('Ruis dempen')], maint: ['🗓️', L('Vast onderhoudsvenster')], dep: ['🔗', L('Afhankelijkheid')] };
+const ADVICE_KIND = { fails: ['🔔', L('Melden na N mislukte checks')], noise: ['🔕', L('Ruis dempen')], maint: ['🗓️', L('Vast onderhoudsvenster')], dep: ['🔗', L('Afhankelijkheid')],
+  tsmart: ['🧠', L('Slim met vangnet tegen ruis')], twin: ['🤫', L('Stil venster tegen ruis')], value: ['🎚️', L('Drempelwaarde tegen ruis')] };   // 1.383.0
 const WIN_DAYS = () => [L('elke dag'), L('maandag'), L('dinsdag'), L('woensdag'), L('donderdag'), L('vrijdag'), L('zaterdag'), L('zondag')];
 async function loadAdvice() {
   const el = $('#advice-list');
@@ -15393,8 +15427,8 @@ const SET_NAV = [
   ['checks', SET_IC('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/>'), L('Monitoring'), [
     ['templates', L('Sjablonen'), ['templates'], L('Vaste sets checks voor een nieuwe server.')],
     ['commands', L('Commando-checks'), ['commands'], L('Eigen commando\'s die agents mogen uitvoeren.')],
-    ['advice', L('Slimme drempels en advies'), ['selftune', 'smart', 'advice', 'smartmore', 'cleanup'], L('Zelf instellen, slimme drempels, voorstellen en checks om op te schonen.'),
-      [['drempels', L('Slimme drempels'), ['selftune', 'smart']], ['voorstellen', L('Voorstellen'), ['advice', 'smartmore']], ['opschonen', L('Opschonen'), ['cleanup']]]],
+    ['advice', L('Slimme drempels en advies'), ['noisewk', 'selftune', 'smart', 'advice', 'smartmore', 'cleanup'], L('Ruis deze week, zelf instellen, slimme drempels, voorstellen en checks om op te schonen.'),
+      [['ruis', L('Ruis deze week'), ['noisewk']], ['drempels', L('Slimme drempels'), ['selftune', 'smart']], ['voorstellen', L('Voorstellen'), ['advice', 'smartmore']], ['opschonen', L('Opschonen'), ['cleanup']]]],
     ['logs', L('Logs verzamelen'), ['logs'], L('Logs van je servers verzamelen: hoe vaak, hoe lang bewaren, hoeveel, maskeren en wat er binnenkomt.')]]],
   ['meldingen', SET_IC('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'), L('Meldingen en rapporten'), [
     ['channels', L('Kanalen'), ['pushover', 'ntfy', 'webpush', 'email', 'webhook', 'chat', 'chain'], L('Waar meldingen heen gaan: Pushover, ntfy, Web Push, e-mail, webhooks, Discord, Slack en Teams.')],
@@ -15458,7 +15492,7 @@ const SET_NAV = [
 const SET_SEC = { overzicht: ['start', L('Algemeen')], checks: ['watch', L('Bewaken')], bescherming: ['guard', L('Beveiligen')], agents: ['admin', L('Beheer')] };
 const SET_SEC_OF = (() => { const m = {}; let cur = 'start'; for (const [g] of SET_NAV) { if (SET_SEC[g]) cur = SET_SEC[g][0]; m[g] = cur; } return m; })();
 /* 1.181.0: de rol gebruiker ziet alleen deze onderdelen, om te bekijken (de rest is voor beheerders) */
-const SET_USER = { overview: null, reports: null, advice: ['smart', 'advice'], actlog: null };
+const SET_USER = { overview: null, reports: null, advice: ['noisewk', 'smart', 'advice'], actlog: null };   // 1.383.0: ook Ruis deze week (bekijken)
 if (document.body.dataset.role === 'user') {
   for (let gi = SET_NAV.length - 1; gi >= 0; gi--) {
     const subs = SET_NAV[gi][3];
@@ -15569,7 +15603,7 @@ function showSettingsSection(id, focusEl) {
   if (setSection === 'reports') loadReports();   // 1.180.0
   if (setSection === 'overview' && cards.includes('features')) loadFeatures();   // 1.182.0; 1.236.0 tabblad van Status en functies
   if (cards.includes('quiet')) loadQuiet();   // 1.189.0; 1.276.0 tabblad van Wanneer melden
-  if (setSection === 'advice') { if (cards.includes('selftune')) loadSelfTune(); if (cards.includes('smart')) loadSmartProposals(); if (cards.includes('advice')) loadAdvice(); if (cards.includes('cleanup')) loadCleanup(); }
+  if (setSection === 'advice') { if (cards.includes('noisewk')) loadNoiseWeek(); if (cards.includes('selftune')) loadSelfTune(); if (cards.includes('smart')) loadSmartProposals(); if (cards.includes('advice')) loadAdvice(); if (cards.includes('cleanup')) loadCleanup(); }
   if (setSection === 'actlog') loadActLog();   // 1.226.0
   if (setSection === 'ids_ransom') loadRansomSet();   // 1.228.0
   if (setSection === 'ids_apps') loadAppsSet();   // 1.229.0

@@ -662,9 +662,11 @@ advies*. De schakelaars slaan meteen op.
 | **Zelf instellen** | De hoofdschakelaar. Uit = RzSense past niets zelf aan; je krijgt alleen nog voorstellen |
 | **Drempels** | Na 7 dagen leren gaat een handmatige check naar *slim met vangnet*, als dat minstens 2 dagen minder warnings had gegeven. Eén keer per check |
 | **Melden na N** | Een voorstel voor *melden na N* (zie [Slimme voorstellen](#slimme-voorstellen)) meteen toepassen |
-| **Ruis dempen** | Een check die in 7 dagen 5 keer of vaker meldde en **elke keer** binnen 5 minuten vanzelf herstelde, meldt voortaan pas na een paar mislukte metingen (2 tot 6) |
+| **Ruis dempen** | De [ruiscontrole](#ruiscontrole): een check die vaak meldde en meestal snel vanzelf herstelde, meldt voortaan pas na een paar mislukte metingen. Komt het steeds rond hetzelfde tijdstip, dan leert de check dat uur (*slim met vangnet*) of krijgt hij daar een stil venster. Dezelfde melding zonder check telt binnen de pauze als één |
+| **Drempelwaarden** | Een warning die steeds net boven een vaste drempel komt en vanzelf weer goed is, krijgt een iets hogere drempel: hooguit 10% per week, nooit tot critical |
 
-Alle vier staan standaard aan.
+Alle vijf staan standaard aan. Daaronder stel je twee getallen in: wanneer een storing **kort** is (standaard binnen
+15 minuten vanzelf weer goed) en de **pauze voor dezelfde melding zonder check** (standaard 15 minuten; 0 = uit).
 
 **Je houdt de regie.**
 
@@ -676,11 +678,44 @@ Alle vier staan standaard aan.
 - Een check die je zelf instelt leert ook geen nieuwe slimme drempels meer; de drempels blijven zoals je ze terugzette.
 
 **Grenzen.** RzSense doet hooguit één aanpassing per check per week. RzSense zet nooit een check uit en verschuift nooit
-een bestaand vangnet. Onderhoudsvensters en afhankelijkheden blijven altijd voorstellen.
+een bestaand vangnet. Een critical blijft altijd komen. Onderhoudsvensters voor een hele server en afhankelijkheden
+blijven altijd voorstellen.
 
 **Proefweek voor ruis dempen.** De eerste 7 dagen nadat *Ruis dempen* er is, past RzSense nog niets toe: je ziet de
 voorstellen bij **Advies** op het dashboard en kunt ze daar zelf toepassen of negeren. Daarna past RzSense ze zelf toe.
-De kaart laat zien tot wanneer de proefweek loopt.
+De kaart laat zien tot wanneer de proefweek loopt. De ruiscontrole heeft een eigen proefweek, vanaf de eerste nacht
+na de update.
+
+## Ruiscontrole
+
+Elke nacht (vanaf 4:30) bekijkt RzSense alle meldingen van de laatste 7 dagen: hoe vaak ze kwamen, hoe lang de storing
+duurde, of hij vanzelf weer goed was, en of het steeds rond hetzelfde tijdstip gebeurt (binnen een half uur, op minstens
+3 dagen). Per lawaaimaker kiest RzSense de kleinste ingreep die werkt:
+
+| Wat RzSense ziet | Wat RzSense doet |
+|---|---|
+| Kort en op willekeurige momenten | 🔕 **Melden na N**: 80% van de storingen was kort (binnen de grens, standaard 15 minuten). N wordt zo gekozen dat je nooit langer wacht dan die grens |
+| Steeds rond hetzelfde tijdstip een te hoge meetwaarde (warnings: CPU, RAM, ping-tijd …) | 🧠 **Slim met vangnet**: de check leert per uur van de week wat normaal is, dus dat moment geeft geen melding meer; de rest van de dag blijft hij scherp |
+| Steeds rond hetzelfde tijdstip onbereikbaar of kapot (critical, bv. tijdens een back-up of herstart) | 🤫 **Stil venster** voor alleen die check, elke dag rond dat tijdstip. Is het na het venster nog mis, dan krijg je de melding alsnog |
+| Een warning die steeds net boven een vaste drempel komt | 🎚️ **Drempelwaarde**: de warning net boven die pieken, hooguit 10% per week en altijd onder critical. Was de check ook echt critical, dan blijft de drempel |
+| Dezelfde melding zonder check (systeem, info, logbewaking, IDS, beveiliging) | Binnen de **pauze** (standaard 15 minuten) telt hij als één. Kwam hij in een week 5 keer of vaker, dan wordt de pauze langer: 60 minuten, de nacht erna het dubbele, tot 6 uur. Wordt het rustig, dan weer de gewone pauze |
+
+Een check krijgt één voorstel tegelijk, en een stil venster vervangt het voorstel voor een vast onderhoudsvenster van
+diezelfde check.
+
+**De eerste week** stelt RzSense alleen voor: je ziet de voorstellen bij **Advies** op het dashboard en op het tabblad
+*Voorstellen*. Daarna past RzSense ze zelf toe, met een ℹ️-melding en een regel in het **Logboek** (terug te zetten).
+**Negeren** of **Terugzetten** = RzSense stelt die check daarna niet meer zelf in; hij komt bij *Hier stel jij zelf in*.
+
+**Ruis deze week.** Het eerste tabblad van *Instellingen → Monitoring → Slimme drempels en advies* laat zien:
+- hoeveel meldingen er in 7 dagen waren, hoeveel er gedempt zijn, wat RzSense zelf aanpaste en hoeveel voorstellen
+  openstaan;
+- de grootste lawaaimakers (checks en meldingen zonder check), met hoe vaak, hoeveel er kort waren, rond welk tijdstip,
+  en wat RzSense deed of voorstelt.
+
+Ook de ochtendsamenvatting noemt de ruis van de week.
+
+Een gedempte melding staat wel op de pagina **Meldingen**, met *gedempt: dezelfde melding kwam net al*.
 
 ## Slimme voorstellen
 
@@ -693,12 +728,13 @@ drempels en advies*, tabblad *Voorstellen*, en ook in *Analyse* onder *Wat nu aa
 | 🔔 **Melden na meer mislukte checks** | Een check had in 30 dagen minstens 5 storingen en 70 % daarvan was binnen 5 minuten vanzelf over. RzSense rekent uit na hoeveel mislukte checks (2 tot 6) die haperingen wegvallen |
 | 🔔 **Meteen melden** | Een check staat op *melden na 3 of meer*, maar de storingen duren bijna altijd lang: dan wacht je voor niets |
 | 🗓️ **Vast onderhoudsvenster** | Iets gaat steeds op hetzelfde moment kort mis en herstelt vanzelf, zoals de back-up om 2:00 of de herstart op zondag |
-| 🔕 **Ruis dempen** | Een check meldde in 7 dagen 5 keer of vaker en herstelde elke keer binnen 5 minuten |
+| 🔕 **Ruis dempen** | Een check meldde in 7 dagen 5 keer of vaker en herstelde meestal snel vanzelf (zie [Ruiscontrole](#ruiscontrole)) |
+| 🧠 / 🤫 / 🎚️ **Tegen ruis** | Slim met vangnet, een stil venster of een iets hogere warning (zie [Ruiscontrole](#ruiscontrole)) |
 | 🔗 **Afhankelijkheid** | Volgens UniFi hangt een server aan een switch of access point dat in RzSense staat, of een server valt bijna altijd tegelijk uit met een andere |
 
-Een voorstel voor *melden na N* of *ruis dempen* voert RzSense standaard zelf uit, met een ℹ️-melding en een regel in het
-Logboek om terug te gaan. Dat regel je bij [Zelf instellen](#zelf-instellen). Onderhoudsvensters en afhankelijkheden
-blijven altijd voorstellen.
+Een voorstel voor *melden na N*, *ruis dempen* of *tegen ruis* voert RzSense standaard zelf uit (na de proefweek), met
+een ℹ️-melding en een regel in het Logboek om terug te gaan. Dat regel je bij [Zelf instellen](#zelf-instellen).
+Onderhoudsvensters en afhankelijkheden blijven altijd voorstellen.
 
 ### Vaste onderhoudsvensters
 

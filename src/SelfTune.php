@@ -14,7 +14,7 @@ declare(strict_types=1);
  */
 final class SelfTune
 {
-    public const KINDS = ['thresh' => 'smart_auto', 'fails' => 'alert_auto', 'noise' => 'noise_auto'];
+    public const KINDS = ['thresh' => 'smart_auto', 'fails' => 'alert_auto', 'noise' => 'noise_auto', 'value' => 'value_auto'];   // 1.383.0: value
     private const WEEK = 7 * 86400;
 
     /** Staat deze soort aan (hoofdschakelaar en de eigen schakelaar)? */
@@ -91,14 +91,18 @@ final class SelfTune
     {
         return ['on' => setting('self_tune', '1') === '1', 'thresh' => setting('smart_auto', '1') === '1', 'fails' => setting('alert_auto', '1') === '1',
             'noise' => setting('noise_auto', '1') === '1', 'trial_until' => date('Y-m-d H:i:s', self::trialUntil()), 'trial' => self::inTrial(),
+            'value' => setting('value_auto', '1') === '1', 'short_min' => intdiv(Noise::shortSec(), 60), 'damp_min' => Noise::dampMin(),   // 1.383.0
+            'noise_trial' => Noise::inTrial(), 'noise_trial_until' => date('Y-m-d H:i:s', Noise::trialUntil()),
             'changes_30d' => (int) q('SELECT COUNT(*) FROM change_log WHERE auto = 1 AND at >= NOW() - INTERVAL 30 DAY')->fetchColumn(),
             'undone_30d' => (int) q('SELECT COUNT(*) FROM change_log WHERE auto = 1 AND undone_at IS NOT NULL AND at >= NOW() - INTERVAL 30 DAY')->fetchColumn(),
             'manual' => self::manual()];
     }
 
     /**
-     * Ruismakers: een check met minstens 5 meldingen in 7 dagen, waarvan elke storing binnen 5 minuten vanzelf herstelde.
-     * Het voorstel: melden na N, lang genoeg om die korte storingen over te slaan (hooguit 6 metingen).
+     * Ruismakers: een check met minstens 5 meldingen in 7 dagen, waarvan de storingen vanzelf herstelden.
+     * Tot 1.383.0 moest elke storing binnen 5 minuten voorbij zijn; nu is 80% binnen de grens voor "kort" genoeg
+     * (Noise::shortSec, standaard 15 minuten). Het voorstel: melden na N, lang genoeg om die korte storingen over te slaan,
+     * maar nooit langer wachten dan de grens (hooguit 20 metingen). 'wide' = alleen door de ruimere regel (proefweek).
      * @param array<int, list<array{0: int, 1: int}>> $episodes storingen per check uit de laatste 7 dagen: [begin, duur in seconden]
      * @return list<array{0: string, 1: int, 2: string, 3: array<string, mixed>}> [soort, check, vingerafdruk, gegevens]
      */
@@ -113,14 +117,23 @@ final class SelfTune
         foreach ($alerts as $id => $n) {
             $c = $checks[$id] ?? null;
             $list = $episodes[$id] ?? [];
-            if (!$c || (int) $c['self_tune'] !== 1 || count($list) < 5 || array_filter($list, static fn($e) => $e[1] > 300)) {
+            if (!$c || (int) $c['self_tune'] !== 1 || count($list) < 5) {
+                continue;
+            }
+            $lim = Noise::shortSec();
+            $short = array_values(array_map(static fn($e) => $e[1], array_filter($list, static fn($e) => $e[1] <= $lim)));
+            $old = count($short) === count($list) && max($short) <= 300;   // de regel van voor 1.383.0
+            if (!$old && count($short) / count($list) < 0.8) {
                 continue;
             }
             $cur = Monitor::failsNeeded($c);
             $iv = max(30, (int) $c['interval_sec']);
-            $want = max(2, min(6, (int) ceil(max(array_map(static fn($e) => $e[1], $list)) / $iv) + 1));
+            sort($short);
+            $p80 = $short[(int) floor((count($short) - 1) * 0.8)];
+            $want = $old ? max(2, min(6, (int) ceil(max($short) / $iv) + 1)) : max(2, min(20, (int) ceil($lim / $iv) + 1, (int) ceil($p80 / $iv) + 1));
             if ($want > $cur) {
-                $out[] = ['noise', (int) $id, "n$want", ['n' => $want, 'cur' => $cur, 'episodes' => count($list), 'short' => count($list), 'alerts' => (int) $n]];
+                $out[] = ['noise', (int) $id, "n$want", ['n' => $want, 'cur' => $cur, 'episodes' => count($list), 'short' => count($short), 'alerts' => (int) $n,
+                    'lim' => intdiv($lim, 60), 'wide' => !$old]];
             }
         }
         return $out;

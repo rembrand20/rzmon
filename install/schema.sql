@@ -2021,3 +2021,25 @@ INSERT IGNORE INTO settings (name, value) VALUES ('morning_on', '1'), ('morning_
 
 -- 1.337.0: schermlink (een scherm aan de muur zonder inloggen): standaard uit, en alleen vanaf het eigen netwerk
 INSERT IGNORE INTO settings (name, value) VALUES ('screen_on', '0'), ('screen_lan_only', '1'), ('screen_rotate', '30'), ('screen_views', 'mon,net,ids');
+
+-- 1.383.0: ruiscontrole. Elke melding zonder check (systeem, info, logbewaking, IDS, beveiliging): de sleutel (soort, titel
+-- en tekst zonder getallen), of hij gedempt werd, en wanneer. Voor "dezelfde melding binnen X minuten telt als één" en de
+-- weekcijfers; na 14 dagen weg. noise_keys: een langere pauze voor een melding die in een week vaak terugkwam.
+CREATE TABLE IF NOT EXISTS noise_log (
+    id     BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    k      CHAR(40)     NOT NULL,
+    label  VARCHAR(200) NOT NULL DEFAULT '',
+    event  VARCHAR(32)  NOT NULL DEFAULT '',
+    damped TINYINT(1)   NOT NULL DEFAULT 0,
+    at     DATETIME     NOT NULL,
+    INDEX idx_noise_log_k (k, at),
+    INDEX idx_noise_log_at (at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS noise_keys (
+    k        CHAR(40) NOT NULL PRIMARY KEY,
+    cooldown INT UNSIGNED NOT NULL,
+    set_at   DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO settings (name, value) VALUES ('value_auto', '1'), ('noise_short_min', '15'), ('notify_damp_min', '15');

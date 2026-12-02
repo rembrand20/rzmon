@@ -113,6 +113,7 @@ final class ChangeLog
             'setting' => (bool) array_filter((array) $b, static fn($v) => $v !== '••••••••'),
             'check' => $r['action'] !== 'smart' || isset($b['_model']),   // 1.107.0: slimme drempels, als er vorige waren
             'host' => $r['action'] !== 'smart',
+            'window' => $r['action'] === 'create' && (bool) q('SELECT 1 FROM maint_windows WHERE id = ?', [$r['ref_id']])->fetchColumn(),   // 1.383.0
             default => false,
         };
     }
@@ -136,12 +137,14 @@ final class ChangeLog
             'host:update' => self::restoreRow('hosts', (int) $r['ref_id'], $b, $a),
             'host:delete' => self::reinsertHost($b),
             'host:create' => self::drop('hosts', (int) $r['ref_id']),
+            'window:create' => self::dropWindow((int) $r['ref_id']),
             default => throw new InvalidArgumentException(t('Dit kan niet (meer) worden teruggezet')),
         };
         q('UPDATE change_log SET undone_at = ? WHERE id = ?', [now(), $id]);
         // 1.334.0: een aanpassing van RzSense zelf teruggedraaid: die check stel je voortaan zelf in
-        if ((int) ($r['auto'] ?? 0) === 1 && $r['kind'] === 'check' && $r['ref_id'] !== null && q('SELECT 1 FROM checks WHERE id = ?', [$r['ref_id']])->fetchColumn()) {
-            SelfTune::off((int) $r['ref_id']);
+        $cid = $r['kind'] === 'window' ? (int) ($a['check'] ?? 0) : (int) ($r['ref_id'] ?? 0);   // 1.383.0: een stil venster van de ruiscontrole
+        if ((int) ($r['auto'] ?? 0) === 1 && in_array($r['kind'], ['check', 'window'], true) && $cid > 0 && q('SELECT 1 FROM checks WHERE id = ?', [$cid])->fetchColumn()) {
+            SelfTune::off($cid);
             $msg .= ' · ' . t('RzSense stelt deze check niet meer zelf in. Weer aanzetten: Instellingen › Monitoring › Slimme drempels en advies.');
         }
         if ($r['kind'] === 'setting') {
@@ -150,6 +153,14 @@ final class ChangeLog
             self::record((string) $r['kind'], $r['ref_id'] !== null ? (int) $r['ref_id'] : null, 'undo', t('Teruggezet: {l}', ['l' => $r['label']]), $a ?: null, $b ?: null);
         }
         return $msg;
+    }
+
+    /** 1.383.0: een vast venster weghalen (terugzetten van een stil venster van de ruiscontrole) */
+    private static function dropWindow(int $id): string
+    {
+        q('DELETE FROM maint_windows WHERE id = ?', [$id]);
+        Advice::resetWindows();
+        return t('Venster weggehaald');
     }
 
     private static function undoSettings(array $b): string

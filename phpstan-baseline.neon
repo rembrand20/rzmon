@@ -102,11 +102,6 @@ parameters:
 			count: 1
 			path: src/Advice.php
 
-		-
-			message: '#^Method Advice\:\:episodes\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: src/Advice.php
 
 		-
 			message: '#^Method Advice\:\:fails\(\) return type has no value type specified in iterable type array\.$#'

@@ -13,6 +13,8 @@ declare(strict_types=1);
 final class Advice
 {
     public const KINDS = ['fails', 'maint', 'dep'];
+    /** 1.383.0: de voorstellen over één check (de rest gaat over een server of een venster) */
+    private const CHECK_KINDS = ['fails', 'noise', 'tsmart', 'twin', 'value'];
     private static ?array $windows = null;
 
     // ------------------------------------------------------------------ vaste onderhoudsvensters
@@ -40,6 +42,12 @@ final class Advice
             }
         }
         return null;
+    }
+
+    /** 1.383.0: een venster is erbij gekomen of weg: opnieuw lezen */
+    public static function resetWindows(): void
+    {
+        self::$windows = null;
     }
 
     public static function windows(): array
@@ -76,6 +84,9 @@ final class Advice
         $w = q('SELECT * FROM maint_windows WHERE id = ?', [$id])->fetch();
         if ($w) {
             q('DELETE FROM maint_windows WHERE id = ?', [$id]);
+            if ($w['scope'] === 'check' && str_starts_with((string) $w['reason'], Noise::WIN_MARK)) {
+                SelfTune::off((int) $w['ref_id']);   // 1.383.0: stil venster van de ruiscontrole weg: deze check stel je zelf in
+            }
             ChangeLog::record('window', $id, 'delete', t('Vast onderhoudsvenster weg: {w}', ['w' => self::describe($w)]), null, null);
         }
         self::$windows = null;
@@ -103,11 +114,22 @@ final class Advice
         }
         save_setting('advice_day', date('Y-m-d'));
         $n = 0;
-        // 1.334.0: ruis dempen (7 dagen, steeds binnen 5 minuten hersteld) gaat voor het gewone voorstel voor melden na N
-        $noise = setting('noise_auto', '1') === '1' ? SelfTune::noise(self::episodes(7)) : [];
-        $noisy = array_column($noise, 1);
+        // 1.383.0: ruiscontrole: rond hetzelfde tijdstip (slim of een stil venster) en net boven een vaste drempel gaan voor
+        // melden na N; ruis dempen (7 dagen, meestal kort) gaat voor het gewone voorstel voor melden na N. Per check één voorstel.
+        Noise::trialUntil();   // de proefweek begint bij de eerste nacht
+        $eps7 = self::episodes(7);
+        $quiet = setting('noise_auto', '1') === '1' || setting('value_auto', '1') === '1' || setting('smart_auto', '1') === '1';
+        $pattern = $quiet ? Noise::proposals($eps7) : [];
+        $taken = array_column($pattern, 1);
+        $noise = setting('noise_auto', '1') === '1' ? array_values(array_filter(SelfTune::noise($eps7), static fn($p) => !in_array($p[1], $taken, true))) : [];
+        $noisy = array_merge($taken, array_column($noise, 1));
         $fails = array_values(array_filter(self::fails(), static fn($p) => !in_array($p[1], $noisy, true)));
-        foreach ([$noise, $fails, self::maint(), self::deps()] as $list) {
+        // Een stil venster voor een check maakt het voorstel voor een vast onderhoudsvenster van diezelfde check overbodig
+        $twin = array_column(array_filter($pattern, static fn($p) => $p[0] === 'twin'), 1);
+        $maint = array_values(array_filter(self::maint(), static fn($p) => !($p[3]['scope'] === 'check' && in_array($p[1], $twin, true))));
+        // Wat niet meer speelt, hoeft niet open te blijven staan
+        q("DELETE FROM advice WHERE state = 'open' AND kind IN ('tsmart', 'twin', 'value') AND created_at < NOW() - INTERVAL 2 DAY");
+        foreach ([$pattern, $noise, $fails, $maint, self::deps()] as $list) {
             foreach ($list as [$kind, $ref, $fp, $data]) {
                 $n += self::propose($kind, $ref, $fp, $data);
             }
@@ -118,6 +140,8 @@ final class Advice
         if (SelfTune::on('noise') && !SelfTune::inTrial()) {   // de eerste week alleen voorstellen (in Advies)
             self::autoFails('noise');
         }
+        Noise::autoApply();   // 1.383.0: na de proefweek van de ruiscontrole
+        Noise::nightly();
         // Wat niet meer klopt (de check is weg, of het voorstel is achterhaald) opruimen
         q("DELETE FROM advice WHERE state = 'open' AND created_at < NOW() - INTERVAL 14 DAY");
         return $n;
@@ -140,8 +164,11 @@ final class Advice
         return 1;
     }
 
-    /** Storingen per check uit status_changes: [check_id => [[begin, duur s], …]] (alleen afgeronde) */
-    private static function episodes(int $days): array
+    /**
+     * Storingen per check uit status_changes: [check_id => [[begin, duur s], …]] (alleen afgeronde)
+     * @return array<int, list<array{0: int, 1: int}>>
+     */
+    public static function episodes(int $days): array
     {
         $out = [];
         $open = [];
@@ -353,7 +380,7 @@ final class Advice
         foreach (q("SELECT * FROM advice WHERE state = 'open' ORDER BY kind, created_at DESC") as $a) {
             $d = json_decode((string) $a['data'], true) ?: [];
             $item = ['id' => (int) $a['id'], 'kind' => $a['kind'], 'ref_id' => (int) $a['ref_id'], 'data' => $d, 'created_at' => $a['created_at']];
-            if (in_array($a['kind'], ['fails', 'noise'], true) || ($a['kind'] === 'maint' && ($d['scope'] ?? '') === 'check')) {
+            if (in_array($a['kind'], self::CHECK_KINDS, true) || ($a['kind'] === 'maint' && ($d['scope'] ?? '') === 'check')) {
                 $c = q('SELECT c.name, h.name AS host FROM checks c JOIN hosts h ON h.id = c.host_id WHERE c.id = ?', [$a['ref_id']])->fetch();
                 if (!$c) {
                     continue;
@@ -382,7 +409,11 @@ final class Advice
             'fails' => (int) $d['n'] > (int) $d['cur']
                 ? t('Melden na {n} mislukte checks (nu {c}): {s} van de {e} storingen waren binnen 5 minuten vanzelf weer goed', ['n' => $d['n'], 'c' => $d['cur'], 's' => $d['short'], 'e' => $d['episodes']])
                 : t('Meteen melden (nu na {c}): de laatste {e} storingen duurden allemaal lang', ['c' => $d['cur'], 'e' => $d['episodes']]),
-            'noise' => t('Ruis dempen: melden na {n} mislukte checks (nu {c}). {a} meldingen in 7 dagen, elke keer binnen 5 minuten vanzelf weer goed', ['n' => $d['n'], 'c' => $d['cur'], 'a' => $d['alerts'] ?? $d['episodes']]),
+            'noise' => isset($d['lim'])
+                ? t('Ruis dempen: melden na {n} mislukte checks (nu {c}). {a} meldingen in 7 dagen; {s} van de {e} storingen waren binnen {m} minuten vanzelf weer goed',
+                    ['n' => $d['n'], 'c' => $d['cur'], 'a' => $d['alerts'] ?? $d['episodes'], 's' => $d['short'], 'e' => $d['episodes'], 'm' => $d['lim']])
+                : t('Ruis dempen: melden na {n} mislukte checks (nu {c}). {a} meldingen in 7 dagen, elke keer binnen 5 minuten vanzelf weer goed', ['n' => $d['n'], 'c' => $d['cur'], 'a' => $d['alerts'] ?? $d['episodes']]),
+            'tsmart', 'twin', 'value' => Noise::text($a['kind'], $d),
             'maint' => t('Vast onderhoudsvenster {d} {s} ({m} min): {n}× op dat moment een storing die vanzelf herstelde', ['d' => self::dayName((int) $d['dow']), 's' => $d['start'], 'm' => $d['minutes'], 'n' => $d['times']]),
             'dep' => ($d['why'] ?? '') === 'unifi'
                 ? t('Hangt af van {p}: hangt er volgens UniFi aan', ['p' => $a['parent'] ?? '?'])
@@ -394,6 +425,10 @@ final class Advice
     public static function decide(int $id, bool $apply): string
     {
         $a = q("SELECT * FROM advice WHERE id = ? AND state = 'open'", [$id])->fetch();
+        if ($a && !$apply && in_array($a['kind'], ['tsmart', 'twin', 'value'], true)) {
+            // 1.383.0: genegeerd: deze check niet meer zelf instellen tegen ruis (anders komt het na de proefweek toch)
+            SelfTune::off((int) $a['ref_id']);
+        }
         if (!$a) {
             throw new InvalidArgumentException(t('Dit voorstel bestaat niet (meer)'));
         }
@@ -409,6 +444,11 @@ final class Advice
                         ChangeLog::record('check', (int) $a['ref_id'], 'update', $before['_host'] . ' · ' . $before['name'] . ' (💡 ' . t('voorstel') . ')', $before, ChangeLog::checkRow((int) $a['ref_id']));
                     }
                     $msg = t('Melden na {n} mislukte checks', ['n' => (int) $d['n']]);
+                    break;
+                case 'tsmart':
+                case 'twin':
+                case 'value':
+                    $msg = Noise::apply($a, false);   // 1.383.0: ruiscontrole
                     break;
                 case 'maint':
                     self::windowSave(['scope' => $d['scope'], 'ref_id' => (int) $a['ref_id'], 'dow' => (int) $d['dow'], 'start' => $d['start'], 'minutes' => (int) $d['minutes'],
@@ -442,13 +482,19 @@ final class Advice
             if (!$before || !SelfTune::allowed((int) $a['ref_id'], $kind)) {
                 continue;
             }
+            // 1.383.0: de ruimere regel (meestal kort) wacht de proefweek van de ruiscontrole af
+            if ($kind === 'noise' && !empty($d['wide']) && Noise::inTrial()) {
+                continue;
+            }
             $n = max(1, min(100, (int) ($d['n'] ?? 1)));
             q('UPDATE checks SET notify_fails = ? WHERE id = ?', [$n, $a['ref_id']]);
             q("UPDATE advice SET state = 'applied', decided_at = ? WHERE id = ?", [now(), $a['id']]);
             SelfTune::mark((int) $a['ref_id']);
             ChangeLog::record('check', (int) $a['ref_id'], 'update', '🔔 ' . t('Zelf ingesteld: melden na {n} ({h} · {c})', ['n' => $n, 'h' => $before['_host'], 'c' => $before['name']]),
                 $before, ChangeLog::checkRow((int) $a['ref_id']), true);
-            $why = $kind === 'noise' ? t('{a} meldingen in 7 dagen, elke keer binnen 5 minuten weer voorbij', ['a' => (int) ($d['alerts'] ?? 0)]) : ($n > (int) ($d['cur'] ?? 1)
+            $why = $kind === 'noise' ? (isset($d['lim'])
+                ? t('{a} meldingen in 7 dagen; {s} van de {e} storingen waren binnen {m} minuten weer voorbij', ['a' => (int) ($d['alerts'] ?? 0), 's' => (int) ($d['short'] ?? 0), 'e' => (int) ($d['episodes'] ?? 0), 'm' => (int) $d['lim']])
+                : t('{a} meldingen in 7 dagen, elke keer binnen 5 minuten weer voorbij', ['a' => (int) ($d['alerts'] ?? 0)])) : ($n > (int) ($d['cur'] ?? 1)
                 ? t('{s} van de {e} storingen in 30 dagen waren binnen 5 minuten weer voorbij', ['s' => (int) ($d['short'] ?? 0), 'e' => (int) ($d['episodes'] ?? 0)])
                 : t('de storingen duurden bijna altijd lang: je wilt het eerder weten'));
             Monitor::sysInfo('alert_auto', (int) $before['host_id'], (string) $before['_host'], 'ℹ️ INFO: ' . $before['_host'], static fn() => t(
