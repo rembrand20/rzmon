@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 
+## 1.389.2 – 2026-12-02
+### Opgelost
+- **Reserve: eigen certificaat en https instellen.** Stond op de reserve het beheeradres van de hoofdserver (bijvoorbeeld na het terugzetten van een back-up van de hoofdserver), dan stuurde de reserve elke wijziging door naar de hoofdserver ("RzSense is alleen via https te beheren: open …") en kon je Let's Encrypt en https op de reserve niet instellen. De reserve negeert dat adres nu, en bij de volgende kopie verdwijnt het (met *Beheer alleen via https* en *Inloggen via http weigeren*). Een eigen adres van de reserve blijft gewoon staan. Op de kaart *Let's Encrypt* zie je een waarschuwing zolang het zo is.
+
 ## 1.389.1 – 2026-12-02
 ### Opgelost
 - **Let's Encrypt in de container: https-poort zelf kiezen.** Is 9443 al bezet (bijvoorbeeld door een mailserver als Axigen), vul dan op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt* een andere **Https-poort van RzSense op deze server** in. RzSense controleert eerst of de poort vrij is, zet de webserver meteen om (zonder herstart) en kijkt of hij er daarna echt op luistert; anders blijft alles zoals het was. Het stappenplan toont de commando's met de nieuwe poort.

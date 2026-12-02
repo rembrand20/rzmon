@@ -307,6 +307,9 @@ final class Certs
         if ($le !== '') {
             return $le;
         }
+        if (Https::foreignAdmin()) {
+            return '';   // 1.389.2: reserve met het beheeradres van de hoofdserver
+        }
         $h = strtolower((string) parse_url((string) setting('admin_url', ''), PHP_URL_HOST));
         return LetsEncrypt::validDomain($h) ? $h : '';
     }

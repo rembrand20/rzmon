@@ -737,15 +737,31 @@ final class Reserve
         $local = self::localPatterns();
         $like = implode(' OR ', array_fill(0, count($local), 'name LIKE ?'));
         $mine = q("SELECT name, value FROM settings WHERE $like", $local)->fetchAll();
-        $r = Backup::restore($zip, $pass !== '' ? $pass : null, false, $local);
+        // admin_url niet laten staan tijdens het terugzetten: zo lezen we hieronder het adres van de hoofdserver
+        // (het eigen adres van de reserve zit in $mine en komt daarna terug)
+        $r = Backup::restore($zip, $pass !== '' ? $pass : null, false, array_values(array_diff($local, ['admin\_url'])));
         if (!$r['ok']) {
             return (string) $r['error'];
+        }
+        // 1.389.2: het beheeradres van de hoofdserver onthouden. Staat op de reserve hetzelfde adres (bv. na het terugzetten
+        // van een back-up van de hoofdserver), dan is dat een kopie: weghalen, met https verplicht en http-login weigeren,
+        // anders stuurt de reserve je naar de hoofdserver en kun je de reserve zelf niet instellen.
+        $theirs = (string) q("SELECT value FROM settings WHERE name = 'admin_url'")->fetchColumn();
+        $theirsHost = $theirs !== '' ? Https::adminHost($theirs) : '';
+        if ($theirsHost !== '') {
+            foreach ($mine as $s) {
+                if ($s['name'] === 'admin_url' && Https::adminHost((string) $s['value']) === $theirsHost) {
+                    $mine = array_values(array_filter($mine, static fn(array $x): bool => !in_array($x['name'], ['admin_url', 'https_only', 'http_login_block'], true)));
+                    break;
+                }
+            }
         }
         // Wat de hoofdserver in deze instellingen had (bv. zijn eigen adres), hoort hier niet
         q("DELETE FROM settings WHERE $like", $local);
         foreach ($mine as $s) {
             save_setting((string) $s['name'], (string) $s['value']);
         }
+        save_setting('reserve_primary_admin', $theirs);
         unset($GLOBALS['rz_settings']);
         return null;
     }

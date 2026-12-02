@@ -44,6 +44,8 @@ function renderLe() {
   } else {
     rows.push(`<span class="bad">✘ ${L('Hier kan RzSense geen certificaat koppelen (geen installatie met install-rocky.sh en geen container). Vraag het aan bij je webserver of reverse proxy.')}</span>`);
   }
+  // 1.389.2: reserve met het beheeradres van de hoofdserver
+  if (i.foreign_admin) rows.push(`<span class="warn-txt">⚠️ ${L('Op deze reserve staat het beheeradres van de hoofdserver ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze reserve in, bv. https://{d}.', { url: esc(i.admin_url), d: esc((i.state && i.state.domain) || i.domain || 'reserve.jouwdomein.nl') })}</span>`);
   if (i.via_proxy) rows.push(`<span class="warn-txt">⚠️ ${L('Je komt nu via een reverse proxy binnen. Die regelt het certificaat meestal zelf; aanvragen hier werkt alleen als poort 80 en 443 van het domein rechtstreeks bij RzSense uitkomen.')}</span>`);
   let html = rows.map((x) => `<div class="small">${x}</div>`).join('');
   if (s.active) {

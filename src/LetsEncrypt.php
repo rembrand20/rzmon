@@ -306,7 +306,7 @@ final class LetsEncrypt
     {
         $st = self::state();
         $mode = self::mode();
-        $domain = (string) ($st['domain'] ?? '') ?: Https::adminHost();
+        $domain = (string) ($st['domain'] ?? '') ?: (Https::foreignAdmin() ? '' : Https::adminHost());   // 1.389.2: niet het adres van de hoofdserver
         $cert = null;
         if (!empty($st['active']) && !empty($st['domain'])) {
             $cert = Https::fetchCert('127.0.0.1', self::tlsPort(), (string) $st['domain']);
@@ -320,7 +320,7 @@ final class LetsEncrypt
             'tls_port_env' => self::envTlsPort(), 'tls_listen' => $mode === 'container' && is_file(self::NGINX_LE),
             'apache_443' => $mode !== 'apache' || self::apacheVhost($main, 'x.invalid', 'c', 'k') !== null,
             'apache_alias' => $mode !== 'apache' || str_contains($main, '/.well-known/acme-challenge/'),
-            'server_ips' => OwnCert::serverIps(), 'via_proxy' => Https::viaProxy(),
+            'server_ips' => OwnCert::serverIps(), 'via_proxy' => Https::viaProxy(), 'foreign_admin' => Https::foreignAdmin(),
             'admin_url' => Https::adminUrl(), 'https_only' => setting('https_only', '0') === '1',
             'renew_days' => self::RENEW_DAYS, 'warn_days' => Https::WARN_DAYS,
             'method' => self::method(), 'ns' => self::ns($domain), 'ns_set' => self::validDomain(strtolower(self::fresh('le_ns'))),

@@ -871,6 +871,9 @@ weigert dat met *Alleen-lezen: dit is de reserve*, en in *Instellingen* zijn die
 
 - **de eigen instellingen**: https en Let's Encrypt, het beheeradres, toegang van buiten, back-ups, updates en de kaart
   *Reserve-RzSense* zelf;
+  staat op de reserve het beheeradres van de hoofdserver (bijvoorbeeld na het terugzetten van een back-up van de
+  hoofdserver), dan negeert de reserve dat adres en verdwijnt het bij de volgende kopie. Geef de reserve een eigen
+  adres, bijvoorbeeld `https://reserve.jouwdomein.nl`;
 - **e-mail en meldkanalen**, als je bij *Instellingen → Systeem → Reserve-RzSense* (op de reserve) **Eigen instelling op
   de reserve** aanzet. Dan stel je ze op de reserve in en worden ze niet overschreven. Uit: ze volgen de hoofdserver;
 - **storingen bevestigen en onderhoud**, en je eigen sessies, apparaten en passkeys;

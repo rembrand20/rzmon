@@ -12815,4 +12815,5 @@ return [
     'Is poort {t} al in gebruik (bv. door een mailserver)? Kies hierboven een andere <b>Https-poort van RzSense op deze server</b>; RzSense controleert eerst of die vrij is. De nooddeur ({door}) blijft zoals hij is.' => 'Is port {t} already in use (e.g. by a mail server)? Choose another <b>RzSense\'s https port on this server</b> above; RzSense first checks that it is free. The emergency door ({door}) stays as it is.',
     'Niets veranderd' => 'Nothing changed',
     'RzSense gebruikt nu poort {p} voor https' => 'RzSense now uses port {p} for https',
+    'Op deze reserve staat het beheeradres van de hoofdserver ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze reserve in, bv. https://{d}.' => 'This standby has the admin address of the primary server ({url}). RzSense ignores it here; enter this standby\'s own address under <i>Https</i>, e.g. https://{d}.',
 ];

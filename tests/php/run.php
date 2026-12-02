@@ -4301,6 +4301,38 @@ ok(Reserve::apply($rZip2, '') === null, 'reserve: kopie terugzetten');
 ok(setting('pushover_user') === 'kopie-waarde' && setting('trusted_proxies') === '10.2.2.2' && Reserve::role() === 'reserve'
     && (int) q("SELECT COUNT(*) FROM php_sessions WHERE id = 'rs-test'")->fetchColumn() === 1 && Reserve::standby(),
     'reserve: instellingen van de kopie, maar eigen proxy, rol en sessies blijven');
+// 1.389.2: een reserve met het beheeradres van de hoofdserver (bv. na het terugzetten van een back-up van de hoofdserver)
+// stuurt niet door naar de hoofdserver, en bij de volgende kopie verdwijnt dat adres; een eigen adres blijft
+$faOld = [setting('admin_url', ''), setting('https_only', '0'), setting('http_login_block', '0'), setting('reserve_primary_url', '')];
+save_setting('reserve_role', 'primary');
+save_setting('admin_url', 'https://hoofd.voorbeeld.nl');
+Reserve::build('snap');
+$faZip = Reserve::dir() . '/' . json_decode((string) setting('reserve_snap'), true)['id'];
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_primary_url', 'https://andere-naam.voorbeeld.nl');
+save_setting('https_only', '1');
+save_setting('http_login_block', '1');
+unset($GLOBALS['rz_settings']);
+$faBefore = [Https::foreignAdmin(), Https::on()];
+Reserve::apply($faZip, '');
+unset($GLOBALS['rz_settings']);
+$faAfter = [setting('admin_url', ''), setting('https_only', '0'), setting('http_login_block', '0'), setting('reserve_primary_admin', '')];
+save_setting('admin_url', 'https://hoofd.voorbeeld.nl');
+unset($GLOBALS['rz_settings']);
+$faKnown = Https::foreignAdmin() && !Https::on() && !Https::loginBlocked();
+save_setting('admin_url', 'https://reserve.voorbeeld.nl');
+save_setting('https_only', '1');
+Reserve::apply($faZip, '');
+unset($GLOBALS['rz_settings']);
+$faOwn = setting('admin_url', '') === 'https://reserve.voorbeeld.nl' && setting('https_only', '0') === '1' && !Https::foreignAdmin() && Https::on();
+ok($faBefore === [false, true] && $faAfter === ['', '0', '0', 'https://hoofd.voorbeeld.nl'] && $faKnown && $faOwn,
+    'reserve: het beheeradres van de hoofdserver wordt weggehaald (met https verplicht), daarna herkend en genegeerd; een eigen adres blijft');
+save_setting('reserve_role', 'primary');
+foreach (['admin_url', 'https_only', 'http_login_block', 'reserve_primary_url'] as $faI => $faK) {
+    save_setting($faK, $faOld[$faI]);
+}
+q("DELETE FROM settings WHERE name = 'reserve_primary_admin'");
+unset($GLOBALS['rz_settings']);
 // 1.381.1: de meldinstellingen van de hoofdserver gaan mee met de kopie (kanalen per status, systeemmeldingen, de
 // gegevens van de kanalen, ook de geheime, en de Web Push-apparaten); met "Eigen instelling op de reserve" blijven de
 // kanalen zelf van de reserve, maar de kanalen per status volgen de hoofdserver

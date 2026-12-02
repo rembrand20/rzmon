@@ -122,7 +122,32 @@ final class Https
 
     public static function on(): bool
     {
-        return setting('https_only', '0') === '1' && self::adminHost() !== '';
+        return setting('https_only', '0') === '1' && self::adminHost() !== '' && !self::foreignAdmin();
+    }
+
+    /**
+     * 1.389.2: staat op een reserve het beheeradres van de hoofdserver (bv. na het terugzetten van een back-up van de
+     * hoofdserver)? Dan hoort dat adres niet bij deze node: niet doorsturen en niets weigeren, zodat je de reserve zelf
+     * kunt instellen (eigen domein, Let's Encrypt).
+     */
+    public static function foreignAdmin(): bool
+    {
+        try {
+            if (Reserve::role() !== 'reserve') {
+                return false;
+            }
+            $mine = self::adminHost();
+            if ($mine === '') {
+                return false;
+            }
+            foreach ([(string) setting('reserve_primary_url', ''), (string) setting('reserve_primary_admin', '')] as $u) {
+                if ($u !== '' && self::bareHost((string) parse_url($u, PHP_URL_HOST)) === $mine) {
+                    return true;
+                }
+            }
+        } catch (Throwable) {
+        }
+        return false;
     }
 
     /** Is 2FA nodig voor deze bezoeker (van buiten je interne netwerken, als dat aan staat)? */
@@ -134,7 +159,7 @@ final class Https
     /** Inloggen via http geweigerd? */
     public static function loginBlocked(): bool
     {
-        return setting('http_login_block', '0') === '1' && !self::isHttps();
+        return setting('http_login_block', '0') === '1' && !self::isHttps() && !self::foreignAdmin();
     }
 
     /** HSTS: eerst 1 dag; na 7 dagen zonder problemen met het certificaat 1 jaar */
