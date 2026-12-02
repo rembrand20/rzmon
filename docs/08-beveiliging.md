@@ -1163,10 +1163,11 @@ RzSense controleert eens per 3 uur, met een score van 0 tot 100. **↻ Nu checke
 - Werkt DNS niet, dan wordt de check *onbekend*, niet *critical*.
 - Uitzetten bij *Instellingen → Web en buitenkant → E-mailbeveiliging*.
 
-## Datalekken (Have I Been Pwned)
+## Datalekken (Have I Been Pwned en XposedOrNot)
 
 RzSense controleert of **wachtwoorden** van RzSense-accounts en **e-mailadressen** in bekende datalekken staan, via
-[Have I Been Pwned](https://haveibeenpwned.com) (HIBP). Instellen bij *Instellingen → Web en buitenkant →
+[Have I Been Pwned](https://haveibeenpwned.com) (HIBP) en, voor e-mailadressen, ook via
+[XposedOrNot](https://xposedornot.com). Instellen bij *Instellingen → Web en buitenkant →
 Datalekken*; de gevonden lekken staan bij *IDS → Datalekken*. De hoofdschakelaar **Controle op datalekken** staat standaard uit; dan gaat er niets naar HIBP.
 
 ### Wachtwoorden (gratis)
@@ -1179,7 +1180,17 @@ Datalekken*; de gevonden lekken staan bij *IDS → Datalekken*. De hoofdschakela
   een nieuw wachtwoord. Dat geldt voor iedereen, ook beheerders. Is HIBP niet bereikbaar, dan gaat alles gewoon door.
 - Een wachtwoord wordt hooguit één keer per dag opnieuw gecontroleerd, bij het inloggen.
 
-### E-mailadressen (API-sleutel)
+### E-mailadressen (gratis via XposedOrNot, of met een HIBP-sleutel)
+
+E-mailadressen controleren kan op twee manieren, ook allebei tegelijk:
+
+- **XposedOrNot** (gratis, zonder sleutel): zet de schakelaar **XposedOrNot** aan. Hooguit één adres per seconde. Het
+  e-mailadres gaat leesbaar naar XposedOrNot (bij HIBP ook); wachtwoorden gaan er nooit heen. De lijst met lekken van
+  XposedOrNot haalt RzSense één keer per week op. Het domein controleren kan hier niet.
+- **Have I Been Pwned** (betaald): met een API-sleutel, zie hieronder. Daarmee kun je ook je domein controleren.
+
+Staan ze allebei aan, dan komen de lekken in één lijst. Een lek dat beide kennen (zelfde naam) staat er één keer in, met
+de gegevens van HIBP. De schakelaar staat standaard uit: zonder je keuze gaat er geen adres naar een extra partij.
 
 1. Vul je **API-sleutel** in (te koop op [haveibeenpwned.com/API/Key](https://haveibeenpwned.com/API/Key)) en klik
    **🧪 Testen**: je ziet je abonnement en hoeveel verzoeken per minuut het toestaat.

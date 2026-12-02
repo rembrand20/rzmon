@@ -8,11 +8,16 @@ declare(strict_types=1);
  * - e-mailadressen (API-sleutel): van gebruikers met de controle aan, een eigen lijst en een geverifieerd domein,
  *   dagelijks; ⚠️ bij een nieuw lek met wachtwoorden, anders ℹ️ (Systeeminfo → Datalek); de eerste controle van een adres
  *   als één ℹ️-samenvatting. Per account uit te zetten (users.hibp; nieuwe accounts: aan).
+ * - 1.387.0: e-mailadressen ook (of alleen) via XposedOrNot: gratis en zonder sleutel (schakelaar xon_enabled, standaard
+ *   uit: dan gaat er een adres naar een extra partij). De lekken van beide komen samen in dezelfde lijst; een lek dat HIBP
+ *   al kent (zelfde naam) wordt niet dubbel. De lijst met lekken van XposedOrNot (namen, datum, gegevens) haalt RzSense
+ *   één keer per week in één keer op. Het domein controleren kan alleen via HIBP.
  */
 final class Hibp
 {
     private const PWNED_URL = 'https://api.pwnedpasswords.com';
     private const API_URL = 'https://haveibeenpwned.com/api/v3';
+    private const XON_URL = 'https://api.xposedornot.com/v1';   // 1.387.0
     private const RECHECK = 86400;   // e-mailadressen en domein: dagelijks
 
     public static function enabled(): bool
@@ -23,6 +28,23 @@ final class Hibp
     public static function hasKey(): bool
     {
         return trim((string) setting('hibp_key', '')) !== '';
+    }
+
+    /** 1.387.0: ook via XposedOrNot (gratis, zonder sleutel)? */
+    public static function xonOn(): bool
+    {
+        return setting('xon_enabled', '0') === '1';
+    }
+
+    /** Kunnen e-mailadressen gecontroleerd worden (een HIBP-sleutel, of XposedOrNot aan)? */
+    public static function emailsOn(): bool
+    {
+        return self::hasKey() || self::xonOn();
+    }
+
+    private static function xonUrl(): string
+    {
+        return rtrim((string) config('xon_url', self::XON_URL), '/');   // config: alleen om te testen
     }
 
     public static function threshold(): int
@@ -246,27 +268,62 @@ final class Hibp
         }
     }
 
-    /** Eén adres bij HIBP controleren. @return string fout ('' = gelukt) of 'rate' (te snel: stoppen) */
+    /**
+     * Eén adres controleren: bij HIBP (met sleutel) en/of XposedOrNot (1.387.0). De lekken van beide samen.
+     * @return string fout ('' = gelukt) of 'rate' (te snel: stoppen)
+     */
     public static function checkEmail(string $email, string $source): string
     {
         $first = !q('SELECT checked_at FROM hibp_emails WHERE email = ?', [$email])->fetchColumn();
+        $names = [];
+        $errs = [];
+        $ok = false;
+        $rate = false;
+        foreach (array_filter(['HIBP' => self::hasKey(), 'XposedOrNot' => self::xonOn()]) as $src => $_) {
+            [$err, $found] = $src === 'HIBP' ? self::hibpNames($email) : self::xonNames($email);
+            if ($err === 'rate') {
+                $rate = true;
+            } elseif ($err !== '') {
+                $errs[] = "$src: $err";
+            } else {
+                $ok = true;
+                $names = array_merge($names, $found);
+            }
+        }
+        if (!$ok) {
+            if ($errs) {
+                self::markEmail($email, $source, implode('; ', $errs));
+                return implode('; ', $errs);
+            }
+            return 'rate';
+        }
+        self::notify($email, self::store($email, array_values(array_unique($names)), $source), $first);
+        self::markEmail($email, $source, null);
+        save_setting('hibp_last_error', $errs ? implode('; ', $errs) : '');
+        return $rate ? 'rate' : '';
+    }
+
+    /**
+     * Bij HIBP: de namen van de lekken.
+     * @return array{0: string, 1: list<string>} [fout of 'rate' of '', namen]
+     */
+    private static function hibpNames(string $email): array
+    {
         try {
             [$code, $body, $hdr] = self::get(self::apiUrl() . '/breachedaccount/' . rawurlencode($email) . '?truncateResponse=false&includeUnverified=true', self::apiHeaders());
         } catch (Throwable $e) {
-            self::markEmail($email, $source, $e->getMessage());
-            return $e->getMessage();
+            return [$e->getMessage(), []];
         }
         if ($code === 429) {
             save_setting('hibp_wait_until', (string) (time() + max(2, (int) ($hdr['retry-after'] ?? 10))));
-            return 'rate';
+            return ['rate', []];
         }
         if ($code === 401) {
             save_setting('hibp_last_error', t('API-sleutel ongeldig'));
-            return 'rate';
+            return [t('API-sleutel ongeldig'), []];
         }
         if ($code !== 200 && $code !== 404) {
-            self::markEmail($email, $source, "HTTP $code");
-            return "HTTP $code";
+            return ["HTTP $code", []];
         }
         $names = [];
         foreach ($code === 200 ? (array) json_decode($body, true) : [] as $b) {
@@ -275,10 +332,79 @@ final class Hibp
                 $names[] = (string) $b['Name'];
             }
         }
-        self::notify($email, self::store($email, $names, $source), $first);
-        self::markEmail($email, $source, null);
-        save_setting('hibp_last_error', '');
-        return '';
+        return ['', $names];
+    }
+
+    /**
+     * 1.387.0: bij XposedOrNot (gratis, zonder sleutel): de namen van de lekken. Een naam die HIBP ook kent (zonder op
+     * hoofdletters te letten) krijgt de naam van HIBP, zodat een lek niet twee keer in de lijst staat.
+     * @return array{0: string, 1: list<string>} [fout of 'rate' of '', namen]
+     */
+    private static function xonNames(string $email): array
+    {
+        self::xonCatalog();
+        try {
+            [$code, $body] = self::get(self::xonUrl() . '/check-email/' . rawurlencode($email), ['Accept: application/json']);
+        } catch (Throwable $e) {
+            return [$e->getMessage(), []];
+        }
+        if ($code === 429) {
+            save_setting('xon_wait_until', (string) (time() + 60));
+            return ['rate', []];
+        }
+        $j = json_decode($body, true);
+        if ($code === 404 || (is_array($j) && isset($j['Error']))) {
+            return ['', []];   // niet gevonden: geen lekken
+        }
+        if ($code !== 200 || !is_array($j)) {
+            return ["HTTP $code", []];
+        }
+        $names = [];
+        foreach ((array) (($j['breaches'] ?? [])[0] ?? []) as $n) {
+            $n = trim((string) $n);
+            if ($n === '' || !preg_match('/^[\p{L}\p{N} ._&()+\'-]{1,100}$/u', $n)) {
+                continue;
+            }
+            $known = q('SELECT name FROM hibp_catalog WHERE LOWER(name) = LOWER(?) LIMIT 1', [$n])->fetchColumn();
+            $names[] = $known !== false ? (string) $known : $n;
+        }
+        return ['', $names];
+    }
+
+    /**
+     * 1.387.0: de lijst met lekken van XposedOrNot (één keer per week, in één keer, ~800 lekken). Lekken die HIBP al kent,
+     * blijven zoals ze zijn.
+     */
+    private static function xonCatalog(): void
+    {
+        if (strtotime((string) setting('xon_catalog_at', '')) > time() - 7 * 86400) {
+            return;
+        }
+        save_setting('xon_catalog_at', now());   // ook als het mislukt: niet elke keer opnieuw proberen
+        try {
+            [$code, $body] = self::get(self::xonUrl() . '/breaches', ['Accept: application/json'], 60);
+        } catch (Throwable) {
+            return;
+        }
+        $j = json_decode($body, true);
+        if ($code !== 200 || !is_array($j)) {
+            return;
+        }
+        foreach ((array) ($j['exposedBreaches'] ?? []) as $b) {
+            $name = trim((string) ($b['breachID'] ?? ''));
+            if ($name === '' || mb_strlen($name) > 100) {
+                continue;
+            }
+            $date = static fn($v) => is_string($v) && strtotime($v) ? $v : null;
+            q('INSERT IGNORE INTO hibp_catalog (name, title, domain, breach_date, added_date, pwn_count, data_classes, verified, is_sensitive, description, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+                $name, $name, mb_substr((string) ($b['domain'] ?? ''), 0, 190),
+                ($d = $date($b['breachedDate'] ?? null)) ? date('Y-m-d', (int) strtotime($d)) : null,
+                ($d = $date($b['addedDate'] ?? null)) ? date('Y-m-d H:i:s', (int) strtotime($d)) : null,
+                (int) ($b['exposedRecords'] ?? 0), json_encode(array_values(array_map('strval', (array) ($b['exposedData'] ?? []))), JSON_UNESCAPED_UNICODE),
+                !empty($b['verified']) ? 1 : 0, !empty($b['sensitive']) ? 1 : 0, mb_substr(strip_tags((string) ($b['exposureDescription'] ?? '')), 0, 4000), now(),
+            ]);
+        }
     }
 
     private static function markEmail(string $email, string $source, ?string $error): void
@@ -336,16 +462,16 @@ final class Hibp
      */
     public static function cron(int $budget = 40): ?string
     {
-        if (!self::enabled() || !self::hasKey()) {
+        if (!self::enabled() || !self::emailsOn()) {
             return null;
         }
-        if ((int) setting('hibp_wait_until', '0') > time()) {
+        if ((int) setting('hibp_wait_until', '0') > time() || (int) setting('xon_wait_until', '0') > time()) {
             return null;
         }
         $emails = self::emails();
         self::cleanup($emails);
         $msg = [];
-        if (self::domain() !== '' && strtotime((string) setting('hibp_domain_at', '')) < time() - self::RECHECK) {
+        if (self::hasKey() && self::domain() !== '' && strtotime((string) setting('hibp_domain_at', '')) < time() - self::RECHECK) {   // domein: alleen HIBP
             $err = self::checkDomain();
             $msg[] = 'domein ' . ($err ?: 'ok');
         }
@@ -355,7 +481,7 @@ final class Hibp
         if (!$due) {
             return $msg ? 'Datalekken: ' . implode(', ', $msg) : null;
         }
-        $gap = 60 / max(1, (int) setting('hibp_rpm', '10')) + 0.2;
+        $gap = max(self::hasKey() ? 60 / max(1, (int) setting('hibp_rpm', '10')) + 0.2 : 0, self::xonOn() ? 1.2 : 0);   // XposedOrNot: hooguit 1 per seconde
         $max = max(1, (int) floor($budget / $gap));   // hooguit ~40 seconden per minuut (via de knop: korter)
         $n = 0;
         foreach (array_slice($due, 0, $max) as $i => $e) {
@@ -403,7 +529,7 @@ final class Hibp
         }
         $users = q('SELECT id, username, role, local_only, hibp, pw_pwned, pw_pwned_at FROM users ORDER BY username')->fetchAll();
         return [
-            'enabled' => self::enabled(), 'has_key' => self::hasKey(), 'threshold' => self::threshold(),
+            'enabled' => self::enabled(), 'has_key' => self::hasKey(), 'xon' => self::xonOn(), 'threshold' => self::threshold(),
             'emails' => array_values($list), 'users' => $users, 'domain' => self::domain(),
             'domain_error' => (string) setting('hibp_domain_error', '') ?: null, 'domain_at' => setting('hibp_domain_at', '') ?: null,
             'last_error' => (string) setting('hibp_last_error', '') ?: null, 'check_at' => setting('hibp_check_at', '') ?: null,

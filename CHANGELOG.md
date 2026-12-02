@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 
+## 1.387.0 – 2026-12-02
+### Nieuw
+- **Datalekken: e-mailadressen ook gratis controleren via XposedOrNot.** E-mailadressen controleren bij Have I Been Pwned kost een betaalde sleutel. Nu kan het ook bij [XposedOrNot](https://xposedornot.com): gratis en zonder sleutel. Zet bij *Instellingen → Web en buitenkant → Datalekken* de schakelaar **XposedOrNot** aan (standaard uit: zonder je keuze gaat er geen adres naar een extra partij). Met én zonder HIBP-sleutel: staan ze allebei aan, dan komen de lekken in één lijst, en een lek dat beide kennen staat er één keer in. Wachtwoorden blijven via de gratis Pwned Passwords van HIBP gaan; het domein controleren kan alleen via HIBP.
+
 ## 1.386.0 – 2026-12-02
 ### Nieuw
 - **Meldingen en rapporten opnieuw ingedeeld:** vier onderdelen in plaats van zes.

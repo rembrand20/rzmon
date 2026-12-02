@@ -14789,6 +14789,7 @@ async function loadHibp() {
   try { hibpInfo = await api('hibp_info'); } catch (ex) { return; }
   const h = hibpInfo;
   $('#hibp-on').checked = h.enabled;
+  $('#xon-on').checked = !!h.xon;   // 1.387.0
   $('#hibp-body').classList.toggle('dim', !h.enabled);
   const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
   set('#hibp-threshold', h.threshold);
@@ -14801,7 +14802,8 @@ async function loadHibp() {
   $('#hibp-key-state').innerHTML = h.has_key ? `<span class="good-txt">✔ ${L('ingevuld')}</span> <a href="#" id="hibp-key-del">${L('verwijderen')}</a>` : '';
   const s = h.summary;
   $('#hibp-status').innerHTML = !h.enabled ? L('Staat uit: er gaat niets naar Have I Been Pwned.')
-    : [h.has_key ? L('{n} adressen; {r} verzoeken per minuut', { n: h.count, r: h.rpm }) : L('Zonder sleutel: alleen wachtwoorden.'),
+    : [h.has_key ? L('{n} adressen; {r} verzoeken per minuut', { n: h.count, r: h.rpm }) + (h.xon ? ' · ' + L('ook via XposedOrNot') : '')
+      : h.xon ? L('{n} adressen via XposedOrNot (zonder HIBP-sleutel)', { n: h.count }) : L('Zonder sleutel en zonder XposedOrNot: alleen wachtwoorden.'),
       h.check_at ? L('laatst gecontroleerd {t}', { t: ago(h.check_at) }) : '',
       s && s.open ? `<b class="warn-txt">${L('{n} open lekken', { n: s.open })}</b>` : '',
       h.last_error ? `<b class="bad">⚠️ ${esc(h.last_error)}</b>` : '', h.domain_error ? `<b class="bad">⚠️ ${esc(h.domain_error)}</b>` : ''].filter(Boolean).join(' · ');
@@ -14831,6 +14833,7 @@ function initHibp() {
     else e.target.checked = !e.target.checked;
   };
   $('#hibp-threshold').onchange = (e) => saveHibp({ threshold: +e.target.value }, e.target);
+  $('#xon-on').onchange = async (e) => { if (!(await saveHibp({ xon: e.target.checked }, e.target))) e.target.checked = !e.target.checked; };   // 1.387.0
   $('#hibp-emails').onchange = (e) => saveHibp({ emails: e.target.value }, e.target);
   $('#hibp-domain').onchange = (e) => saveHibp({ domain: e.target.value }, e.target);
   $('#hibp-key').onchange = (e) => { if (e.target.value.trim()) saveHibp({ key: e.target.value.trim() }, e.target); };

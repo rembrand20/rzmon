@@ -46,10 +46,10 @@ final class Tasks
             'next' => isset($ip['geo_ok']) ? (int) $ip['geo_ok'] + 30 * self::DAY : null, 'stale' => 45 * self::DAY, 'alert' => true];
 
         $hibpOk = null;
-        if (Hibp::enabled() && Hibp::hasKey()) {
+        if (Hibp::enabled() && Hibp::emailsOn()) {   // 1.387.0: ook met alleen XposedOrNot
             $hibpOk = max((int) $ts(q('SELECT MAX(checked_at) FROM hibp_emails')->fetchColumn()), (int) $ts($setting('hibp_domain_at', ''))) ?: null;
         }
-        $out[] = ['key' => 'hibp', 'label' => t('Datalekken (Have I Been Pwned)'), 'on' => Hibp::enabled() && Hibp::hasKey(), 'every' => t('dagelijks, verspreid'),
+        $out[] = ['key' => 'hibp', 'label' => t('Datalekken (Have I Been Pwned / XposedOrNot)'), 'on' => Hibp::enabled() && Hibp::emailsOn(), 'every' => t('dagelijks, verspreid'),
             'last_ok' => $hibpOk, 'error' => (string) ($setting('hibp_last_error', '') ?: $setting('hibp_domain_error', '')), 'stale' => 3 * self::DAY, 'alert' => true];
 
         $eo = json_decode((string) $setting('eol_state', ''), true) ?: [];   // 1.227.0

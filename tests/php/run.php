@@ -6051,5 +6051,47 @@ foreach ($rfOld as $rfK => $rfV) {
 }
 unset($GLOBALS['rz_settings']);   // opnieuw lezen
 
+section('Datalekken via XposedOrNot (1.387.0)');
+$xoPort = 18000 + random_int(0, 900);
+$xoProc = proc_open([PHP_BINARY, '-S', "127.0.0.1:$xoPort", __DIR__ . '/../fixtures/xon_fake.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $xoPipes);
+usleep(400000);
+$xoOld = ['hibp_enabled' => setting('hibp_enabled', ''), 'xon_enabled' => setting('xon_enabled', ''), 'hibp_key' => setting('hibp_key', ''), 'xon_catalog_at' => setting('xon_catalog_at', ''),
+    'hibp_emails' => setting('hibp_emails', ''), 'xon_wait_until' => setting('xon_wait_until', ''), 'hibp_last_error' => setting('hibp_last_error', '')];
+$GLOBALS['sm_config']['xon_url'] = "http://127.0.0.1:$xoPort/v1";
+save_setting('hibp_key', '');
+save_setting('xon_enabled', '0');
+ok(!Hibp::emailsOn(), 'zonder sleutel en zonder XposedOrNot: geen e-mailcontrole');
+save_setting('xon_enabled', '1');
+save_setting('xon_catalog_at', '');
+ok(Hibp::emailsOn() && Hibp::xonOn() && !Hibp::hasKey(), 'XposedOrNot aan: e-mailadressen ook zonder HIBP-sleutel');
+q("INSERT IGNORE INTO hibp_catalog (name, title, domain, data_classes, fetched_at) VALUES ('LinkedIn', 'LinkedIn (HIBP)', 'linkedin.com', '[\"Passwords\"]', NOW())");
+q("DELETE FROM hibp_breaches WHERE email IN ('lek@voorbeeld.test', 'schoon@voorbeeld.test')");
+q("DELETE FROM hibp_emails WHERE email IN ('lek@voorbeeld.test', 'schoon@voorbeeld.test')");
+ok(Hibp::checkEmail('lek@voorbeeld.test', 'list') === '', 'een adres controleren bij XposedOrNot');
+$xoB = q("SELECT name FROM hibp_breaches WHERE email = 'lek@voorbeeld.test' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+ok($xoB === ['Adobe', 'LinkedIn', 'MCBans'], 'de lekken: een naam die HIBP al kent wordt niet dubbel, een rare naam niet overgenomen (' . implode(',', $xoB) . ')');
+$xoC = q("SELECT * FROM hibp_catalog WHERE name = 'Adobe'")->fetch();
+ok($xoC && $xoC['domain'] === 'adobe.com' && $xoC['breach_date'] === '2013-10-01' && in_array('Passwords', json_decode((string) $xoC['data_classes'], true), true)
+    && !str_contains((string) $xoC['description'], '<b>'), 'de gegevens van het lek uit de lijst van XposedOrNot (zonder HTML)');
+ok(q("SELECT title FROM hibp_catalog WHERE name = 'LinkedIn'")->fetchColumn() === 'LinkedIn (HIBP)', 'een lek dat HIBP al kent, blijft zoals het was');
+ok(Hibp::checkEmail('schoon@voorbeeld.test', 'list') === '' && !q("SELECT 1 FROM hibp_breaches WHERE email = 'schoon@voorbeeld.test'")->fetchColumn()
+    && q("SELECT checked_at FROM hibp_emails WHERE email = 'schoon@voorbeeld.test'")->fetchColumn(), 'niet gevonden: gecontroleerd, geen lekken');
+ok(Hibp::checkEmail('traag@voorbeeld.test', 'list') === 'rate' && (int) setting('xon_wait_until', '0') > time(), 'te snel (429): even wachten');
+save_setting('xon_wait_until', '0');
+$GLOBALS['sm_config']['xon_url'] = 'http://127.0.0.1:1/v1';
+ok(str_contains(Hibp::checkEmail('schoon@voorbeeld.test', 'list'), 'XposedOrNot'), 'niet bereikbaar: de fout met de naam van de bron');
+proc_terminate($xoProc);
+unset($GLOBALS['sm_config']['xon_url']);
+q("DELETE FROM hibp_breaches WHERE email IN ('lek@voorbeeld.test', 'schoon@voorbeeld.test')");
+q("DELETE FROM hibp_emails WHERE email IN ('lek@voorbeeld.test', 'schoon@voorbeeld.test', 'traag@voorbeeld.test')");
+foreach ($xoOld as $xoK => $xoV) {
+    if ($xoV === '') {
+        q('DELETE FROM settings WHERE name = ?', [$xoK]);
+    } else {
+        save_setting($xoK, $xoV);
+    }
+}
+unset($GLOBALS['rz_settings']);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

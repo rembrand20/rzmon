@@ -1966,7 +1966,10 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
             <span class="hint"><?= th('(1 = elke treffer)') ?></span></div>
           <?= xp(t('Een gelekt wachtwoord wordt geweigerd; wie het al gebruikt, moet een nieuw kiezen.'), t('Kies je een wachtwoord dat in een datalek staat, dan krijg je een waarschuwing. Wie inlogt met een gelekt wachtwoord, moet eerst een nieuw kiezen; een gelekt wachtwoord wordt daar geweigerd.')) ?>
           <h3 class="set-sub">✉️ <?= th('E-mailadressen') ?></h3>
-          <label><?= th('API-sleutel') ?> <span class="hint" id="hibp-key-state"></span>
+          <!-- 1.387.0: XposedOrNot als extra bron (gratis, zonder sleutel) -->
+          <label class="switch"><input type="checkbox" id="xon-on"><span></span> <span><?= t('<b>XposedOrNot</b>: e-mailadressen ook controleren bij XposedOrNot (gratis, zonder sleutel)') ?></span></label>
+          <?= xp(t('Gratis en zonder sleutel; de lekken komen samen met die van Have I Been Pwned in één lijst.'), t('<b>Wat het doet:</b> RzSense controleert de e-mailadressen ook (of zonder HIBP-sleutel: alleen) bij <a href="https://xposedornot.com" target="_blank" rel="noopener">xposedornot.com</a>, een gratis, open dienst. Een lek dat HIBP ook kent, staat er één keer in. <b>Goed om te weten:</b> het e-mailadres gaat leesbaar naar XposedOrNot (bij HIBP ook). Hooguit één adres per seconde; het domein controleren kan alleen via HIBP. Wachtwoorden gaan nooit naar XposedOrNot.')) ?>
+          <label><?= th('API-sleutel') ?> <span class="muted small"><?= th('(Have I Been Pwned, betaald)') ?></span> <span class="hint" id="hibp-key-state"></span>
             <span class="inline-row"><input type="password" id="hibp-key" autocomplete="off" spellcheck="false" placeholder="<?= th('niet gewijzigd') ?>"><button type="button" class="btn" id="hibp-test">🧪 <?= th('Testen') ?></button></span></label>
           <p class="small" id="hibp-test-out"></p>
           <label><?= th('Extra e-mailadressen') ?> <span class="hint"><?= th('(één per regel; de adressen van gebruikers met de controle aan gaan vanzelf mee)') ?></span>
