@@ -90,7 +90,7 @@ erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je met
 | | **Web en buitenkant** | Reverse proxy en WAF · Van buitenaf · E-mailbeveiliging · Datalekken |
 | | **Kwetsbaarheden en updates** | Kwetsbaarheden · Updatebeleid |
 | Beheer | **Agents** | Standaard voor alle agents · Netwerken en relays · Tijdelijk sudo |
-| | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Gebruikers |
+| | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Certificaten (SSL/TLS) · Gebruikers |
 | | **Koppelingen** | Home Assistant (MQTT) · AI-advies · REST API |
 | | **Weergave en delen** | Weergave · Statuspagina en schermlink |
 | | **Systeem** | Bijwerken · Back-up · Reserve-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Exporteren en importeren |

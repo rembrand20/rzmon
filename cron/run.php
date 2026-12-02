@@ -229,6 +229,9 @@ try {
     if ($msg = AgentCrypto::fallbackCron()) {
         echo date('c') . " $msg\n";
     }
+    if ($msg = Certs::cron()) {   // 1.388.0: eigen certificaten: waarschuwen voordat ze verlopen
+        echo date('c') . " $msg\n";
+    }
     if ($msg = OwnCert::cron()) {
         echo date('c') . " $msg\n";
     }

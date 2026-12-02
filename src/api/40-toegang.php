@@ -93,6 +93,29 @@ switch ($action) {
         out(['ok' => true]);
 
     // ---------- Let's Encrypt (1.358.0): aanvragen, koppelen, vernieuwen en loskoppelen ----------
+    // ---------- 1.388.0: Certificaten (SSL/TLS) op één plek ----------
+    case 'certs_overview':
+        out(Certs::overview());
+
+    case 'cert_upload':
+        $confirm('TOEVOEGEN');
+        try {
+            out(Certs::upload(input(), (string) $user['username']));
+        } catch (InvalidArgumentException $e) {
+            out(['error' => $e->getMessage()], 422);
+        }
+
+    case 'cert_bind':
+        $in = input();
+        $confirm('KOPPELEN');
+        $r = Certs::bind((string) ($in['what'] ?? ''), (string) ($in['to'] ?? ''), (string) $user['username']);
+        out($r, $r['ok'] ? 200 : 422);
+
+    case 'cert_delete':
+        $confirm('VERWIJDEREN');
+        $r = Certs::delete((int) (input()['id'] ?? 0), (string) $user['username']);
+        out($r, $r['ok'] ? 200 : 422);
+
     case 'le_info':
         out(LetsEncrypt::info());
 

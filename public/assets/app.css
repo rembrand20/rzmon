@@ -7122,3 +7122,16 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .upd-follow .upd-follow-min { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; font-size: .9rem; }
 .upd-follow .upd-follow-min select { width: auto; }
 .upd-follow p { margin: 0; }
+
+/* ---------------------------------------------------------------- 1.388.0: Certificaten (SSL/TLS) */
+.ct-table { width: 100%; border-collapse: collapse; }
+.ct-table th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600; padding: .4rem .5rem; border-bottom: 1px solid var(--border); }
+.ct-table td { padding: .6rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.ct-table tr:last-child td { border-bottom: 0; }
+.ct-table .ct-acts { text-align: right; white-space: nowrap; }
+.ct-table .ct-next td { background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: .88rem; }
+.ct-binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: .8rem 1.2rem; }
+.ct-binds label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
+.ct-foot { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; }
+.ct-kind { margin-bottom: .8rem; }
+.ct-pem textarea, .ct-pem .mono { font-size: .8rem; }

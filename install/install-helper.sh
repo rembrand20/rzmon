@@ -171,7 +171,7 @@ echo "$DIR" >"$HELPER_DIR/config.installed"
 chmod 0644 "$HELPER_DIR/config.installed"
 ok "systemd: rzmon-config.path (actief): instellingen in config.php opslaan"
 
-# Let's Encrypt aanvragen, vernieuwen en koppelen (Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt)
+# Let's Encrypt aanvragen, vernieuwen en koppelen (Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt)
 # Map voor de controlebestanden van Let's Encrypt (Apache geeft hem op /.well-known/acme-challenge/)
 install -d -m 0755 -o root -g root "$HELPER_DIR/acme"
 cat >"$ACME_UNIT.path" <<ACME_EOF

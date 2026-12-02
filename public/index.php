@@ -1905,6 +1905,12 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <p class="form-error" hidden></p>
       </form>
 
+      <!-- 1.388.0: Certificaten (SSL/TLS): overzicht, koppelingen, eigen certificaat toevoegen en verwijderen -->
+      <div data-sk="certs" class="card need-admin" id="certs-card" data-nodirty>
+        <h2>🔐 <?= th('Certificaten') ?></h2>
+        <?= xp(t('Alle certificaten van RzSense op één plek: welke er zijn, waarvoor ze gebruikt worden, en een eigen certificaat toevoegen.'), t('<b>Beheerpagina</b>: het certificaat voor je domein (het beheeradres): Let\'s Encrypt, een eigen certificaat, of geen (dan alleen het eigen certificaat van RzSense). <b>Agents</b>: het certificaat dat de agents zien als ze RzSense op het IP-adres bereiken, ook de nooddeur. Wissel je dat, dan gaat het in twee stappen: eerst krijgen alle agents de nieuwe vingerafdruk, pas daarna gebruikt RzSense het nieuwe certificaat. <b>Eigen certificaat</b>: als PEM (certificaat, keten en sleutel) of als PFX met wachtwoord. RzSense controleert of de sleutel erbij hoort, of het niet verlopen is en of de namen kloppen. De sleutel komt nooit in de database en nooit terug in de browser. Je krijgt een waarschuwing 30, 14, 7 en 1 dag voordat een eigen certificaat verloopt. <b>Het eigen certificaat van RzSense</b> kun je niet verwijderen (het is de nooddeur), wel vernieuwen.')) ?>
+        <div id="certs-box"><p class="muted"><?= th('Laden…') ?></p></div>
+      </div>
       <div data-sk="https" class="card need-admin" id="https-card">
         <h2>🔒 <?= th('Beheer via https') ?></h2>
         <?= xp(t('Beheer RzSense van buiten alleen via een veilige https-verbinding.'), t('<b>Waarom:</b> open je RzSense via http, dan kan iemand op het netwerk je wachtwoord, je sessie en de pagina zelf (bijvoorbeeld een installatiecommando) zien of veranderen. <b>Wat het doet:</b> met een <b>beheeradres</b> via je reverse proxy (bijvoorbeeld SWAG met Let\'s Encrypt) en <i>Beheer alleen via https</i> gaat de webinterface altijd via https. <b>Goed om te weten:</b> agents en de REST API blijven gewoon werken: hun berichten zijn al versleuteld of hebben een eigen sleutel.')) ?>

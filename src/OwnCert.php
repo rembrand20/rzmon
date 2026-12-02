@@ -210,7 +210,7 @@ final class OwnCert
     }
 
     /** Certificaat en sleutel op hun plek zetten (met reservekopie) en de webserver herladen; bij een fout terugzetten */
-    private static function install(array $p, string $crt, string $key, array $names, string $by, bool $shared = false): array
+    private static function install(array $p, string $crt, string $key, array $names, string $by, bool $shared = false, int $custom = 0): array
     {
         $old = [$p['cert'] => @file_get_contents($p['cert']), $p['key'] => @file_get_contents($p['key'])];
         $stamp = date('Ymd-His');
@@ -247,10 +247,22 @@ final class OwnCert
             return ['ok' => true, 'error' => null, 'names' => $names, 'to' => (int) ($info['validTo_time_t'] ?? 0), 'pin' => self::spkiPin($crt)];
         }
         @unlink($p['cert'] . '.shared');
+        // 1.388.0: een eigen (geüpload) certificaat onthouden (<cert>.custom: de container en RzSense maken het dan niet
+        // vanzelf opnieuw); een eigen certificaat van RzSense: de koppeling van de agents staat weer op "eigen"
+        if ($custom > 0) {
+            @file_put_contents($p['cert'] . '.custom', $custom . "\n");
+        } else {
+            @unlink($p['cert'] . '.custom');
+            if (str_starts_with((string) setting('cert_agents', 'own'), 'up:')) {
+                save_setting('cert_agents', 'own');
+            }
+        }
         ReserveCert::writeShare($crt, $key);
-        AgentCommands::audit($by, 'Certificaat van RzSense vernieuwd', implode(', ', $names));
-        Monitor::sysInfo('cert', null, null, '🔐 ' . t('Certificaat van RzSense vernieuwd'),
-            fn() => t('Nieuw certificaat (2 jaar geldig, tot {d}) voor {names}, door {by}. Agents met een vastgezet certificaat krijgen de nieuwe vingerafdruk vanzelf.',
+        AgentCommands::audit($by, $custom > 0 ? 'Eigen certificaat in gebruik voor de agents' : 'Certificaat van RzSense vernieuwd', implode(', ', $names));
+        Monitor::sysInfo('cert', null, null, '🔐 ' . ($custom > 0 ? t('Eigen certificaat in gebruik voor de agents') : t('Certificaat van RzSense vernieuwd')),
+            fn() => $custom > 0 ? t('Het eigen certificaat (geldig tot {d}) voor {names} is nu het certificaat voor de agents en de nooddeur, door {by}.',
+                ['d' => date('d-m-Y', (int) ($info['validTo_time_t'] ?? 0)), 'names' => implode(', ', $names), 'by' => $by])
+                : t('Nieuw certificaat (2 jaar geldig, tot {d}) voor {names}, door {by}. Agents met een vastgezet certificaat krijgen de nieuwe vingerafdruk vanzelf.',
                 ['d' => date('d-m-Y', (int) ($info['validTo_time_t'] ?? 0)), 'names' => implode(', ', $names), 'by' => $by]));
         try {
             Https::check();
@@ -319,6 +331,31 @@ final class OwnCert
         return ['ok' => true, 'error' => null, 'prepared' => true, 'names' => $names, 'to' => $n['to'], 'pin' => $n['pin'], 'deadline' => $n['deadline']];
     }
 
+    /**
+     * 1.388.0: stap 1 met een eigen (geüpload) certificaat (Certs::applyAgents): klaarzetten naast het huidige, de agents
+     * krijgen de vingerafdruk, en daarna wisselt RzSense zoals bij vernieuwen.
+     * @return array<string, mixed>
+     */
+    public static function prepareFrom(string $crt, string $key, int $custom, string $by): array
+    {
+        $p = self::paths();
+        if (!$p) {
+            return ['ok' => false, 'error' => t('Waar het certificaat staat, is niet bekend. Zet ssl_cert en ssl_key in config.php.')];
+        }
+        $info = Certs::info($crt);
+        $old = umask(077);
+        $w = @file_put_contents($p['key'] . '.next', $key) !== false && @file_put_contents($p['cert'] . '.next', $crt) !== false;
+        umask($old);
+        if (!$w) {
+            return ['ok' => false, 'error' => t('Kan {f} niet schrijven (als root uitvoeren)', ['f' => $p['cert'] . '.next'])];
+        }
+        $n = ['pin' => self::spkiPin($crt), 'names' => $info['names'], 'to' => $info['to'], 'at' => time(), 'by' => $by,
+            'deadline' => time() + self::NEXT_DAYS * 86400, 'custom' => $custom];
+        save_setting('own_cert_next', json_encode($n));
+        AgentCommands::audit($by, 'Eigen certificaat klaargezet voor de agents', implode(', ', $info['names']));
+        return ['ok' => true, 'error' => null, 'prepared' => true, 'names' => $info['names'], 'to' => $n['to'], 'pin' => $n['pin'], 'deadline' => $n['deadline']];
+    }
+
     /** Stap 2: het klaargezette certificaat gaan gebruiken */
     public static function activate(string $by): array
     {
@@ -333,7 +370,7 @@ final class OwnCert
             save_setting('own_cert_next', '');
             return ['ok' => false, 'error' => t('Het klaargezette certificaat is niet meer te vinden; vernieuw opnieuw')];
         }
-        $r = self::install($p, $crt, $key, (array) $n['names'], $by);
+        $r = self::install($p, $crt, $key, (array) $n['names'], $by, false, (int) ($n['custom'] ?? 0));   // 1.388.0: custom
         if ($r['ok']) {
             save_setting('own_cert_next', '');
             @unlink($p['cert'] . '.next');
