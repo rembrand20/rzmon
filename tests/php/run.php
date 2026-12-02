@@ -4387,6 +4387,26 @@ AgentData::put($mgId, 'bye', (string) time());
 ok(agent_go_status($mgId)['bye'] !== null, 'overzetten: "ik stop" van de daemon is te zien (Stopped)');
 q('DELETE FROM agent_data WHERE host_id = ?', [$mgId]);
 q('DELETE FROM hosts WHERE id = ?', [$mgId]);
+// 1.382.0: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
+$ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
+save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],
+    'crit' => ['pushover' => true, 'webpush' => true, 'email' => false, 'webhook' => false], 'recovery' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false]]));
+unset($GLOBALS['rz_settings']);
+ok(NotifyRules::channelsForStatus(STATUS_WARN, 'problem') === ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false]
+    && NotifyRules::channelsForStatus(STATUS_CRIT, 'problem')['pushover'] === true && NotifyRules::channelsForStatus(STATUS_OK, 'recovery')['pushover'] === false,
+    'meldingen: de kanalen per niveau (warning: geen e-mail en geen Pushover; critical: Pushover)');
+save_setting('email_enabled', '1');
+save_setting('pushover_enabled', '0');
+save_setting('webpush_enabled', '0');
+unset($GLOBALS['rz_settings']);
+Monitor::notifySystem('⚠️ ci-test systeemmelding', 'warning zonder e-mail', STATUS_WARN, 'problem');
+$ncRow = q("SELECT email_ok FROM alerts WHERE title = '⚠️ ci-test systeemmelding' ORDER BY id DESC LIMIT 1")->fetch();
+ok($ncRow !== false && $ncRow['email_ok'] === null, 'meldingen: een systeemmelding (warning) gaat niet naar e-mail als e-mail voor warnings uit staat');
+q("DELETE FROM alerts WHERE title = '⚠️ ci-test systeemmelding'");
+foreach (['notify_channels', 'email_enabled', 'pushover_enabled', 'webpush_enabled'] as $i => $k) {
+    save_setting($k, $ncOld[$i]);
+}
+unset($GLOBALS['rz_settings']);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
 [$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
 $rcPin = (string) OwnCert::spkiPin($rcCrt);

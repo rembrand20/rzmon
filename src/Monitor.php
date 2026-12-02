@@ -1039,7 +1039,7 @@ final class Monitor
     private static function notifySystemInLang(string $title, string $message, int $status, string $event): void
     {
         $n = Notify::send($title, $message, ['prio' => $status === STATUS_OK ? 0 : min(1, (int) setting('pushover_priority_crit', 1)),   // geen emergency: niets te bevestigen
-            'status' => $status, 'event' => $event]);
+            'status' => $status, 'event' => $event, 'channels' => NotifyRules::channelsForStatus($status, $event), 'webhook_filter' => true]);   // 1.382.0: de kanalen per niveau
         q('INSERT INTO alerts (check_id, status, title, message, sent_ok, webhook_ok, email_ok, chat_ok, kind) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)', [
             $status, mb_substr($title, 0, 250), mb_substr($message . Notify::errText($n['errors']), 0, 1000),
             $n['push'] ? 1 : 0, Notify::flag($n['webhook']), Notify::flag($n['email']), Notify::flag($n['chat']), 'system',

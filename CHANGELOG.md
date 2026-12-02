@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 
+## 1.381.1 – 2026-12-02
+### Opgelost
+- **Meldingen over RzSense zelf en log-checks volgen nu de kanalen per status** (Instellingen → Meldingen → per status). Eerst gingen ze naar álle ingeschakelde kanalen: een warning zoals *Reserve-RzSense loopt achter*, *Van buitenaf: er staat iets nieuws open*, een probleem met het certificaat of een treffer van een log-check kwam dan ook per e-mail en via Pushover, ook als die voor Warning uit stonden.
+
 ## 1.381.0 – 2026-12-01
 ### Nieuw
 - **Nieuwe Linux-servers meteen met de Go-agent (daemon):** bij *Installeren of koppelen → Linux-server* is het commando met de koppelcode nu standaard de Go-agent, zelfstandig, met eigen instellingen en sleutel. De bash-agent blijft beschikbaar als *Klassieke agent (bash)*.

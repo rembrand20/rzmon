@@ -466,6 +466,7 @@ final class LogWatch
         if (!$hold) {   // 1.235.0: via Notify (alle kanalen; webhook met het filter "alleen critical")
             $n = Notify::send($title, $message, ['prio' => $event === 'recovery' ? 0 : ($status === STATUS_CRIT ? min(1, (int) setting('pushover_priority_crit', 1)) : ($status === STATUS_WARN ? 0 : -1)),
                 'status' => $status, 'event' => $status === STATUS_OK && $event !== 'recovery' ? 'info' : $event, 'anchor' => '#logs', 'webhook_filter' => true,
+                'channels' => NotifyRules::channelsForStatus($status, $event),   // 1.382.0: de kanalen per niveau (e-mail uit voor warnings = geen e-mail)
                 'host' => $hostId ? $hostName : null, 'host_id' => $hostId, 'webhook_extra' => ['log_search' => $detail['name'] ?? null]]);
             [$pushover, $email, $webhook, $chat] = [(bool) $n['push'], $n['email'], $n['webhook'], $n['chat']];
             $errors = array_merge($errors, $n['errors']);

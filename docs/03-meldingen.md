@@ -316,7 +316,13 @@ In de tabel kies je per status:
   mis, dan blijft het dezelfde storing: geen nieuwe probleemmelding en geen herstelmelding.
 - **Herhalen:** elke X minuten een herinnering zolang het probleem blijft.
 - **Kanalen:** vink per status aan waar de melding heen gaat. Een kanaal dat uit staat, krijgt *(uit)* in de kop. Staat
-  Web Push aangevinkt maar uit, dan zie je onder de tabel een waarschuwing.
+  Web Push aangevinkt maar uit, dan zie je onder de tabel een waarschuwing. Deze kanalen gelden ook voor **log-checks**
+  (treffers op de pagina Logs) en voor meldingen over RzSense zelf met een status, zoals *Back-up mislukt*,
+  *Reserve-RzSense loopt achter*, *Van buitenaf: er staat iets nieuws open* en problemen met het certificaat: een
+  warning daarvan gaat dus niet per e-mail als e-mail bij Warning uit staat.
+- **Web Push kwam niet aan?** Staat *Web Push* aangevinkt, maar kwam hij niet aan (of is er geen apparaat aangemeld), dan
+  stuurt RzSense de melding via Pushover / ntfy, met *(Web Push kwam niet aan)* erbij. Ook als Pushover voor die status
+  uit staat. Wil je dat niet, zet dan bij het kanaal Web Push *Komt Web Push niet aan (of staat het uit), dan via Pushover of ntfy* uit.
 - **Melden bij ONBEKEND:** met deze schakelaar zet je meldingen voor de status onbekend in één keer aan of uit.
 - **Ook herstel melden na een bevestigde storing:** standaard uit.
 

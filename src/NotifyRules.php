@@ -180,6 +180,20 @@ final class NotifyRules
         return $out;
     }
 
+    /**
+     * 1.382.0: de kanalen uit de algemene meldregels voor een melding zonder check (systeemmeldingen, log-checks), per
+     * niveau: warning, critical, onbekend, hersteld, en info voor een OK-melding die geen herstel is. Eerst gingen die naar
+     * álle ingeschakelde kanalen, ook als e-mail voor warnings uit stond.
+     * @return array<string, bool>
+     */
+    public static function channelsForStatus(int $status, string $event): array
+    {
+        $key = $event === 'recovery' ? 'recovery' : ($status === STATUS_OK ? 'info' : (self::KEYS[$status] ?? 'warn'));
+        $ch = self::global()['channels'][$key] ?? [];
+        return ['pushover' => !empty($ch['pushover']), 'webpush' => !empty($ch['webpush'] ?? $ch['pushover'] ?? false),
+            'email' => !empty($ch['email']), 'webhook' => !empty($ch['webhook'])];
+    }
+
     public static function cleanChannels(array $in): array
     {
         $out = [];
