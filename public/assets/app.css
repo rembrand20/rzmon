@@ -1158,6 +1158,14 @@ details.adv[open] { padding-bottom: .6rem; }
   /* backdrop-filter maakt van de bovenbalk het kader voor position: fixed; dan zou de tabbalk niet onderaan staan */
   .topbar.app-top { display: flex; flex-wrap: nowrap; backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-2); }
   body:has(.main-tabs) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  /* 1.381.4: nooit breder dan het scherm. Stak iets uit (bv. de bovenbalk met versie-, status- en reservechip), dan maakte
+     de telefoon de pagina breder en stond de tabbalk niet meer vast onderaan, maar schoof hij mee met de pagina */
+  html, body { overflow-x: clip; }
+  .topbar.app-top { max-width: 100vw; }
+  .app-top .brand { min-width: 0; flex: 1 1 auto; }
+  .app-top .brand > :is(.sb-status, .update-badge) { flex: none; }
+  .app-top .brand .rz-logo { min-width: 0; }
+  .app-top .top-actions { flex: none; }
   .main-tabs { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; width: auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-radius: 0; border: 0; border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--bg-2) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
@@ -1172,6 +1180,11 @@ details.adv[open] { padding-bottom: .6rem; }
   .main-tabs .tab-icw:has(.tab-badge:not([hidden])) { margin-right: 0; }
   .main-tabs .tab-lbl-s { display: inline; }
   #toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+/* 1.381.4: met een chip naast het logo (status, reserve, update) op een smal scherm alleen het schildje, zodat alles past */
+@media (max-width: 480px) {
+  .app-top .brand:has(> :is(.sb-status, .update-badge):not([hidden])) .rz-word { display: none; }
+  .app-top .brand { gap: .45rem; }
 }
 
 /* ---------------------------------------------------------------- 1.64.0: beveiligde verbinding, koppelcode */

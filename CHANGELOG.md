@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 
+## 1.381.4 – 2026-12-02
+### Opgelost
+- **Telefoon: de tabbalk onderaan stond niet vast, maar schoof mee met de pagina.** Met de versie-, status- en reservechip naast het logo werd de bovenbalk breder dan het scherm; de telefoon maakte de hele pagina dan breder en de tabbalk (en de knop *+ Server*) viel half buiten beeld. De pagina wordt nu nooit breder dan het scherm, en op een smal scherm staat bij chips alleen het schildje van het logo.
+
 ## 1.381.3 – 2026-12-02
 ### Opgelost
 - **Server met de Go-agent: functies zeiden "agent 1.97.0 nodig" en kregen hun instellingen niet.** De Go-agent heeft een eigen versienummer (0.x); RzSense vergeleek dat met de nummers van de bash-agent. Op de pagina Reverse proxy stond dan *Agent 1.97.0 / 1.98.0 of nieuwer nodig*, en de Go-agent kreeg sommige instellingen niet (toegestane apparaten en virtual patching op de proxy, de WAF, Suricata, ransomware, programma's, tijdelijk sudo, scannen van buitenaf). Doet de Go-agent het werk, dan telt hij daarvoor nu als de nieuwste agent.
