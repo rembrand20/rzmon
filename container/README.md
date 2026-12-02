@@ -49,7 +49,9 @@ sudo firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=9443
 sudo firewall-cmd --reload
 ```
 
-Daarna: *Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt-certificaat*. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
+Daarna: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt*. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
+
+**Poort 80 en 443 al in gebruik** (bijvoorbeeld door een mailserver op dezelfde server)? Kies dan op de kaart *Via DNS*: RzSense beantwoordt de vraag van Let's Encrypt zelf met een klein DNS-servertje op **8053** (`RZMON_DNS_PORT`), alleen tijdens een aanvraag of vernieuwing. Eén NS-record en de firewall sturen 53 daarheen; https komt dan op 9443. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#via-dns-als-poort-80-al-in-gebruik-is).
 
 ## Bijwerken
 

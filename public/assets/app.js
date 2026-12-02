@@ -27788,12 +27788,23 @@ async function loadGoMigrate(force = false) {
       <ul class="gm-list">${[...hs].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || a.name.localeCompare(b.name)).map(row).join('')}</ul>`;
   $$('[data-gm-host]', box).forEach((b) => { b.onclick = () => { const h = findHost(+b.dataset.gmHost); if (h) agentInstructions(h); }; });
 }
-// ---------------------------------------------------------------- Let's Encrypt (1.358.0)
+// ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0)
 // Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
 let leInfo = null;
 let leTimer = null;
+let leFilled = false;   // keuzes (manier, DNS-server, poort) één keer uit de opgeslagen stand invullen
+
+/** De gekozen manier (http of dns) en de poort voor https van buiten */
+function leMethod() { return $('#le-method').value === 'dns' ? 'dns' : 'http'; }
+function lePort() { const p = parseInt($('#le-port').value, 10); return p > 0 && p < 65536 ? p : 443; }
+function leUrl(dom, port) { return 'https://' + dom + (port && port !== 443 ? ':' + port : ''); }
+/** Standaardnaam van de DNS-server: acme.<bovenliggend domein> (zoals LetsEncrypt::defaultNs) */
+function leDefaultNs(dom) {
+  const p = String(dom || '').toLowerCase().split('.').filter(Boolean);
+  return p.length >= 2 ? 'acme.' + (p.length > 2 ? p.slice(1) : p).join('.') : 'acme.jouwdomein.nl';
+}
 
 async function loadLe() {
   if (!$('#le-card')) return;
@@ -27830,10 +27841,11 @@ function renderLe() {
     const extra = `<div class="muted small">${L('Aangevraagd {a} · vernieuwd {r} · RzSense vernieuwt vanzelf vanaf {n} dagen voor het verloopt.', { a: d(s.issued_at), r: s.renewed_at ? d(s.renewed_at) : L('nog niet'), n: i.renew_days })}</div>`
       + (s.error ? `<div class="small"><b class="bad">✘ ${L('Laatste poging mislukt')}:</b> ${esc(s.error)}</div>` : '');
     html += i.cert ? certBlock('🔒 ' + esc(s.domain), i.cert, extra) : `<div class="cert-box">${esc(s.domain)}${extra}</div>`;
-    if (i.admin_url !== 'https://' + s.domain) {
-      html += `<div class="small btn-row"><span class="warn-txt">💡 ${L('Het beheeradres is nog niet https://{d}.', { d: esc(s.domain) })}</span> <button type="button" class="btn small-btn" id="le-use-admin">${L('Als beheeradres gebruiken')}</button></div>`;
+    const url = leUrl(s.domain, i.ext_port);
+    if (i.admin_url !== url) {
+      html += `<div class="small btn-row"><span class="warn-txt">💡 ${L('Het beheeradres is nog niet {url}.', { url: esc(url) })}</span> <button type="button" class="btn small-btn" id="le-use-admin">${L('Als beheeradres gebruiken')}</button></div>`;
     } else if (!i.https_only) {
-      html += `<div class="small">💡 ${L('Open RzSense via {url} en zet bij <i>Beheer via https</i> hierboven <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.', { url: `<a href="https://${esc(s.domain)}/">https://${esc(s.domain)}</a>` })}</div>`;
+      html += `<div class="small">💡 ${L('Open RzSense via {url} en zet bij <i>Beheer via https</i> hierboven <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.', { url: `<a href="${esc(url)}/">${esc(url)}</a>` })}</div>`;
     }
   } else if (s.error) {
     html += `<div class="small"><b class="bad">✘ ${L('Laatste poging mislukt')}:</b> ${esc(s.error)}</div>`;
@@ -27843,6 +27855,14 @@ function renderLe() {
   if (document.activeElement !== dom && !dom.value) dom.value = s.domain || i.domain || '';
   const em = $('#le-email');
   if (document.activeElement !== em && !em.value) em.value = i.email || '';
+  if (!leFilled) {
+    leFilled = true;
+    $('#le-method').value = i.method === 'dns' ? 'dns' : 'http';
+    $('#le-ns').value = i.ns_set ? i.ns : '';
+    $('#le-port').value = i.ext_port && i.ext_port !== 443 ? i.ext_port : '';
+  }
+  $('#le-ns').placeholder = leDefaultNs($('#le-domain').value.trim() || i.domain);
+  $('#le-dns-fields').hidden = leMethod() !== 'dns';
   const can = i.mode !== 'none';
   $('#le-renew').hidden = !s.active;
   $('#le-remove').hidden = !s.active;
@@ -27891,6 +27911,7 @@ function renderLeSteps() {
   const dom = ($('#le-domain').value.trim() || i.domain || 'rzsense.jouwdomein.nl').toLowerCase();
   const pub = (i.check && i.check.public_ip) || L('<je publieke IP-adres>');
   const lan = (i.server_ips || []).filter((ip) => !ip.includes(':'))[0] || L('<LAN-IP van RzSense>');
+  if (leMethod() === 'dns') { renderLeStepsDns(dom, pub, lan); return; }
   const steps = [];
   steps.push(`<li>${L('<b>Bij je domeinprovider</b> (TransIP, Cloudflare, Versio …): maak een <b>A-record</b> voor <code>{d}</code> naar je publieke IP-adres <code>{ip}</code>. Gebruik je Cloudflare, zet de proxy dan uit (grijze wolk, <i>DNS only</i>).', { d: esc(dom), ip: esc(pub) })}
     <div class="muted small">${L('Een AAAA-record (IPv6) alleen als poort 80 en 443 ook via IPv6 bij RzSense uitkomen; anders weghalen, want Let\'s Encrypt probeert IPv6 eerst.')}</div></li>`);
@@ -27919,6 +27940,45 @@ function renderLeSteps() {
   $('#le-steps-body').innerHTML = `<ol class="https-steps small">${steps.join('')}</ol>`;
 }
 
+/** Stappenplan via DNS: de records, poort 53 en https op een eigen poort (geen poort 80 nodig) */
+function renderLeStepsDns(dom, pub, lan) {
+  const i = leInfo;
+  const ns = ($('#le-ns').value.trim() || leDefaultNs(dom)).toLowerCase();
+  $('#le-ns').placeholder = leDefaultNs(dom);
+  const zone = '_acme-challenge.' + dom;
+  const port = lePort();
+  const url = leUrl(dom, port);
+  const steps = [];
+  steps.push(`<li>${L('<b>Bij je DNS-beheer</b>: drie records (één keer):')}
+    <table class="small le-dns-tbl"><tr><th>${L('Soort')}</th><th>${L('Naam')}</th><th>${L('Wijst naar')}</th></tr>
+      <tr><td>A</td><td><code>${esc(dom)}</code></td><td><code>${esc(pub)}</code></td></tr>
+      <tr><td>A</td><td><code>${esc(ns)}</code></td><td><code>${esc(pub)}</code></td></tr>
+      <tr><td>NS</td><td><code>${esc(zone)}</code></td><td><code>${esc(ns)}</code></td></tr></table>
+    <div class="muted small">${L('Het NS-record geeft alleen de naam {z} aan RzSense; de rest van je domein blijft bij je eigen DNS. Zet geen TXT-record op {z}. Een nieuw NS-record kan tot een uur duren.', { z: esc(zone) })}</div></li>`);
+  const fw = [];
+  fw.push(leCmd('fw1', `sudo firewall-cmd --permanent --add-forward-port=port=53:proto=udp:toport=${i.dns_port}`));
+  fw.push(leCmd('fw2', `sudo firewall-cmd --permanent --add-forward-port=port=53:proto=tcp:toport=${i.dns_port}`));
+  if (i.mode === 'container') {
+    fw.push(port === i.tls_port ? leCmd('fw3', `sudo firewall-cmd --permanent --add-port=${port}/tcp`)
+      : leCmd('fw3', `sudo firewall-cmd --permanent --add-forward-port=port=${port}:proto=tcp:toport=${i.tls_port}`));
+  } else {
+    fw.push(leCmd('fw3', 'sudo firewall-cmd --permanent --add-service=https'));
+  }
+  fw.push(leCmd('fw4', 'sudo firewall-cmd --reload'));
+  steps.push(`<li>${L('<b>Op de server</b>: de firewall stuurt DNS (poort 53, UDP en TCP) door naar het DNS-servertje van RzSense (poort {p}), en laat https binnen op poort {h}:', { p: i.dns_port, h: port })}
+    ${fw.join('')}
+    <div class="muted small">${L('Heeft je hostingpartij ook een firewall (in hun controlepaneel)? Zet daar dan UDP en TCP 53 en TCP {h} open. Zit er een router tussen, stuur die poorten dan door naar {lan}.', { h: port, lan: esc(lan) })}</div>
+    ${i.mode === 'container' && !i.certbot ? `<div class="small"><b class="bad">${L('Eerst de nieuwste image:')}</b></div>${leCmd('pull', 'sudo podman pull ghcr.io/rembrand20/rzsense:latest && sudo systemctl restart rzsense')}` : ''}</li>`);
+  if (i.mode === 'apache' && i.via !== 'helper') {
+    steps.push(`<li>${L('<b>Hulpdienst</b>: certbot en Apache hebben root nodig. Installeer de hulpdienst (eenmalig), dan werken de knoppen hier:')}
+      ${leCmd('helper', `sudo bash ${i.dir}/install/install-helper.sh`)}</li>`);
+  }
+  steps.push(`<li>${L('<b>Hier</b>: kies <i>Via DNS</i>, vul het domein en de naam van de DNS-server in, klik op <b>Voorcontrole</b> en daarna op <b>Proefaanvraag</b>. De proef test eerst zelf of een DNS-vraag van buiten bij RzSense aankomt. Gelukt? Dan <b>Aanvragen en koppelen</b>.')}</li>`);
+  steps.push(`<li>${L('<b>Daarna</b>: zet het beheeradres op <code>{url}</code>, open RzSense via dat adres en zet bij <i>Beheer via https</i> <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.', { url: esc(url) })}
+    <div class="muted small">${L('Vernieuwen gaat vanzelf: elke 60 dagen start RzSense het DNS-servertje een minuut. Laat poort 53 dus open staan. De agents hoef je niet aan te passen.')}</div></li>`);
+  $('#le-steps-body').innerHTML = `<ol class="https-steps small">${steps.join('')}</ol>`;
+}
+
 async function leUseAdmin(e) {
   const s = leInfo && leInfo.state;
   if (!s || !s.domain) return;
@@ -27926,7 +27986,7 @@ async function leUseAdmin(e) {
   b.disabled = true;
   try {
     const h = httpsInfo || (await api('https_info'));
-    await api('https_save', { admin_url: 'https://' + s.domain, https_only: h.https_only, http_login_block: h.http_login_block, mfa_external: h.mfa_external });
+    await api('https_save', { admin_url: leUrl(s.domain, leInfo.ext_port), https_only: h.https_only, http_login_block: h.http_login_block, mfa_external: h.mfa_external });
     toast(L('Opgeslagen'));
     loadHttps();
     loadLe();
@@ -27952,7 +28012,8 @@ async function leRequest(what, extra = {}) {
   const err = $('#le-card .form-error');
   err.hidden = true;
   try {
-    await api('le_request', { what, domain: $('#le-domain').value.trim(), email: $('#le-email').value.trim(), tos: $('#le-tos').checked, ...extra });
+    await api('le_request', { what, domain: $('#le-domain').value.trim(), email: $('#le-email').value.trim(), tos: $('#le-tos').checked,
+      method: leMethod(), ns: $('#le-ns').value.trim(), port: lePort(), ...extra });
     renderLeProgress({ state: 'queued', action: what, pct: 2, message: L('Wacht op de start…') });
     lePoll();
   } catch (ex) {
@@ -27964,14 +28025,18 @@ async function leRequest(what, extra = {}) {
 function initLe() {
   const card = $('#le-card');
   if (!card) return;
-  $('#le-domain').addEventListener('input', () => { if (leInfo) renderLeSteps(); wireCopy(card); });
+  const reSteps = () => { if (leInfo) renderLeSteps(); wireCopy(card); };
+  $('#le-domain').addEventListener('input', reSteps);
+  $('#le-ns').addEventListener('input', reSteps);
+  $('#le-port').addEventListener('input', reSteps);
+  $('#le-method').addEventListener('change', () => { $('#le-dns-fields').hidden = leMethod() !== 'dns'; reSteps(); });
   $('#le-check').onclick = async (e) => {
     const b = e.currentTarget;
     const err = $('#le-card .form-error');
     err.hidden = true;
     b.disabled = true;
     try {
-      const r = await api('le_check', { domain: $('#le-domain').value.trim() });
+      const r = await api('le_check', { domain: $('#le-domain').value.trim(), method: leMethod(), ns: $('#le-ns').value.trim() });
       if (leInfo) { leInfo.check = r.check; renderLeCheck(); renderLeSteps(); wireCopy(card); }
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     b.disabled = false;

@@ -1946,6 +1946,18 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <input id="le-domain" type="text" placeholder="rzsense.jouwdomein.nl" spellcheck="false" autocomplete="off"></label>
         <label><?= th('E-mailadres') ?> <span class="hint"><?= th('(optioneel; Let\'s Encrypt mailt alleen bij problemen met je account)') ?></span>
           <input id="le-email" type="email" placeholder="jij@jouwdomein.nl" spellcheck="false"></label>
+        <label><?= th('Hoe bewijst RzSense dat het domein van jou is?') ?>
+          <select id="le-method">
+            <option value="http"><?= th('Via poort 80 (het eenvoudigst, als poort 80 vrij is)') ?></option>
+            <option value="dns"><?= th('Via DNS (als poort 80 al in gebruik is, bv. door een mailserver)') ?></option>
+          </select></label>
+        <div id="le-dns-fields" hidden>
+          <label><?= th('Naam van de DNS-server') ?> <span class="hint"><?= th('(een eigen naam met een A-record naar deze server; het NS-record wijst hiernaar)') ?></span>
+            <input id="le-ns" type="text" placeholder="acme.jouwdomein.nl" spellcheck="false" autocomplete="off"></label>
+          <?= xp(t('RzSense beantwoordt de DNS-vraag van Let\'s Encrypt zelf, alleen tijdens een aanvraag of vernieuwing.'), t('<b>Hoe het werkt:</b> één keer delegeer je de naam <code>_acme-challenge.&lt;domein&gt;</code> met een NS-record aan deze server. Bij een aanvraag of vernieuwing start RzSense een klein DNS-servertje dat alleen op die ene naam de controlecode van Let\'s Encrypt geeft; op elke andere vraag weigert het. Na een minuut stopt het weer. <b>Wat je nodig hebt:</b> poort 53 (UDP en TCP) naar deze server, en geen API van je DNS-provider. <b>Goed om te weten:</b> poort 80 is dan niet nodig, dus een mailserver of andere webserver op poort 80 en 443 is geen probleem.')) ?>
+        </div>
+        <label><?= th('Poort voor https van buiten') ?> <span class="hint"><?= th('(443, of een andere als 443 al in gebruik is, bv. 9443)') ?></span>
+          <input id="le-port" type="number" min="1" max="65535" class="num-in" placeholder="443"></label>
         <label class="switch"><input type="checkbox" id="le-tos"><span></span> <span><?= t('Ik ga akkoord met de <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">voorwaarden van Let\'s Encrypt</a>') ?></span></label>
         <div class="btn-row">
           <button type="button" class="btn" id="le-check">🔍 <?= th('Voorcontrole') ?></button>

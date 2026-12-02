@@ -6051,6 +6051,27 @@ foreach ($rfOld as $rfK => $rfV) {
 }
 unset($GLOBALS['rz_settings']);   // opnieuw lezen
 
+section("Let's Encrypt via DNS (1.389.0)");
+$adZone = AcmeDns::zone('Reserve.Voorbeeld.nl');
+ok($adZone === '_acme-challenge.reserve.voorbeeld.nl' && LetsEncrypt::defaultNs('reserve.voorbeeld.nl') === 'acme.voorbeeld.nl' && LetsEncrypt::defaultNs('voorbeeld.nl') === 'acme.voorbeeld.nl',
+    'DNS: de naam voor Let\'s Encrypt en de standaardnaam van de DNS-server');
+$adQ = AcmeDns::parseQuery(AcmeDns::query('_ACME-challenge.reserve.voorbeeld.nl', 16, 4242));
+ok($adQ !== null && $adQ['qname'] === $adZone && $adQ['qtype'] === 16 && $adQ['id'] === 4242, 'DNS: een vraag lezen (hoofdletters door elkaar mag)');
+$adA = AcmeDns::respond($adQ, $adZone, 'acme.voorbeeld.nl', ['code_abc-123', 'tweede']);
+ok(AcmeDns::parseTxt($adA) === ['code_abc-123', 'tweede'] && (ord($adA[2]) & 0x04) === 0x04 && (ord($adA[3]) & 0x0F) === 0,
+    'DNS: TXT-records met de codes, gezaghebbend (AA), zonder fout');
+ok(substr($adA, 12, strlen($adQ['question'])) === $adQ['question'], 'DNS: de vraag komt letterlijk terug (zoals resolvers met 0x20 eisen)');
+$adO = AcmeDns::respond(AcmeDns::parseQuery(AcmeDns::query('google.com', 1, 7)), $adZone, 'acme.voorbeeld.nl', ['x']);
+$adS = AcmeDns::respond(AcmeDns::parseQuery(AcmeDns::query('a.' . $adZone, 16, 8)), $adZone, 'acme.voorbeeld.nl', ['x']);
+$adN = AcmeDns::respond(AcmeDns::parseQuery(AcmeDns::query($adZone, 1, 9)), $adZone, 'acme.voorbeeld.nl', ['x']);
+ok((ord($adO[3]) & 0x0F) === 5 && AcmeDns::parseTxt($adO) === [], 'DNS: elke andere naam wordt geweigerd (REFUSED)');
+ok((ord($adS[3]) & 0x0F) === 3 && (ord($adN[3]) & 0x0F) === 0 && unpack('n', substr($adN, 6, 2))[1] === 0 && unpack('n', substr($adN, 8, 2))[1] === 1,
+    'DNS: een naam eronder bestaat niet (NXDOMAIN); een ander type op de naam: leeg antwoord met SOA (NODATA)');
+ok(AcmeDns::parseQuery("\x00\x01\x81\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x10\x00\x01") === null && AcmeDns::parseQuery('kort') === null
+    && AcmeDns::parseQuery(substr(AcmeDns::query($adZone, 16, 1), 0, 20)) === null, 'DNS: antwoorden, afgekapte en te korte berichten worden genegeerd');
+ok(str_contains(LetsEncrypt::explain('DNS problem: NXDOMAIN looking up TXT for _acme-challenge.rz.nl', 'rz.nl', 'dns')[0], 'NS-record')
+    && str_contains(LetsEncrypt::explain('DNS problem: SERVFAIL looking up TXT for _acme-challenge.rz.nl', 'rz.nl', 'dns')[0], 'geen antwoord')
+    && str_contains(LetsEncrypt::explain('Incorrect TXT record "x" found', 'rz.nl', 'dns')[0], 'TXT-record'), 'DNS: fouten van Let\'s Encrypt in gewone taal');
 section('Datalekken via XposedOrNot (1.387.0)');
 $xoPort = 18000 + random_int(0, 900);
 $xoProc = proc_open([PHP_BINARY, '-S', "127.0.0.1:$xoPort", __DIR__ . '/../fixtures/xon_fake.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $xoPipes);

@@ -122,8 +122,16 @@ switch ($action) {
     case 'le_status':
         out(['status' => LetsEncrypt::status(), 'state' => LetsEncrypt::state() ?: null]);
 
-    case 'le_check':   // voorcontrole: openbare DNS, publiek IP, IPv6
-        $d = strtolower(trim((string) (input()['domain'] ?? '')));
+    case 'le_check':   // voorcontrole: openbare DNS, publiek IP, IPv6 (via DNS: ook de naam van de DNS-server)
+        $in = input();
+        $d = strtolower(trim((string) ($in['domain'] ?? '')));
+        if (isset($in['method'])) {   // de gekozen manier geldt voor de voorcontrole (en wordt onthouden)
+            $ns = strtolower(trim((string) ($in['ns'] ?? '')));
+            save_setting('le_method', $in['method'] === 'dns' ? 'dns' : 'http');
+            if ($ns === '' || LetsEncrypt::validDomain($ns)) {
+                save_setting('le_ns', $ns);
+            }
+        }
         out(['ok' => true, 'check' => LetsEncrypt::precheck($d)]);
 
     case 'le_request':
@@ -134,7 +142,8 @@ switch ($action) {
         } elseif (in_array($what, ['test', 'issue'], true) && empty($in['tos'])) {
             out(['error' => t('Vink aan dat je akkoord gaat met de voorwaarden van Let\'s Encrypt')], 422);
         }
-        $r = LetsEncrypt::request($what, (string) ($in['domain'] ?? ''), (string) ($in['email'] ?? ''), (string) $user['username']);
+        $r = LetsEncrypt::request($what, (string) ($in['domain'] ?? ''), (string) ($in['email'] ?? ''), (string) $user['username'],
+            isset($in['method']) ? ['method' => (string) $in['method'], 'ns' => (string) ($in['ns'] ?? ''), 'port' => (int) ($in['port'] ?? 443)] : []);
         out($r, $r['ok'] ? 200 : (isset($r['cli']) ? 409 : 422));
 
     // ---------- Datalekken via Have I Been Pwned (1.69.0) ----------

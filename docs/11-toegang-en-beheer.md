@@ -335,6 +335,51 @@ sudo php /var/www/rzmon/install/install.php --acme remove                       
 | *Te veel aanvragen* | De limiet van Let's Encrypt. Wacht een uur en gebruik intussen de proefaanvraag. |
 | *De hulpdienst reageert niet* | Op de server: `systemctl status rzmon-acme.path`, of installeer de hulpdienst opnieuw. |
 
+#### Via DNS, als poort 80 al in gebruik is
+
+Draait er op hetzelfde IP-adres al iets op poort 80 en 443, bijvoorbeeld een mailserver met webmail, dan kan Let's Encrypt
+niet via poort 80 controleren. Kies dan bij **Hoe bewijst RzSense dat het domein van jou is?** de optie **Via DNS**. Je
+hebt geen API van je DNS-provider nodig: RzSense beantwoordt de vraag van Let's Encrypt zelf.
+
+**Eén keer instellen:**
+
+1. **Bij je DNS-beheer** drie records, bijvoorbeeld voor `reserve.jouwdomein.nl`:
+
+   | Soort | Naam | Wijst naar |
+   |---|---|---|
+   | A | `reserve.jouwdomein.nl` | het publieke IP-adres van de server |
+   | A | `acme.jouwdomein.nl` | hetzelfde IP-adres |
+   | NS | `_acme-challenge.reserve.jouwdomein.nl` | `acme.jouwdomein.nl` |
+
+   Het NS-record geeft alleen die ene naam aan RzSense; de rest van je domein blijft bij je eigen DNS. Zet geen
+   TXT-record op `_acme-challenge.…`. Een nieuw NS-record kan tot een uur duren.
+2. **Op de server**: de firewall stuurt DNS (poort 53, UDP en TCP) door naar het DNS-servertje van RzSense op poort
+   8053, en laat https binnen. In de container op een eigen poort, omdat 443 al bezet is:
+   ```bash
+   sudo firewall-cmd --permanent --add-forward-port=port=53:proto=udp:toport=8053
+   sudo firewall-cmd --permanent --add-forward-port=port=53:proto=tcp:toport=8053
+   sudo firewall-cmd --permanent --add-port=9443/tcp
+   sudo firewall-cmd --reload
+   ```
+   Heeft je hostingpartij een eigen firewall in hun controlepaneel, zet daar dan ook UDP en TCP 53 en TCP 9443 open.
+3. Vul op de kaart het **domein**, de **naam van de DNS-server** (standaard `acme.` met je domein) en de **poort voor
+   https van buiten** in (9443). Het stappenplan op de kaart toont dezelfde records en commando's, ingevuld met jouw
+   namen en adressen.
+4. **Voorcontrole**, dan **Proefaanvraag**, dan **Aanvragen en koppelen**. Daarna open je RzSense via
+   `https://reserve.jouwdomein.nl:9443` en zet je dat als beheeradres.
+
+**Zo werkt het:** bij een aanvraag of vernieuwing start RzSense een klein DNS-servertje dat alleen op
+`_acme-challenge.<domein>` antwoordt, met de controlecode van Let's Encrypt; op elke andere vraag weigert het. Na een
+minuut stopt het weer. De proefaanvraag test eerst zelf, via de openbare DNS, of een vraag van buiten bij RzSense
+aankomt. Vernieuwen gaat vanzelf, op dezelfde manier: laat poort 53 dus open staan.
+
+| Melding | Oorzaak en oplossing |
+|---|---|
+| *De DNS-vraag komt niet bij RzSense aan* | Het NS-record ontbreekt of is nog niet bekend, het A-record van de DNS-server klopt niet, of poort 53 is dicht. |
+| *Het NS-record ontbreekt* | Let's Encrypt kent `_acme-challenge.<domein>` niet: maak het NS-record (of wacht een uur). |
+| *Geen antwoord van het DNS-servertje* | Poort 53 (UDP en TCP) staat niet open of gaat niet naar 8053. |
+| *Ander TXT-record dan RzSense gaf* | Het NS-record wijst naar een andere server, of er staat ook een gewoon TXT-record op die naam. |
+
 Draait je proxy op een andere machine en stuurt hij het verkeer via http door, dan gaat het laatste stuk onversleuteld
 over je netwerk. *Status* waarschuwt daarvoor en toont de regels voor SWAG om te kopiëren:
 
