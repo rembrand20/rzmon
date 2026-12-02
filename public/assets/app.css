@@ -1043,6 +1043,10 @@ label.radio-row input { width: auto; margin: 0; flex: none; }
 #tab-settings .settings-grid + .settings-grid { margin-top: 0 !important; }
 /* 1.298.0: op een breed scherm (paginabreedte breed of volledig) twee kaarten naast elkaar; een kaart alleen blijft de hele breedte */
 :root:is([data-pw="wide"], [data-pw="full"]) body:not(.lay-cc) #tab-settings .settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 760px), 1fr)); align-items: start; }
+/* 1.384.0: dat "alleen" werkte niet als de andere kaarten van het blok verborgen waren (ander tabblad): set-solo (showSettingsSection).
+   En een brede kaart (over beide kolommen) liet een gat naast de kaart ervoor: dense vult dat met een volgende kaart. */
+:root:is([data-pw="wide"], [data-pw="full"]) body:not(.lay-cc) #tab-settings .settings-grid { grid-auto-flow: row dense; }
+:root:is([data-pw="wide"], [data-pw="full"]) body:not(.lay-cc) #tab-settings .settings-grid.set-solo { grid-template-columns: minmax(0, 1fr); }
 :root:is([data-pw="wide"], [data-pw="full"]) #tab-settings .card :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { max-width: 760px; }
 #tab-settings .set-toolbar { display: none !important; }
 @media (max-width: 820px) {
@@ -7081,3 +7085,32 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .nw-act.did { color: var(--ok); } .nw-act.plan { color: var(--primary); }
 .st-nums { margin-top: .3rem; } .st-nums input { max-width: 7rem; display: block; margin-top: .25rem; }
 @media (max-width: 640px) { .nw-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-row { grid-template-columns: 1.6rem minmax(0, 1fr); } .nw-act { grid-column: 2; text-align: left; } }
+
+/* 1.384.0: IDS: Dag afhandelen in de kop van een dag */
+.alert-day > summary .ad-close { font-weight: 600; margin-left: .2rem; }
+@media (max-width: 640px) { .alert-day > summary .ad-close { margin-left: auto; } }
+
+/* ---------------------------------------------------------------- 1.384.0: het hoofdmenu in de stijl van het Instellingen-menu
+   Per pagina een icoontegel in de kleur van de groep (data-sec, zie sideSecs); de pagina waar je bent een gevulde tegel;
+   subpagina's met een lijn en een gekleurde streep bij de gekozen. Alleen de brede zijbalk (niet ingeklapt). */
+@media (min-width: 1101px) {
+  body:not(.side-mini) .app-top .main-tabs .tab-group { font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 1.05rem .55rem .4rem; }
+  body:not(.side-mini) .app-top .main-tabs .tab { gap: .65rem; padding: .38rem .5rem; border-radius: 11px; font-weight: 600; font-size: .93rem; color: var(--text); background: none; box-shadow: none; }
+  body:not(.side-mini) .app-top .main-tabs .tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+  body:not(.side-mini) .app-top .main-tabs .tab .tab-icw { width: 30px; height: 30px; border-radius: 9px; display: inline-grid; place-items: center; flex: none; margin: 0;
+    background: color-mix(in srgb, var(--sec, var(--primary)) 14%, transparent); transition: background .15s; }
+  body:not(.side-mini) .app-top .main-tabs .tab .tab-ic, :root body.sk-s:not(.side-mini) .app-top .main-tabs .tab .tab-ic { width: 17px; height: 17px; color: var(--sec, var(--primary)); }
+  :root body.sk-s:not(.side-mini) .app-top .main-tabs .tab.active .tab-ic { color: #fff; }
+  body:not(.side-mini) .app-top .main-tabs .tab.active, body:not(.side-mini).sk-s .app-top .main-tabs .tab.active { background: none; color: var(--text); box-shadow: none; }
+  body:not(.side-mini) .app-top .main-tabs .tab.active .tab-icw { background: var(--sec, var(--primary)); box-shadow: 0 4px 12px color-mix(in srgb, var(--sec, var(--primary)) 35%, transparent); }
+  body:not(.side-mini) .app-top .main-tabs .tab.active .tab-ic { color: #fff; }
+  body:not(.side-mini) .app-top .tab-ind { display: none; }
+  body:not(.side-mini) .app-top .side-sub { margin: .15rem 0 .55rem 1.45rem; padding-left: .8rem; border-left: 1.5px solid var(--border); gap: 2px; }
+  body:not(.side-mini) .app-top .side-sub-i { position: relative; padding: .36rem .65rem; font-size: .9rem; }
+  body:not(.side-mini) .app-top .side-sub-i.active { background: color-mix(in srgb, var(--sec, var(--primary)) 13%, transparent); color: var(--text); font-weight: 650; }
+  body:not(.side-mini) .app-top .side-sub-i.active::before { content: ""; position: absolute; left: calc(-.8rem - 2px); top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--sec, var(--primary)); }
+}
+@media (min-width: 1101px) {
+  body:not(.side-mini) .app-top .main-tabs .tab.sub-open, body:not(.side-mini) .app-top .main-tabs .tab.has-sub.active { background: none; }
+  body:not(.side-mini) .app-top .main-tabs .tab.sub-open:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+}

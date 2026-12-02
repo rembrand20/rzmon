@@ -988,6 +988,8 @@ function showSettingsSection(id, focusEl) {
   crumbs();   // 1.199.0
   // Eén kaart op de pagina: zijn titel is gelijk aan de paginatitel, dus weg (tenzij er knoppen in staan)
   const shown = $$('#tab-settings [data-sk]').filter((c) => !c.classList.contains('set-off'));
+  // 1.384.0: een blok met maar één zichtbare kaart: die kaart over de hele breedte (op een breed scherm bleef de rechterhelft leeg)
+  $$('#tab-settings .settings-grid').forEach((g) => g.classList.toggle('set-solo', shown.filter((c) => g.contains(c)).length <= 1));
   $$('#tab-settings [data-sk] > h2, #tab-settings [data-sk] > .cs2-h h2').forEach((h) => h.classList.toggle('set-dup', shown.length === 1 && shown[0] === h.closest('[data-sk]') && !h.querySelector('button, input, a')));
   renderSettingsNav();
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden

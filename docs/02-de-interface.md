@@ -34,6 +34,9 @@ stellen.
 Op een breed scherm staat het hoofdmenu links in de zijbalk. Op een smaller scherm staan de pagina's bovenaan, op een
 telefoon in een balk onderaan het scherm (met *Meer* voor de rest).
 
+De zijbalk heeft dezelfde stijl als het menu van de Instellingen: elke pagina heeft een icoontegel in de kleur van zijn
+groep, de pagina waar je bent een gevulde tegel, en de gekozen subpagina een gekleurde streep.
+
 | Groep | Pagina's |
 |---|---|
 | **Overzicht** | **Dashboard** (de startpagina) · **Meldingen** |

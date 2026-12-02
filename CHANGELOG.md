@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
 - **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 - **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
 - **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
-- **1.379.0**: **Inzicht in de Go-agent**: workers, verbindingen, TLS, versleuteling en hash in de Agent Manager en met `rzsense status`, `connect` en `test`.
+
+## 1.384.0 – 2026-12-02
+### Nieuw
+- **IDS: Dag afhandelen.** In de kop van elke dag (vandaag en eerdere dagen) staat *✔ Dag afhandelen (n)*: alle open incidenten van die dag in één keer.
+- **IDS: Alles afhandelen.** Bovenaan de lijst *✔ Alles afhandelen (n)*: alles wat openstaat. Staat er een filter aan (zoeken, server, soort), dan heet hij *Gefilterde afhandelen* en sluit hij alleen wat je ziet. Je krijgt eerst een vraag, en daarna kun je het 9 seconden ongedaan maken met een tik op de melding.
+- **Het hoofdmenu in de stijl van de instellingen:** per pagina een icoontegel in de kleur van de groep (Overzicht, Monitoring, Beveiliging, Netwerk, Analyse), een gevulde tegel voor de pagina waar je bent, en subpagina's met een lijn en een gekleurde streep.
+
+### Opgelost
+- **Instellingen op een breed scherm:** een kaart stond soms alleen op de linkerhelft met een leeg vak ernaast (bijvoorbeeld *Wanneer melden*). Nu vult de volgende kaart dat vak, en een kaart die alleen staat krijgt de hele breedte.
 
 ## 1.383.0 – 2026-12-02
 ### Nieuw

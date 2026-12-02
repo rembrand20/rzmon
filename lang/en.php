@@ -12621,4 +12621,13 @@ return [
     'Stil venster tegen ruis' => 'Quiet window against noise',
     'Drempelwaarde tegen ruis' => 'Threshold value against noise',
     'Ruis deze week, zelf instellen, slimme drempels, voorstellen en checks om op te schonen.' => 'Noise this week, self-tuning, smart thresholds, suggestions and checks to clean up.',
+    'Alle open incidenten die je nu ziet afhandelen' => 'Handle all open incidents you see now',
+    '{n} afgehandeld · tik om ongedaan te maken' => '{n} handled · tap to undo',
+    'Weer open gezet' => 'Reopened',
+    'Alle {n} open incidenten die je nu ziet afhandelen?' => 'Handle all {n} open incidents you see now?',
+    'De {n} open incidenten van {d} afhandelen?' => 'Handle the {n} open incidents of {d}?',
+    'Gefilterde afhandelen ({n})' => 'Handle filtered ({n})',
+    'Alles afhandelen ({n})' => 'Handle all ({n})',
+    'Alle open incidenten van deze dag afhandelen' => 'Handle all open incidents of this day',
+    'Dag afhandelen ({n})' => 'Handle day ({n})',
 ];

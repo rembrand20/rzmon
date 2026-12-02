@@ -33,9 +33,22 @@ function sideSubItems(page) {
   });
 }
 
+/**
+ * 1.384.0: het hoofdmenu in de stijl van het Instellingen-menu: elke pagina krijgt de kleur van zijn groep (Overzicht,
+ * Monitoring, Beveiliging, Netwerk, Analyse; data-sec op het kopje), net als de vier delen van de instellingen.
+ */
+function sideSecs(nav) {
+  let sec = 'start';
+  for (const el of nav.children) {
+    if (el.classList.contains('tab-group') && el.dataset.sec) sec = el.dataset.sec;
+    else if (el.classList.contains('tab') || el.classList.contains('side-sub')) el.dataset.sec = el.dataset.tab === 'settings' ? 'admin' : sec;
+  }
+}
+
 function sideSub() {
   const nav = $('#main-tabs');
   if (!nav) return;
+  sideSecs(nav);
   const active = currentTab();
   for (const page of Object.keys(SUBNAV)) {
     const tab = $(`#main-tabs .tab[data-tab="${page}"]`);
@@ -53,6 +66,7 @@ function sideSub() {
     tab.classList.add('has-sub');
     tab.classList.toggle('sub-open', open);
   }
+  sideSecs(nav);   // nieuwe submenu's krijgen ook hun kleur
   moveTabIndicator(false);
 }
 

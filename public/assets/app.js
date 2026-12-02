@@ -11177,6 +11177,34 @@ document.addEventListener('click', (e) => {
 const IDS_DAY_ROWS = 60;
 const idsDayLimit = {};
 let idsDayItems = new Map();
+let idsShown = [];   // 1.384.0: de incidenten die nu op de pagina staan (met filters), voor Alles afhandelen
+
+/**
+ * 1.384.0: een hele dag of alles wat openstaat in één keer afhandelen (wat je ziet, met de filters). Daarna kun je het
+ * nog 9 seconden ongedaan maken met een tik op de melding.
+ */
+async function idsCloseMany(ids, question) {
+  ids = [...new Set(ids.map(Number))];
+  if (!ids.length || !confirm(question)) return;
+  for (let i = 0; i < ids.length; i += 2000) await idsAct(ids.slice(i, i + 2000), 'handle');
+  toast(L('{n} afgehandeld · tik om ongedaan te maken', { n: ids.length }), 'ok', async () => {
+    for (let i = 0; i < ids.length; i += 2000) await idsAct(ids.slice(i, i + 2000), 'reopen');
+    toast(L('Weer open gezet'));
+  });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ids-close-day], #ids-close-all');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();   // in de kop van een dag: niet open- of dichtklappen
+  if (b.id === 'ids-close-all') {
+    const ids = idsShown.filter((i) => i.status === 'open').map((i) => +i.id);
+    idsCloseMany(ids, L('Alle {n} open incidenten die je nu ziet afhandelen?', { n: ids.length }));
+    return;
+  }
+  const day = b.dataset.idsCloseDay;
+  const ids = (idsDayItems.get(day) || []).filter((i) => i.status === 'open').map((i) => +i.id);
+  idsCloseMany(ids, L('De {n} open incidenten van {d} afhandelen?', { n: ids.length, d: dayLabel(day, (idsData || {}).today || '') }));
+});
 function idsFillDay(det) {
   if (!det) return;
   const items = idsDayItems.get(det.dataset.day) || [];
@@ -12418,6 +12446,10 @@ function renderIds() {
   const el = $('#ids-incidents');
   if (q) moreDaysWhenSearching('ids', d);
   const more = idsFilter === 'all' || q ? moreDays('ids', d) : '';   // open incidenten zijn er altijd allemaal
+  // 1.384.0: bovenaan: alles afhandelen wat nu openstaat (wat je ziet, met de filters)
+  const allOpen = list.filter((i) => i.status === 'open').length, ca = $('#ids-close-all');
+  if (ca) { ca.hidden = !allOpen; ca.textContent = '✔ ' + (narrowed ? L('Gefilterde afhandelen ({n})', { n: allOpen }) : L('Alles afhandelen ({n})', { n: allOpen })); }
+  idsShown = list;
   if (!list.length) {
     el.innerHTML = `<p class="muted">${idsFilter === 'open' && !q && !idsCat ? L('Geen open incidenten.') + ' 👌' : L('Niets gevonden.')}</p>` + more;
   } else {
@@ -12426,12 +12458,15 @@ function renderIds() {
     const fresh = todayFresh('ids', idsDayOpen, d.today, (byDay.get(d.today) || []).length);
     const isOpen = (day) => idsDayOpen[day] ?? (day === d.today || narrowed);
     idsDayItems = byDay;
+    idsShown = list;
     el.innerHTML = (idsFilter === 'open' && !narrowed ? idsNoisy(d) : '') + (!narrowed && !byDay.has(d.today) ? todayEmpty(d.today, (idsFilter === 'open' ? L('geen nieuwe open incidenten') : L('geen incidenten')) + ' 👌') : '') + [...byDay].map(([day, items]) => {
       const n2 = items.filter((i) => +i.severity === 2).length, n1 = items.length - n2;
+      const nOpen = items.filter((i) => i.status === 'open').length;   // 1.384.0: Dag afhandelen
       return `<details class="alert-day" data-day="${day}" ${isOpen(day) ? 'open' : ''} ${fresh && day === d.today ? 'data-fresh="1"' : ''}>
         <summary><span class="ad-title">${esc(dayLabel(day, d.today))}</span>
           <span class="ad-counts">${n2 ? `<span class="ad-count">🔴 ${n2}</span>` : ''}${n1 ? `<span class="ad-count">🟠 ${n1}</span>` : ''}</span>
-          <span class="muted small ad-total">${items.length === 1 ? L('1 incident') : L('{n} incidenten', { n: items.length })}</span></summary>
+          <span class="muted small ad-total">${items.length === 1 ? L('1 incident') : L('{n} incidenten', { n: items.length })}</span>${nOpen
+            ? `<button type="button" class="btn small-btn need-admin ad-close" data-ids-close-day="${day}" title="${esc(L('Alle open incidenten van deze dag afhandelen'))}">✔ ${esc(L('Dag afhandelen ({n})', { n: nOpen }))}</button>` : ''}</summary>
         <div class="ad-body"></div></details>`;
     }).join('') + more;
     $$('.alert-day', el).forEach((det) => {
@@ -15581,6 +15616,8 @@ function showSettingsSection(id, focusEl) {
   crumbs();   // 1.199.0
   // Eén kaart op de pagina: zijn titel is gelijk aan de paginatitel, dus weg (tenzij er knoppen in staan)
   const shown = $$('#tab-settings [data-sk]').filter((c) => !c.classList.contains('set-off'));
+  // 1.384.0: een blok met maar één zichtbare kaart: die kaart over de hele breedte (op een breed scherm bleef de rechterhelft leeg)
+  $$('#tab-settings .settings-grid').forEach((g) => g.classList.toggle('set-solo', shown.filter((c) => g.contains(c)).length <= 1));
   $$('#tab-settings [data-sk] > h2, #tab-settings [data-sk] > .cs2-h h2').forEach((h) => h.classList.toggle('set-dup', shown.length === 1 && shown[0] === h.closest('[data-sk]') && !h.querySelector('button, input, a')));
   renderSettingsNav();
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden
@@ -25204,9 +25241,22 @@ function sideSubItems(page) {
   });
 }
 
+/**
+ * 1.384.0: het hoofdmenu in de stijl van het Instellingen-menu: elke pagina krijgt de kleur van zijn groep (Overzicht,
+ * Monitoring, Beveiliging, Netwerk, Analyse; data-sec op het kopje), net als de vier delen van de instellingen.
+ */
+function sideSecs(nav) {
+  let sec = 'start';
+  for (const el of nav.children) {
+    if (el.classList.contains('tab-group') && el.dataset.sec) sec = el.dataset.sec;
+    else if (el.classList.contains('tab') || el.classList.contains('side-sub')) el.dataset.sec = el.dataset.tab === 'settings' ? 'admin' : sec;
+  }
+}
+
 function sideSub() {
   const nav = $('#main-tabs');
   if (!nav) return;
+  sideSecs(nav);
   const active = currentTab();
   for (const page of Object.keys(SUBNAV)) {
     const tab = $(`#main-tabs .tab[data-tab="${page}"]`);
@@ -25224,6 +25274,7 @@ function sideSub() {
     tab.classList.add('has-sub');
     tab.classList.toggle('sub-open', open);
   }
+  sideSecs(nav);   // nieuwe submenu's krijgen ook hun kleur
   moveTabIndicator(false);
 }
 

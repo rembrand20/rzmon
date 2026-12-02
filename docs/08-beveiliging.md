@@ -191,6 +191,12 @@ handel je ze in één keer af. In het venster blader je met de nummers onderaan 
 *Afhandelen*, *Dit is normaal* of *Heropenen* gaat het venster door naar het volgende open incident. Een paars bolletje
 (*3×*) betekent dat één incident vaker is gezien; met **Gebeurtenis 1 2 3 …** kies je welke je ziet.
 
+**Een dag of alles in één keer afhandelen.** In de kop van elke dag (vandaag en eerdere dagen) staat **✔ Dag afhandelen
+(n)**: alle open incidenten van die dag. Bovenaan de lijst staat **✔ Alles afhandelen (n)**: alles wat openstaat. Staat er
+een filter aan (zoeken, een server, een soort of status), dan heet de knop **Gefilterde afhandelen** en handel je alleen af
+wat je ziet. RzSense vraagt het eerst; daarna kun je het nog 9 seconden ongedaan maken met een tik op de melding
+rechtsonder.
+
 ### Status van een melding
 
 Vooraan elke beveiligingsmelding staat één label met wat er gebeurde:
