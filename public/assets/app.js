@@ -27860,7 +27860,10 @@ function renderLe() {
     $('#le-method').value = i.method === 'dns' ? 'dns' : 'http';
     $('#le-ns').value = i.ns_set ? i.ns : '';
     $('#le-port').value = i.ext_port && i.ext_port !== 443 ? i.ext_port : '';
+    $('#le-tls-port').value = i.tls_port || '';
   }
+  $('#le-tls-row').hidden = i.mode !== 'container';
+  $('#le-tls-port').placeholder = i.tls_port_env || 9443;
   $('#le-ns').placeholder = leDefaultNs($('#le-domain').value.trim() || i.domain);
   $('#le-dns-fields').hidden = leMethod() !== 'dns';
   const can = i.mode !== 'none';
@@ -27922,7 +27925,7 @@ function renderLeSteps() {
       ${leCmd('fw1', `sudo firewall-cmd --permanent --add-forward-port=port=80:proto=tcp:toport=${i.http_port}`)}
       ${leCmd('fw2', `sudo firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=${i.tls_port}`)}
       ${leCmd('fw3', 'sudo firewall-cmd --reload')}
-      <div class="muted small">${L('Een andere https-poort? Zet <code>RZMON_TLS_PORT</code> in <code>/etc/rzsense/rzsense.env</code> en herstart: <code>sudo systemctl restart rzsense</code>. De nooddeur ({door}) blijft zoals hij is.', { door: esc((httpsInfo && httpsInfo.door) || ':8443') })}</div>
+      <div class="muted small">${L('Is poort {t} al in gebruik (bv. door een mailserver)? Kies hierboven een andere <b>Https-poort van RzSense op deze server</b>; RzSense controleert eerst of die vrij is. De nooddeur ({door}) blijft zoals hij is.', { t: i.tls_port, door: esc((httpsInfo && httpsInfo.door) || ':8443') })}</div>
       ${!i.certbot ? `<div class="small"><b class="bad">${L('Eerst de nieuwste image:')}</b></div>${leCmd('pull', 'sudo podman pull ghcr.io/rembrand20/rzsense:latest && sudo systemctl restart rzsense')}` : ''}</li>`);
   } else if (i.mode === 'apache') {
     steps.push(`<li>${L('<b>Op de server</b>: http en https open in de firewall (install-rocky.sh doet dat al):')}
@@ -28029,6 +28032,21 @@ function initLe() {
   $('#le-domain').addEventListener('input', reSteps);
   $('#le-ns').addEventListener('input', reSteps);
   $('#le-port').addEventListener('input', reSteps);
+  // 1.389.1: de https-poort van de container
+  $('#le-tls-save').onclick = async (e) => {
+    const b = e.currentTarget;
+    const err = $('#le-card .form-error');
+    err.hidden = true;
+    b.disabled = true;
+    try {
+      const r = await api('le_tls_port', { port: parseInt($('#le-tls-port').value, 10) || 0 });
+      toast(r.same ? L('Niets veranderd') : L('RzSense gebruikt nu poort {p} voor https', { p: r.port }));
+      $('#le-tls-port').value = r.port;
+      await loadLe();
+      wireCopy(card);
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    b.disabled = false;
+  };
   $('#le-method').addEventListener('change', () => { $('#le-dns-fields').hidden = leMethod() !== 'dns'; reSteps(); });
   $('#le-check').onclick = async (e) => {
     const b = e.currentTarget;

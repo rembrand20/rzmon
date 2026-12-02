@@ -12,7 +12,8 @@ declare(strict_types=1);
  * - gewone installatie (install-rocky.sh, Apache): zz-rzmon-letsencrypt.conf, een kopie van het 443-blok van rzmon.conf
  *   met de domeinnaam en het Let's Encrypt-certificaat. De naam begint met zz, zodat rzmon.conf de standaard op poort
  *   443 blijft: agents die via het IP-adres verbinden (zonder SNI) zien zo nog steeds het eigen, vastgezette certificaat;
- * - container: een eigen https-poort in nginx (RZMON_TLS_PORT, standaard 9443; de firewall van de host stuurt 443 daarheen).
+ * - container: een eigen https-poort in nginx (instelbaar op de kaart, anders RZMON_TLS_PORT, standaard 9443;
+ *   de firewall van de host stuurt 443 daarheen).
  *
  * Alles wat root nodig heeft (certbot, Apache) gaat via de hulpdienst: de webpagina zet alleen een verzoek neer
  * (acme.request); systemd start dan als root `php install/install.php --acme --helper`, dat alles opnieuw controleert.
@@ -66,14 +67,110 @@ final class LetsEncrypt
         return 'sudo php ' . (realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php --acme ' . $action . ($domain !== '' ? ' ' . $domain : '');
     }
 
-    /** De poort waarop https met het Let's Encrypt-certificaat binnenkomt (op de server zelf) */
+    /**
+     * De poort waarop https met het Let's Encrypt-certificaat binnenkomt (op de server zelf).
+     * Container: de poort die je op de kaart koos (le_tls_port), anders RZMON_TLS_PORT, anders 9443.
+     */
     public static function tlsPort(): int
     {
         if (self::mode() !== 'container') {
             return 443;
         }
+        $p = (int) self::fresh('le_tls_port');
+        if ($p > 1023 && $p < 65536) {
+            return $p;
+        }
+        return self::envTlsPort();
+    }
+
+    /** De https-poort uit de omgeving van de container (RZMON_TLS_PORT), anders 9443 */
+    public static function envTlsPort(): int
+    {
         $p = (int) (getenv('RZMON_TLS_PORT') ?: self::TLS_PORT);
-        return $p > 0 && $p < 65536 ? $p : self::TLS_PORT;
+        return $p > 1023 && $p < 65536 ? $p : self::TLS_PORT;
+    }
+
+    /**
+     * Is deze poort vrij op de server? Nee als er al iets op luistert (bv. een mailserver als Axigen)
+     * of als RzSense er niet op kan binden. De container draait met het netwerk van de host.
+     */
+    public static function portFree(int $port): bool
+    {
+        foreach (['127.0.0.1', '[::1]'] as $h) {
+            $c = @stream_socket_client("tcp://$h:$port", $en, $es, 1);
+            if ($c) {
+                fclose($c);
+                return false;
+            }
+        }
+        $s = @stream_socket_server("tcp://0.0.0.0:$port", $en, $es);
+        if (!$s) {
+            return false;
+        }
+        fclose($s);
+        return true;
+    }
+
+    /**
+     * 1.389.1: de https-poort van de container zelf kiezen (bv. als 9443 al bezet is door een mailserver).
+     * Controleert of de poort vrij is, zet nginx om en kijkt of RzSense er daarna echt op luistert;
+     * lukt dat niet, dan blijft alles zoals het was.
+     *
+     * @return array<string, mixed> ok, error, port
+     */
+    public static function setTlsPort(int $port, string $by): array
+    {
+        if (self::mode() !== 'container') {
+            return ['ok' => false, 'error' => t('Alleen in de container: bij een gewone installatie gebruikt Apache poort 443')];
+        }
+        if ($port === 0) {
+            $port = self::envTlsPort();   // leeg: terug naar de standaard
+        }
+        if ($port < 1024 || $port > 65535) {
+            return ['ok' => false, 'error' => t('Kies een poort van 1024 tot en met 65535 (RzSense draait in de container zonder root)')];
+        }
+        $taken = [self::httpPort() => t('de webpoort'), OwnCert::port() => t('de nooddeur'), AcmeDns::port() => t('het DNS-servertje')];
+        if (isset($taken[$port])) {
+            return ['ok' => false, 'error' => t('Poort {p} gebruikt RzSense al voor {w}', ['p' => $port, 'w' => $taken[$port]])];
+        }
+        $old = self::tlsPort();
+        if ($port === $old) {
+            save_setting('le_tls_port', (string) $port);
+            return ['ok' => true, 'port' => $port, 'same' => true];
+        }
+        if (!self::portFree($port)) {
+            return ['ok' => false, 'error' => t('Poort {p} is al in gebruik op deze server (door een ander programma). Kies een andere poort.', ['p' => $port])];
+        }
+        $prev = self::fresh('le_tls_port');
+        save_setting('le_tls_port', (string) $port);
+        $conf = is_file(self::NGINX_LE) ? (string) file_get_contents(self::NGINX_LE) : '';
+        if ($conf !== '') {
+            $new = (string) preg_replace('/^(\s*listen\s+(?:\[::\]:)?)\d+(\s)/m', '${1}' . $port . '$2', $conf);
+            $r = self::swap(self::NGINX_LE, $new, ['nginx', '-t', '-q', '-e', '/dev/stderr', '-c', self::NGINX_MAIN],
+                ['nginx', '-s', 'reload', '-e', '/dev/stderr', '-c', self::NGINX_MAIN]);
+            $up = false;
+            if ($r['ok']) {
+                for ($i = 0; $i < 10 && !$up; $i++) {   // nginx herlaadt op de achtergrond: even wachten
+                    usleep(300000);
+                    $c = @stream_socket_client("tcp://127.0.0.1:$port", $en, $es, 1);
+                    if ($c) {
+                        fclose($c);
+                        $up = true;
+                    }
+                }
+            }
+            if (!$up) {
+                save_setting('le_tls_port', $prev);
+                if ($r['ok']) {
+                    self::swap(self::NGINX_LE, $conf, ['nginx', '-t', '-q', '-e', '/dev/stderr', '-c', self::NGINX_MAIN],
+                        ['nginx', '-s', 'reload', '-e', '/dev/stderr', '-c', self::NGINX_MAIN]);
+                }
+                return ['ok' => false, 'error' => $r['ok'] ? t('RzSense luistert niet op poort {p}; alles blijft zoals het was', ['p' => $port]) : (string) $r['error']];
+            }
+        }
+        self::log("https-poort van de container: $old → $port (door $by)");
+        AgentCommands::audit($by, 'Let\'s Encrypt', "https-poort $old → $port");
+        return ['ok' => true, 'port' => $port, 'old' => $old];
     }
 
     /** De poort waarop http binnenkomt (op de server zelf): daar haalt Let's Encrypt het controlebestand */
@@ -220,6 +317,7 @@ final class LetsEncrypt
             'domain' => $domain, 'email' => (string) setting('le_email', ''), 'state' => $st ?: null, 'cert' => $cert,
             'status' => self::status(), 'check' => json_decode((string) setting('le_check', ''), true) ?: null,
             'certbot' => self::certbot() !== null, 'tls_port' => self::tlsPort(), 'http_port' => self::httpPort(),
+            'tls_port_env' => self::envTlsPort(), 'tls_listen' => $mode === 'container' && is_file(self::NGINX_LE),
             'apache_443' => $mode !== 'apache' || self::apacheVhost($main, 'x.invalid', 'c', 'k') !== null,
             'apache_alias' => $mode !== 'apache' || str_contains($main, '/.well-known/acme-challenge/'),
             'server_ips' => OwnCert::serverIps(), 'via_proxy' => Https::viaProxy(),
@@ -973,6 +1071,11 @@ final class LetsEncrypt
                 @unlink(self::NGINX_LE);
                 return null;
             }
+            // 1.389.1: is de poort bezet (bv. door een mailserver), dan geen https-blok: anders start nginx niet
+            if ($o !== null && !self::portFree(self::tlsPort())) {
+                @unlink(self::NGINX_LE);
+                return 'https niet gekoppeld: poort ' . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Certificaten (SSL/TLS) → Let\'s Encrypt';
+            }
             if (is_array($o) && is_readable($o['cert']) && is_readable($o['key'])) {
                 file_put_contents(self::NGINX_LE, self::nginxConf($o['domain'], self::tlsPort(), $o['cert'], $o['key'], is_file('/proc/net/if_inet6')));
                 return 'Eigen certificaat: https op poort ' . self::tlsPort() . ' voor ' . $o['domain'];
@@ -990,6 +1093,11 @@ final class LetsEncrypt
         if (!is_readable($f['cert']) || !is_readable($f['key'])) {
             @unlink(self::NGINX_LE);
             return "Let's Encrypt niet gekoppeld: certificaat niet gevonden in " . dirname($f['cert']);
+        }
+        // 1.389.1: is de poort bezet (bv. door een mailserver), dan geen https-blok: anders start nginx niet
+        if (!self::portFree(self::tlsPort())) {
+            @unlink(self::NGINX_LE);
+            return "Let's Encrypt niet gekoppeld: poort " . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Certificaten (SSL/TLS) → Let\'s Encrypt';
         }
         // nginx draait nog niet: alleen het bestand neerzetten (nginx leest het zo meteen zelf)
         file_put_contents(self::NGINX_LE, self::nginxConf($d, self::tlsPort(), $f['cert'], $f['key'], is_file('/proc/net/if_inet6')));

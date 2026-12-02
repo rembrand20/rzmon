@@ -158,8 +158,9 @@ RzSense draait ook als container, naast de gewone installatie. Het zijn er twee:
   alleen op `127.0.0.1`.
 - **Poorten:** **8080** (http) voor je reverse proxy, en **8443** voor de *nooddeur*: https met een eigen certificaat,
   alleen bereikbaar vanaf je eigen netwerk. Beide stel je in met `RZMON_WEB_PORT` en `RZMON_DOOR_PORT`. Zonder reverse
-  proxy kan RzSense zelf een Let's Encrypt-certificaat aanvragen; dat komt op **9443** (`RZMON_TLS_PORT`), en de firewall
-  van de host stuurt 80 en 443 door naar de container (zie *Zonder reverse proxy* hieronder).
+  proxy kan RzSense zelf een Let's Encrypt-certificaat aanvragen; dat komt standaard op **9443**, en de firewall
+  van de host stuurt 80 en 443 door naar de container (zie *Zonder reverse proxy* hieronder). Is 9443 al bezet
+  (bijvoorbeeld door een mailserver als Axigen), kies dan een andere poort op de kaart *Let's Encrypt* (zie hieronder).
 - **Gegevens:** in de volumes `rzsense-data` (`config.php`, back-ups, certificaat en sleutels) en `rzsense-db`
   (de database).
 - **Veilig:** RzSense draait als `www-data`, niet als root. Het bestandssysteem is alleen-lezen, behalve het
@@ -212,7 +213,10 @@ sudo firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=9443
 sudo firewall-cmd --reload
 ```
 
-Vraag het certificaat daarna aan op *Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's
+Is poort 9443 al in gebruik, kies dan op de kaart een andere **Https-poort van RzSense op deze server** en gebruik
+die in het tweede commando. RzSense controleert eerst of de poort vrij is.
+
+Vraag het certificaat daarna aan op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → 🔒 Let's
 Encrypt-certificaat*. Zie [Toegang en beheer](11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
 
 ### Met compose of Docker

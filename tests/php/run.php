@@ -6222,6 +6222,31 @@ save_setting('own_cert_next', $ctOldNext);
 array_map('unlink', glob("$ctSsl/*") ?: []);
 @rmdir($ctSsl);
 
+// 1.389.1: de https-poort van de container zelf kiezen (9443 kan al bezet zijn, bv. door Axigen)
+$tpBusy = stream_socket_server('tcp://127.0.0.1:0', $tpEn, $tpEs);
+$tpB = (int) substr((string) strrchr((string) stream_socket_get_name($tpBusy, false), ':'), 1);
+$tpFreeS = stream_socket_server('tcp://127.0.0.1:0', $tpEn, $tpEs);
+$tpF = (int) substr((string) strrchr((string) stream_socket_get_name($tpFreeS, false), ':'), 1);
+fclose($tpFreeS);
+$tpOld = setting('le_tls_port', '');
+$tpNoContainer = LetsEncrypt::setTlsPort($tpF, 'ci');
+putenv('RZMON_CONTAINER=1');
+if (!is_file(LetsEncrypt::NGINX_LE)) {
+    $tpLow = LetsEncrypt::setTlsPort(443, 'ci');
+    $tpDoor = LetsEncrypt::setTlsPort(OwnCert::port(), 'ci');
+    $tpTaken = LetsEncrypt::setTlsPort($tpB, 'ci');
+    $tpOk = LetsEncrypt::setTlsPort($tpF, 'ci');
+    $tpNow = LetsEncrypt::tlsPort();
+    $tpBack = LetsEncrypt::setTlsPort(0, 'ci');
+    ok(!LetsEncrypt::portFree($tpB) && !$tpLow['ok'] && !$tpDoor['ok'] && !$tpTaken['ok'] && str_contains((string) $tpTaken['error'], (string) $tpB)
+        && $tpOk['ok'] && $tpNow === $tpF && $tpBack['ok'] && LetsEncrypt::tlsPort() === LetsEncrypt::envTlsPort(),
+        'https-poort container: bezette poort, poort onder 1024 en de nooddeur geweigerd; een vrije poort wordt gebruikt; leeg = standaard');
+}
+putenv('RZMON_CONTAINER');
+fclose($tpBusy);
+save_setting('le_tls_port', $tpOld);
+ok(!$tpNoContainer['ok'] && LetsEncrypt::tlsPort() === 443, 'https-poort kiezen kan alleen in de container (gewone installatie: 443)');
+
 // Waarschuwen voordat het verloopt
 q("INSERT INTO certs (label, sha256, state, not_after, created_at) VALUES ('bijna weg', ?, 'ready', ?, ?)", [str_repeat('a', 64), date('Y-m-d H:i:s', time() + 10 * 86400), now()]);
 $ctW = (int) db()->lastInsertId();

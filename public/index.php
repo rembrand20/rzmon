@@ -1958,6 +1958,14 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         </div>
         <label><?= th('Poort voor https van buiten') ?> <span class="hint"><?= th('(443, of een andere als 443 al in gebruik is, bv. 9443)') ?></span>
           <input id="le-port" type="number" min="1" max="65535" class="num-in" placeholder="443"></label>
+        <!-- 1.389.1: de https-poort van de container zelf kiezen (bv. als 9443 al bezet is door een mailserver) -->
+        <div id="le-tls-row" hidden>
+          <label><?= th('Https-poort van RzSense op deze server') ?> <span class="hint"><?= th('(container; kies een andere als deze al in gebruik is, bv. door een mailserver)') ?></span></label>
+          <div class="btn-row">
+            <input id="le-tls-port" type="number" min="1024" max="65535" class="num-in" aria-label="<?= th('Https-poort van RzSense op deze server') ?>">
+            <button type="button" class="btn" id="le-tls-save"><?= th('Poort opslaan') ?></button>
+          </div>
+        </div>
         <label class="switch"><input type="checkbox" id="le-tos"><span></span> <span><?= t('Ik ga akkoord met de <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">voorwaarden van Let\'s Encrypt</a>') ?></span></label>
         <div class="btn-row">
           <button type="button" class="btn" id="le-check">🔍 <?= th('Voorcontrole') ?></button>

@@ -268,13 +268,21 @@ Heb je wel een reverse proxy (zoals SWAG), laat die het certificaat dan regelen.
      server staat (uit EPEL).
    - **Container:** de container draait zonder root en kan daarom niet zelf op poort 80 en 443 luisteren. Laat de
      firewall van de host ze doorsturen naar de poorten van de container: 80 naar `RZMON_WEB_PORT` (standaard 8080) en
-     443 naar `RZMON_TLS_PORT` (standaard 9443):
+     443 naar de https-poort van RzSense (standaard 9443):
      ```bash
      sudo firewall-cmd --permanent --add-forward-port=port=80:proto=tcp:toport=8080
      sudo firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=9443
      sudo firewall-cmd --reload
      ```
      De nooddeur (8443) blijft zoals hij is.
+
+     **Is 9443 al in gebruik** (bijvoorbeeld door een mailserver als Axigen)? Vul op de kaart bij **Https-poort van
+     RzSense op deze server** een andere poort in (1024 tot en met 65535) en klik op **Poort opslaan**. RzSense
+     controleert eerst of de poort vrij is, zet de webserver om en kijkt of hij er daarna echt op luistert; lukt dat
+     niet, dan blijft alles zoals het was. Het stappenplan toont daarna de commando's met de nieuwe poort. Is de poort
+     bij het opstarten van de container bezet, dan start RzSense zonder https op die poort (de rest werkt gewoon) en
+     zie je dat in het log van de container. Zonder keuze op de kaart geldt `RZMON_TLS_PORT` uit
+     `/etc/rzsense/rzsense.env`.
 4. **Thuis** (aangeraden): een **DNS-rewrite** in AdGuard Home (*Filters → DNS-herschrijvingen*):
    `rzsense.jouwdomein.nl` → het LAN-IP van RzSense. Dan gebruik je thuis hetzelfde adres met hetzelfde certificaat,
    ook als je router geen *NAT-loopback* kent, en kan RzSense zijn eigen certificaat controleren.
@@ -303,7 +311,7 @@ en de commando's om te kopiëren.
 - **Gewone installatie:** een eigen virtuele host op de domeinnaam, in `/etc/httpd/conf.d/zz-rzmon-letsencrypt.conf`,
   met dezelfde regels als `rzmon.conf`. `install-rocky.sh` maakt hem bij elke update opnieuw, zodat hij gelijk blijft.
   Het certificaat staat in `/etc/letsencrypt/live/<domein>/`.
-- **Container:** https met het certificaat op `RZMON_TLS_PORT`. Het certificaat staat in het datavolume
+- **Container:** https met het certificaat op de https-poort van RzSense (standaard 9443, in te stellen op de kaart). Het certificaat staat in het datavolume
   (`/var/lib/rzmon/letsencrypt`), dus een nieuwe image of een herstart verandert er niets aan.
 - **Vernieuwen gaat vanzelf:** RzSense vraagt certbot elke nacht om te vernieuwen; certbot doet dat vanaf 30 dagen
   voor het verloopt (een certificaat is 90 dagen geldig). Daarna herlaadt RzSense de webserver. Lukt vernieuwen niet,
@@ -362,6 +370,8 @@ hebt geen API van je DNS-provider nodig: RzSense beantwoordt de vraag van Let's 
    sudo firewall-cmd --reload
    ```
    Heeft je hostingpartij een eigen firewall in hun controlepaneel, zet daar dan ook UDP en TCP 53 en TCP 9443 open.
+   Is 9443 al bezet (bijvoorbeeld door Axigen), kies dan eerst op de kaart een andere **Https-poort van RzSense op
+   deze server** en gebruik die poort hier en in de volgende stappen.
 3. Vul op de kaart het **domein**, de **naam van de DNS-server** (standaard `acme.` met je domein) en de **poort voor
    https van buiten** in (9443). Het stappenplan op de kaart toont dezelfde records en commando's, ingevuld met jouw
    namen en adressen.

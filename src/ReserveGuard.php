@@ -21,7 +21,7 @@ final class ReserveGuard
         // de reserve zelf
         'reserve_overview', 'reserve_pair', 'reserve_unpair', 'reserve_now', 'reserve_own_notify', 'reserve_cert_share', 'reserve_take', 'reserve_give',
         // eigen instellingen van de reserve
-        'https_check', 'https_info', 'https_save', 'le_check', 'le_info', 'le_request', 'le_status', 'certs_overview', 'cert_upload', 'cert_bind', 'cert_delete', 'stealth_info', 'stealth_save', 'access_info', 'access_save',
+        'https_check', 'https_info', 'https_save', 'le_check', 'le_info', 'le_request', 'le_status', 'le_tls_port', 'certs_overview', 'cert_upload', 'cert_bind', 'cert_delete', 'stealth_info', 'stealth_save', 'access_info', 'access_save',
         'backup_create', 'backup_delete', 'backup_dir_save', 'backup_dir_test', 'backup_download', 'backup_info', 'backup_restore', 'backup_unlock', 'backup_upload',
         'update_info', 'update_start', 'update_status',
         // instellingen opslaan: alleen de eigen (zie settingOk)

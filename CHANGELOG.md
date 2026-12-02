@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 
+## 1.389.1 – 2026-12-02
+### Opgelost
+- **Let's Encrypt in de container: https-poort zelf kiezen.** Is 9443 al bezet (bijvoorbeeld door een mailserver als Axigen), vul dan op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt* een andere **Https-poort van RzSense op deze server** in. RzSense controleert eerst of de poort vrij is, zet de webserver meteen om (zonder herstart) en kijkt of hij er daarna echt op luistert; anders blijft alles zoals het was. Het stappenplan toont de commando's met de nieuwe poort.
+- **Container start ook als de https-poort bezet is.** Was de poort voor Let's Encrypt of een eigen certificaat bij het opstarten al in gebruik, dan startte de webserver niet. Nu start RzSense gewoon, zonder https op die poort, met een regel in het log van de container.
+
 ## 1.389.0 – 2026-12-02
 ### Nieuw
 - **Let's Encrypt via DNS.** Staat er op hetzelfde IP-adres al iets op poort 80 en 443, zoals een mailserver met webmail, dan kan RzSense het certificaat nu via de DNS aanvragen. Kies bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt* de optie *Via DNS*. Je hebt geen API van je DNS-provider nodig.

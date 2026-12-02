@@ -47,7 +47,11 @@ pids+=($!)
 pids+=($!)
 
 le=""
-[ -f /tmp/rzsense-le.conf ] && le=", Let's Encrypt (https) op poort $TLS_PORT"
+# 1.389.1: de poort kan op de kaart gekozen zijn; die staat in het nginx-blok
+if [ -f /tmp/rzsense-le.conf ]; then
+    p=$(sed -n 's/^[[:space:]]*listen \([0-9][0-9]*\) .*/\1/p' /tmp/rzsense-le.conf | head -n 1)
+    le=", https met certificaat op poort ${p:-$TLS_PORT}"
+fi
 echo "[rzsense] klaar: web op poort $WEB_PORT, nooddeur (https) op poort $DOOR_PORT$le"
 # Stopt één onderdeel, dan alles stoppen (de container start dan opnieuw)
 wait -n

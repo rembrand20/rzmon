@@ -47,6 +47,6 @@ http {
     }
 
     # Let's Encrypt (1.358.0): https op RZMON_TLS_PORT met het certificaat van het domein. RzSense maakt dit bestand
-    # zelf (Instellingen → Toegang tot RzSense → Beheer van buiten → Let's Encrypt); zonder certificaat is het er niet.
+    # zelf (Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt); zonder certificaat is het er niet.
     include /tmp/rzsense-le*.conf;
 }

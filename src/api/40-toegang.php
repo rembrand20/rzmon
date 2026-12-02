@@ -119,6 +119,10 @@ switch ($action) {
     case 'le_info':
         out(LetsEncrypt::info());
 
+    case 'le_tls_port':   // 1.389.1: de https-poort van de container zelf kiezen
+        $r = LetsEncrypt::setTlsPort((int) (input()['port'] ?? 0), (string) $user['username']);
+        out($r, $r['ok'] ? 200 : 422);
+
     case 'le_status':
         out(['status' => LetsEncrypt::status(), 'state' => LetsEncrypt::state() ?: null]);
 
