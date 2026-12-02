@@ -4301,6 +4301,50 @@ ok(Reserve::apply($rZip2, '') === null, 'reserve: kopie terugzetten');
 ok(setting('pushover_user') === 'kopie-waarde' && setting('trusted_proxies') === '10.2.2.2' && Reserve::role() === 'reserve'
     && (int) q("SELECT COUNT(*) FROM php_sessions WHERE id = 'rs-test'")->fetchColumn() === 1 && Reserve::standby(),
     'reserve: instellingen van de kopie, maar eigen proxy, rol en sessies blijven');
+// 1.381.1: de meldinstellingen van de hoofdserver gaan mee met de kopie (kanalen per status, systeemmeldingen, de
+// gegevens van de kanalen, ook de geheime, en de Web Push-apparaten); met "Eigen instelling op de reserve" blijven de
+// kanalen zelf van de reserve, maar de kanalen per status volgen de hoofdserver
+$rnUid = (int) q('SELECT id FROM users ORDER BY id LIMIT 1')->fetchColumn();
+$rnSet = ['notify_channels' => '{"warn":{"pushover":false,"webpush":true,"email":false,"webhook":false}}', 'notify_rules' => '{"warn":{"mode":"after","min":5,"repeat":0}}',
+    'sysinfo' => '{"cert":{"pushover":false,"email":true}}', 'pushover_token' => 'tok-kopie', 'pushover_enabled' => '1', 'email_enabled' => '1',
+    'webpush_vapid_private' => 'vapid-kopie', 'webpush_enabled' => '1', 'chat_discord_url' => 'https://discord.voorbeeld/kopie'];
+save_setting('reserve_role', 'primary');
+save_setting('reserve_own_notify', '0');
+foreach ($rnSet as $k => $v) {
+    save_setting($k, $v);
+}
+q('DELETE FROM webpush_subs WHERE ep_hash = ?', [hash('sha256', 'https://push.voorbeeld/kopie')]);
+q('INSERT INTO webpush_subs (user_id, endpoint, ep_hash, p256dh, auth, name) VALUES (?, ?, ?, ?, ?, ?)', [$rnUid, 'https://push.voorbeeld/kopie', hash('sha256', 'https://push.voorbeeld/kopie'), 'p', 'a', 'telefoon']);
+Reserve::build('snap');
+$rnZip = Reserve::dir() . '/' . json_decode((string) setting('reserve_snap'), true)['id'];
+foreach ($rnSet as $k => $v) {
+    save_setting($k, 'anders');
+}
+q('DELETE FROM webpush_subs WHERE ep_hash = ?', [hash('sha256', 'https://push.voorbeeld/kopie')]);
+save_setting('reserve_role', 'reserve');
+unset($GLOBALS['rz_settings']);
+$rnOk = Reserve::apply($rnZip, '') === null;
+unset($GLOBALS['rz_settings']);
+foreach ($rnSet as $k => $v) {
+    $rnOk = $rnOk && setting($k) === $v;
+}
+ok($rnOk && (int) q('SELECT COUNT(*) FROM webpush_subs WHERE ep_hash = ?', [hash('sha256', 'https://push.voorbeeld/kopie')])->fetchColumn() === 1,
+    'reserve: kanalen per status, systeemmeldingen, de gegevens van de kanalen (ook geheime) en de Web Push-apparaten komen mee');
+save_setting('reserve_own_notify', '1');
+save_setting('pushover_token', 'tok-eigen');
+save_setting('email_enabled', '0');
+save_setting('notify_channels', 'anders');
+unset($GLOBALS['rz_settings']);
+Reserve::apply($rnZip, '');
+unset($GLOBALS['rz_settings']);
+ok(setting('pushover_token') === 'tok-eigen' && setting('email_enabled') === '0' && setting('notify_channels') === $rnSet['notify_channels'],
+    'reserve: met een eigen instelling blijven de kanalen van de reserve, de kanalen per status volgen de hoofdserver');
+save_setting('reserve_own_notify', '0');
+q('DELETE FROM webpush_subs WHERE ep_hash = ?', [hash('sha256', 'https://push.voorbeeld/kopie')]);
+foreach (['notify_channels', 'notify_rules', 'sysinfo', 'pushover_token', 'pushover_enabled', 'email_enabled', 'webpush_vapid_private', 'webpush_enabled', 'chat_discord_url'] as $k) {
+    q('DELETE FROM settings WHERE name = ?', [$k]);
+}
+unset($GLOBALS['rz_settings']);
 ok(in_array('reserve_key', SECRET_SETTINGS, true) && SettingsMeta::skipTransfer('reserve_key') && SettingsMeta::isBookkeeping('reserve_seen'), 'reserve: sleutel geheim, niet exporteren, niet in het logboek');
 Reserve::unpair();
 ok(Reserve::role() === '' && !Reserve::standby() && !glob(Reserve::dir() . '/snap-*.zip'), 'reserve: ontkoppelen haalt sleutel en kopieën weg');
