@@ -6093,5 +6093,134 @@ foreach ($xoOld as $xoK => $xoV) {
 }
 unset($GLOBALS['rz_settings']);
 
+section('Certificaten (SSL/TLS) (1.388.0)');
+[$ctCrt, $ctKey] = OwnCert::generate(['rz.voorbeeld.nl', '*.voorbeeld.nl'], 90);
+[$ctCrt2, $ctKey2] = OwnCert::generate(['ander.voorbeeld.org'], 90);
+$ctP = Certs::parse(['pem' => $ctCrt, 'key' => $ctKey]);
+ok($ctP['info']['names'] === ['rz.voorbeeld.nl', '*.voorbeeld.nl'] && $ctP['info']['to'] > time() + 80 * 86400 && $ctP['info']['self'] && $ctP['info']['pin'] !== '',
+    'PEM: certificaat en sleutel gelezen, met de namen en de geldigheid');
+ok(!array_filter($ctP['warn'], static fn($w) => str_contains($w, 'keten')), 'zelf ondertekend: geen waarschuwing over een ontbrekende keten');
+$ctErr = static function (array $in): string {
+    try {
+        Certs::parse($in);
+        return '';
+    } catch (InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+};
+ok(str_contains($ctErr(['pem' => $ctCrt, 'key' => $ctKey2]), 'hoort niet'), 'een sleutel die er niet bij hoort: geweigerd');
+ok(str_contains($ctErr(['pem' => $ctCrt]), 'Geen sleutel'), 'zonder sleutel: geweigerd');
+ok(str_contains($ctErr(['pem' => 'geen certificaat', 'key' => $ctKey]), 'Geen certificaat'), 'zonder certificaat: geweigerd');
+ok(str_contains($ctErr(['pem' => str_repeat('x', 210000)]), '200 kB'), 'te groot: geweigerd');
+openssl_pkey_export(openssl_pkey_get_private($ctKey), $ctEnc, 'geheim');
+ok(Certs::parse(['pem' => $ctCrt, 'key' => $ctEnc, 'pass' => 'geheim'])['info']['sha256'] === $ctP['info']['sha256'] && str_contains($ctErr(['pem' => $ctCrt, 'key' => $ctEnc, 'pass' => 'fout']), 'wachtwoord'),
+    'een versleutelde sleutel met het wachtwoord (en een fout wachtwoord: geweigerd)');
+openssl_pkcs12_export($ctCrt, $ctPfx, $ctKey, 'pfx-geheim');
+$ctPP = Certs::parse(['pfx' => base64_encode($ctPfx), 'pass' => 'pfx-geheim']);
+ok($ctPP['info']['sha256'] === $ctP['info']['sha256'] && !str_contains($ctPP['key'], 'ENCRYPTED') && str_contains($ctErr(['pfx' => base64_encode($ctPfx), 'pass' => 'fout']), 'PFX'),
+    'PFX met wachtwoord gelezen (de sleutel komt eruit zonder wachtwoord; fout wachtwoord: geweigerd)');
+ok(Certs::covers(['rz.voorbeeld.nl'], 'rz.voorbeeld.nl') && Certs::covers(['*.voorbeeld.nl'], 'beheer.voorbeeld.nl') && !Certs::covers(['*.voorbeeld.nl'], 'a.b.voorbeeld.nl')
+    && !Certs::covers(['*.voorbeeld.nl'], 'voorbeeld.nl') && !Certs::covers(['rz.voorbeeld.nl'], 'ander.nl'), 'namen en wildcards: alleen wat echt past');
+
+// Toevoegen, koppelen en verwijderen (in een eigen map, zoals in de container)
+$ctDir = sys_get_temp_dir() . '/rzcerts-' . bin2hex(random_bytes(4));
+$GLOBALS['sm_config']['certs_dir'] = $ctDir;
+$ctOld = ['cert_admin' => setting('cert_admin', ''), 'cert_agents' => setting('cert_agents', ''), 'admin_url' => setting('admin_url', ''), 'certs_warn_day' => setting('certs_warn_day', ''), 'certs_last' => setting('certs_last', '')];
+q('DELETE FROM certs');
+$ctU = Certs::upload(['label' => 'test wildcard', 'pem' => $ctCrt, 'key' => $ctKey], 'tester');
+$ctId = (int) $ctU['id'];
+$ctF = Certs::files($ctId);
+ok($ctU['ok'] && $ctF && (fileperms($ctF['key']) & 0777) === 0600 && Certs::row($ctId)['state'] === 'ready' && !str_contains((string) json_encode(Certs::row($ctId)), 'PRIVATE'),
+    'toevoegen: bestanden neergezet, de sleutel alleen voor de eigenaar en nooit in de database');
+ok(!str_contains((string) json_encode(Certs::overview()), 'PRIVATE KEY') && Certs::overview()['uploads'][0]['label'] === 'test wildcard', 'het overzicht laat het zien, zonder sleutel');
+save_setting('admin_url', '');
+$ctB = Certs::bind('admin', "up:$ctId", 'tester');
+ok(!$ctB['ok'] && str_contains($ctB['error'], 'beheeradres'), 'koppelen aan de beheerpagina zonder beheeradres: eerst het beheeradres');
+save_setting('admin_url', 'https://beheer.ander.org');
+$ctB = Certs::bind('admin', "up:$ctId", 'tester');
+ok(!$ctB['ok'] && str_contains($ctB['error'], 'niet voor beheer.ander.org'), 'een certificaat dat niet voor het domein is: geweigerd');
+save_setting('admin_url', 'https://rz.voorbeeld.nl');
+save_setting('cert_admin', 'own');
+$ctB = Certs::bind('admin', "up:$ctId", 'tester');
+ok(!$ctB['ok'] && setting('cert_admin', '') === 'own', 'mislukt toepassen (geen webserver hier): de vorige keuze blijft');
+save_setting('cert_admin', "up:$ctId");
+$ctO = Certs::adminOverride();
+ok(is_array($ctO) && $ctO['domain'] === 'rz.voorbeeld.nl' && $ctO['cert'] === $ctF['cert'], 'gekoppeld aan de beheerpagina: Let\'s Encrypt koppelt dan dit certificaat');
+save_setting('cert_admin', 'own');
+ok(Certs::adminOverride() === false, 'geen domeincertificaat: de virtuele host weg');
+save_setting('cert_admin', "up:$ctId");
+$ctD = Certs::delete($ctId, 'tester');
+ok(!$ctD['ok'] && str_contains($ctD['error'], 'gekoppeld') && is_file($ctF['cert']), 'een gekoppeld certificaat verwijderen: geweigerd');
+ok(!Certs::bind('admin', 'iets', 'tester')['ok'] && !Certs::bind('agents', 'le', 'tester')['ok'] && !Certs::bind('x', 'own', 'tester')['ok'], 'onbekende keuzes: geweigerd');
+save_setting('cert_admin', '');
+ok(Certs::delete($ctId, 'tester')['ok'] && !is_file($ctF['cert']) && Certs::row($ctId) === null, 'niet gekoppeld: verwijderd, met de bestanden');
+
+// Via de hulpdienst: de webpagina zet het neer in de hulpmap, de hulpdienst controleert opnieuw en zet het op de vaste plek
+$ctIn = sys_get_temp_dir() . '/rzcerts-in-' . bin2hex(random_bytes(4));
+$GLOBALS['sm_config']['certs_inbox'] = $ctIn;
+foreach ([[$ctCrt, 'ok'], [$ctCrt2, 'veranderd']] as [$ctPem, $ctCase]) {
+    q("INSERT INTO certs (label, sha256, state, created_at) VALUES ('via hulpdienst', ?, 'staged', ?)", [$ctP['info']['sha256'], now()]);
+    $ctHid = (int) db()->lastInsertId();
+    @mkdir("$ctIn/$ctHid", 0700, true);
+    file_put_contents("$ctIn/$ctHid/fullchain.pem", $ctPem);
+    file_put_contents("$ctIn/$ctHid/key.pem", $ctCase === 'ok' ? $ctKey : $ctKey2);
+    $ctH = Certs::helper('cert_install', ['id' => $ctHid], 'tester');
+    if ($ctCase === 'ok') {
+        ok($ctH['ok'] && Certs::row($ctHid)['state'] === 'ready' && is_file("$ctDir/$ctHid/key.pem") && !is_dir("$ctIn/$ctHid"), 'hulpdienst: opnieuw gecontroleerd, op de vaste plek gezet, de map in de hulpmap weg');
+    } else {
+        ok(!$ctH['ok'] && Certs::row($ctHid)['state'] === 'error' && !is_file("$ctDir/$ctHid/key.pem") && !is_dir("$ctIn/$ctHid"), 'hulpdienst: een certificaat dat onderweg veranderd is, wordt niet neergezet');
+    }
+    Certs::helperDelete($ctHid, 'tester');
+}
+unset($GLOBALS['sm_config']['certs_inbox']);
+@rmdir($ctIn);
+
+// Koppelen aan de agents: het eigen certificaat van RzSense wordt vervangen (geen vastgezette agents: meteen), en terug
+$ctSsl = sys_get_temp_dir() . '/rzssl-' . bin2hex(random_bytes(4));
+mkdir($ctSsl, 0700);
+file_put_contents("$ctSsl/door.crt", $ctCrt2);
+file_put_contents("$ctSsl/door.key", $ctKey2);
+$ctCfgOld = array_intersect_key($GLOBALS['sm_config'], array_flip(['ssl_cert', 'ssl_key', 'ssl_reload']));
+$GLOBALS['sm_config'] = array_merge($GLOBALS['sm_config'], ['ssl_cert' => "$ctSsl/door.crt", 'ssl_key' => "$ctSsl/door.key", 'ssl_reload' => 'true']);
+$ctOldNext = setting('own_cert_next', '');
+$ctA = Certs::upload(['label' => 'voor de agents', 'pem' => $ctCrt, 'key' => $ctKey], 'tester');
+$ctAid = (int) $ctA['id'];
+$ctR = Certs::bind('agents', "up:$ctAid", 'tester');
+ok($ctR['ok'] && trim((string) file_get_contents("$ctSsl/door.crt")) === trim($ctCrt) && is_file("$ctSsl/door.crt.custom") && setting('cert_agents', '') === "up:$ctAid"
+    && in_array('agents', Certs::usedBy($ctAid), true), 'agents: het eigen certificaat is nu in gebruik (geen vastgezette agents: meteen gewisseld), en onthouden');
+ok(!Certs::delete($ctAid, 'tester')['ok'], 'in gebruik voor de agents: niet te verwijderen');
+$ctR = Certs::bind('agents', 'own', 'tester');
+ok($ctR['ok'] && trim((string) file_get_contents("$ctSsl/door.crt")) !== trim($ctCrt) && !is_file("$ctSsl/door.crt.custom") && setting('cert_agents', '') === 'own',
+    'terug naar een eigen certificaat van RzSense: een nieuw certificaat, de markering weg');
+ok(Certs::delete($ctAid, 'tester')['ok'], 'niet meer in gebruik: te verwijderen');
+foreach (['ssl_cert', 'ssl_key', 'ssl_reload'] as $ctK) {
+    unset($GLOBALS['sm_config'][$ctK]);
+}
+$GLOBALS['sm_config'] = array_merge($GLOBALS['sm_config'], $ctCfgOld);
+save_setting('own_cert_next', $ctOldNext);
+array_map('unlink', glob("$ctSsl/*") ?: []);
+@rmdir($ctSsl);
+
+// Waarschuwen voordat het verloopt
+q("INSERT INTO certs (label, sha256, state, not_after, created_at) VALUES ('bijna weg', ?, 'ready', ?, ?)", [str_repeat('a', 64), date('Y-m-d H:i:s', time() + 10 * 86400), now()]);
+$ctW = (int) db()->lastInsertId();
+save_setting('certs_warn_day', '');
+Certs::cron();
+ok((int) q('SELECT warned FROM certs WHERE id = ?', [$ctW])->fetchColumn() === 14, 'verloopt over 10 dagen: een waarschuwing (stap 14 dagen)');
+save_setting('certs_warn_day', '');
+Certs::cron();
+ok((int) q('SELECT warned FROM certs WHERE id = ?', [$ctW])->fetchColumn() === 14 && (string) Certs::cron() === '', 'niet nog eens voor dezelfde stap, en één keer per dag');
+q('DELETE FROM certs');
+unset($GLOBALS['sm_config']['certs_dir']);
+@rmdir($ctDir);
+foreach ($ctOld as $ctK => $ctV) {
+    if ($ctV === '') {
+        q('DELETE FROM settings WHERE name = ?', [$ctK]);
+    } else {
+        save_setting($ctK, $ctV);
+    }
+}
+unset($GLOBALS['rz_settings']);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

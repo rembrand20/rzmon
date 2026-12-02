@@ -113,7 +113,7 @@ $crt = "$dir/door.crt";
 $key = "$dir/door.key";
 $left = is_file($crt) && ($x = openssl_x509_parse((string) file_get_contents($crt))) ? (int) $x['validTo_time_t'] - time() : -1;
 // 1.375.0: het certificaat van de hoofdserver (reserve met gedeeld certificaat) vernieuwt de hoofdserver zelf
-$fromPrimary = is_file("$crt.shared") && $left > 0;
+$fromPrimary = (is_file("$crt.shared") || is_file("$crt.custom")) && $left > 0;   // 1.388.0: ook een eigen (geüpload) certificaat niet vervangen
 // Agents met de vingerafdruk vastgezet: niet zomaar een nieuw certificaat (dat weigeren ze), maar via Vernieuwen
 // (eerst klaarzetten, dan wisselen); alleen als het al verlopen is of ontbreekt
 $pinned = false;

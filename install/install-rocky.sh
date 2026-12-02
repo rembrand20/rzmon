@@ -441,7 +441,7 @@ vhost_dir_block() {
     </Directory>
 
     # Let's Encrypt (1.358.0): de controlebestanden voor het aanvragen en vernieuwen, uit $STATE_DIR/acme
-    # (Instellingen → Toegang tot RzSense → Beheer van buiten → Let's Encrypt)
+    # (Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt)
     Alias /.well-known/acme-challenge/ $STATE_DIR/acme/.well-known/acme-challenge/
     <Directory $STATE_DIR/acme/.well-known/acme-challenge>
         Require all granted

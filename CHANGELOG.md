@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.388.0**: **Certificaten (SSL/TLS) op één pagina**: een eigen certificaat toevoegen (PEM of PFX), koppelen aan de beheerpagina of de agents, en verwijderen.
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
-- **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
+
+## 1.388.0 – 2026-12-02
+### Nieuw
+- **Certificaten (SSL/TLS) op één pagina:** *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)*, met de tabbladen *Overzicht*, *Https* en *Let's Encrypt* (die stonden bij *Beheer van buiten*).
+  - **Overzicht** van elk certificaat dat RzSense gebruikt: waarvoor, geldig tot, en hoeveel dagen nog.
+  - **Eigen certificaat toevoegen** als PEM (certificaat, keten en sleutel; ook een versleutelde sleutel met wachtwoord) of als PFX/P12 met wachtwoord. RzSense controleert of de sleutel erbij hoort, of het niet verlopen is, welke namen erin staan en of er een keten bij zit. De sleutel komt nooit in de database en nooit terug in de browser; op een gewone installatie zet de hulpdienst (als root) hem neer.
+  - **Koppelen:** de *beheerpagina* aan Let's Encrypt, een eigen certificaat of geen domeincertificaat; de *agents en de nooddeur* aan het eigen certificaat van RzSense of een eigen certificaat. Voor de agents in twee stappen (eerst de nieuwe vingerafdruk, dan wisselen), zodat geen agent het certificaat weigert. Keurt de webserver iets af, dan blijft alles zoals het was.
+  - **Verwijderen:** een eigen certificaat dat nergens aan gekoppeld is, en Let's Encrypt (alleen weghalen, niet intrekken). Het eigen certificaat van RzSense is de nooddeur: vernieuwen kan, verwijderen niet.
+  - **Waarschuwing** 30, 14, 7 en 1 dag voordat een eigen certificaat verloopt (RzSense kan het niet zelf vernieuwen).
 
 ## 1.387.0 – 2026-12-02
 ### Nieuw

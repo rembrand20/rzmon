@@ -881,7 +881,10 @@ const SET_NAV = [
     ['sudo', L('Tijdelijk sudo'), ['sudo'], L('Een gebruiker voor korte tijd sudo geven op één server, met je wachtwoord en 2FA.')]]],
   ['toegang', SET_IC('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), L('Toegang tot RzSense'), [
     ['access', L('Inloggen'), ['access'], L('Lokaal netwerk, uitloggen en blokkeren na mislukte pogingen.')],
-    ['outside', L('Beheer van buiten'), ['https', 'letsencrypt', 'outside'], L('Veilig beheren van buiten je netwerk: https, een Let\'s Encrypt-certificaat, toegestane apparaten en de noodlink.')],
+    ['outside', L('Beheer van buiten'), ['outside'], L('Veilig beheren van buiten je netwerk: toegestane apparaten en de noodlink.')],
+    // 1.388.0: alles met certificaten op één plek
+    ['certs', L('Certificaten (SSL/TLS)'), ['certs', 'https', 'letsencrypt'], L('Welke certificaten RzSense gebruikt, waarvoor, een eigen certificaat toevoegen of verwijderen, https en Let\'s Encrypt.'),
+      [['overzicht', L('Overzicht'), ['certs']], ['https', L('Https'), ['https']], ['le', 'Let\'s Encrypt', ['letsencrypt']]]],
     ['users', L('Gebruikers'), ['users', 'confirmpw'], L('Accounts, rollen, tweestapsverificatie en bevestigen bij acties.')]]],
   ['koppelingen', SET_IC('<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'), L('Koppelingen'), [
     ['mqtt', L('Home Assistant (MQTT)'), ['mqtt'], L('Sensoren en meldingen in Home Assistant.')],
@@ -920,11 +923,12 @@ if (document.body.dataset.role === 'user') {
   }
 }
 /** Oude adressen (vóór 1.92.0) → nieuwe plek */
-const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', https: 'outside', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
+const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', https: 'certs', letsencrypt: 'certs', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
   quiet: 'less', ids_prot: 'prot', dnsbl: 'ids_dns', hunt: 'ids',
   idspush: 'rules', sysinfo: 'rules', secch: 'channels', confirm: 'less', alarm: 'forecast', escalate: 'channels', bundle: 'less' };   // 1.386.0: nieuwe indeling Meldingen   // 1.330.0: Datalekken eigen onderdeel bij Toegang   // 1.276.0: nieuwe indeling   // 1.120.0: samengevoegde onderdelen
 const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels', cleanup: 'opschonen', syscheck: 'server', setup: 'server', quiet: 'stil',
-  idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen' };   // 1.386.0   // oude adressen → tabblad op de pagina Advies
+  idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen',   // 1.386.0
+  https: 'https', letsencrypt: 'le' };   // 1.388.0   // oude adressen → tabblad op de pagina Advies
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
 let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'actlog', 'changelog', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
@@ -1015,6 +1019,7 @@ function showSettingsSection(id, focusEl) {
   if (setSection === 'internet') loadInet();
   if (setSection === 'logs') loadLogsOverview();   // 1.210.0
   if (setSection === 'less') confTotal();   // 1.386.0
+  if (cards.includes('certs')) loadCerts();   // 1.388.0
   if (setSection === 'ai') loadAiSettings();   // 1.171.0
   if (setSection === 'snmp') loadSnmpGlobal();   // 1.178.0
   if (setSection === 'reports') loadReports();   // 1.180.0

@@ -2043,3 +2043,23 @@ CREATE TABLE IF NOT EXISTS noise_keys (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO settings (name, value) VALUES ('value_auto', '1'), ('noise_short_min', '15'), ('notify_damp_min', '15');
+
+-- 1.388.0: eigen (geüploade) certificaten (Instellingen → Toegang tot RzSense → Certificaten). Alleen wat erin staat;
+-- de bestanden (en de sleutel) staan op schijf, nooit in de database.
+CREATE TABLE IF NOT EXISTS certs (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    label       VARCHAR(100) NOT NULL,
+    subject     VARCHAR(255) NOT NULL DEFAULT '',
+    names       TEXT         NULL,
+    issuer      VARCHAR(255) NOT NULL DEFAULT '',
+    not_before  DATETIME     NULL,
+    not_after   DATETIME     NULL,
+    sha256      CHAR(64)     NOT NULL,
+    pin         VARCHAR(64)  NOT NULL DEFAULT '',
+    self_signed TINYINT(1)   NOT NULL DEFAULT 0,
+    state       VARCHAR(16)  NOT NULL DEFAULT 'staged',
+    error       VARCHAR(255) NULL,
+    warned      INT          NOT NULL DEFAULT 0,
+    created_at  DATETIME     NOT NULL,
+    created_by  VARCHAR(64)  NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

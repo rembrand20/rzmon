@@ -289,6 +289,22 @@ if (($argv[1] ?? '') === '--renew-cert') {
         }
         $by = mb_substr((string) preg_replace('/[^\w.@-]/u', '', (string) ($d['by'] ?? '')), 0, 64) ?: 'webinterface';
         $what = in_array($d['action'] ?? '', ['renew', 'prepare', 'activate', 'share', 'shared'], true) ? $d['action'] : 'renew';
+        // 1.388.0: eigen certificaten (Instellingen → Certificaten): neerzetten, verwijderen, koppelen
+        if (in_array($d['action'] ?? '', ['cert_install', 'cert_delete', 'cert_admin', 'cert_agents'], true)) {
+            $r = Certs::helper((string) $d['action'], $d, $by);
+            $file = Installer::HELPER_DIR . '/cert.result';
+            file_put_contents($file, json_encode($r + ['nonce' => $nonce]));
+            @chmod($file, 0640);
+            if (($grp = @filegroup(Installer::HELPER_DIR)) !== false) {
+                @chgrp($file, $grp);
+            }
+            exit(!empty($r['ok']) ? 0 : 1);
+        }
+    }
+    if (in_array('--apply-certs', $argv, true)) {   // 1.388.0: de koppelingen van Certificaten toepassen in de terminal
+        $a = Certs::applyAdmin($by);
+        $g = Certs::applyAgents($by);
+        exit(($a['ok'] ? "Beheerpagina: ok\n" : "Beheerpagina: {$a['error']}\n") . ($g['ok'] ? "Agents: ok\n" : "Agents: {$g['error']}\n"));
     }
     $r = match ($what) {
         'activate' => OwnCert::activate($by),

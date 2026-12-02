@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Let's Encrypt-certificaat voor het beheeradres (Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt).
+ * Let's Encrypt-certificaat voor het beheeradres (Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt).
  *
  * Aanvragen gaat met certbot (EPEL op Rocky, Debian in de container) via HTTP-01 met --webroot: Let's Encrypt haalt een
  * controlebestand op via http://<domein>/.well-known/acme-challenge/…, dat de webserver uit WEBROOT geeft. Certbot
@@ -387,7 +387,12 @@ final class LetsEncrypt
 
         if ($action === 'remove') {
             $step('unlink', t('Loskoppelen: terug naar het eigen certificaat'), 30);
-            $u = self::undeploy();
+            // 1.388.0: hangt de beheerpagina aan een eigen certificaat, dan blijft dat staan
+            if (setting('cert_admin', '') === 'le') {
+                save_setting('cert_admin', '');
+            }
+            $o = Certs::adminOverride();
+            $u = is_array($o) ? self::deployFiles($o['domain'], $o['cert'], $o['key'], true) : self::undeploy();
             if (!$u['ok']) {
                 return $fail($u['error']);
             }
@@ -622,7 +627,7 @@ final class LetsEncrypt
         }
         return "# RzSense – Let's Encrypt voor $domain (aangemaakt door RzSense; niet zelf wijzigen)\n"
             . "# Gemaakt uit het 443-blok van rzmon.conf. rzmon.conf blijft de standaard op poort 443 (agents op het IP-adres).\n"
-            . "# Loskoppelen: Instellingen → Toegang tot RzSense → Beheer van buiten → Let's Encrypt, of: sudo php install/install.php --acme remove\n"
+            . "# Loskoppelen: Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt, of: sudo php install/install.php --acme remove\n"
             . implode("\n", $out) . "\n";
     }
 
@@ -648,7 +653,28 @@ final class LetsEncrypt
      */
     public static function deploy(string $domain, bool $reload = false): array
     {
+        // 1.388.0: de beheerpagina kan een eigen certificaat hebben, of bewust geen (Instellingen → Certificaten)
+        $o = Certs::adminOverride();
+        if ($o === false) {
+            return self::undeploy();
+        }
+        if (is_array($o)) {
+            return self::deployFiles($o['domain'], $o['cert'], $o['key'], $reload);
+        }
         $f = self::certFiles($domain);
+        return self::deployFiles($domain, $f['cert'], $f['key'], $reload);
+    }
+
+    /**
+     * 1.388.0: de virtuele host van de beheerpagina met deze certificaatbestanden (Let's Encrypt of een eigen certificaat)
+     * @return array<string, mixed> ok, error
+     */
+    public static function deployFiles(string $domain, string $cert, string $key, bool $reload = false): array
+    {
+        if (!self::validDomain($domain)) {
+            return ['ok' => false, 'error' => t('Geen geldige domeinnaam')];
+        }
+        $f = ['cert' => $cert, 'key' => $key];
         if (self::mode() === 'container') {
             if (!is_readable($f['cert']) || !is_readable($f['key'])) {
                 return ['ok' => false, 'error' => t('Certificaat niet gevonden in {f}', ['f' => dirname($f['cert'])])];
@@ -730,6 +756,22 @@ final class LetsEncrypt
     /** Container bij het opstarten (container/init.php): het nginx-blok terugzetten, nginx draait nog niet */
     public static function boot(): ?string
     {
+        // 1.388.0: een eigen certificaat voor de beheerpagina (of bewust geen) gaat voor Let's Encrypt
+        if (self::mode() === 'container') {
+            try {
+                $o = Certs::adminOverride();
+            } catch (Throwable) {
+                $o = null;
+            }
+            if ($o === false) {
+                @unlink(self::NGINX_LE);
+                return null;
+            }
+            if (is_array($o) && is_readable($o['cert']) && is_readable($o['key'])) {
+                file_put_contents(self::NGINX_LE, self::nginxConf($o['domain'], self::tlsPort(), $o['cert'], $o['key'], is_file('/proc/net/if_inet6')));
+                return 'Eigen certificaat: https op poort ' . self::tlsPort() . ' voor ' . $o['domain'];
+            }
+        }
         $st = self::state();
         if (empty($st['active']) || empty($st['domain'])) {
             return null;

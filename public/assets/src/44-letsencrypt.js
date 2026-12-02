@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Let's Encrypt (1.358.0)
-// Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
+// Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
 let leInfo = null;

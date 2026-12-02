@@ -182,6 +182,50 @@ dan komt elk verzoek binnen met het IP-adres van de proxy. Vertel RzSense welke 
   nooit zonder wachtwoord, 2FA verplicht als dat aan staat, en het proxy-adres wordt niet automatisch geblokkeerd. Je
   krijgt één keer per dag een melding, en *Status* toont het tot je het adres toevoegt.
 
+## Certificaten (SSL/TLS)
+
+Alles met certificaten staat op één pagina: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)*, met de
+tabbladen **Overzicht**, **Https** en **Let's Encrypt**.
+
+**Overzicht.** Elk certificaat dat RzSense gebruikt, met waarvoor, tot wanneer het geldig is en hoeveel dagen nog:
+
+- het **eigen certificaat van RzSense**: voor de agents (op het IP-adres) en de nooddeur. Met **🔎 Bekijken en
+  vernieuwen** zie je de vingerafdruk en vernieuw je het. Verwijderen kan niet: het is de nooddeur;
+- **Let's Encrypt** voor je domein, met **🗑 Verwijderen**. De beheerpagina gaat dan terug naar het eigen certificaat
+  van RzSense. Het certificaat wordt alleen weggehaald, niet ingetrokken; opnieuw aanvragen kan altijd;
+- je **eigen certificaten**, met **🗑 Verwijderen** zolang ze nergens aan gekoppeld zijn.
+
+**Eigen certificaat toevoegen.** Met **＋ Eigen certificaat toevoegen**, als:
+
+- **PEM**: plak (of kies) je certificaat met de tussencertificaten, en de sleutel. Is de sleutel versleuteld, vul dan
+  het wachtwoord in;
+- **PFX / P12**: kies het bestand en vul het wachtwoord in.
+
+RzSense controleert of de sleutel bij het certificaat hoort, of het niet verlopen is, welke namen erin staan en of er
+een keten bij zit. Een CA-certificaat of een RSA-sleutel korter dan 2048 bits wordt geweigerd. De sleutel komt nooit in
+de database en nooit terug in de browser. Op een gewone installatie zet de hulpdienst (als root) de bestanden in
+`/etc/pki/rzsense/custom`; in de container staan ze in het datavolume. Je bevestigt met je wachtwoord.
+
+**Koppelingen.**
+
+- **Beheerpagina** (je domein, het beheeradres): *Automatisch* (Let's Encrypt als die er is), *Let's Encrypt*, een
+  eigen certificaat, of *Geen domeincertificaat* (alleen het eigen certificaat van RzSense). Een eigen certificaat moet
+  op de domeinnaam van het beheeradres passen (een wildcard mag). De webserver krijgt het certificaat en wordt opnieuw
+  geladen; keurt hij het af, dan blijft alles zoals het was.
+- **Agents en nooddeur**: het eigen certificaat van RzSense, of een eigen certificaat. Dat gaat in twee stappen, net als
+  vernieuwen: eerst krijgen alle agents de nieuwe vingerafdruk, pas als ze die hebben (of na 7 dagen) wisselt RzSense.
+  Zonder agents met een vastgezet certificaat wisselt RzSense meteen. Kies je weer het eigen certificaat van RzSense,
+  dan maakt RzSense een nieuw (2 jaar geldig).
+
+**Verlopen.** RzSense kan een eigen certificaat niet zelf vernieuwen. Je krijgt 30, 14, 7 en 1 dag voordat het verloopt
+een melding: een warning als het in gebruik is, anders een info-melding.
+
+Op een **reserve** zijn de eigen certificaten en de koppelingen van de reserve zelf; ze komen niet mee met de kopie van
+de hoofdserver.
+
+Zonder hulpdienst kan koppelen alleen in de terminal: `sudo php /var/www/rzmon/install/install.php --renew-cert
+--apply-certs`.
+
 ## Beheer via https
 
 Open je RzSense via `http://`, dan kan iemand op je netwerk je wachtwoord en je sessie zien, of de pagina onderweg
