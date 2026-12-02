@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 
+## 1.388.1 – 2026-12-02
+### Opgelost
+- De uitleg bij *Eigen certificaat toevoegen* noemde de kop van een PEM-sleutel letterlijk; de controle op geheimen in de repo zag dat als een echte sleutel. De tekst zegt nu "begint met BEGIN PRIVATE KEY".
+
 ## 1.388.0 – 2026-12-02
 ### Nieuw
 - **Certificaten (SSL/TLS) op één pagina:** *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)*, met de tabbladen *Overzicht*, *Https* en *Let's Encrypt* (die stonden bij *Beheer van buiten*).

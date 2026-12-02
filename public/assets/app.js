@@ -28130,7 +28130,7 @@ function certAddDialog() {
         <label>${esc(L('Certificaat en keten'))} <span class="muted small">${esc(L('(-----BEGIN CERTIFICATE----- …; eerst je certificaat, dan de tussencertificaten)'))}</span>
           <textarea name="pem" rows="6" spellcheck="false" class="mono"></textarea></label>
         <input type="file" accept=".pem,.crt,.cer,.txt" data-ct-file="pem">
-        <label>${esc(L('Sleutel'))} <span class="muted small">${esc(L('(-----BEGIN PRIVATE KEY----- …)'))}</span>
+        <label>${esc(L('Sleutel'))} <span class="muted small">${esc(L('(PEM: begint met BEGIN PRIVATE KEY)'))}</span>
           <textarea name="key" rows="5" spellcheck="false" class="mono" autocomplete="off"></textarea></label>
         <input type="file" accept=".pem,.key,.txt" data-ct-file="key">
       </div>
