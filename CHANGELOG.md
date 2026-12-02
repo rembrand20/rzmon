@@ -8,13 +8,13 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
-- **1.387.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
+- **1.388.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
+- **1.387.0**: **Datalekken gratis via XposedOrNot**: e-mailadressen controleren zonder betaalde sleutel van Have I Been Pwned.
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
 - **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
-- **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 
-## 1.387.0 – 2026-12-02
+## 1.388.0 – 2026-12-02
 ### Nieuw
 - **Let's Encrypt via DNS.** Staat er op hetzelfde IP-adres al iets op poort 80 en 443, zoals een mailserver met webmail, dan kan RzSense het certificaat nu via de DNS aanvragen. Kies bij *Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt-certificaat* de optie *Via DNS*. Je hebt geen API van je DNS-provider nodig.
 - **Hoe het werkt:** één keer een NS-record dat `_acme-challenge.<domein>` aan de server geeft. Bij een aanvraag of vernieuwing start RzSense een klein DNS-servertje dat alleen op die ene naam de controlecode van Let's Encrypt geeft (op elke andere vraag weigert het), en het stopt na een minuut weer. Vernieuwen gaat vanzelf.
@@ -26,6 +26,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **Container:** de nieuwe image luistert voor het DNS-servertje op poort **8053** (`RZMON_DNS_PORT`), zonder root. Laat de firewall van de host 53 (UDP en TCP) daarheen sturen; de commando's staan op de kaart.
 - **Gewone installatie:** ook daar op poort 8053, via de hulpdienst; de firewall stuurt 53 door.
 - Een certificaat dat via poort 80 is aangevraagd, blijft zo vernieuwd worden. Kies je een andere manier, dan vraagt *Aanvragen en koppelen* het certificaat opnieuw aan.
+
+## 1.387.0 – 2026-12-02
+### Nieuw
+- **Datalekken: e-mailadressen ook gratis controleren via XposedOrNot.** E-mailadressen controleren bij Have I Been Pwned kost een betaalde sleutel. Nu kan het ook bij [XposedOrNot](https://xposedornot.com): gratis en zonder sleutel. Zet bij *Instellingen → Web en buitenkant → Datalekken* de schakelaar **XposedOrNot** aan (standaard uit: zonder je keuze gaat er geen adres naar een extra partij). Met én zonder HIBP-sleutel: staan ze allebei aan, dan komen de lekken in één lijst, en een lek dat beide kennen staat er één keer in. Wachtwoorden blijven via de gratis Pwned Passwords van HIBP gaan; het domein controleren kan alleen via HIBP.
 
 ## 1.386.0 – 2026-12-02
 ### Nieuw

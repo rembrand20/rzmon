@@ -169,8 +169,8 @@ final class SetHealth
             $add('hibp_pw', $hs['pw_users'] ? 'bad' : 'ok', t('Gelekte wachtwoorden'), $hs['pw_users']
                 ? t('in een datalek: {names} (moeten bij het inloggen een nieuw kiezen)', ['names' => implode(', ', $hs['pw_users'])])
                 : t('geen bekende gelekte wachtwoorden'), 'hibp');
-            $add('hibp_mail', !Hibp::hasKey() ? 'info' : (setting('hibp_last_error', '') !== '' ? 'warn' : ($hs['with_passwords'] ? 'bad' : ($hs['open'] ? 'warn' : 'ok'))),
-                t('Gelekte e-mailadressen'), !Hibp::hasKey() ? t('geen API-sleutel: alleen wachtwoorden worden gecontroleerd')
+            $add('hibp_mail', !Hibp::emailsOn() ? 'info' : (setting('hibp_last_error', '') !== '' ? 'warn' : ($hs['with_passwords'] ? 'bad' : ($hs['open'] ? 'warn' : 'ok'))),
+                t('Gelekte e-mailadressen'), !Hibp::emailsOn() ? t('geen API-sleutel en XposedOrNot uit: alleen wachtwoorden worden gecontroleerd')
                 : (setting('hibp_last_error', '') !== '' ? (string) setting('hibp_last_error', '')
                     : ($hs['open'] ? t('{n} open lekken op {e} adressen ({p} met wachtwoorden)', ['n' => $hs['open'], 'e' => $hs['emails'], 'p' => $hs['with_passwords']])
                         : t('{n} adressen gecontroleerd, geen open lekken', ['n' => $hs['checked']]))), 'hibp');

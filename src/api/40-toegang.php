@@ -126,7 +126,7 @@ switch ($action) {
     // ---------- Datalekken via Have I Been Pwned (1.69.0) ----------
     case 'hibp_info':
         out([
-            'enabled' => Hibp::enabled(), 'threshold' => Hibp::threshold(), 'has_key' => Hibp::hasKey(),
+            'enabled' => Hibp::enabled(), 'threshold' => Hibp::threshold(), 'has_key' => Hibp::hasKey(), 'xon' => Hibp::xonOn(),   // 1.387.0
             'emails' => (string) setting('hibp_emails', ''), 'domain' => Hibp::domain(), 'rpm' => (int) setting('hibp_rpm', '10'),
             'last_error' => (string) setting('hibp_last_error', '') ?: null, 'domain_error' => (string) setting('hibp_domain_error', '') ?: null,
             'check_at' => setting('hibp_check_at', '') ?: null, 'domain_at' => setting('hibp_domain_at', '') ?: null,
@@ -138,6 +138,10 @@ switch ($action) {
         if (array_key_exists('enabled', $in) && !empty($in['enabled']) !== Hibp::enabled()) {
             save_setting('hibp_enabled', !empty($in['enabled']) ? '1' : '0');
             AgentCommands::audit($user['username'], 'Datalekken', 'controle ' . (!empty($in['enabled']) ? 'aan' : 'uit'));
+        }
+        if (array_key_exists('xon', $in) && !empty($in['xon']) !== Hibp::xonOn()) {   // 1.387.0: XposedOrNot
+            save_setting('xon_enabled', !empty($in['xon']) ? '1' : '0');
+            AgentCommands::audit($user['username'], 'Datalekken', 'XposedOrNot ' . (!empty($in['xon']) ? 'aan' : 'uit'));
         }
         if (isset($in['threshold'])) {
             save_setting('hibp_threshold', (string) max(1, min(1000000, (int) $in['threshold'])));
@@ -187,12 +191,13 @@ switch ($action) {
 
     // Nu controleren: het domein en een eerste ronde adressen (de rest volgt via cron)
     case 'hibp_run':
-        if (!Hibp::enabled() || !Hibp::hasKey()) {
-            out(['error' => t('Zet de controle aan en vul een API-sleutel in')], 422);
+        if (!Hibp::enabled() || !Hibp::emailsOn()) {
+            out(['error' => t('Zet de controle aan en vul een API-sleutel in, of zet XposedOrNot aan')], 422);
         }
         q('UPDATE hibp_emails SET checked_at = NULL');
         save_setting('hibp_domain_at', '');
         save_setting('hibp_wait_until', '0');
+        save_setting('xon_wait_until', '0');
         $msg = Hibp::cron(8);
         out(['ok' => true, 'message' => $msg, 'left' => count(array_filter(Hibp::emails(), static fn($s) => $s !== 'domain'))
             - (int) q("SELECT COUNT(*) FROM hibp_emails WHERE checked_at IS NOT NULL AND source <> 'domain'")->fetchColumn()]);

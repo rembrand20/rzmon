@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.387.0)
+// ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.388.0)
 // Instellingen → Toegang tot RzSense → Beheer van buiten → 🔒 Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.

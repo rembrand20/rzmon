@@ -12665,7 +12665,7 @@ return [
     'Pas melden als het echt mis is, bundelen en stille uren. RzSense dempt daarnaast zelf ruis (Monitoring → Slimme drempels en advies).' => 'Only notify when something is really wrong, bundling and quiet hours. RzSense also dampens noise itself (Monitoring → Smart thresholds and advice).',
     'Samen: je krijgt een melding bij de eerste mislukte controle.' => 'Together: you get a notification at the first failed check.',
     'Samen: je krijgt pas een melding na {n} mislukte controles achter elkaar ({c} om de status te bevestigen, dan {m} om te melden). Per soort check of per check kan dat anders zijn.' => 'Together: you only get a notification after {n} failed checks in a row ({c} to confirm the status, then {m} to notify). This can differ per check type or per check.',
-    // 1.387.0: Let's Encrypt via DNS
+    // 1.388.0: Let's Encrypt via DNS
     'Hoe bewijst RzSense dat het domein van jou is?' => 'How does RzSense prove the domain is yours?',
     'Via poort 80 (het eenvoudigst, als poort 80 vrij is)' => 'Via port 80 (simplest, if port 80 is free)',
     'Via DNS (als poort 80 al in gebruik is, bv. door een mailserver)' => 'Via DNS (if port 80 is already in use, e.g. by a mail server)',
@@ -12707,4 +12707,14 @@ return [
     '<b>Hier</b>: kies <i>Via DNS</i>, vul het domein en de naam van de DNS-server in, klik op <b>Voorcontrole</b> en daarna op <b>Proefaanvraag</b>. De proef test eerst zelf of een DNS-vraag van buiten bij RzSense aankomt. Gelukt? Dan <b>Aanvragen en koppelen</b>.' => '<b>Here</b>: choose <i>Via DNS</i>, fill in the domain and the name of the DNS server, click <b>Pre-check</b> and then <b>Test request</b>. The test first checks itself whether a DNS question from outside reaches RzSense. Worked? Then <b>Request and attach</b>.',
     '<b>Daarna</b>: zet het beheeradres op <code>{url}</code>, open RzSense via dat adres en zet bij <i>Beheer via https</i> <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.' => '<b>Afterwards</b>: set the management address to <code>{url}</code>, open RzSense via that address and turn on <b>Management over https only</b> and <b>2FA required</b> under <i>Management over https</i>.',
     'Vernieuwen gaat vanzelf: elke 60 dagen start RzSense het DNS-servertje een minuut. Laat poort 53 dus open staan. De agents hoef je niet aan te passen.' => 'Renewing is automatic: every 60 days RzSense starts the DNS server for a minute. So keep port 53 open. You don\'t need to change the agents.',
+    '<b>XposedOrNot</b>: e-mailadressen ook controleren bij XposedOrNot (gratis, zonder sleutel)' => '<b>XposedOrNot</b>: also check e-mail addresses at XposedOrNot (free, no key)',
+    'Gratis en zonder sleutel; de lekken komen samen met die van Have I Been Pwned in één lijst.' => 'Free and without a key; the breaches are merged with those from Have I Been Pwned into one list.',
+    '<b>Wat het doet:</b> RzSense controleert de e-mailadressen ook (of zonder HIBP-sleutel: alleen) bij <a href="https://xposedornot.com" target="_blank" rel="noopener">xposedornot.com</a>, een gratis, open dienst. Een lek dat HIBP ook kent, staat er één keer in. <b>Goed om te weten:</b> het e-mailadres gaat leesbaar naar XposedOrNot (bij HIBP ook). Hooguit één adres per seconde; het domein controleren kan alleen via HIBP. Wachtwoorden gaan nooit naar XposedOrNot.' => '<b>What it does:</b> RzSense also checks the e-mail addresses (or, without an HIBP key, only) at <a href="https://xposedornot.com" target="_blank" rel="noopener">xposedornot.com</a>, a free, open service. A breach HIBP also knows appears only once. <b>Good to know:</b> the e-mail address is sent in plain text to XposedOrNot (with HIBP too). At most one address per second; checking a domain only works via HIBP. Passwords never go to XposedOrNot.',
+    '(Have I Been Pwned, betaald)' => '(Have I Been Pwned, paid)',
+    'geen API-sleutel en XposedOrNot uit: alleen wachtwoorden worden gecontroleerd' => 'no API key and XposedOrNot off: only passwords are checked',
+    'Datalekken (Have I Been Pwned / XposedOrNot)' => 'Data breaches (Have I Been Pwned / XposedOrNot)',
+    'Zet de controle aan en vul een API-sleutel in, of zet XposedOrNot aan' => 'Turn the check on and enter an API key, or turn XposedOrNot on',
+    'ook via XposedOrNot' => 'also via XposedOrNot',
+    '{n} adressen via XposedOrNot (zonder HIBP-sleutel)' => '{n} addresses via XposedOrNot (without HIBP key)',
+    'Zonder sleutel en zonder XposedOrNot: alleen wachtwoorden.' => 'Without a key and without XposedOrNot: passwords only.',
 ];
