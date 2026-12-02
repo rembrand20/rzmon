@@ -723,8 +723,29 @@ Zodra een reserve gekoppeld is, zie je op **beide** RzSense-servers hoe het ervo
 - **Blokje op het dashboard** (*Hoofdserver en reserve*): beide servers met welke actief is en wanneer de andere het
   laatst gezien is, de laatste kopie en de laatste volledige kopie, of de versies gelijk zijn, hoeveel agents de reserve
   kennen, en wat er aandacht nodig heeft.
-- **Let op** (oranje): 10 minuten geen contact tussen de twee, of een andere versie. **Loopt achter** (rood): een uur
-  geen kopie. Dan krijg je ook een melding *Reserve-RzSense loopt achter*, en *loopt weer bij* als het weer goed is.
+- **Let op** (oranje): 10 minuten geen contact tussen de twee, of een andere versie (behalve als de reserve keurig volgt,
+  zie hieronder). **Loopt achter** (rood): een uur geen kopie. Dan krijg je ook een melding *Reserve-RzSense loopt
+  achter*, en *loopt weer bij* als het weer goed is.
+
+### De reserve werkt zich vanzelf bij
+
+Werk je de hoofdserver bij (met de knop, automatisch 's nachts of met een nieuwe image), dan werkt de reserve zich bij
+naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
+
+- **Niet tegelijk.** De reserve wacht tot de hoofdserver een tijd goed draait op de nieuwe versie, standaard
+  **30 minuten**. Gaat de nieuwe versie op de hoofdserver mis, dan heb je zo nog de reserve op de oude. Tot die tijd
+  houdt de reserve zijn laatste kopie.
+- **Instellen** op de hoofdserver bij *Instellingen → Systeem → Bijwerken*: **Reserve-node ook bijwerken** (standaard
+  aan) en **Wachten**: meteen, na 30 minuten, na 2 uur of na 1 dag.
+- **Elke manier van installeren:**
+  - met git (install-rocky.sh): de reserve werkt zichzelf bij via de hulpdienst, net als met de knop;
+  - in een container: de **agent op de server van de reserve** doet het (zie
+    [Een container bijwerken](01-installatie.md#een-container-bijwerken)). Zet daarvoor een agent op die server en koppel
+    hem aan de hoofdserver;
+  - zonder hulpdienst of agent: de reserve zegt dat hij het niet zelf kan, met het commando erbij.
+- Op de kaart **Reserve-RzSense** zie je bij *Bijwerken* hoe de reserve bijgewerkt wordt en wat hij doet: wachten tot
+  hoe laat, bezig, of waarom het niet lukt. Lukt het een uur na de wachttijd nog niet, dan krijg je een melding
+  *Reserve-RzSense is niet bijgewerkt* (van de hoofdserver; de reserve zelf meldt niets).
 
 ### Hoe het bijhouden werkt
 

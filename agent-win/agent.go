@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.43.0"
+const Version = "0.44.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -323,6 +323,7 @@ func buildReport(c *Config, t tests, parts map[string]int) map[string]any {
 // round: één ronde: testlijst, meten, versturen, antwoord verwerken. Geeft het aantal seconden tot de volgende.
 func round(c *Config, force bool) (int, error) {
 	start := time.Now()
+	rzsenseSelf() // 0.44.0: RzSense in een container op deze server bijwerken als RzSense dat vraagt (alleen Linux)
 	t := loadTests(c, force)
 	parts := map[string]int{}
 	rep := buildReport(c, t, parts)

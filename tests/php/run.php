@@ -6011,5 +6011,45 @@ q('DELETE FROM hosts WHERE id = ?', [$nzH]);
 Advice::resetWindows();
 AdviceHub::forget();
 
+section('Reserve volgt de versie van de hoofdserver (1.385.0)');
+$rfOld = [];
+foreach (['reserve_role', 'reserve_key', 'reserve_follow', 'reserve_follow_min', 'reserve_follow_state', 'reserve_version', 'reserve_ver_seen', 'reserve_ver_since', 'reserve_status'] as $rfK) {
+    $rfOld[$rfK] = setting($rfK, '');
+}
+$rfOther = RZMON_VERSION === '9.9.9' ? '9.9.8' : '9.9.9';
+ok(Reserve::follow(['version' => RZMON_VERSION, 'follow' => ['on' => true, 'min' => 30, 'since' => time() - 9999]]) === null && setting('reserve_follow_state', '') === '',
+    'dezelfde versie: niets te volgen');
+ok(Reserve::follow(['version' => $rfOther, 'follow' => ['on' => false, 'min' => 30, 'since' => time() - 9999]]) === null, 'volgen uit (op de hoofdserver): niets');
+ok(Reserve::follow(['version' => '1.2.3; reboot', 'follow' => ['on' => true, 'min' => 0, 'since' => 0]]) === null, 'een vreemd versienummer: niets');
+$rfMsg = (string) Reserve::follow(['version' => $rfOther, 'follow' => ['on' => true, 'min' => 30, 'since' => time() - 60]]);
+$rfSt = json_decode((string) setting('reserve_follow_state', ''), true);
+ok(($rfSt['state'] ?? '') === 'wait' && str_contains($rfMsg, '30 minuten') && str_contains($rfMsg, $rfOther), 'binnen de wachttijd: wachten, met het tijdstip');
+$rfMsg = (string) Reserve::follow(['version' => $rfOther, 'follow' => ['on' => true, 'min' => 30, 'since' => time() - 3600]]);
+$rfSt = json_decode((string) setting('reserve_follow_state', ''), true);
+ok(in_array($rfSt['state'] ?? '', ['asked', 'error'], true) && ($rfSt['to'] ?? '') === $rfOther, 'na de wachttijd: bijwerken aangevraagd (of een duidelijke reden waarom het hier niet kan)');
+if (($rfSt['state'] ?? '') === 'error') {
+    ok(str_contains($rfMsg, 'niet zelf bijwerken'), 'kan het niet: dat staat er, met de reden');
+}
+save_setting('reserve_role', 'primary');
+save_setting('reserve_key', str_repeat('ab', 32));
+save_setting('reserve_version', $rfOther);
+save_setting('reserve_status', json_encode(['follow' => ['state' => 'wait', 'to' => RZMON_VERSION, 'msg' => 'wacht even']]));
+$rfFs = Reserve::followState();
+ok($rfFs !== null && $rfFs['on'] === true && $rfFs['min'] === 30 && $rfFs['choices'] === [0, 30, 120, 1440] && $rfFs['text'] === 'wacht even' && $rfFs['ok'] === true,
+    'op de hoofdserver: schakelaar, wachttijd en de stand van de reserve');
+$rfSum = Reserve::summary();
+ok($rfSum !== null && $rfSum['level'] !== 'warn' && in_array('wacht even', $rfSum['why'], true), 'tijdens het volgen: geen waarschuwing voor de andere versie');
+$rfSince = Reserve::versionSince();
+ok($rfSince > 0 && Reserve::versionSince() === $rfSince, 'sinds wanneer deze versie draait: één keer vastgelegd');
+ok(Updater::how() !== '' && Updater::agentHelper() === null, 'geen container: geen agent als hulpdienst');
+foreach ($rfOld as $rfK => $rfV) {
+    if ($rfV === '') {
+        q('DELETE FROM settings WHERE name = ?', [$rfK]);   // er was niets: weer niets (anders telt "leeg" als ingesteld)
+    } else {
+        save_setting($rfK, $rfV);
+    }
+}
+unset($GLOBALS['rz_settings']);   // opnieuw lezen
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

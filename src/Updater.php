@@ -117,9 +117,40 @@ final class Updater
     }
 
     /** null = bijwerken vanuit RzSense kan; anders de reden. */
+    /**
+     * 1.385.0: een container werkt zichzelf niet bij, maar de agent op de host kan het: hij vindt de container, ziet het
+     * datavolume en zet hier update.agent neer (elke ronde). Daarin staat hoe de container draait (quadlet, compose).
+     * @return array{agent: string, how: string, image: string, at: int}|null null = geen agent die het kan
+     */
+    public static function agentHelper(): ?array
+    {
+        if (!rz_container()) {
+            return null;
+        }
+        $f = self::DIR . '/update.agent';
+        $at = (int) @filemtime($f);
+        if ($at < time() - 900) {
+            return null;   // geen agent (meer) die dit volume ziet
+        }
+        $j = json_decode((string) @file_get_contents($f), true);
+        if (!is_array($j) || !in_array($j['how'] ?? '', ['quadlet', 'compose'], true)) {
+            return null;   // de agent ziet de container, maar kan hem niet opnieuw starten (zonder quadlet of compose)
+        }
+        return ['agent' => mb_substr((string) ($j['agent'] ?? ''), 0, 40), 'how' => (string) $j['how'], 'image' => mb_substr((string) ($j['image'] ?? ''), 0, 120), 'at' => $at];
+    }
+
+    /** 1.385.0: hoe deze installatie bijgewerkt wordt: git (hulpdienst), agent (container via de agent), of handmatig */
+    public static function how(): string
+    {
+        return rz_container() ? (self::agentHelper() !== null ? 'agent' : 'manual') : (self::unavailable() === null ? 'git' : 'manual');
+    }
+
     public static function unavailable(): ?string
     {
         if (rz_container()) {
+            if (self::agentHelper() !== null) {
+                return is_writable(self::DIR) ? null : t('RzSense kan niet schrijven in {dir}', ['dir' => self::DIR]);   // 1.385.0: via de agent
+            }
             return t('RzSense draait als container: bijwerken doe je met een nieuwe image');   // 1.281.0
         }
         if (!is_dir(SM_ROOT . '/.git')) {
@@ -211,6 +242,13 @@ final class Updater
         }
         if (!is_writable(self::DIR)) {
             return t('Kan geen verzoek neerzetten in {dir}', ['dir' => self::DIR]);
+        }
+        // 1.385.0: een container via de agent heeft altijd een versienummer nodig (de image met dat nummer)
+        if (rz_container() && ($version === null || $version === '')) {
+            $version = (string) (self::check()['latest'] ?? '');
+            if (!preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', $version) || $version === RZMON_VERSION) {
+                return t('Er is geen nieuwere versie');
+            }
         }
         // 1.205.0: eerst de agents waarschuwen; het verzoek gaat naar de hulpdienst zodra ze het weten (UpdateHold::tick)
         UpdateHold::announce(['backup' => $backup, 'by' => $by, 'at' => time()] + ($version ? ['version' => $version] : []),

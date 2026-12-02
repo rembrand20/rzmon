@@ -774,7 +774,15 @@ script meldt bijvoorbeeld *RzSense bijgewerkt van 1.319.0 naar 1.320.0*.
 ### Een container bijwerken
 
 RzSense kijkt elke dag of er een nieuwe versie is en meldt dat in de app, bij *Instellingen → Systeem → Bijwerken*.
-Daar staan ook de commando's. Bijwerken gaat nooit vanzelf:
+
+**Met een agent op dezelfde server** (bash-agent of Go-agent, als root) werk je de container bij met de gewone knop
+**Nu bijwerken**: RzSense zet een verzoek in zijn datavolume, de agent haalt de image van die versie op, zet de tag van
+de container (meestal `latest`) op die image en start de container opnieuw (quadlet: `systemctl restart`, compose:
+`compose up -d`). De voortgang zie je gewoon in RzSense. De agent doet alleen dat: alleen de image van RzSense
+(`ghcr.io/rembrand20/rzsense`) en alleen een versienummer. Wil je dat niet, zet dan `RZSENSE_SELFUPDATE=0` in
+`/etc/default/rzmon-agent`. Een container die niet via quadlet of compose draait, werk je met de hand bij.
+
+**Zonder agent** staan de commando's in RzSense. Bijwerken gaat dan nooit vanzelf:
 
 ```bash
 sudo podman pull ghcr.io/rembrand20/rzsense:latest && sudo systemctl restart rzsense

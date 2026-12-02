@@ -28,7 +28,9 @@ async function loadUpdate(force) {
   else if (u.waiting) parts.push(`<span class="muted">⏳ ${L('Versie {v} komt over een paar minuten: {why}.', { v: esc(u.waiting.version), why: esc(u.waiting.why) })}</span>`);   // 1.369.1
   else if (u.latest) parts.push(`<span class="good-txt">✔ ${L('Dit is de nieuwste versie.')}</span>`);
   if (u.checked_at) parts.push(`<span class="muted">${L('Gecontroleerd {ago}.', { ago: ago(u.checked_at) })}</span>`);
-  if (u.available && u.container) {   // 1.281.0: container: zelf de nieuwe image ophalen
+  if (u.agent_helper) {   // 1.385.0: container, maar de agent op de host werkt hem bij
+    parts.push(`<br><span class="muted">🤖 ${L('RzSense draait als container ({how}); de agent op deze server haalt de nieuwe image op en start de container opnieuw.', { how: esc(u.agent_helper.how) })}</span>`);
+  } else if (u.available && u.container) {   // 1.281.0: container: zelf de nieuwe image ophalen
     parts.push(`<br><b>${L('RzSense draait als container.')}</b> ${L('Bijwerken naar {v}: haal de nieuwe image op en start de container opnieuw (er wordt eerst vanzelf een snelle back-up gemaakt):', { v: esc(u.latest) })}`
       + copyBox('cmd-update-podman', u.container.podman) + `<span class="muted small">${L('Met compose:')}</span>` + copyBox('cmd-update-compose', u.container.compose));
   } else if (u.available && u.unavailable) {
@@ -46,9 +48,36 @@ async function loadUpdate(force) {
   b.hidden = !u.available || !!u.unavailable;
   b.textContent = `⬆ ${L('Nu bijwerken naar {v}', { v: u.latest })}`;
   updateInfo = u;
+  updateFollow(u.reserve_follow);   // 1.385.0
   settingsSummaries();
   showUpdateProgress(u.status, '');
   if (u.status && ['queued', 'running'].includes(u.status.state)) pollUpdate();
+}
+
+/**
+ * 1.385.0: op de hoofdserver: de reserve werkt zich bij naar dezelfde versie, als de hoofdserver een tijd goed draait
+ * (schakelaar en wachttijd), met de stand eronder. Zonder gekoppelde reserve: niets.
+ */
+function updateFollow(f) {
+  let box = $('#update-follow');
+  if (!f) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'update-follow';
+    box.className = 'upd-follow need-admin';
+    $('#update-status').after(box);
+  }
+  const lbl = (m) => (m === 0 ? L('meteen') : m === 30 ? L('na 30 minuten') : m === 120 ? L('na 2 uur') : L('na 1 dag'));
+  box.innerHTML = `<label class="switch"><input type="checkbox" id="upd-follow-on" ${f.on ? 'checked' : ''}><span></span>
+      <span><b>${esc(L('Reserve-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
+    <div class="upd-follow-min"><span>${esc(L('Wachten'))}</span> <select id="upd-follow-min" aria-label="${esc(L('Wachten'))}" ${f.on ? '' : 'disabled'}>${f.choices.map((m) => `<option value="${m}" ${m === f.min ? 'selected' : ''}>${esc(lbl(m))}</option>`).join('')}</select></div>
+    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Reserve: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
+  const save = async () => {
+    try { const r = await api('reserve_follow', { on: $('#upd-follow-on').checked, min: +$('#upd-follow-min').value }); toast(L('Opgeslagen')); updateFollow(r.follow); }
+    catch (ex) { toast(ex.message, 'err'); }
+  };
+  $('#upd-follow-on').onchange = save;
+  $('#upd-follow-min').onchange = save;
 }
 
 // 1.221.0: eerst ophalen, dan de back-up (snel of volledig, afhankelijk van de nieuwe versie)

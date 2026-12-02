@@ -87,6 +87,17 @@ func cliLinux(args []string) bool {
 		fmt.Println(goNow, why)
 	case "caps": // 0.40.0: wat deze versie kan (voor install-rzsense.sh); 0.43.0: zelfstandig koppelen
 		fmt.Println("daemon notify worker poll queue pair standalone")
+	case "rzself": // 0.44.0: RzSense in een container bijwerken (door de agent zelf gestart, buiten de afscherming)
+		if !isRoot() {
+			os.Exit(1)
+		}
+		rzsenseSelfCheck()
+		os.Exit(0)
+	case "rzself-job": // 0.44.0: de update van de RzSense-container zelf (door de agent gestart, los van de ronde)
+		if !isRoot() {
+			os.Exit(1)
+		}
+		os.Exit(rzsenseSelfJob(rest))
 	case "cleanup-bash": // 0.43.0: de bash-agent opruimen (op verzoek van RzSense of met de hand, als root)
 		os.Exit(cmdCleanupBash())
 	case "pair": // 0.43.0: deze server zelfstandig koppelen (nieuwe server, zonder bash-agent)

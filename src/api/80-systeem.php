@@ -146,6 +146,21 @@ switch ($action) {
         AgentCommands::audit($user['username'], 'Reserve: eigen e-mail en meldkanalen', $on ? 'aan' : 'uit (volgt de hoofdserver)');
         out(['ok' => true] + Reserve::overview());
 
+    case 'reserve_follow':
+        // 1.385.0: op de hoofdserver: de reserve werkt zich bij naar dezelfde versie, na een wachttijd
+        if (Reserve::role() !== 'primary') {
+            out(['error' => t('Alleen op de hoofdserver')], 422);
+        }
+        $in = input();
+        $min = (int) ($in['min'] ?? Reserve::followMinutes());
+        if (!in_array($min, Reserve::FOLLOW_MINUTES, true)) {
+            out(['error' => t('Kies een geldige wachttijd')], 422);
+        }
+        save_setting('reserve_follow', !empty($in['on']) ? '1' : '0');
+        save_setting('reserve_follow_min', (string) $min);
+        AgentCommands::audit($user['username'], 'Reserve volgt de versie', !empty($in['on']) ? "aan, na $min min" : 'uit');
+        out(['ok' => true, 'follow' => Reserve::followState()]);
+
     case 'reserve_cert_share':
         // 1.375.0: op de reserve: het certificaat van de hoofdserver gebruiken (standaard), of een eigen
         if (Reserve::role() !== 'reserve') {
@@ -244,6 +259,8 @@ switch ($action) {
             'source' => implode('@', Updater::source()),
             'install_dir' => SM_ROOT,
             'container' => rz_container() ? Updater::containerCommands($cache['latest'] ?? null) : null,   // 1.281.0
+            'agent_helper' => Updater::agentHelper(),   // 1.385.0: een container bijwerken via de agent op de host
+            'reserve_follow' => Reserve::followState(),   // 1.385.0: de reserve volgt deze versie (alleen op de hoofdserver)
         ]);
 
     case 'update_start':

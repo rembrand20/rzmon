@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
 - **1.384.0**: **IDS: een dag of alles in één keer afhandelen**, en het hoofdmenu in dezelfde stijl als de instellingen.
 - **1.383.0**: **Ruiscontrole**: elke nacht de meldingen van de week bekijken en aanpassen wat steeds vanzelf weer goed was of rond hetzelfde tijdstip kwam.
 - **1.382.0**: **Instellingen in een nieuw jasje**: vier delen met elk een kleur, alles wat bij elkaar hoort in één groep, en op de telefoon een menu als paneel.
 - **1.381.0**: **Van bash naar de Go-daemon**: nieuwe servers meteen met de Go-agent, een overzicht, de bash-agent opruimen na 7 dagen, en een statuschip.
-- **1.380.0**: **Inzicht in de Windows-agent**: service, verbindingen, versleuteling en hash, met `connect` en `test`, zoals op Linux.
+
+## 1.385.0 – 2026-12-02
+### Nieuw
+- **De reserve-RzSense volgt de versie van de hoofdserver.** Draait de hoofdserver een andere versie (nieuwer, of terug naar een oudere), dan werkt de reserve zich bij naar precies díe versie, hoe de hoofdserver ook bijgewerkt is. Niet tegelijk: de reserve wacht tot de hoofdserver een tijd goed draait (standaard 30 minuten; ook meteen, 2 uur of 1 dag). Gaat de nieuwe versie op de hoofdserver mis, dan heb je zo nog de reserve op de oude. Instellen bij *Instellingen → Systeem → Bijwerken* op de hoofdserver: **Reserve-node ook bijwerken** (standaard aan) en hoe lang wachten.
+- **Elke manier van installeren:** met git (install-rocky.sh) werkt de reserve zichzelf bij via de hulpdienst; in een container doet de **agent op die server** het (bash-agent 1.125.0 of Go-agent 0.44.0, zie hieronder); zonder hulpdienst of agent staat het commando erbij.
+- **Ook de hoofdserver in een container** werkt zich nu bij met de gewone knop *Nu bijwerken* als er een agent op die server draait (quadlet of compose). Zonder agent blijven de commando's staan.
+- **Op de kaart Reserve-RzSense** zie je hoe de reserve bijgewerkt wordt en wat hij doet (wachten tot hoe laat, bezig, of waarom het niet lukt). Lukt het een uur na de wachttijd nog niet, dan krijg je een melding van de hoofdserver. Zolang de reserve keurig volgt, geen waarschuwing voor de andere versie.
+- **Nieuwe agents:** bash-agent 1.125.0 en Go-agent 0.44.0 (bijwerken van RzSense in een container). Nodig voor de reserve of de hoofdserver in een container; voor de rest niet.
 
 ## 1.384.0 – 2026-12-02
 ### Nieuw

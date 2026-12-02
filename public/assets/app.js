@@ -18386,7 +18386,9 @@ async function loadUpdate(force) {
   else if (u.waiting) parts.push(`<span class="muted">⏳ ${L('Versie {v} komt over een paar minuten: {why}.', { v: esc(u.waiting.version), why: esc(u.waiting.why) })}</span>`);   // 1.369.1
   else if (u.latest) parts.push(`<span class="good-txt">✔ ${L('Dit is de nieuwste versie.')}</span>`);
   if (u.checked_at) parts.push(`<span class="muted">${L('Gecontroleerd {ago}.', { ago: ago(u.checked_at) })}</span>`);
-  if (u.available && u.container) {   // 1.281.0: container: zelf de nieuwe image ophalen
+  if (u.agent_helper) {   // 1.385.0: container, maar de agent op de host werkt hem bij
+    parts.push(`<br><span class="muted">🤖 ${L('RzSense draait als container ({how}); de agent op deze server haalt de nieuwe image op en start de container opnieuw.', { how: esc(u.agent_helper.how) })}</span>`);
+  } else if (u.available && u.container) {   // 1.281.0: container: zelf de nieuwe image ophalen
     parts.push(`<br><b>${L('RzSense draait als container.')}</b> ${L('Bijwerken naar {v}: haal de nieuwe image op en start de container opnieuw (er wordt eerst vanzelf een snelle back-up gemaakt):', { v: esc(u.latest) })}`
       + copyBox('cmd-update-podman', u.container.podman) + `<span class="muted small">${L('Met compose:')}</span>` + copyBox('cmd-update-compose', u.container.compose));
   } else if (u.available && u.unavailable) {
@@ -18404,9 +18406,36 @@ async function loadUpdate(force) {
   b.hidden = !u.available || !!u.unavailable;
   b.textContent = `⬆ ${L('Nu bijwerken naar {v}', { v: u.latest })}`;
   updateInfo = u;
+  updateFollow(u.reserve_follow);   // 1.385.0
   settingsSummaries();
   showUpdateProgress(u.status, '');
   if (u.status && ['queued', 'running'].includes(u.status.state)) pollUpdate();
+}
+
+/**
+ * 1.385.0: op de hoofdserver: de reserve werkt zich bij naar dezelfde versie, als de hoofdserver een tijd goed draait
+ * (schakelaar en wachttijd), met de stand eronder. Zonder gekoppelde reserve: niets.
+ */
+function updateFollow(f) {
+  let box = $('#update-follow');
+  if (!f) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'update-follow';
+    box.className = 'upd-follow need-admin';
+    $('#update-status').after(box);
+  }
+  const lbl = (m) => (m === 0 ? L('meteen') : m === 30 ? L('na 30 minuten') : m === 120 ? L('na 2 uur') : L('na 1 dag'));
+  box.innerHTML = `<label class="switch"><input type="checkbox" id="upd-follow-on" ${f.on ? 'checked' : ''}><span></span>
+      <span><b>${esc(L('Reserve-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
+    <div class="upd-follow-min"><span>${esc(L('Wachten'))}</span> <select id="upd-follow-min" aria-label="${esc(L('Wachten'))}" ${f.on ? '' : 'disabled'}>${f.choices.map((m) => `<option value="${m}" ${m === f.min ? 'selected' : ''}>${esc(lbl(m))}</option>`).join('')}</select></div>
+    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Reserve: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
+  const save = async () => {
+    try { const r = await api('reserve_follow', { on: $('#upd-follow-on').checked, min: +$('#upd-follow-min').value }); toast(L('Opgeslagen')); updateFollow(r.follow); }
+    catch (ex) { toast(ex.message, 'err'); }
+  };
+  $('#upd-follow-on').onchange = save;
+  $('#upd-follow-min').onchange = save;
 }
 
 // 1.221.0: eerst ophalen, dan de back-up (snel of volledig, afhankelijk van de nieuwe versie)
@@ -25886,7 +25915,9 @@ function rsPrimary(d) {
   const ag = d.agents || { ready: 0, old: 0 };
   return `${d.handover ? `<p class="warn-txt"><b>🛟 ${L('Overgedragen aan de reserve (sinds {t}).', { t: esc(fmtDateTime(d.handover)) })}</b> ${L('Deze server doet geen checks of meldingen en stuurt de agents naar de reserve. Klaar met het onderhoud? Klik op Teruggeven.')}</p>`
     : st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De reserve doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server twee minuten achter elkaar bereikt, geeft hij het terug.')}</p>` : ''}
-    ${rsRow(L('Reserve'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="warn-txt">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
+    ${rsRow(L('Reserve'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="${d.follow && d.follow.ok ? 'muted' : 'warn-txt'}">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
+    ${d.follow ? rsRow(L('Bijwerken'), d.follow.on ? `🔁 ${esc(L('volgt deze server, {w}', { w: [L('meteen'), L('na 30 minuten'), L('na 2 uur'), L('na 1 dag')][[0, 30, 120, 1440].indexOf(d.follow.min)] || '' }))}${d.follow.text ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''}`
+      : esc(L('uit: werk de reserve zelf bij (Instellingen → Systeem → Bijwerken)'))) : ''}
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
     ${rsCertPrimary(d.cert)}
     ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}">
@@ -25912,6 +25943,8 @@ function rsReserve(d) {
   const dl = d.dl && d.dl.size ? `${d.dl.kind === 'full' ? L('volledige kopie') : L('kleine kopie')}: ${Math.floor((d.dl.off / d.dl.size) * 100)}% (${esc(fmtBytes(d.dl.off))} / ${esc(fmtBytes(d.dl.size))})` : '';
   return `${d.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('Deze reserve doet nu het werk van de hoofdserver (sinds {t}).', { t: esc(fmtDateTime(d.active_since)) })}</b> ${L('Checks en meldingen lopen hier. Is de hoofdserver twee minuten achter elkaar bereikbaar, dan geeft de reserve het terug.')}</p>` : ''}
     ${rsRow(L('Hoofdserver'), `<b>${esc(d.primary_url)}</b> · RzSense ${esc(d.primary_version || '?')}`)}
+    ${rsRow(L('Bijwerken'), esc({ git: L('zelf, via de hulpdienst (git)'), agent: L('via de agent op deze server (container)'), manual: L('met de hand (geen hulpdienst of agent gevonden)') }[d.update_how] || '?')
+      + (d.follow ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''))}
     ${rsRow(L('Laatste contact'), `${d.down_since ? '⚠ ' : '✔ '}${rsWhen(d.primary_seen)}${d.down_since ? ` · <span class="warn-txt">${L('onbereikbaar sinds {t}', { t: esc(fmtDateTime(d.down_since)) })}</span>` : ''}`)}
     ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
@@ -25921,7 +25954,7 @@ function rsReserve(d) {
       <br><span class="muted small">${d.own_notify ? L('Deze reserve gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de hoofdserver en komen mee met elke kopie.')}</span>`)}
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
-    ${d.error ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
+    ${d.error && !(d.follow && d.follow.text === d.error) ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
     <div class="btn-row">${d.state === 'active' ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven aan de hoofdserver')}</button>` : `<button type="button" class="btn" id="rs-take">🛟 ${L('Nu overnemen')}</button>`}
       <button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;

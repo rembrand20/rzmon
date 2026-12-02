@@ -388,7 +388,7 @@ final class Reserve
             $cert = ReserveCert::onHello($in);   // 1.375.0: gedeeld certificaat
             return self::seal((string) json_encode(['version' => RZMON_VERSION, 'url' => public_url(), 'time' => time(),
                 'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', ''),
-                'handover' => self::handedOver()] + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0
+                'handover' => self::handedOver(), 'follow' => self::followInfo()] + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0; 1.385.0: follow
         }
         if ($op === 'handover') {
             // 1.373.0: de reserve vraagt het werk over te nemen (on) of terug te geven (off)
@@ -460,6 +460,7 @@ final class Reserve
         }
         $hist = ReserveHistory::importStep();   // 1.288.0: geschiedenis van een overname rustig inlezen
         self::behindCheck();   // 1.370.0
+        self::followCheck();   // 1.385.0
         $cert = ReserveCert::primaryCron();   // 1.375.0
         if ($cert !== null) {
             $hist = $hist !== null ? "$hist; $cert" : $cert;
@@ -636,8 +637,9 @@ final class Reserve
         }
         save_setting('reserve_primary_version', (string) ($m['version'] ?? ''));
         save_setting('reserve_clock_skew', (string) ((int) ($m['time'] ?? time()) - time()));
+        $follow = self::follow($m);   // 1.385.0: de versie van de hoofdserver volgen
         if (version_compare(RZMON_VERSION, (string) ($m['version'] ?? '0'), '<')) {
-            save_setting('reserve_error', t('De reserve heeft RzSense {r}, de hoofdserver {p}: werk de reserve eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
+            save_setting('reserve_error', $follow ?? t('De reserve heeft RzSense {r}, de hoofdserver {p}: werk de reserve eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
             return null;
         }
         save_setting('reserve_error', '');
@@ -658,6 +660,7 @@ final class Reserve
         return ['snap_at' => (int) setting('reserve_snap_at', '0'), 'full_at' => (int) setting('reserve_full_at', '0'),
             'dl' => is_array($dl) ? ['kind' => $dl['kind'] ?? '', 'off' => (int) ($dl['off'] ?? 0), 'size' => (int) ($dl['size'] ?? 0)] : null,
             'apply_error' => (string) setting('reserve_apply_error', ''), 'state' => self::active() ? 'active' : 'standby',
+            'follow' => json_decode((string) setting('reserve_follow_state', ''), true) ?: null,   // 1.385.0
             'active_since' => (string) setting('reserve_active_since', ''), 'periods' => json_decode((string) setting('reserve_periods', '[]'), true) ?: []];
     }
 
@@ -795,14 +798,156 @@ final class Reserve
                     : t('geen contact met de hoofdserver sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?']);
             }
             if ($otherV !== '' && $otherV !== RZMON_VERSION) {
-                $level = $level === 'bad' ? 'bad' : 'warn';
-                $why[] = t('andere versie ({a} en {b})', ['a' => RZMON_VERSION, 'b' => $otherV]);
+                // 1.385.0: de reserve volgt de hoofdserver (nog binnen de wachttijd, of de update loopt): geen waarschuwing
+                $fl = self::followText();
+                if ($fl !== null && $fl['ok']) {
+                    $why[] = $fl['text'];
+                } else {
+                    $level = $level === 'bad' ? 'bad' : 'warn';
+                    $why[] = $fl['text'] ?? t('andere versie ({a} en {b})', ['a' => RZMON_VERSION, 'b' => $otherV]);
+                }
             }
         }
         $ts = static fn(int $t) => $t > 0 ? date('Y-m-d H:i:s', $t) : '';
         return ['role' => $role, 'active' => $active, 'level' => $level, 'why' => $why, 'other_url' => $other, 'other_seen' => $ts($seen),
             'other_version' => $otherV, 'version' => RZMON_VERSION, 'snap_at' => $ts($snap), 'full_at' => $ts($full),
             'agents' => self::agentCount(), 'after' => self::agentAfter(), 'handover' => self::handedOver()];
+    }
+
+    // ------------------------------------------------------------------ 1.385.0: de reserve volgt de versie van de hoofdserver
+
+    /** Wachttijden die je kunt kiezen (minuten): meteen, 30 minuten, 2 uur, 1 dag */
+    public const FOLLOW_MINUTES = [0, 30, 120, 1440];
+
+    /** Volgt de reserve de hoofdserver (instelling op de hoofdserver)? */
+    public static function followOn(): bool
+    {
+        return setting('reserve_follow', '1') !== '0';   // leeg = de standaard (aan)
+    }
+
+    /** Na hoeveel minuten dat de hoofdserver goed draait op een nieuwe versie (standaard 30) */
+    public static function followMinutes(): int
+    {
+        $v = (string) setting('reserve_follow_min', '30');
+        $m = (int) $v;
+        return $v !== '' && in_array($m, self::FOLLOW_MINUTES, true) ? $m : 30;   // leeg of onbekend = de standaard (30)
+    }
+
+    /** Sinds wanneer draait deze server op deze versie (de eerste keer dat hij hem ziet) */
+    public static function versionSince(): int
+    {
+        if (setting('reserve_ver_seen', '') !== RZMON_VERSION) {
+            save_setting('reserve_ver_seen', RZMON_VERSION);
+            save_setting('reserve_ver_since', (string) time());
+        }
+        return (int) setting('reserve_ver_since', (string) time());
+    }
+
+    /**
+     * Op de hoofdserver, in het antwoord op hello: volgen aan of uit, de wachttijd en sinds wanneer deze versie draait
+     * @return array{on: bool, min: int, since: int}
+     */
+    private static function followInfo(): array
+    {
+        return ['on' => self::followOn(), 'min' => self::followMinutes(), 'since' => self::versionSince()];
+    }
+
+    /**
+     * Op de reserve: draait de hoofdserver een andere versie (nieuwer, of terug naar een oudere), dan na de wachttijd
+     * dezelfde versie aanvragen. Hoe dat gaat, regelt Updater: een installatie met git via de hulpdienst, een container via
+     * de agent op die machine (update.agent), anders blijft het bij de commando's. Eén aanvraag per versie per uur.
+     * @param array<string, mixed> $m het antwoord van de hoofdserver
+     * @return string|null een regel voor de kaart Reserve-RzSense, of null als er niets te volgen is
+     */
+    public static function follow(array $m): ?string
+    {
+        $pv = (string) ($m['version'] ?? '');
+        $f = is_array($m['follow'] ?? null) ? $m['follow'] : null;
+        if (!preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', $pv) || $pv === RZMON_VERSION || $f === null || empty($f['on'])) {
+            if (setting('reserve_follow_state', '') !== '') {
+                save_setting('reserve_follow_state', '');
+            }
+            return null;
+        }
+        $at = (int) ($f['since'] ?? 0) + max(0, min(1440, (int) ($f['min'] ?? 30))) * 60;
+        $prev = json_decode((string) setting('reserve_follow_state', ''), true);
+        $prev = is_array($prev) && ($prev['to'] ?? '') === $pv ? $prev : null;
+        $save = static function (array $st): string {
+            save_setting('reserve_follow_state', (string) json_encode($st, JSON_UNESCAPED_UNICODE));
+            return (string) $st['msg'];
+        };
+        if (time() < $at) {
+            return $save(['state' => 'wait', 'to' => $pv, 'from' => RZMON_VERSION, 'at' => $at,
+                'msg' => t('De hoofdserver draait {p}. Als die {m} minuten goed draait, werkt de reserve zich bij naar dezelfde versie (om {t}).',
+                    ['p' => $pv, 'm' => (int) ($f['min'] ?? 30), 't' => date('H:i', $at)])]);
+        }
+        if ($prev !== null && ($prev['state'] ?? '') === 'asked' && (int) ($prev['asked'] ?? 0) > time() - 3600) {
+            return (string) $prev['msg'];   // aangevraagd; de update loopt of komt eraan
+        }
+        if (Updater::running()) {
+            return $prev !== null ? (string) $prev['msg'] : null;
+        }
+        $res = Updater::request(true, t('reserve (volgt de hoofdserver)'), $pv);
+        if ($res === true) {
+            return $save(['state' => 'asked', 'to' => $pv, 'from' => RZMON_VERSION, 'asked' => time(), 'at' => $at,
+                'msg' => t('De reserve wordt bijgewerkt naar {p}, dezelfde versie als de hoofdserver.', ['p' => $pv])]);
+        }
+        $cmd = rz_container() ? ' ' . t('Of op de server van de reserve: {c}', ['c' => Updater::containerCommands($pv)['podman']]) : '';
+        return $save(['state' => 'error', 'to' => $pv, 'from' => RZMON_VERSION, 'at' => $at, 'asked' => time(),
+            'msg' => t('De reserve kan zich niet zelf bijwerken naar {p}: {e}.', ['p' => $pv, 'e' => rtrim($res, '.')]) . $cmd]);
+    }
+
+    /**
+     * Op de hoofdserver of de reserve: de stand van het volgen als zin, en of dat in orde is (wachten of bezig)
+     * @return array{ok: bool, text: string}|null
+     */
+    public static function followText(): ?array
+    {
+        if (self::role() === 'primary') {
+            $st = json_decode((string) setting('reserve_status', ''), true);
+            $f = is_array($st) && is_array($st['follow'] ?? null) ? $st['follow'] : null;
+        } else {
+            $f = json_decode((string) setting('reserve_follow_state', ''), true);
+        }
+        if (!is_array($f) || !isset($f['msg'])) {
+            return null;
+        }
+        $late = ($f['state'] ?? '') === 'asked' && (int) ($f['asked'] ?? 0) < time() - 3600;
+        return ['ok' => in_array($f['state'] ?? '', ['wait', 'asked'], true) && !$late, 'text' => (string) $f['msg']];
+    }
+
+    /**
+     * Voor de kaart Bijwerken en Reserve-RzSense op de hoofdserver: de schakelaar, de wachttijd en de stand (null als er geen
+     * reserve gekoppeld is of dit de reserve is)
+     * @return array{on: bool, min: int, choices: list<int>, reserve_version: string, text: ?string, ok: bool}|null
+     */
+    public static function followState(): ?array
+    {
+        if (self::role() !== 'primary' || self::key() === '') {
+            return null;
+        }
+        $fl = self::followText();
+        $rv = (string) setting('reserve_version', '');
+        return ['on' => self::followOn(), 'min' => self::followMinutes(), 'choices' => self::FOLLOW_MINUTES, 'reserve_version' => $rv,
+            'text' => $rv !== '' && $rv !== RZMON_VERSION ? ($fl['text'] ?? null) : null, 'ok' => $rv === RZMON_VERSION || ($fl['ok'] ?? false)];
+    }
+
+    /** Op de hoofdserver: melden als de reserve een uur na de wachttijd nog niet bijgewerkt is (één keer per versie) */
+    private static function followCheck(): void
+    {
+        $rv = (string) setting('reserve_version', '');
+        if (!self::followOn() || $rv === '' || $rv === RZMON_VERSION) {
+            return;
+        }
+        $due = self::versionSince() + self::followMinutes() * 60 + 3600;
+        if (time() < $due || setting('reserve_follow_warned', '') === RZMON_VERSION) {
+            return;
+        }
+        save_setting('reserve_follow_warned', RZMON_VERSION);
+        $fl = self::followText();
+        I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Reserve-RzSense is niet bijgewerkt'),
+            t('De hoofdserver draait {p}, de reserve nog {r}. {why} Kijk bij Instellingen → Systeem → Reserve-RzSense.',
+                ['p' => RZMON_VERSION, 'r' => setting('reserve_version', '?'), 'why' => $fl['text'] ?? '']), STATUS_WARN, 'system'));
     }
 
     /** 1.370.0: na hoeveel mislukte rapporten een agent de reserve probeert (1-10, standaard 3) */
@@ -848,7 +993,8 @@ final class Reserve
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
-                'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn(), 'cert' => ReserveCert::primaryInfo()];
+                'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn(), 'cert' => ReserveCert::primaryInfo(),
+                'follow' => self::followState()];   // 1.385.0
             foreach (['snap', 'full'] as $k) {
                 if ($o[$k] !== null) {
                     $o[$k]['at'] = $ts($o[$k]['at']);
@@ -866,7 +1012,7 @@ final class Reserve
                 'state' => self::active() ? 'active' : 'standby', 'active_since' => (string) setting('reserve_active_since', ''),
                 'periods' => json_decode((string) setting('reserve_periods', '[]'), true) ?: [], 'hold_full' => setting('reserve_hold_full', '') === '1',
                 'hist' => self::histOut(), 'own_notify' => setting('reserve_own_notify', '0') === '1', 'local_logins' => ReserveGuard::localLogins(),
-                'cert' => ReserveCert::reserveInfo()];   // 1.375.0
+                'cert' => ReserveCert::reserveInfo(), 'follow' => self::followText(), 'update_how' => Updater::how()];   // 1.375.0; 1.385.0
         } else {
             $until = (int) setting('reserve_pair_until', '0');
             $o['code_until'] = $until > time() && setting('reserve_pair_code', '') !== '' ? date('c', $until) : null;

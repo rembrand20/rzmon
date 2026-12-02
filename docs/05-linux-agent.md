@@ -167,6 +167,7 @@ Bijna alles stel je in RzSense in. In `/etc/default/rzmon-agent` (op TrueNAS: `a
 | `REMOTE_UPDATE=0` | Alleen met de hand bijwerken |
 | `RESERVE_AFTER=1..10` | Na hoeveel mislukte rapporten achter elkaar de agent naar de reserve-RzSense gaat (anders wat RzSense zegt, standaard 3) |
 | `MONITOR_URL_RESERVE="https://…"` | Een eigen adres voor de reserve-RzSense, in plaats van het adres dat RzSense geeft (met een geldig certificaat) |
+| `RZSENSE_SELFUPDATE=0` | Draait RzSense zelf op deze server als container, dan werkt de agent die container niet bij (zie [Een container bijwerken](01-installatie.md#een-container-bijwerken)). Standaard doet hij dat wel, als RzSense erom vraagt |
 | `COMMANDS=0` / `COMMANDS=nobody` | Nooit commando's uitvoeren / nooit als root |
 | `HEAL=0` | Nooit zelf herstellen (services of containers herstarten) |
 | `IDS_BLOCK=0` | Het IDS blokkeert hier nooit (detecteren gaat door) |

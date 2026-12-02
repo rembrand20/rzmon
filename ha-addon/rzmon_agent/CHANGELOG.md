@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.125.0 – 2026-12-02
+- **RzSense in een container bijwerken.** Draait RzSense op deze server als container (podman of docker, via quadlet of compose), dan is de agent de hulpdienst voor bijwerken: RzSense zet in zijn datavolume een verzoek neer, de agent haalt de image van die versie op en start de container opnieuw. Zo werkt ook een reserve-RzSense in een container zich vanzelf bij. Alleen de image van RzSense (`ghcr.io/rembrand20/rzsense`) en alleen een versienummer: geen vrije commando's. In het volume schrijft de agent nooit door een link heen. Uit: `RZSENSE_SELFUPDATE=0` in `/etc/default/rzmon-agent`.
+
 ## 1.124.0 – 2026-12-01
 - **Pas na een aantal mislukte rapporten naar de reserve-RzSense.** De agent probeerde de reserve bij elke mislukte poging meteen. Nu pas na een aantal mislukte rapporten achter elkaar (RzSense geeft het aantal mee, standaard 3); tot dan bewaart hij zijn metingen en stuurt hij ze later mee. Gelukt via de hoofdserver, dan begint het tellen opnieuw.
 - **Zelf instellen op de server:** `RESERVE_AFTER=1..10` (het aantal) en `MONITOR_URL_RESERVE=` (een eigen adres voor de reserve) in `/etc/default/rzmon-agent`; die winnen van RzSense.

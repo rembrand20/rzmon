@@ -7114,3 +7114,9 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
   body:not(.side-mini) .app-top .main-tabs .tab.sub-open, body:not(.side-mini) .app-top .main-tabs .tab.has-sub.active { background: none; }
   body:not(.side-mini) .app-top .main-tabs .tab.sub-open:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 }
+
+/* 1.385.0: Bijwerken: de reserve volgt */
+.upd-follow { margin: .8rem 0; padding: .7rem .85rem; border-radius: 12px; background: var(--card-2); display: grid; gap: .45rem; }
+.upd-follow .upd-follow-min { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; font-size: .9rem; }
+.upd-follow .upd-follow-min select { width: auto; }
+.upd-follow p { margin: 0; }
