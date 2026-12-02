@@ -34,7 +34,7 @@ async function amGo(h, body) {
   if (!box) return;
   let d;
   try { d = await api('agent_shadow_get', null, { host_id: h.id }); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
-  const base = agentBase(h), pin = d.pin && base.startsWith('https') ? ` -k --pinnedpubkey 'sha256//${d.pin}'` : '';
+  const base = agentBase(h), pin = cmdPin(base, d) ? ` -k --pinnedpubkey 'sha256//${cmdPin(base, d)}'` : '';   // 1.381.3: per adres
   const cmd = (extra) => `curl -fsSL${pin} '${base}/api.php?action=agent_go_install${dlArg()}' | sudo bash${extra}`;
   const copy = (txt) => `<div class="copy-line"><pre class="code">${esc(txt)}</pre><button type="button" class="btn" data-copy-text="${esc(txt)}">${esc(L('Kopieer'))}</button></div>`;
   const s = d.shadow;

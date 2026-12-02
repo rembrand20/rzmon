@@ -9964,10 +9964,19 @@ function tickText(t) { return +t >= 120 ? `${+t / 60} min` : `${+t} s`; }
  * Installatiecommando met een koppelcode: eerst het installatiescript downloaden en controleren (SHA-256), dan
  * installeren; het script controleert de agent ook. Bij een eigen certificaat alleen dat certificaat (--pinnedpubkey).
  */
+/**
+ * 1.381.3: de vingerafdruk voor het adres in het commando: RzSense kijkt per adres welk certificaat daar staat (pins). Een
+ * adres met een geldig certificaat (bv. Let's Encrypt) krijgt er geen; een onbekend adres de oude, algemene (pin).
+ */
+function cmdPin(base, d) {
+  if (!d || !base.startsWith('https')) return '';
+  if (d.pins && Object.prototype.hasOwnProperty.call(d.pins, base)) return d.pins[base] || '';
+  return d.pin || '';
+}
 /** Downloadsleutel (1.86.0): van buiten levert RzSense het installatiescript alleen hiermee */
 const dlArg = () => (state.dl_key ? `&k=${state.dl_key}` : '');
 function pairCommand(base, r, extra = '') {
-  const pin = r.pin && base.startsWith('https') ? r.pin : '';
+  const pin = cmdPin(base, r);
   return `curl -fsSL${pin ? ` -k --pinnedpubkey 'sha256//${pin}'` : ''} '${base}/api.php?action=agent_install${dlArg()}' -o rzmon-install.sh`
     + ` && echo '${r.setup_sha256}  rzmon-install.sh' | sha256sum -c -`
     + ` && sudo bash rzmon-install.sh --url '${base}' --pair '${r.code}' --agent-sha '${r.agent_sha256}'${pin ? ` --pin '${pin}'` : ''}${extra}`;
@@ -9977,7 +9986,7 @@ function pairCommand(base, r, extra = '') {
  * downloaden en controleren (SHA-256), dan installeren met de koppelcode. Het script controleert de handtekening van de agent.
  */
 function goPairCommand(base, r) {
-  const pin = r.pin && base.startsWith('https') ? r.pin : '';
+  const pin = cmdPin(base, r);
   return `curl -fsSL${pin ? ` -k --pinnedpubkey 'sha256//${pin}'` : ''} '${base}/api.php?action=agent_go_install${dlArg()}' -o rzsense-install.sh`
     + ` && echo '${r.go_setup_sha256}  rzsense-install.sh' | sha256sum -c -`
     + ` && sudo bash rzsense-install.sh --url '${base}' --pair '${r.code}'${pin ? ` --pin 'sha256//${pin}'` : ''}`;
@@ -9987,7 +9996,7 @@ function goPairCommand(base, r) {
  * certificaat vastgezet, net als bij Linux; curl.exe zit in Windows Server 2019 en nieuwer) en installeren met de koppelcode.
  */
 function winPairCommand(base, r) {
-  const pin = r.pin && base.startsWith('https') ? r.pin : '';
+  const pin = cmdPin(base, r);
   return `curl.exe -fsS${pin ? ` -k --pinnedpubkey "sha256//${pin}"` : ''} -o "$env:TEMP\\rzsense-agent.exe" "${base}/api.php?action=agent_win_exe${dlArg()}"\n`
     + `& "$env:TEMP\\rzsense-agent.exe" install --url "${base}" --pair "${r.code}"${pin ? ` --pin "sha256//${pin}"` : ''}`;
 }
@@ -10230,11 +10239,11 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
     const fill = (viaId) => {
       const rl = relays.find((x) => x.id === viaId);
       const b = rl ? rl.url : base;
-      const rr = rl ? { ...r, pin: rl.pin } : r;
+      const rr = rl ? { ...r, pin: rl.pin, pins: null } : r;   // 1.381.3: via een relay: het certificaat van die relay
       const viaSel = relays.length ? `<label class="small">${L('Verbinden via')} <select data-pair-via>
           <option value="0">${esc(L('rechtstreeks met RzSense'))}</option>${relays.map((x) => `<option value="${x.id}" ${x.id === viaId ? 'selected' : ''}>🛰️ ${esc(x.name)}</option>`).join('')}</select></label>` : '';
       const head = `<div class="pair-code"><span class="muted small">${L('Koppelcode')}</span> <b class="mono">${esc(r.code)}</b> <span class="pair-status muted small"></span></div>${viaSel}`;
-      const ha = `monitor_url: ${b}\npair_code: ${r.code}${rr.pin && b.startsWith('https') ? `\npin: ${rr.pin}` : ''}`;
+      const ha = `monitor_url: ${b}\npair_code: ${r.code}${cmdPin(b, rr) ? `\npin: ${cmdPin(b, rr)}` : ''}`;
       $$('[data-pair-pane]', body).forEach((p) => {
         const k = p.dataset.pairPane;
         // 1.381.0: Linux rechtstreeks: de Go-agent (daemon) is de standaard; de bash-agent blijft als klassieke keuze
@@ -10246,7 +10255,7 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
           + `<p class="muted small">${k === 'ha' ? L('Opslaan en de add-on (her)starten. In het logboek moet <code>Gekoppeld met RzSense</code> staan.')
             : k === 'windows' ? L('De agent komt van je eigen RzSense; bijwerken doet hij alleen met een ondertekende .exe. Daarna staat de service RzSenseAgent aan.')
             : L('Het commando controleert eerst het installatiescript en de agent (SHA-256)')}${rl ? ' · 🛰️ ' + L('via relay {n}: alleen het certificaat van die relay', { n: esc(rl.name) })
-            : (r.pin && b.startsWith('https') ? ' · 📌 ' + L('alleen het certificaat van deze RzSense') : '')}${!rl && b.startsWith('https') && !String(state.base_url || '').startsWith('https') ? ' · 🔒 ' + L('agents mogen alleen via https: daarom {url}', { url: `<code>${esc(b)}</code>` }) : ''}</p>`;
+            : (cmdPin(b, r) ? ' · 📌 ' + L('alleen het certificaat van deze RzSense') : '')}${!rl && b.startsWith('https') && !String(state.base_url || '').startsWith('https') ? ' · 🔒 ' + L('agents mogen alleen via https: daarom {url}', { url: `<code>${esc(b)}</code>` }) : ''}</p>`;
       });
       $$('[data-pair-via]', body).forEach((s) => { s.onchange = () => fill(+s.value); });
     };
@@ -25425,7 +25434,7 @@ async function relayInstall(r, first = '') {
   let p;
   try { p = await api('agent_pair_code', { id: r.id }); } catch (ex) { toast(ex.message, 'err'); return; }
   const base = agentBase(null);
-  const pin = p.pin && base.startsWith('https') ? p.pin : '';
+  const pin = cmdPin(base, p);   // 1.381.3: per adres
   const env = `MONITOR_URL=${base}\nPAIR_CODE=${p.code}${pin ? `\nPIN=${pin}` : ''}\nRELAY_PORT=${r.port}\nTZ=${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Amsterdam'}`;
   const raw = 'https://raw.githubusercontent.com/rembrand20/rzmon/main/relay';
   const podman = `sudo mkdir -p /etc/rzsense && sudo chmod 700 /etc/rzsense\nsudo tee /etc/rzsense/relay.env >/dev/null <<'EOF'\n${env}\nEOF\nsudo chmod 600 /etc/rzsense/relay.env\n`
@@ -26322,7 +26331,7 @@ async function winEnroll() {
     } catch (ex) { toast(ex.message, 'err'); return; }
     if (modalGen !== gen) return;
     const msi = winMsiCommand(base, r.code, d.pin);
-    const exe = `& "C:\\Program Files\\RzSense\\rzsense-agent.exe" install --url "${base}" --enroll "${r.code}"${d.pin && base.startsWith('https') ? ` --pin "sha256//${d.pin}"` : ''}`;
+    const exe = `& "C:\\Program Files\\RzSense\\rzsense-agent.exe" install --url "${base}" --enroll "${r.code}"${cmdPin(base, d) ? ` --pin "sha256//${cmdPin(base, d)}"` : ''}`;
     const line = (t) => `<div class="copy-line"><pre class="code">${esc(t)}</pre><button type="button" class="btn" data-copy-text="${esc(t)}">${L('Kopieer')}</button></div>`;
     $('#en-out').innerHTML = `<div class="callout small">✔ ${L('Uitrolcode gemaakt, geldig tot {t}. Je ziet hem alleen nu: kopieer hem.', { t: esc(fmtDay(r.until)) })}</div>
       <p class="small"><b>${L('Uitrolcode')}</b></p>${line(r.code)}
@@ -27456,7 +27465,7 @@ async function amGo(h, body) {
   if (!box) return;
   let d;
   try { d = await api('agent_shadow_get', null, { host_id: h.id }); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
-  const base = agentBase(h), pin = d.pin && base.startsWith('https') ? ` -k --pinnedpubkey 'sha256//${d.pin}'` : '';
+  const base = agentBase(h), pin = cmdPin(base, d) ? ` -k --pinnedpubkey 'sha256//${cmdPin(base, d)}'` : '';   // 1.381.3: per adres
   const cmd = (extra) => `curl -fsSL${pin} '${base}/api.php?action=agent_go_install${dlArg()}' | sudo bash${extra}`;
   const copy = (txt) => `<div class="copy-line"><pre class="code">${esc(txt)}</pre><button type="button" class="btn" data-copy-text="${esc(txt)}">${esc(L('Kopieer'))}</button></div>`;
   const s = d.shadow;

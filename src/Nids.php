@@ -41,8 +41,8 @@ final class Nids
     /** @return list<string> */
     public static function agentLines(int $hostId): array
     {
-        $h = q('SELECT proxy_role, agent_version FROM hosts WHERE id = ?', [$hostId])->fetch();
-        if (!$h || !version_compare((string) $h['agent_version'], '1.101.0', '>=')) {
+        $h = q('SELECT proxy_role, agent_version, os FROM hosts WHERE id = ?', [$hostId])->fetch();
+        if (!$h || !version_compare(agent_feature_version($h), '1.101.0', '>=')) {
             return [];
         }
         $st = self::status($hostId);

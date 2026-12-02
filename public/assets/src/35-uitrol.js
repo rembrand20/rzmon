@@ -57,7 +57,7 @@ async function winEnroll() {
     } catch (ex) { toast(ex.message, 'err'); return; }
     if (modalGen !== gen) return;
     const msi = winMsiCommand(base, r.code, d.pin);
-    const exe = `& "C:\\Program Files\\RzSense\\rzsense-agent.exe" install --url "${base}" --enroll "${r.code}"${d.pin && base.startsWith('https') ? ` --pin "sha256//${d.pin}"` : ''}`;
+    const exe = `& "C:\\Program Files\\RzSense\\rzsense-agent.exe" install --url "${base}" --enroll "${r.code}"${cmdPin(base, d) ? ` --pin "sha256//${cmdPin(base, d)}"` : ''}`;
     const line = (t) => `<div class="copy-line"><pre class="code">${esc(t)}</pre><button type="button" class="btn" data-copy-text="${esc(t)}">${L('Kopieer')}</button></div>`;
     $('#en-out').innerHTML = `<div class="callout small">✔ ${L('Uitrolcode gemaakt, geldig tot {t}. Je ziet hem alleen nu: kopieer hem.', { t: esc(fmtDay(r.until)) })}</div>
       <p class="small"><b>${L('Uitrolcode')}</b></p>${line(r.code)}

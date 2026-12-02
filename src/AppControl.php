@@ -31,7 +31,7 @@ final class AppControl
 
     public static function agentOk(array $host): bool
     {
-        return !empty($host['agent_version']) && version_compare((string) $host['agent_version'], self::AGENT, '>=');
+        return !empty($host['agent_version']) && version_compare(agent_feature_version($host), self::AGENT, '>=');
     }
 
     /** Nog in de leerperiode? */
@@ -273,7 +273,7 @@ final class AppControl
             $counts[$c['status']] = (int) $c['n'];
         }
         $hostsOn = [];
-        foreach (q("SELECT id, name, appctl, appctl_kill, appctl_since, agent_version FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
+        foreach (q("SELECT id, name, appctl, appctl_kill, appctl_since, agent_version, os FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
             $hostsOn[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'on' => (bool) $h['appctl'], 'kill' => (bool) $h['appctl_kill'],
                 'learning' => self::learning($h), 'until' => $h['appctl_since'] ? date('Y-m-d H:i:s', strtotime((string) $h['appctl_since']) + self::learnDays() * 86400) : null,
                 'agent_ok' => self::agentOk($h)];
@@ -302,7 +302,7 @@ final class AppControl
     /** Voor de Agent Manager */
     public static function info(int $hostId): array
     {
-        $h = q('SELECT id, appctl, appctl_kill, appctl_since, agent_version FROM hosts WHERE id = ?', [$hostId])->fetch() ?: [];
+        $h = q('SELECT id, appctl, appctl_kill, appctl_since, agent_version, os FROM hosts WHERE id = ?', [$hostId])->fetch() ?: [];
         $last = (array) json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'apps'", [$hostId])->fetchColumn(), true);
         $counts = array_fill_keys(self::STATUSES, 0);
         foreach (q('SELECT status, COUNT(*) AS n FROM app_seen WHERE host_id = ? GROUP BY status', [$hostId])->fetchAll() as $c) {

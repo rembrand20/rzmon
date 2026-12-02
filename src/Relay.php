@@ -225,13 +225,13 @@ final class Relay
     /** Regel voor de agent in de relay-container: "0 <tab> relay <tab> poort <tab> netwerken" (leeg netwerk = '-') */
     public static function agentLines(int $hostId): array
     {
-        $h = q('SELECT relay_on, relay_port, agent_version FROM hosts WHERE id = ?', [$hostId])->fetch();
+        $h = q('SELECT relay_on, relay_port, agent_version, os FROM hosts WHERE id = ?', [$hostId])->fetch();
         if (!$h || !(int) $h['relay_on']) {
             return [];
         }
         $allow = self::allowFor($hostId);
         $out = ["0\trelay\t" . ((int) $h['relay_port'] ?: self::PORT) . "\t" . ($allow ? implode(',', $allow) : '-')];
-        if (version_compare((string) $h['agent_version'], self::CHECKS_AGENT, '>=')) {
+        if (version_compare(agent_feature_version($h), self::CHECKS_AGENT, '>=')) {
             foreach (self::relayChecks($hostId) as $c) {
                 $out[] = implode("\t", [$c['id'], 'rchk', $c['kind'], ...$c['args']]);
             }
@@ -560,7 +560,7 @@ final class Relay
             $state = 'ok';
             if ($want !== null && $want !== $cur) {
                 $state = $h['agent_url_want'] ? 'pending'
-                    : (!$h['agent_version'] || version_compare((string) $h['agent_version'], AgentCrypto::PINURL_MIN, '<') ? 'old'
+                    : (!$h['agent_version'] || version_compare(agent_feature_version($h), AgentCrypto::PINURL_MIN, '<') ? 'old'
                     : ((int) $h['agent_key_seen'] !== 1 ? 'nokey' : 'switch'));
             } elseif ($why === 'no_url' || $why === 'no_direct') {
                 $state = $why;

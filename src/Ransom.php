@@ -139,7 +139,7 @@ final class Ransom
     /** Voor de Agent Manager: instellingen, voorgestelde mappen en de laatste stand per map */
     public static function info(int $hostId): array
     {
-        $h = q('SELECT id, ransom_paths, ransom_snap, ransom_kill, ransom_canary, agent_version FROM hosts WHERE id = ?', [$hostId])->fetch() ?: [];
+        $h = q('SELECT id, ransom_paths, ransom_snap, ransom_kill, ransom_canary, agent_version, os FROM hosts WHERE id = ?', [$hostId])->fetch() ?: [];
         $last = (array) json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'ransom'", [$hostId])->fetchColumn(), true);
         $base = self::base($hostId);
         $state = [];
@@ -152,19 +152,19 @@ final class Ransom
             'learned' => count((array) (($base[self::key($p)] ?? [])['hist'] ?? [])), 'last' => $state[self::key($p)] ?? null], self::paths($h));
         return ['on' => self::enabled(), 'paths' => $paths, 'snap' => (bool) ($h['ransom_snap'] ?? 1), 'kill' => (bool) ($h['ransom_kill'] ?? 0),
             'canary' => (bool) ($h['ransom_canary'] ?? 1), 'cand' => (array) ($last['cand'] ?? []), 'at' => $last['at'] ?? null,
-            'agent_ok' => !empty($h['agent_version']) && version_compare((string) $h['agent_version'], '1.90.0', '>=')];
+            'agent_ok' => !empty($h['agent_version']) && version_compare(agent_feature_version($h), '1.90.0', '>=')];
     }
 
     /** Overzicht voor Instellingen → IDS en EDR → Ransomware: per server de mappen en de laatste stand */
     public static function overview(): array
     {
         $out = [];
-        foreach (q("SELECT id, name, ransom_paths, ransom_snap, ransom_kill, ransom_canary, agent_version FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
+        foreach (q("SELECT id, name, ransom_paths, ransom_snap, ransom_kill, ransom_canary, agent_version, os FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
             $last = (array) json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'ransom'", [$h['id']])->fetchColumn(), true);
             $alarm = count(array_filter((array) ($last['paths'] ?? []), static fn($p) => is_array($p) && (!empty($p['hit']) || ($p['canary'] ?? '') === 'alarm')));
             $out[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'paths' => self::paths($h), 'snap' => (bool) $h['ransom_snap'], 'kill' => (bool) $h['ransom_kill'],
                 'canary' => (bool) $h['ransom_canary'], 'cand' => count((array) ($last['cand'] ?? [])), 'at' => $last['at'] ?? null, 'alarm' => $alarm,
-                'agent_ok' => !empty($h['agent_version']) && version_compare((string) $h['agent_version'], '1.90.0', '>=')];
+                'agent_ok' => !empty($h['agent_version']) && version_compare(agent_feature_version($h), '1.90.0', '>=')];
         }
         return $out;
     }

@@ -14,6 +14,12 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 
+## 1.381.3 – 2026-12-02
+### Opgelost
+- **Server met de Go-agent: functies zeiden "agent 1.97.0 nodig" en kregen hun instellingen niet.** De Go-agent heeft een eigen versienummer (0.x); RzSense vergeleek dat met de nummers van de bash-agent. Op de pagina Reverse proxy stond dan *Agent 1.97.0 / 1.98.0 of nieuwer nodig*, en de Go-agent kreeg sommige instellingen niet (toegestane apparaten en virtual patching op de proxy, de WAF, Suricata, ransomware, programma's, tijdelijk sudo, scannen van buitenaf). Doet de Go-agent het werk, dan telt hij daarvoor nu als de nieuwste agent.
+- **"public key does not match pinned public key" bij een installatie- of koppelcommando.** Het commando kreeg de vingerafdruk van het eigen certificaat van RzSense, ook als het adres in het commando een geldig certificaat heeft (bv. Let's Encrypt via de reverse proxy). Nu per adres: een geldig certificaat → gewone controle; het eigen certificaat → die vingerafdruk. Geldt voor Linux (bash en Go-daemon), de proef met de Go-agent, Windows, de uitrolcode en de relay.
+- Een kopie voor de reserve kon in een zeldzaam geval (drie kopieën in dezelfde seconde) meteen weer opgeruimd worden.
+
 ## 1.381.2 – 2026-12-02
 ### Opgelost
 - **Een passieve node verstuurt geen meldingen meer**, via geen enkel kanaal: een reserve in stand-by, en een hoofdserver die het werk met de hand heeft overgedragen. De planner deed dat al niet, maar wat op de node zelf gebeurde (inloggen, een blokkade, een toegangsaanvraag, een bezoek via een onbekende proxy, het certificaat van de reserve) ging toch naar je kanalen. Zulke meldingen staan nu alleen op de pagina Meldingen, met de reden. *Hoofdserver is terug* komt wel; testberichten, *wachtwoord vergeten* en de noodlink werken ook. Een actieve reserve meldt gewoon alles.

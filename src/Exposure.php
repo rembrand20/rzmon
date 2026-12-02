@@ -63,8 +63,8 @@ final class Exposure
     public static function probeHosts(): array
     {
         $out = [];
-        foreach (q("SELECT id, name, agent_version FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
-            $out[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'ok' => version_compare((string) $h['agent_version'], self::PROBE_AGENT, '>=')];
+        foreach (q("SELECT id, name, agent_version, os FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll() as $h) {
+            $out[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'ok' => version_compare(agent_feature_version($h), self::PROBE_AGENT, '>=')];
         }
         return $out;
     }

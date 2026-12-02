@@ -46,7 +46,7 @@ final class ProxyGuard
     /** @return list<string> */
     public static function agentLines(int $hostId): array
     {
-        $h = q('SELECT proxy_role, agent_version FROM hosts WHERE id = ?', [$hostId])->fetch();
+        $h = q('SELECT proxy_role, agent_version, os FROM hosts WHERE id = ?', [$hostId])->fetch();
         if (!$h) {
             return [];
         }
@@ -60,7 +60,7 @@ final class ProxyGuard
             return [implode("\t", [0, 'proxy', 'off'])];
         }
         $out = [implode("\t", [0, 'proxy', 'on']), implode("\t", [0, 'proxylan', implode(' ', self::lanNets())])];
-        $appRate = version_compare((string) $h['agent_version'], self::RATE_AGENT, '>=');
+        $appRate = version_compare(agent_feature_version($h), self::RATE_AGENT, '>=');
         foreach (self::sites($hostId, $rep) as $s) {
             if (!$s['enabled']) {
                 continue;
@@ -70,7 +70,7 @@ final class ProxyGuard
             $out[] = implode("\t", [0, 'proxysite', $s['site'], $s['lan_mode'], $s['lan_paths'] !== '' ? $s['lan_paths'] : '-', $rate, $s['bots'] ? 1 : 0]);
         }
         // 1.272.0 (agent 1.106.0): toegestane apparaten (proxy-tag) en de noodlink komen langs, ook als de site alleen vanaf mijn netwerk mag
-        if (version_compare((string) $h['agent_version'], ProxyOpen::AGENT, '>=')) {
+        if (version_compare(agent_feature_version($h), ProxyOpen::AGENT, '>=')) {
             $tags = implode(',', ProxyOpen::tags());
             foreach (ProxyOpen::sites(self::sites($hostId, $rep)) as $site) {
                 $out[] = implode("\t", [0, 'proxytags', $site, $tags !== '' ? $tags : '-']);
@@ -78,7 +78,7 @@ final class ProxyGuard
         }
         // 1.274.0 (agent 1.108.0): sites waar toegestane apparaten (hun tag) van buiten bij mogen, ook als de site alleen vanaf
         // mijn netwerk mag, en zonder rate limit. Alleen de tags van apparaten, niet die van een noodlink.
-        if (version_compare((string) $h['agent_version'], ProxyOpen::DEV_AGENT, '>=')) {
+        if (version_compare(agent_feature_version($h), ProxyOpen::DEV_AGENT, '>=')) {
             $dev = array_column(array_filter(self::sites($hostId, $rep), static fn($s) => $s['enabled'] && $s['devices'] && !$s['rz']), 'site');
             if ($dev) {
                 $tags = implode(',', ProxyOpen::deviceTags());
@@ -89,13 +89,13 @@ final class ProxyGuard
             }
         }
         // 1.271.0 (agent 1.105.0): bevestigen, statuspagina en heartbeats van buiten (elk met een eigen token) altijd door
-        if (version_compare((string) $h['agent_version'], ProxyOpen::PASS_AGENT, '>=')) {
+        if (version_compare(agent_feature_version($h), ProxyOpen::PASS_AGENT, '>=')) {
             foreach (ProxyOpen::sites(self::sites($hostId, $rep)) as $site) {
                 $out[] = implode("\t", [0, 'proxypass', $site, implode(',', ProxyOpen::PASS)]);
             }
         }
         // 1.258.0 (agent 1.100.0): virtual patching; een oudere agent krijgt ze niet (anders klopt het kenmerk nooit)
-        if (version_compare((string) $h['agent_version'], '1.100.0', '>=')) {
+        if (version_compare(agent_feature_version($h), '1.100.0', '>=')) {
             array_push($out, ...VPatch::agentLines($hostId));
         }
         return $out;
@@ -343,16 +343,16 @@ final class ProxyGuard
     public static function overview(): array
     {
         $servers = [];
-        foreach (q("SELECT id, name, proxy_role, agent_version FROM hosts WHERE mode = 'agent' ORDER BY name") as $h) {
+        foreach (q("SELECT id, name, proxy_role, agent_version, os FROM hosts WHERE mode = 'agent' ORDER BY name") as $h) {
             $rep = self::report((int) $h['id']);
             $looks = $rep && ($rep['kind'] ?? 'none') !== 'none';
             if (!(int) $h['proxy_role'] && !$looks) {
-                $servers[] = ['id' => (int) $h['id'], 'name' => $h['name'], 'role' => false, 'looks' => false, 'agent_ok' => self::agentOk($h['agent_version'])];
+                $servers[] = ['id' => (int) $h['id'], 'name' => $h['name'], 'role' => false, 'looks' => false, 'agent_ok' => self::agentOk(agent_feature_version($h))];
                 continue;
             }
             $sites = self::sites((int) $h['id'], $rep);
-            $servers[] = ['id' => (int) $h['id'], 'name' => $h['name'], 'role' => (bool) $h['proxy_role'], 'looks' => $looks, 'agent_ok' => self::agentOk($h['agent_version']), 'waf_agent_ok' => version_compare((string) $h['agent_version'], '1.98.0', '>='),
-                'report' => $rep, 'sites' => $sites, 'dev_agent_ok' => version_compare((string) $h['agent_version'], ProxyOpen::DEV_AGENT, '>='), 'in_sync' => $rep && ($rep['state'] ?? '') === 'ok' && ($rep['applied'] ?? '') === self::hash((int) $h['id'])];
+            $servers[] = ['id' => (int) $h['id'], 'name' => $h['name'], 'role' => (bool) $h['proxy_role'], 'looks' => $looks, 'agent_ok' => self::agentOk(agent_feature_version($h)), 'waf_agent_ok' => version_compare(agent_feature_version($h), '1.98.0', '>='),
+                'report' => $rep, 'sites' => $sites, 'dev_agent_ok' => version_compare(agent_feature_version($h), ProxyOpen::DEV_AGENT, '>='), 'in_sync' => $rep && ($rep['state'] ?? '') === 'ok' && ($rep['applied'] ?? '') === self::hash((int) $h['id'])];
         }
         foreach ($servers as &$sv) {   // 1.255.0: de WAF per server (stand, meldingen per site, de laatste meldingen)
             if (!empty($sv['role'])) {
@@ -362,9 +362,9 @@ final class ProxyGuard
                 $sv['ai'] = ProxyAdvice::state($sv['id']);   // 1.256.0
                 $sv['av'] = Av::overview($sv['id'], $sv['sites']);   // 1.257.0
                 $sv['nids'] = Nids::status($sv['id']);   // 1.260.0
-                $sv['nids_agent_ok'] = version_compare((string) q('SELECT agent_version FROM hosts WHERE id = ?', [$sv['id']])->fetchColumn(), '1.101.0', '>=');
+                $sv['nids_agent_ok'] = version_compare(agent_feature_version(q('SELECT agent_version, os FROM hosts WHERE id = ?', [$sv['id']])->fetch() ?: []), '1.101.0', '>=');
                 $sv['vpatch'] = VPatch::overview($sv['id'], $sv['sites']);   // 1.258.0
-                $sv['vp_agent_ok'] = version_compare((string) q('SELECT agent_version FROM hosts WHERE id = ?', [$sv['id']])->fetchColumn(), '1.100.0', '>=');
+                $sv['vp_agent_ok'] = version_compare(agent_feature_version(q('SELECT agent_version, os FROM hosts WHERE id = ?', [$sv['id']])->fetch() ?: []), '1.100.0', '>=');
                 $sv['sites'] = SiteScore::addAll($sv['id'], $sv['sites'], $sv['waf_stats'], $sv['av']['dirs'] ?? [], $sv['vpatch']['active']);
                 $wc = WebCheck::forHost($sv['id']);   // 1.299.0
                 $wdom = WebCheck::domain($sv['sites']);   // 1.322.2
@@ -373,7 +373,7 @@ final class ProxyGuard
                     $st['web_target'] = WebCheck::target($st, $wdom);   // null: geen volledige naam, dan slaat de dagelijkse check hem over
                 }
                 unset($st);
-                $sv['av_agent_ok'] = version_compare((string) q('SELECT agent_version FROM hosts WHERE id = ?', [$sv['id']])->fetchColumn(), '1.99.0', '>=');
+                $sv['av_agent_ok'] = version_compare(agent_feature_version(q('SELECT agent_version, os FROM hosts WHERE id = ?', [$sv['id']])->fetch() ?: []), '1.99.0', '>=');
             }
         }
         unset($sv);

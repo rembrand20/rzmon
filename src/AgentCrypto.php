@@ -480,6 +480,48 @@ final class AgentCrypto
         return json_decode((string) q("SELECT value FROM settings WHERE name = 'url_trust'")->fetchColumn(), true) ?: [];
     }
 
+    /**
+     * 1.381.3: de vingerafdruk voor de installatie- en koppelcommando's, per adres dat in zo'n commando kan staan (het
+     * beheeradres of de Basis-URL, dat adres met https, en het adres waarmee je RzSense nu opent). Per adres wat daar
+     * echt staat: het eigen certificaat van RzSense → die vingerafdruk; een geldig certificaat (bv. Let's Encrypt via de
+     * proxy), http of onbekend → '' (gewone controle). Eerst stond er één vingerafdruk in alle commando's, bepaald door
+     * wie RzSense het laatst opende: via het IP-adres het eigen certificaat, dus bij een commando met de domeinnaam
+     * "public key does not match pinned public key".
+     * @param array<string, mixed>|null $host
+     * @return array<string, string> adres → vingerafdruk (zonder sha256//) of ''
+     */
+    public static function commandPins(?array $host = null): array
+    {
+        if (!self::pinOn($host)) {
+            return [];
+        }
+        $cand = [rtrim(public_url(), '/'), rtrim((string) config('base_url', ''), '/')];
+        $name = trim(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?? '', '[]');
+        if ($name !== '' && OwnCert::validName($name)) {
+            $cand[] = (Https::isHttps() ? 'https' : 'http') . '://' . (string) ($_SERVER['HTTP_HOST'] ?? '');
+        }
+        $urls = [];
+        foreach ($cand as $u) {
+            if (!self::validUrl($u)) {
+                continue;
+            }
+            $urls[] = $u;
+            if (str_starts_with($u, 'http://')) {   // agents alleen via https: het commando gebruikt dan dit adres met https
+                $urls[] = 'https://' . (string) preg_replace('#^([^/]+):80(?=/|$)#', '$1', substr($u, 7));
+            }
+        }
+        $out = [];
+        foreach (array_unique($urls) as $u) {
+            if (!str_starts_with($u, 'https://')) {
+                $out[$u] = '';
+                continue;
+            }
+            $spec = self::urlSpec($u);
+            $out[$u] = is_string($spec) && str_starts_with($spec, 'sha256//') ? substr(explode(';', $spec)[0], 8) : '';
+        }
+        return $out;
+    }
+
     /** Hoe de agent dit adres moet controleren: "-" (gewoon), "sha256//…" (vastzetten), of null (onbekend: niets doorgeven) */
     public static function urlSpec(string $url, bool $probe = true): ?string
     {

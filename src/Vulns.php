@@ -967,7 +967,7 @@ final class Vulns
             ($host['os'] ?? '') === 'windows' => t('Op Windows installeer je updates via Updates (Windows Update)'),
             ($host['agent_update_via'] ?? '') === 'ha' => t('Home Assistant werk je bij via Home Assistant zelf'),
             Truenas::is((int) ($host['host_id'] ?? $host['id'] ?? 0)) => t('TrueNAS werk je bij met een TrueNAS-update (System → Update), nooit met apt'),
-            ($host['os'] ?? '') !== AgentTakeover::OS && (!$host['agent_version'] || version_compare((string) $host['agent_version'], self::AGENT_MIN, '<')) => t('agent {v} of nieuwer nodig', ['v' => self::AGENT_MIN]),
+            ($host['os'] ?? '') !== AgentTakeover::OS && (!$host['agent_version'] || version_compare(agent_feature_version($host), self::AGENT_MIN, '<')) => t('agent {v} of nieuwer nodig', ['v' => self::AGENT_MIN]),
             AgentCommands::modeFor($host) !== 'root' => t("commando's als root staan uit voor deze server (Instellingen → 🖥️ Commando-checks, of de Agent Manager)"),
             default => null,
         };
@@ -1003,7 +1003,7 @@ final class Vulns
         }
         // Eigen pakketnamen (1.125.0): de agent installeert dan niet alleen zijn vaste lijst (agent 1.66.0)
         $need = $own ? '1.66.0' : '1.63.0';
-        if (version_compare((string) $host['agent_version'], $need, '<')) {
+        if (version_compare(agent_feature_version($host), $need, '<')) {
             return t('agent {v} of nieuwer nodig', ['v' => $need]);
         }
         $req = ['id' => bin2hex(random_bytes(8)), 'pkgs' => array_values($pkgs), 'mode' => 'install', 'by' => $by, 'at' => now(), 'sent' => null] + ($own ? ['own' => true] : []);
@@ -1106,7 +1106,7 @@ final class Vulns
         self::$ignoreList = null;
         $ex = self::excluded();
         $hosts = [];
-        $rows = q('SELECT h.id, h.name, h.mode, h.agent_version, h.agent_update_via, h.commands, h.vuln_upgrade_status, i.mgr, i.os_name, i.ecosystem, i.packages, i.exposed,
+        $rows = q('SELECT h.id, h.name, h.mode, h.agent_version, h.os, h.agent_update_via, h.commands, h.vuln_upgrade_status, i.mgr, i.os_name, i.ecosystem, i.packages, i.exposed,
                           i.restart_svc, i.kernel_running, i.kernel_latest, i.updated_at, i.scanned_at, i.scan_error
                    FROM hosts h LEFT JOIN vuln_inventory i ON i.host_id = h.id WHERE h.enabled = 1 ORDER BY h.name')->fetchAll();
         $srcOf = [];
@@ -1130,7 +1130,7 @@ final class Vulns
                 'packages' => count($list), 'updated_at' => $h['updated_at'], 'scanned_at' => $h['scanned_at'], 'error' => $h['scan_error'],
                 'reboot' => $h['kernel_latest'] && $h['kernel_running'] && $h['kernel_latest'] !== $h['kernel_running'] ? $h['kernel_latest'] : null,
                 'kernel' => $h['kernel_running'], 'restart' => (array) json_decode((string) $h['restart_svc'], true), 'exposed' => $exposed,
-                'agent_old' => $h['mode'] === 'agent' && (!$h['agent_version'] || version_compare((string) $h['agent_version'], self::AGENT_MIN, '<')),
+                'agent_old' => $h['mode'] === 'agent' && (!$h['agent_version'] || version_compare(agent_feature_version($h), self::AGENT_MIN, '<')),
                 'upgrade_blocked' => self::upgradeBlocked($h), 'upgrade' => json_decode((string) $h['vuln_upgrade_status'], true),
             ];
         }
@@ -1198,7 +1198,7 @@ final class Vulns
     public static function detail(string $cve): ?array
     {
         $c = q('SELECT * FROM vuln_cve WHERE cve = ?', [$cve])->fetch();
-        $rows = q('SELECT f.*, h.name AS host_name, h.mode, h.agent_version, h.agent_update_via, h.commands, i.mgr, i.ecosystem, i.packages
+        $rows = q('SELECT f.*, h.name AS host_name, h.mode, h.agent_version, h.os, h.agent_update_via, h.commands, i.mgr, i.ecosystem, i.packages
                    FROM vuln_findings f JOIN hosts h ON h.id = f.host_id LEFT JOIN vuln_inventory i ON i.host_id = f.host_id WHERE f.cve = ? ORDER BY h.name', [$cve])->fetchAll();
         if (!$c && !$rows) {
             return null;

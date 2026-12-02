@@ -506,9 +506,10 @@ final class Reserve
         save_setting('reserve_build_error', '');
         // Opruimen: van elke soort de laatste twee
         foreach (['snap', 'full'] as $k) {
-            $files = glob("$dir/$k-*.zip") ?: [];
+            // 1.381.3: de kopie die net gemaakt is blijft altijd (in dezelfde seconde bepaalde de willekeurige naam de volgorde)
+            $files = array_values(array_filter(glob("$dir/$k-*.zip") ?: [], static fn($f) => basename($f) !== $id));
             rsort($files);
-            foreach (array_slice($files, 2) as $old) {
+            foreach (array_slice($files, $k === $kind ? 1 : 2) as $old) {
                 @unlink($old);
             }
         }

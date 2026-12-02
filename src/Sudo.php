@@ -51,7 +51,7 @@ final class Sudo
         if (!self::validUser($user)) {
             throw new InvalidArgumentException(t('Ongeldige gebruikersnaam (en root kan niet)'));
         }
-        if (empty($host['agent_version']) || version_compare((string) $host['agent_version'], self::AGENT, '<') || ($host['agent_update_via'] ?? '') === 'ha') {
+        if (empty($host['agent_version']) || version_compare(agent_feature_version($host), self::AGENT, '<') || ($host['agent_update_via'] ?? '') === 'ha') {
             throw new InvalidArgumentException(t('agent {v} of nieuwer nodig (op Linux, als root)', ['v' => self::AGENT]));
         }
         $reason = trim($reason);
@@ -121,7 +121,7 @@ final class Sudo
     {
         $users = q("SELECT DISTINCT username FROM ssh_events WHERE host_id = ? AND ok = 1 AND username <> 'root' AND at > NOW() - INTERVAL 90 DAY ORDER BY username LIMIT 30", [$host['id']])->fetchAll(PDO::FETCH_COLUMN);
         return ['on' => self::enabled(), 'max' => self::maxMinutes(), 'durations' => array_values(array_filter(self::DURATIONS, static fn($m) => $m <= self::maxMinutes())),
-            'agent_ok' => !empty($host['agent_version']) && version_compare((string) $host['agent_version'], self::AGENT, '>=') && ($host['agent_update_via'] ?? '') !== 'ha',
+            'agent_ok' => !empty($host['agent_version']) && version_compare(agent_feature_version($host), self::AGENT, '>=') && ($host['agent_update_via'] ?? '') !== 'ha',
             'grants' => self::list((int) $host['id'], 20), 'users' => array_values(array_filter($users, [self::class, 'validUser']))];
     }
 

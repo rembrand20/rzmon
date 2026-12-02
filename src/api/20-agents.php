@@ -186,7 +186,7 @@ switch ($action) {
         if ($pin === '' && AgentCrypto::pinOn(null)) {
             $pin = AgentCrypto::pin(true, true, null) ?? '';
         }
-        out(['codes' => AgentEnroll::all(), 'pin' => $pin, 'msi' => is_file(SM_ROOT . '/agent-win/dist/rzsense-agent.msi')]);
+        out(['codes' => AgentEnroll::all(), 'pin' => $pin, 'pins' => AgentCrypto::commandPins(null), 'msi' => is_file(SM_ROOT . '/agent-win/dist/rzsense-agent.msi')]);
 
     case 'agent_enroll_create':
         $r = AgentEnroll::create(input(), (string) $user['username']);
@@ -226,7 +226,7 @@ switch ($action) {
             }
         }
         out($p + ['setup_sha256' => Stealth::installSha(), 'agent_sha256' => hash_file('sha256', SM_ROOT . '/agent/rzmon-agent.sh'),
-            'pin' => $pin, 'minutes' => AgentCrypto::PAIR_MINUTES, 'relays' => $relays, 'via_default' => $viaDefault,
+            'pin' => $pin, 'pins' => AgentCrypto::commandPins($ph), 'minutes' => AgentCrypto::PAIR_MINUTES, 'relays' => $relays, 'via_default' => $viaDefault,
             'relay_host' => (bool) q('SELECT relay_on FROM hosts WHERE id = ?', [$id])->fetchColumn(), 'relay_setup_sha256' => Stealth::relayInstallSha(),
             // 1.381.0: nieuwe Linux-server meteen met de Go-agent (daemon, zelfstandig), als RzSense die al heeft
             'go_setup_sha256' => AgentShadow::available() ? hash('sha256', Stealth::goInstallScript()) : null]);

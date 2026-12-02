@@ -217,7 +217,7 @@ async function relayInstall(r, first = '') {
   let p;
   try { p = await api('agent_pair_code', { id: r.id }); } catch (ex) { toast(ex.message, 'err'); return; }
   const base = agentBase(null);
-  const pin = p.pin && base.startsWith('https') ? p.pin : '';
+  const pin = cmdPin(base, p);   // 1.381.3: per adres
   const env = `MONITOR_URL=${base}\nPAIR_CODE=${p.code}${pin ? `\nPIN=${pin}` : ''}\nRELAY_PORT=${r.port}\nTZ=${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Amsterdam'}`;
   const raw = 'https://raw.githubusercontent.com/rembrand20/rzmon/main/relay';
   const podman = `sudo mkdir -p /etc/rzsense && sudo chmod 700 /etc/rzsense\nsudo tee /etc/rzsense/relay.env >/dev/null <<'EOF'\n${env}\nEOF\nsudo chmod 600 /etc/rzsense/relay.env\n`

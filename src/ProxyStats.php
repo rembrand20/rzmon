@@ -78,7 +78,7 @@ final class ProxyStats
     {
         $out = [];
         foreach ($hosts as $hid) {
-            $h = q('SELECT name, agent_version FROM hosts WHERE id = ?', [$hid])->fetch();
+            $h = q('SELECT name, agent_version, os FROM hosts WHERE id = ?', [$hid])->fetch();
             if (!$h) {
                 continue;
             }
@@ -90,7 +90,7 @@ final class ProxyStats
                 $out[] = ['host' => $name, 'lvl' => 'bad', 'text' => t('Het IDS staat uit; dan leest de agent het proxylog niet. Zet het IDS aan bij Instellingen → Bescherming.')];
             } elseif (!WebLog::enabled('swag')) {
                 $out[] = ['host' => $name, 'lvl' => 'bad', 'text' => t('Het proxylog staat uit. Zet het aan bij Instellingen → IDS en EDR → Netwerk en weblogs.')];
-            } elseif (version_compare((string) $h['agent_version'], $need, '<')) {
+            } elseif (version_compare(agent_feature_version($h), $need, '<')) {
                 $out[] = ['host' => $name, 'lvl' => 'bad', 'text' => t('De agent is {v}; voor de tellingen is {need} of nieuwer nodig. Werk hem bij in de Agent Manager.', ['v' => (string) ($h['agent_version'] ?: '?'), 'need' => $need])];
             } elseif (!$w || strtotime((string) $w['seen_at']) < time() - 1800) {
                 $out[] = ['host' => $name, 'lvl' => 'bad', 'text' => t('De agent stuurt (nog) niets over het proxylog. Wacht een ronde, of kijk in de Agent Manager of de agent rapporteert.')];

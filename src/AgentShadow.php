@@ -938,7 +938,8 @@ final class AgentShadow
         } catch (Throwable) {
             $pin = null;
         }
-        return ['shadow' => $s, 'archs' => self::available(), 'version' => AGENT_WIN_LATEST, 'pin' => $pin, 'take' => AgentTakeover::check($hostId)];
+        return ['shadow' => $s, 'archs' => self::available(), 'version' => AGENT_WIN_LATEST, 'pin' => $pin, 'pins' => $host ? AgentCrypto::commandPins($host) : [],
+            'take' => AgentTakeover::check($hostId)];
     }
 
     /** De proef opnieuw beginnen te tellen (de Go-agent zelf blijft draaien) */

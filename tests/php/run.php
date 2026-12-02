@@ -4478,6 +4478,35 @@ foreach (['reserve_role', 'reserve_key', 'reserve_state', 'reserve_handover'] as
     save_setting($k, $pnOld[$i]);
 }
 unset($GLOBALS['rz_settings']);
+// 1.381.3: de vingerafdruk in de installatie- en koppelcommando's hoort bij het adres in het commando
+$cpOld = [$GLOBALS['sm_config']['external_url'] ?? null, $GLOBALS['sm_config']['base_url'] ?? null, setting('url_trust', ''), setting('own_pin_cache', ''), setting('agent_pin', '1')];
+$GLOBALS['sm_config']['external_url'] = 'https://rz.voorbeeld';
+$GLOBALS['sm_config']['base_url'] = 'https://192.0.2.5';
+save_setting('agent_pin', '1');
+save_setting('own_pin_cache', (string) json_encode(['pin' => 'EIGENPIN', 'at' => time()]));
+save_setting('url_trust', (string) json_encode(['https://rz.voorbeeld' => ['kind' => 'ca', 'at' => time()], 'https://192.0.2.5' => ['kind' => 'own', 'at' => time()]]));
+unset($GLOBALS['rz_settings']);
+$cp = AgentCrypto::commandPins(null);
+ok(($cp['https://rz.voorbeeld'] ?? 'x') === '' && ($cp['https://192.0.2.5'] ?? '') === 'EIGENPIN',
+    'commando\'s: een adres met een geldig certificaat (Let\'s Encrypt) krijgt geen vingerafdruk, het eigen certificaat wel');
+save_setting('agent_pin', '0');
+unset($GLOBALS['rz_settings']);
+ok(AgentCrypto::commandPins(null) === [], 'commando\'s: vastzetten uit = geen vingerafdruk');
+[$GLOBALS['sm_config']['external_url'], $GLOBALS['sm_config']['base_url']] = [$cpOld[0], $cpOld[1]];
+save_setting('url_trust', $cpOld[2]);
+save_setting('own_pin_cache', $cpOld[3]);
+save_setting('agent_pin', $cpOld[4]);
+unset($GLOBALS['rz_settings']);
+// 1.381.3: een Go-agent die het werk doet, telt voor "kan de agent dit?" als de nieuwste agent (eigen nummer 0.x)
+ok(agent_feature_version(['os' => 'linux-go', 'agent_version' => '0.43.0']) === AGENT_LATEST && agent_feature_version(['os' => 'linux', 'agent_version' => '1.90.0']) === '1.90.0'
+    && agent_feature_version(['os' => 'linux-go', 'agent_version' => null]) === '' && agent_feature_version(['os' => 'windows', 'agent_version' => '0.43.0']) === '0.43.0',
+    'Go-agent: telt voor functies als de nieuwste agent; bash en Windows houden hun eigen nummer');
+q("INSERT INTO hosts (name, address, mode, agent_version, os, proxy_role) VALUES ('go-proxy-ci', '192.0.2.81', 'agent', '0.43.0', 'linux-go', 1)");
+$gpId = (int) db()->lastInsertId();
+$gpSv = array_values(array_filter(ProxyGuard::overview()['servers'] ?? [], fn($x) => $x['id'] === $gpId))[0] ?? [];
+ok(!empty($gpSv['agent_ok']) && !empty($gpSv['waf_agent_ok']) && !empty($gpSv['dev_agent_ok']),
+    'Go-agent: de reverse proxy en de WAF zeggen niet meer "agent 1.97.0 nodig"');
+q('DELETE FROM hosts WHERE id = ?', [$gpId]);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve
 [$rcCrt, $rcKey] = OwnCert::generate(['rzsense.ci.lan', '192.0.2.10', 'reserve.ci.lan', '192.0.2.20'], 30);
 $rcPin = (string) OwnCert::spkiPin($rcCrt);

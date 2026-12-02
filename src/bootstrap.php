@@ -83,6 +83,18 @@ function config(string $key, $default = null)
  * wachtwoordherstel): de externe URL, anders het beheeradres (https), anders de basis-URL. Verbindingen van
  * agents en de AdGuard-lijst (alleen LAN) gebruiken die niet: die blijven op de basis-URL.
  */
+/**
+ * 1.381.3: het versienummer voor de vraag "kan de agent dit?" (een functie vanaf een bepaalde bash-agent). Doet de
+ * Go-agent het werk (os linux-go), dan telt hij als de nieuwste bash-agent: RzSense laat hem alleen overnemen als hij
+ * alles kan wat de server gebruikt (wat hij niet kan, houdt het overnemen tegen). Zijn eigen nummer (0.x) is dat van de
+ * Go-agent en zegt hier niets. Bijwerken kijkt wel naar het eigen nummer (agent_latest).
+ * @param array<string, mixed> $h een rij uit hosts met agent_version en os
+ */
+function agent_feature_version(array $h): string
+{
+    return ($h['os'] ?? '') === 'linux-go' && !empty($h['agent_version']) ? AGENT_LATEST : (string) ($h['agent_version'] ?? '');
+}
+
 function public_url(): string
 {
     $ext = rtrim(trim((string) config('external_url', '')), '/');
