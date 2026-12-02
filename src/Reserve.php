@@ -137,6 +137,15 @@ final class Reserve
         return self::role() === 'reserve' && (string) setting('reserve_key', '') !== '' && setting('reserve_state', '') !== 'active';
     }
 
+    /**
+     * 1.381.2: een passieve node: een reserve in stand-by, of een hoofdserver die het werk met de hand heeft overgedragen.
+     * Die verstuurt geen enkele automatische melding (Notify::send); ze komen wel op de pagina Meldingen.
+     */
+    public static function passive(): bool
+    {
+        return self::standby() || self::handedOver();
+    }
+
     /** 1.287.0: deze reserve doet nu het werk van de hoofdserver */
     public static function active(): bool
     {
@@ -249,9 +258,10 @@ final class Reserve
         save_setting('reserve_back_ok', '0');
         save_setting('reserve_primary_down_since', '');
         save_setting('reserve_error', '');
+        // 1.381.2: de reserve is nu al weer passief, maar deze ene melding (het teruggeven zelf) moet nog weg
         I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Hoofdserver is terug'),
             t('{url} is weer bereikbaar. De reserve deed het werk van {from} tot {to} en is weer stand-by; de agents gaan vanzelf terug.',
-                ['url' => $base, 'from' => $from !== '' ? date('d-m-Y H:i', (int) strtotime($from)) : '?', 'to' => date('d-m-Y H:i')]), STATUS_OK, 'system'));
+                ['url' => $base, 'from' => $from !== '' ? date('d-m-Y H:i', (int) strtotime($from)) : '?', 'to' => date('d-m-Y H:i')]), STATUS_OK, 'system', true));
     }
 
     /**

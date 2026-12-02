@@ -181,7 +181,7 @@ final class NotifyRules
     }
 
     /**
-     * 1.382.0: de kanalen uit de algemene meldregels voor een melding zonder check (systeemmeldingen, log-checks), per
+     * 1.381.1: de kanalen uit de algemene meldregels voor een melding zonder check (systeemmeldingen, log-checks), per
      * niveau: warning, critical, onbekend, hersteld, en info voor een OK-melding die geen herstel is. Eerst gingen die naar
      * álle ingeschakelde kanalen, ook als e-mail voor warnings uit stond.
      * @return array<string, bool>

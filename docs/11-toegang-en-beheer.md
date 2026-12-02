@@ -737,6 +737,12 @@ Zodra een reserve gekoppeld is, zie je op **beide** RzSense-servers hoe het ervo
   proxy, https, Let's Encrypt, toegang van buiten, back-ups en updates.
 - Een reserve in stand-by doet verder niets: geen checks, meldingen of rapporten. Bovenaan staat *Dit is de reserve van
   …*.
+- **Een passieve node verstuurt nooit een melding**, via geen enkel kanaal: een reserve in stand-by, en ook een
+  hoofdserver die het werk met de hand heeft overgedragen. Dat geldt ook voor wat er op die node zelf gebeurt (iemand
+  logt in, een blokkade, een toegangsaanvraag, het certificaat). Zulke meldingen staan wel op zijn pagina Meldingen, met
+  *passieve node: de actieve node verstuurt de meldingen*. De melding *Hoofdserver is terug* bij het teruggeven komt wel.
+  Wat je zelf met een knop doet (een testbericht 🧪, *wachtwoord vergeten*, de noodlink), werkt ook op een passieve node.
+  Zodra de reserve het werk overneemt, verstuurt hij alles via alle kanalen.
 
 ### De reserve is alleen-lezen
 

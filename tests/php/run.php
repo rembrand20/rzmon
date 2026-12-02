@@ -4431,7 +4431,7 @@ AgentData::put($mgId, 'bye', (string) time());
 ok(agent_go_status($mgId)['bye'] !== null, 'overzetten: "ik stop" van de daemon is te zien (Stopped)');
 q('DELETE FROM agent_data WHERE host_id = ?', [$mgId]);
 q('DELETE FROM hosts WHERE id = ?', [$mgId]);
-// 1.382.0: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
+// 1.381.1: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
 $ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
 save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],
     'crit' => ['pushover' => true, 'webpush' => true, 'email' => false, 'webhook' => false], 'recovery' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false]]));
@@ -4449,6 +4449,33 @@ ok($ncRow !== false && $ncRow['email_ok'] === null, 'meldingen: een systeemmeldi
 q("DELETE FROM alerts WHERE title = '⚠️ ci-test systeemmelding'");
 foreach (['notify_channels', 'email_enabled', 'pushover_enabled', 'webpush_enabled'] as $i => $k) {
     save_setting($k, $ncOld[$i]);
+}
+unset($GLOBALS['rz_settings']);
+// 1.381.2: een passieve node (reserve in stand-by, of een overgedragen hoofdserver) verstuurt geen meldingen
+$pnOld = [setting('reserve_role', ''), setting('reserve_key', ''), setting('reserve_state', ''), setting('reserve_handover', '')];
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_key', bin2hex(random_bytes(32)));
+save_setting('reserve_state', '');
+unset($GLOBALS['rz_settings']);
+$pn = Notify::send('ci passief', 'x', ['status' => STATUS_CRIT, 'event' => 'problem']);
+$pnOk = Notify::send('ci passief', 'x', ['status' => STATUS_CRIT, 'event' => 'problem', 'passive_ok' => true]);
+ok(Reserve::passive() && $pn['push_skipped'] && str_contains(implode(' ', $pn['errors']), 'passieve node') && !str_contains(implode(' ', $pnOk['errors']), 'passieve node'),
+    'passieve node: een reserve in stand-by verstuurt niets (behalve de melding van het teruggeven zelf)');
+Monitor::notifySystem('⚠️ ci-test passief', 'x', STATUS_WARN, 'problem');
+$pnRow = q("SELECT message, sent_ok, email_ok FROM alerts WHERE title = '⚠️ ci-test passief' ORDER BY id DESC LIMIT 1")->fetch();
+ok($pnRow !== false && (int) $pnRow['sent_ok'] === 0 && $pnRow['email_ok'] === null && str_contains((string) $pnRow['message'], 'passieve node'),
+    'passieve node: de melding staat wel op de pagina Meldingen, met de reden');
+q("DELETE FROM alerts WHERE title = '⚠️ ci-test passief'");
+save_setting('reserve_state', 'active');
+unset($GLOBALS['rz_settings']);
+$pnActive = !Reserve::passive();
+save_setting('reserve_role', 'primary');
+save_setting('reserve_state', '');
+save_setting('reserve_handover', now());
+unset($GLOBALS['rz_settings']);
+ok($pnActive && Reserve::passive(), 'passieve node: een actieve reserve meldt gewoon; een hoofdserver die het werk heeft overgedragen is passief');
+foreach (['reserve_role', 'reserve_key', 'reserve_state', 'reserve_handover'] as $i => $k) {
+    save_setting($k, $pnOld[$i]);
 }
 unset($GLOBALS['rz_settings']);
 // 1.375.0: gedeeld certificaat voor de hoofdserver en de reserve

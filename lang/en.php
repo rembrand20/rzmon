@@ -12566,4 +12566,5 @@ return [
     'Nog geen Linux-servers met een agent.' => 'No Linux servers with an agent yet.',
     '{s} van de {t} Linux-servers volledig over · {a} doet de Go-agent het werk · {r} klaar om over te nemen · {p} in de proef · {b} nog bash' => '{s} of the {t} Linux servers fully moved · {a} with the Go agent doing the work · {r} ready to take over · {p} in the trial · {b} still bash',
     'volledig over' => 'fully moved',
+    'passieve node: de actieve node verstuurt de meldingen' => 'passive node: the active node sends the notifications',
 ];

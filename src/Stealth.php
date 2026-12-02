@@ -494,14 +494,15 @@ final class Stealth
                 t('Ken je deze aanvraag niet? Weiger hem; zonder toestemming komt niemand binnen.'),
             ], static fn($l) => $l !== null)));
             $sent = false;
-            if (setting('email_enabled', '0') === '1' && setting('smtp_host', '') !== '') {
+            // 1.381.2: een passieve node verstuurt niets (de aanvraag staat wel op de pagina Meldingen)
+            if (!Reserve::passive() && setting('email_enabled', '0') === '1' && setting('smtp_host', '') !== '') {
                 $to = q("SELECT email FROM users WHERE role = 'admin' AND email IS NOT NULL AND email <> ''")->fetchAll(PDO::FETCH_COLUMN);
                 $to = $to ?: array_filter([(string) setting('mail_to', '')]);
                 foreach (array_unique($to) as $addr) {
                     $sent = Mailer::send($title, $body, null, (string) $addr)['ok'] || $sent;
                 }
             }
-            if (!$sent && setting('pushover_enabled', '0') === '1') {
+            if (!$sent && !Reserve::passive() && setting('pushover_enabled', '0') === '1') {
                 $sent = Pushover::send($title, $body, 0, null, null, ['url' => $link, 'url_title' => I18n::forNotify(fn() => t('Toestaan of weigeren'))])['ok'];
             }
             Monitor::sysInfo('device_request', null, null, $title, fn() => t('{name} vraagt toegang vanaf {ip}', ['name' => $name, 'ip' => $ip . ($cc ? " ($cc)" : '')])

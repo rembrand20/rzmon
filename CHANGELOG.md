@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.378.0**: **De Go-agent als worker**: één verbinding, de systemd-watchdog, een wachtrij en binnen seconden reageren op een wijziging.
 - **1.377.0**: **De stand van de agent in een modern jasje**: een kopregel met stip en tegels in de Agent Manager.
 
+## 1.381.2 – 2026-12-02
+### Opgelost
+- **Een passieve node verstuurt geen meldingen meer**, via geen enkel kanaal: een reserve in stand-by, en een hoofdserver die het werk met de hand heeft overgedragen. De planner deed dat al niet, maar wat op de node zelf gebeurde (inloggen, een blokkade, een toegangsaanvraag, een bezoek via een onbekende proxy, het certificaat van de reserve) ging toch naar je kanalen. Zulke meldingen staan nu alleen op de pagina Meldingen, met de reden. *Hoofdserver is terug* komt wel; testberichten, *wachtwoord vergeten* en de noodlink werken ook. Een actieve reserve meldt gewoon alles.
+
 ## 1.381.1 – 2026-12-02
 ### Opgelost
 - **Meldingen over RzSense zelf en log-checks volgen nu de kanalen per status** (Instellingen → Meldingen → per status). Eerst gingen ze naar álle ingeschakelde kanalen: een warning zoals *Reserve-RzSense loopt achter*, *Van buitenaf: er staat iets nieuws open*, een probleem met het certificaat of een treffer van een log-check kwam dan ook per e-mail en via Pushover, ook als die voor Warning uit stonden.

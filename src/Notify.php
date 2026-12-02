@@ -20,6 +20,7 @@ final class Notify
      *  - webhook_filter: "alleen CRITICAL en herstel" (Instellingen → Home Assistant) toepassen; standaard als channels null is
      *  - ids: true = een IDS-melding (Discord/Slack/Teams alleen als daar "ook IDS" aan staat)
      *  - previous: de status ervoor (1.301.0: het herstel van een critical gaat ook naar een pushdienst die alleen critical krijgt)
+     *  - passive_ok: ook versturen op een passieve node (1.381.2; alleen voor de melding van het teruggeven zelf)
      * @return array{push: ?bool, email: ?bool, webhook: ?bool, chat: ?bool, errors: list<string>, receipt: ?string, push_skipped: bool}
      * @param array<mixed> $o
      */
@@ -30,6 +31,13 @@ final class Notify
         $event = (string) ($o['event'] ?? 'info');
         $base = public_url();
         $out = ['push' => null, 'email' => null, 'webhook' => null, 'chat' => null, 'errors' => [], 'receipt' => null, 'push_skipped' => false];
+        // 1.381.2: een passieve node (reserve in stand-by, of een hoofdserver die het werk heeft overgedragen) verstuurt
+        // niets: de actieve node meldt. De melding komt wel op de pagina Meldingen, met de reden.
+        if (empty($o['passive_ok']) && Reserve::passive()) {
+            $out['errors'][] = t('passieve node: de actieve node verstuurt de meldingen');
+            $out['push_skipped'] = true;
+            return $out;
+        }
 
         // 1.302.0: Pushover/ntfy en Web Push zijn twee kanalen. Zonder 'webpush' in channels volgt Web Push de keuze voor 'pushover'
         // (IDS, beveiliging en oudere meldregels). Kwam Web Push niet aan of staat het uit, dan via Pushover/ntfy (webpush_fallback).
