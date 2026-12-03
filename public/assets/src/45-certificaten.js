@@ -26,6 +26,15 @@ async function loadCerts() {
   if (busy) certsPoll = setTimeout(loadCerts, 3000);
 }
 
+/** 1.391.0: welke sleuteluitwisseling gebruikt https op deze server (post-quantum of klassiek)? */
+function certPq(p) {
+  if (!p) return '';
+  const fb = p.fallback ? ' ' + L('Oudere browsers en agents vallen terug op X25519.') : '';
+  if (p.state === 'pq') return `<div class="small ct-pq">🛡️ <b>${esc(L('Post-quantum'))}</b>: ${esc(L('https op poort {p} gebruikt X25519MLKEM768 als de browser of agent dat aanbiedt.', { p: p.port }))}${esc(fb)}</div>`;
+  if (p.state === 'classic') return `<div class="small ct-pq">🔑 <b>${esc(L('Klassiek'))}</b>: ${esc(L('https op poort {p} gebruikt X25519, nog geen post-quantum. Daarvoor is OpenSSL 3.5 of nieuwer nodig (Rocky 10, of de nieuwste container).', { p: p.port }))}</div>`;
+  return '';
+}
+
 function renderCerts() {
   const d = certsData, box = $('#certs-box');
   const use = (list) => list.map((u) => (u === 'admin' ? L('beheerpagina') : L('agents'))).join(', ');
@@ -62,6 +71,7 @@ function renderCerts() {
     : d.last && d.last.pending ? `<p class="small muted">⏳ ${esc(L('De hulpdienst is bezig…'))}</p>` : '';
   box.innerHTML = `<div class="table-scroll"><table class="ct-table"><thead><tr><th>${esc(L('Certificaat'))}</th><th>${esc(L('Gebruikt voor'))}</th><th>${esc(L('Geldig tot'))}</th><th></th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>
+    ${certPq(d.pq)}
     ${last}
     <h3 class="set-sub">🔗 ${esc(L('Koppelingen'))}</h3>
     <div class="ct-binds">

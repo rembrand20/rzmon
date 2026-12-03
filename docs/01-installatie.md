@@ -165,6 +165,8 @@ RzSense draait ook als container, naast de gewone installatie. Het zijn er twee:
   (de database).
 - **Veilig:** RzSense draait als `www-data`, niet als root. Het bestandssysteem is alleen-lezen, behalve het
   datavolume en `/tmp`. Het enige extra recht is `NET_RAW`, voor ping. Er wordt geen Podman-socket aangekoppeld.
+- **Basis:** Debian 13 met OpenSSL 3.5. Daardoor gebruikt https in de container **post-quantum sleuteluitwisseling**
+  (X25519MLKEM768) als de browser of agent dat aanbiedt; oudere browsers en agents vallen vanzelf terug op X25519.
 
 ### Zo installeer je (Podman met quadlets)
 

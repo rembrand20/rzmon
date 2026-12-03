@@ -1136,8 +1136,9 @@ final class LetsEncrypt
     {
         return "# RzSense – Let's Encrypt voor $domain (aangemaakt door RzSense; niet zelf wijzigen)\n"
             . "server {\n"
-            . "    listen $port ssl http2;\n"
-            . ($ipv6 ? "    listen [::]:$port ssl http2;\n" : '')
+            . "    listen $port ssl;\n"
+            . ($ipv6 ? "    listen [::]:$port ssl;\n" : '')
+            . "    http2 on;\n"
             . "    server_name $domain;\n"
             . "    ssl_certificate     $cert;\n"
             . "    ssl_certificate_key $key;\n"

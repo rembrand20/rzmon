@@ -2,22 +2,24 @@
 #   podman build -f container/Containerfile -t rzsense .
 # Draaien: zie container/README.md (quadlets voor Podman op Rocky, of compose.yaml).
 # Naast de gewone serverinstallatie (install/install-rocky.sh); die blijft bestaan.
-FROM docker.io/library/php:8.3-fpm-bookworm
+# 1.391.0: Debian 13 (trixie), met OpenSSL 3.5: post-quantum sleuteluitwisseling (X25519MLKEM768) in TLS
+FROM docker.io/library/php:8.3-fpm-trixie
 
 # Webserver, ping (met cap_net_raw op het programma zelf), SNMP-hulpmiddelen, ip, certificaten, tini als init,
 # certbot (1.358.0: Let's Encrypt aanvragen en vernieuwen, als www-data met de mappen in het datavolume)
 RUN set -eux; \
     sed -i 's#http://deb.debian.org#https://deb.debian.org#g' /etc/apt/sources.list.d/debian.sources; \
     apt-get update; \
-    apt-get install -y --no-install-recommends nginx-light iputils-ping iproute2 snmp libcap2-bin tini openssl ca-certificates curl certbot \
-        libzip4 libicu72 libpng16-16 libsnmp40 \
+    apt-get install -y --no-install-recommends nginx iputils-ping iproute2 snmp libcap2-bin tini openssl ca-certificates curl certbot \
+        libzip5 libicu76 libpng16-16t64 libsnmp40t64 \
         libzip-dev libicu-dev libpng-dev libsnmp-dev; \
     docker-php-ext-install -j"$(nproc)" pdo_mysql zip intl gd snmp sockets opcache; \
     apt-get purge -y libzip-dev libicu-dev libpng-dev libsnmp-dev; \
     apt-get autoremove -y; \
     rm -rf /var/lib/apt/lists/* /usr/src/php*; \
     setcap cap_net_raw+ep /bin/ping; \
-    php -m | grep -qi '^snmp$'; php -m | grep -qi '^pdo_mysql$'; php -m | grep -qi '^zip$'
+    php -m | grep -qi '^snmp$'; php -m | grep -qi '^pdo_mysql$'; php -m | grep -qi '^zip$'; \
+    openssl list -kem-algorithms | grep -qi 'ML-KEM-768'
 
 COPY --chown=root:root . /opt/rzsense
 COPY container/php-fpm.conf /usr/local/etc/php-fpm.d/zz-rzsense.conf

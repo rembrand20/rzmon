@@ -195,6 +195,20 @@ tabbladen **Overzicht**, **Https** en **Let's Encrypt**.
   van RzSense. Het certificaat wordt alleen weggehaald, niet ingetrokken; opnieuw aanvragen kan altijd;
 - je **eigen certificaten**, met **🗑 Verwijderen** zolang ze nergens aan gekoppeld zijn.
 
+Onder de tabel staat welke **sleuteluitwisseling** https op deze server gebruikt. RzSense test dat één keer per dag zelf,
+met twee verbindingen: één die alleen post-quantum aanbiedt en één die alleen het klassieke X25519 aanbiedt.
+
+- **🛡️ Post-quantum**: de browser of agent kiest X25519MLKEM768 als hij dat kent. Dat is een hybride: ML-KEM (bestand
+  tegen quantumcomputers) samen met X25519, dus minstens zo sterk als vroeger. Verkeer dat iemand nu opslaat, kan hij
+  later ook met een quantumcomputer niet ontsleutelen. Kent de browser of agent het niet, dan wordt het gewoon X25519.
+- **🔑 Klassiek**: nog geen post-quantum. Daarvoor is OpenSSL 3.5 of nieuwer nodig: de container (Debian 13) en Rocky
+  Linux 10 hebben dat; Rocky 9 nog niet.
+
+De certificaten zelf blijven ECDSA (P-256): post-quantum certificaten bestaan nog niet bij Let's Encrypt en browsers
+kennen ze nog niet. Voor verkeer dat nu wordt opgeslagen, telt alleen de sleuteluitwisseling. De berichten van de agents
+zijn daarnaast nog eens versleuteld met een eigen sleutel per agent (AES-256 met HMAC-SHA256); die laag is al bestand
+tegen quantumcomputers.
+
 **Eigen certificaat toevoegen.** Met **＋ Eigen certificaat toevoegen**, als:
 
 - **PEM**: plak (of kies) je certificaat met de tussencertificaten, en de sleutel. Is de sleutel versleuteld, vul dan

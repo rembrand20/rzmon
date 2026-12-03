@@ -53,6 +53,8 @@ Daarna: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let
 
 **Poort 80 en 443 al in gebruik** (bijvoorbeeld door een mailserver op dezelfde server)? Kies dan op de kaart *Via DNS*: RzSense beantwoordt de vraag van Let's Encrypt zelf met een klein DNS-servertje op **8053** (`RZMON_DNS_PORT`), alleen tijdens een aanvraag of vernieuwing. Eén NS-record en de firewall sturen 53 daarheen; https komt dan op 9443.
 
+**Post-quantum:** de image is gebouwd op Debian 13 (OpenSSL 3.5). https kiest daardoor X25519MLKEM768 als de browser of agent dat aanbiedt, en valt anders terug op X25519. Op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)* zie je welke het is.
+
 **Poort 9443 al in gebruik** (bijvoorbeeld door Axigen)? Kies op de kaart *Let's Encrypt* een andere **Https-poort van RzSense op deze server**. RzSense controleert of die vrij is en zet de webserver meteen om; een herstart is niet nodig. Is de poort bij het opstarten bezet, dan start RzSense gewoon, alleen zonder https op die poort. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#via-dns-als-poort-80-al-in-gebruik-is).
 
 ## Bijwerken

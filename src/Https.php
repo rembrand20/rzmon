@@ -162,6 +162,52 @@ final class Https
         return setting('http_login_block', '0') === '1' && !self::isHttps() && !self::foreignAdmin();
     }
 
+    /**
+     * 1.391.0: gebruikt https op deze server post-quantum sleuteluitwisseling (X25519MLKEM768)? RzSense maakt zelf twee
+     * verbindingen met openssl: één die alleen post-quantum aanbiedt, en één die alleen X25519 aanbiedt (de terugval
+     * voor oudere browsers en agents). Eén keer per dag, of meteen met $fresh.
+     * state: pq (post-quantum, met terugval), classic (alleen klassiek), unknown (niet te testen).
+     *
+     * @return array{state: string, fallback: bool, port: int, at: int}
+     */
+    public static function pq(bool $fresh = false): array
+    {
+        $c = json_decode((string) setting('https_pq', ''), true);
+        if (!$fresh && is_array($c) && (int) ($c['at'] ?? 0) > time() - 86400 && isset($c['state'])) {
+            return ['state' => (string) $c['state'], 'fallback' => !empty($c['fallback']), 'port' => (int) ($c['port'] ?? 0), 'at' => (int) $c['at']];
+        }
+        $port = rz_container() ? OwnCert::port() : 443;
+        $pq = self::tlsGroup($port, 'X25519MLKEM768');
+        $classic = self::tlsGroup($port, 'X25519');
+        $state = $pq === 'X25519MLKEM768' ? 'pq' : ($classic !== null && $pq !== 'unsupported' ? 'classic' : 'unknown');
+        $r = ['state' => $state, 'fallback' => $classic === 'X25519', 'port' => $port, 'at' => time()];
+        save_setting('https_pq', (string) json_encode($r));
+        return $r;
+    }
+
+    /**
+     * Welke groep spreekt een TLS 1.3-verbinding af als de client alleen $group aanbiedt? null = geen verbinding,
+     * 'unsupported' = openssl hier kent de groep niet.
+     */
+    private static function tlsGroup(int $port, string $group): ?string
+    {
+        $cmd = ['timeout', '6', 'openssl', 's_client', '-connect', "127.0.0.1:$port", '-tls1_3', '-groups', $group, '-brief'];
+        $p = @proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+        if (!is_resource($p)) {
+            return null;
+        }
+        $out = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($p);
+        if (preg_match('/Negotiated TLS1\.3 group:\s*(\S+)/i', $out, $m)) {
+            return $m[1];
+        }
+        if (preg_match('/(Failed to set groups|Error with command|unknown group)/i', $out)) {
+            return 'unsupported';
+        }
+        return preg_match('/Protocol version:\s*TLSv1\.3/i', $out) ? $group : null;
+    }
+
     /** HSTS: eerst 1 dag; na 7 dagen zonder problemen met het certificaat 1 jaar */
     public static function hstsAge(): int
     {

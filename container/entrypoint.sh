@@ -23,6 +23,11 @@ sed -e "s/@WEB_PORT@/$WEB_PORT/g" -e "s/@DOOR_PORT@/$DOOR_PORT/g" -e "s#@DATA@#$
 sed -e "s#@APP@#$APP#g" -e "s#@DATA@#$DATA#g" "$APP/container/site.conf" > /tmp/rzsense-site.conf
 # Geen IPv6 op deze host? Dan alleen IPv4 (anders weigert nginx te starten)
 if [ ! -e /proc/net/if_inet6 ]; then sed -i '/listen \[::\]/d' /tmp/rzsense-nginx.conf; fi
+# 1.391.0: post-quantum (X25519MLKEM768) alleen als OpenSSL het kent; anders de regel weghalen, zodat nginx gewoon start
+if ! openssl list -kem-algorithms 2>/dev/null | grep -qi 'ML-KEM-768'; then
+    sed -i '/# rz-pq$/d' /tmp/rzsense-nginx.conf
+    echo "[rzsense] OpenSSL kent geen ML-KEM: https zonder post-quantum sleuteluitwisseling" >&2
+fi
 
 pids=()
 stop() {

@@ -3395,6 +3395,7 @@ body.lay-cc #tab-settings .set-off { display: none !important; }
 .ct-l { display: inline-flex; align-items: center; gap: .35rem; height: 1.5rem; padding: 0 .55rem; border-radius: 7px; font-weight: 700; font-size: .78rem; border: 1px solid; white-space: nowrap; box-sizing: border-box; }
 .ct-l i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .ct-l.big { height: 2rem; font-size: .92rem; padding: 0 .8rem; border-radius: 9px; }
+.ct-pq { margin: .6rem 0 .2rem; }
 .ct-l.run { background: color-mix(in srgb, var(--ok) 22%, var(--card)); border-color: var(--ok); color: color-mix(in srgb, var(--ok) 65%, var(--text)); }
 .ct-l.run i { animation: ct-blink 2s ease-in-out infinite; }
 .ct-l.fail { background: color-mix(in srgb, var(--crit) 20%, var(--card)); border-color: var(--crit); color: color-mix(in srgb, var(--crit) 70%, var(--text)); box-shadow: 0 0 12px color-mix(in srgb, var(--crit) 30%, transparent); }

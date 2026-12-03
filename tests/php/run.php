@@ -6254,6 +6254,16 @@ save_setting('own_cert_next', $ctOldNext);
 array_map('unlink', glob("$ctSsl/*") ?: []);
 @rmdir($ctSsl);
 
+// 1.391.0: post-quantum: de uitkomst van de dagelijkse test wordt een dag bewaard (geen openssl bij elk overzicht)
+$pqOld = setting('https_pq', '');
+save_setting('https_pq', (string) json_encode(['state' => 'pq', 'fallback' => true, 'port' => 8443, 'at' => time() - 60]));
+$pqA = Https::pq();
+save_setting('https_pq', (string) json_encode(['state' => 'pq', 'fallback' => true, 'port' => 8443, 'at' => time() - 90000]));
+$pqB = Https::pq();
+save_setting('https_pq', $pqOld);
+ok($pqA['state'] === 'pq' && $pqA['fallback'] && $pqA['port'] === 8443 && in_array($pqB['state'], ['pq', 'classic', 'unknown'], true) && $pqB['at'] >= time() - 5
+    && isset(Certs::overview()['pq']['state']), 'post-quantum: de test van vandaag wordt bewaard, een oude opnieuw gedaan; het overzicht van Certificaten toont het');
+
 // 1.389.1: de https-poort van de container zelf kiezen (9443 kan al bezet zijn, bv. door Axigen)
 $tpBusy = stream_socket_server('tcp://127.0.0.1:0', $tpEn, $tpEs);
 $tpB = (int) substr((string) strrchr((string) stream_socket_get_name($tpBusy, false), ':'), 1);

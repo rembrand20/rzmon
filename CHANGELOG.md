@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 - **1.388.0**: **Certificaten (SSL/TLS) op één pagina**: een eigen certificaat toevoegen (PEM of PFX), koppelen aan de beheerpagina of de agents, en verwijderen.
 - **1.387.0**: **Datalekken gratis via XposedOrNot**: e-mailadressen controleren zonder betaalde sleutel van Have I Been Pwned.
-- **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
+
+## 1.391.0 – 2026-12-03
+### Nieuw
+- **Post-quantum https:** de container gebruikt nu Debian 13 met OpenSSL 3.5. https kiest **X25519MLKEM768** (ML-KEM samen met X25519) als de browser of agent dat aanbiedt; kent de browser of agent het niet, dan wordt het gewoon X25519 (of P-256 met TLS 1.2), zoals vroeger. Verkeer dat iemand nu opslaat, kan hij later ook met een quantumcomputer niet ontsleutelen. Getest: nieuwe client → X25519MLKEM768, oude client → X25519, TLS 1.2 → P-256.
+- **Welke sleuteluitwisseling?** Onder het overzicht op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)* staat of https op deze server post-quantum of klassiek is. RzSense test dat één keer per dag zelf. Op een gewone installatie hangt het af van OpenSSL op de server (Rocky 10: post-quantum; Rocky 9: klassiek).
+- De Go-agent biedt X25519MLKEM768 al aan (en valt terug op X25519); de bash-agent gebruikt wat curl en OpenSSL op de server kunnen. Er is geen nieuwe agent nodig.
+- Container: nginx 1.26 (Debian 13) en PHP 8.3 op Debian 13. Bijwerken gaat zoals altijd met een nieuwe image; je instellingen en het datavolume blijven.
 
 ## 1.390.0 – 2026-12-03
 ### Nieuw

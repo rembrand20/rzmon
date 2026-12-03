@@ -12877,4 +12877,8 @@ return [
     'Vernieuwen gaat vanzelf. De agents hoef je niet aan te passen.' => 'Renewing is automatic. You don\'t need to change the agents.',
     'Opnieuw aanmelden geeft een nieuwe naam bij acme-dns. Daarna moet je de CNAME aanpassen. Doorgaan?' => 'Registering again gives a new name at acme-dns. After that you must change the CNAME. Continue?',
     'Aangemeld: laat de CNAME naar {t} wijzen' => 'Registered: point the CNAME to {t}',
+    'Oudere browsers en agents vallen terug op X25519.' => 'Older browsers and agents fall back to X25519.',
+    'Post-quantum' => 'Post-quantum',
+    'https op poort {p} gebruikt X25519MLKEM768 als de browser of agent dat aanbiedt.' => 'https on port {p} uses X25519MLKEM768 when the browser or agent offers it.',
+    'https op poort {p} gebruikt X25519, nog geen post-quantum. Daarvoor is OpenSSL 3.5 of nieuwer nodig (Rocky 10, of de nieuwste container).' => 'https on port {p} uses X25519, not post-quantum yet. That needs OpenSSL 3.5 or newer (Rocky 10, or the latest container).',
 ];

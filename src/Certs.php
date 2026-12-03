@@ -555,6 +555,7 @@ final class Certs
             'uploads' => $ups, 'admin' => (string) setting('cert_admin', ''), 'agents' => (string) setting('cert_agents', 'own'),
             'admin_domain' => self::adminDomain(), 'via' => self::via(), 'last' => json_decode((string) setting('certs_last', ''), true) ?: null,
             'reserve' => Reserve::role() !== '' ? ReserveCert::primaryInfo() : null,
+            'pq' => Https::pq(),   // 1.391.0: post-quantum sleuteluitwisseling
         ];
     }
 

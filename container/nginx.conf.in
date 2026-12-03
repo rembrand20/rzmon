@@ -26,6 +26,11 @@ http {
     gzip on;
     gzip_types text/plain text/css text/javascript application/javascript application/json image/svg+xml;
 
+    # 1.391.0: sleuteluitwisseling in TLS. Eerst post-quantum (X25519MLKEM768, hybride: ML-KEM samen met X25519), als
+    # de browser of agent dat aanbiedt; anders gewoon X25519 of P-256 zoals vroeger. Kent OpenSSL het niet, dan haalt
+    # het opstartscript deze regel weg (nginx start dan met de standaard van OpenSSL).
+    ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;   # rz-pq
+
     # Gedeeld door de gewone poort en de nooddeur
     map $uri $rz_static { default 0; ~^/assets/.*\.(js|css|svg|png|woff2|json)$ 1; }
 
@@ -38,8 +43,9 @@ http {
 
     # De nooddeur: https op het IP-adres van RzSense (eigen certificaat, alleen van je eigen netwerk; RzSense controleert dat zelf)
     server {
-        listen @DOOR_PORT@ ssl http2;          # schrijfwijze die ook nginx 1.22 (Debian bookworm) kent
-        listen [::]:@DOOR_PORT@ ssl http2;
+        listen @DOOR_PORT@ ssl;
+        listen [::]:@DOOR_PORT@ ssl;
+        http2 on;
         ssl_certificate     @DATA@/door/door.crt;
         ssl_certificate_key @DATA@/door/door.key;
         ssl_protocols TLSv1.2 TLSv1.3;
