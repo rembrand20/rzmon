@@ -1949,8 +1949,20 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <label><?= th('Hoe bewijst RzSense dat het domein van jou is?') ?>
           <select id="le-method">
             <option value="http"><?= th('Via poort 80 (het eenvoudigst, als poort 80 vrij is)') ?></option>
-            <option value="dns"><?= th('Via DNS (als poort 80 al in gebruik is, bv. door een mailserver)') ?></option>
+            <option value="dns"><?= th('Via DNS met een NS-record (als poort 80 al in gebruik is, bv. door een mailserver)') ?></option>
+            <option value="acmedns"><?= th('Via DNS met een CNAME (als je DNS-beheer geen NS-record op een subdomein kan, bv. STRATO)') ?></option>
+            <option value="manual"><?= th('Via DNS met de hand (TXT-record; elke 60 dagen opnieuw)') ?></option>
           </select></label>
+        <div id="le-acmedns-fields" hidden>
+          <?= xp(t('Eén keer een CNAME-record; daarna gaan aanvragen en vernieuwen vanzelf. Geen poort 80 of 53 nodig.'), t('<b>Hoe het werkt:</b> RzSense meldt zich één keer aan bij een acme-dns-server en krijgt daar een eigen naam. Jij laat <code>_acme-challenge.&lt;domein&gt;</code> met een CNAME naar die naam wijzen. Bij elke aanvraag of vernieuwing zet RzSense de controlecode van Let\'s Encrypt daar neer. <b>Goed om te weten:</b> de acme-dns-server kan alleen TXT-records op die ene naam zetten, niets anders aan je domein. De standaard is de gratis openbare server <code>auth.acme-dns.io</code>; draai je er zelf een, vul dan dat adres in. Het wachtwoord bij acme-dns bewaart RzSense als geheim.')) ?>
+          <label><?= th('acme-dns-server') ?> <span class="hint"><?= th('(laat leeg voor de openbare server)') ?></span>
+            <input id="le-acmedns-server" type="url" placeholder="https://auth.acme-dns.io" spellcheck="false" autocomplete="off"></label>
+          <div class="btn-row"><button type="button" class="btn" id="le-acmedns-reg">🔗 <?= th('Aanmelden bij acme-dns') ?></button>
+            <span class="muted small" id="le-acmedns-state"></span></div>
+        </div>
+        <div id="le-manual-fields" hidden>
+          <?= xp(t('RzSense toont bij de aanvraag de code; jij zet hem als TXT-record bij je DNS-beheer.'), t('<b>Hoe het werkt:</b> klik op Proefaanvraag of Aanvragen. RzSense toont dan de naam en de code van het TXT-record. Zet dat record bij je DNS-beheer; RzSense kijkt elke 15 seconden via de openbare DNS of hij er staat (hooguit 40 minuten) en gaat dan zelf verder. <b>Goed om te weten:</b> een certificaat van Let\'s Encrypt is 90 dagen geldig. Vernieuwen moet dus elke 60 dagen opnieuw met de hand; RzSense stuurt je 30 dagen vooraf een melding. Gebruik hier geen CNAME op dezelfde naam.')) ?>
+        </div>
         <div id="le-dns-fields" hidden>
           <label><?= th('Naam van de DNS-server') ?> <span class="hint"><?= th('(een eigen naam met een A-record naar deze server; het NS-record wijst hiernaar)') ?></span>
             <input id="le-ns" type="text" placeholder="acme.jouwdomein.nl" spellcheck="false" autocomplete="off"></label>

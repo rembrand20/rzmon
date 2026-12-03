@@ -6300,5 +6300,23 @@ foreach ($ctOld as $ctK => $ctV) {
 }
 unset($GLOBALS['rz_settings']);
 
+section("Let's Encrypt via een CNAME of met de hand (1.390.0)");
+ok(LetsEncrypt::shortName('_acme-challenge.reserve.voorbeeld.nl') === '_acme-challenge.reserve' && LetsEncrypt::shortName('_acme-challenge.voorbeeld.nl') === '_acme-challenge',
+    'de naam zoals je hem bij je DNS-beheer invult (zonder het domein erachter)');
+ok(in_array('acmedns', LetsEncrypt::METHODS, true) && in_array('manual', LetsEncrypt::METHODS, true), 'de manieren CNAME (acme-dns) en met de hand bestaan');
+ok(SettingsMeta::isSecret('le_acmedns_secret') && !SettingsMeta::isSecret('le_acmedns'), 'het wachtwoord bij acme-dns is een geheim; de naam voor de CNAME niet');
+$leOldA = setting('le_acmedns', '');
+$leOldS = setting('le_acmedns_secret', '');
+save_setting('le_acmedns', (string) json_encode(['server' => 'https://auth.acme-dns.io', 'fulldomain' => 'abc123.auth.acme-dns.io', 'at' => time()]));
+save_setting('le_acmedns_secret', (string) json_encode(['username' => 'u', 'password' => 'geheim-wachtwoord', 'subdomain' => 'abc123']));
+ok(LetsEncrypt::acmeDnsPublic() === ['server' => 'https://auth.acme-dns.io', 'fulldomain' => 'abc123.auth.acme-dns.io', 'at' => LetsEncrypt::acmeDnsPublic()['at']]
+    && !str_contains((string) json_encode(LetsEncrypt::info()), 'geheim-wachtwoord'), 'de aanmelding bij acme-dns, zonder het wachtwoord (ook niet op de kaart)');
+ok(!LetsEncrypt::acmeDnsUpdate('te-kort'), 'acme-dns: alleen een geldige code van 43 tekens');
+ok(!LetsEncrypt::acmeDnsRegister('http://onveilig.voorbeeld.nl', 'test')['ok'], 'acme-dns: alleen een https-adres');
+ok(str_contains(LetsEncrypt::explain("Hook '--manual-auth-hook' for x ran with error output", 'rz.nl', 'acmedns')[0], 'acme-dns')
+    && str_contains(LetsEncrypt::explain('Incorrect TXT record "x" found', 'rz.nl', 'manual')[0], 'TXT-record'), 'fouten via CNAME en met de hand in gewone taal');
+save_setting('le_acmedns', (string) $leOldA);
+save_setting('le_acmedns_secret', (string) $leOldS);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);
