@@ -123,6 +123,14 @@ switch ($action) {
         $r = LetsEncrypt::setTlsPort((int) (input()['port'] ?? 0), (string) $user['username']);
         out($r, $r['ok'] ? 200 : 422);
 
+    case 'le_acmedns_register':   // 1.390.0: één keer aanmelden bij een acme-dns-server (Let's Encrypt via een CNAME)
+        $in = input();
+        if (LetsEncrypt::acmeDnsPublic() && empty($in['again'])) {
+            out(['ok' => true] + (array) LetsEncrypt::acmeDnsPublic());
+        }
+        $r = LetsEncrypt::acmeDnsRegister((string) ($in['server'] ?? ''), (string) $user['username']);
+        out($r, $r['ok'] ? 200 : 422);
+
     case 'le_status':
         out(['status' => LetsEncrypt::status(), 'state' => LetsEncrypt::state() ?: null]);
 
@@ -131,7 +139,7 @@ switch ($action) {
         $d = strtolower(trim((string) ($in['domain'] ?? '')));
         if (isset($in['method'])) {   // de gekozen manier geldt voor de voorcontrole (en wordt onthouden)
             $ns = strtolower(trim((string) ($in['ns'] ?? '')));
-            save_setting('le_method', $in['method'] === 'dns' ? 'dns' : 'http');
+            save_setting('le_method', in_array($in['method'], LetsEncrypt::METHODS, true) ? (string) $in['method'] : 'http');
             if ($ns === '' || LetsEncrypt::validDomain($ns)) {
                 save_setting('le_ns', $ns);
             }

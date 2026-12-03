@@ -24,6 +24,12 @@ declare(strict_types=1);
  * _acme-challenge.<domein> delegeert aan deze server. Tijdens een aanvraag of vernieuwing start RzSense een klein
  * DNS-servertje (src/AcmeDns.php, poort 8053; de firewall stuurt 53 daarheen) dat alleen die naam beantwoordt, en
  * certbot zet de controlecode via een hook (install.php --acme-hook). Koppelen aan de webserver gaat hetzelfde.
+ *
+ * Kan je DNS-beheer geen NS-record op een subdomein (bv. STRATO), dan nog twee manieren (1.390.0):
+ * - acmedns: één keer een CNAME _acme-challenge.<domein> → een naam bij een acme-dns-server (standaard auth.acme-dns.io).
+ *   RzSense meldt zich daar aan en zet bij elke aanvraag of vernieuwing de code via hun API; geen poort 53 nodig;
+ * - manual: RzSense toont de code, jij zet hem als TXT-record; RzSense kijkt via de openbare DNS tot hij er staat.
+ *   Vernieuwen kan dan niet vanzelf: RzSense meldt het 30 dagen vooraf.
  */
 final class LetsEncrypt
 {
@@ -219,10 +225,16 @@ final class LetsEncrypt
         return !preg_match('/\.(local|lan|home|internal|localdomain|arpa|test|invalid|example)$/', $d) && $d !== 'localhost';
     }
 
-    /** Hoe RzSense bewijst dat het domein van jou is: http (poort 80) of dns (eigen DNS-servertje, NS-delegatie) */
+    /** De manieren om te bewijzen dat het domein van jou is */
+    public const METHODS = ['http', 'dns', 'acmedns', 'manual'];
+    public const ACMEDNS_SERVER = 'https://auth.acme-dns.io';
+    private const MANUAL_WAIT = 2400;   // met de hand: zo lang wacht RzSense tot het TXT-record er staat (40 minuten)
+
+    /** Hoe RzSense bewijst dat het domein van jou is: http (poort 80), dns (NS-delegatie), acmedns (CNAME) of manual (TXT met de hand) */
     public static function method(): string
     {
-        return self::fresh('le_method') === 'dns' ? 'dns' : 'http';
+        $m = self::fresh('le_method');
+        return in_array($m, self::METHODS, true) ? $m : 'http';
     }
 
     /** Standaardnaam van de DNS-server voor de delegatie: acme.<bovenliggend domein> */
@@ -292,6 +304,9 @@ final class LetsEncrypt
             $s['message'] = t('De hulpdienst reageert niet. Controleer op de server: systemctl status rzmon-acme.path');
         }
         $s['log'] = self::logTail();
+        if (($s['state'] ?? '') === 'running' && ($m = self::manualPending())) {
+            $s['manual'] = $m;   // met de hand: de code die je als TXT-record zet
+        }
         return $s;
     }
 
@@ -323,6 +338,7 @@ final class LetsEncrypt
             'server_ips' => OwnCert::serverIps(), 'via_proxy' => Https::viaProxy(), 'foreign_admin' => Https::foreignAdmin(),
             'admin_url' => Https::adminUrl(), 'https_only' => setting('https_only', '0') === '1',
             'renew_days' => self::RENEW_DAYS, 'warn_days' => Https::WARN_DAYS,
+            'acmedns' => self::acmeDnsPublic(), 'acmedns_default' => self::ACMEDNS_SERVER, 'manual_wait' => self::MANUAL_WAIT,
             'method' => self::method(), 'ns' => self::ns($domain), 'ns_set' => self::validDomain(strtolower(self::fresh('le_ns'))),
             'ext_port' => self::extPort(), 'dns_port' => AcmeDns::port(),
         ];
@@ -361,7 +377,29 @@ final class LetsEncrypt
             $r['notes'][] = ['good', t('Openbare DNS: {d} → {a}', ['d' => $domain, 'a' => implode(', ', array_merge((array) $r['a'], (array) $r['aaaa']))])
                 . ($pub !== '' ? ' (' . t('het publieke IP-adres van deze internetlijn') . ')' : '')];
         }
-        if (self::method() === 'dns') {
+        $zone = AcmeDns::zone($domain);
+        if (self::method() === 'acmedns') {
+            // Via CNAME: wijst _acme-challenge.<domein> naar de naam bij acme-dns?
+            $reg = self::acmeDnsPublic();
+            $cn = self::doh($zone, 'CNAME');
+            if (!$reg) {
+                $r['notes'][] = ['bad', t('Meld RzSense eerst aan bij acme-dns (knop hieronder); dan krijg je de naam waar de CNAME naar moet wijzen.')];
+            } elseif ($cn === null) {
+                // openbare DNS niet op te vragen: al gemeld
+            } elseif (!$cn) {
+                $r['notes'][] = ['bad', t('Er staat nog geen CNAME-record {z} → {t}. Maak die bij je DNS-beheer (naam: {n}).', ['z' => $zone, 't' => $reg['fulldomain'], 'n' => self::shortName($zone)])];
+            } elseif (!in_array(strtolower($reg['fulldomain']), $cn, true)) {
+                $r['notes'][] = ['bad', t('{z} wijst naar {a}, maar moet naar {t} wijzen. Pas de CNAME aan.', ['z' => $zone, 'a' => implode(', ', $cn), 't' => $reg['fulldomain']])];
+            } else {
+                $r['notes'][] = ['good', t('CNAME: {z} → {t}', ['z' => $zone, 't' => $reg['fulldomain']])];
+            }
+        } elseif (self::method() === 'manual') {
+            $cn = self::doh($zone, 'CNAME');
+            if ($cn) {
+                $r['notes'][] = ['bad', t('Op {z} staat een CNAME-record ({a}). Met de hand werkt alleen een TXT-record: haal de CNAME eerst weg.', ['z' => $zone, 'a' => implode(', ', $cn)])];
+            }
+            $r['notes'][] = ['warn', t('Met de hand: bij de aanvraag toont RzSense de code. Zet die dan als TXT-record {z} bij je DNS-beheer; RzSense kijkt elke 15 seconden of hij er staat. Vernieuwen moet elke 60 dagen opnieuw; je krijgt dan een melding.', ['z' => $zone])];
+        } elseif (self::method() === 'dns') {
             // Via DNS: de naam van de DNS-server moet naar dit IP-adres wijzen; de delegatie zelf test de proefaanvraag
             $ns = self::ns($domain);
             $na = self::doh($ns, 'A');
@@ -390,7 +428,7 @@ final class LetsEncrypt
     }
 
     /** @return list<string>|null openbare DNS via DNS-over-HTTPS (Cloudflare); null = niet op te vragen */
-    private static function doh(string $name, string $type, string $server = 'https://1.1.1.1/dns-query'): ?array
+    public static function doh(string $name, string $type, string $server = 'https://1.1.1.1/dns-query'): ?array
     {
         $ch = curl_init($server . '?name=' . rawurlencode($name) . '&type=' . $type);
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 4,
@@ -402,7 +440,7 @@ final class LetsEncrypt
         if (!is_array($j)) {
             return null;
         }
-        $want = ['A' => 1, 'AAAA' => 28, 'TXT' => 16][$type] ?? 1;
+        $want = ['A' => 1, 'AAAA' => 28, 'TXT' => 16, 'CNAME' => 5][$type] ?? 1;
         $out = [];
         foreach ((array) ($j['Answer'] ?? []) as $a) {
             $d = (string) ($a['data'] ?? '');
@@ -411,6 +449,8 @@ final class LetsEncrypt
             }
             if ($want === 16) {
                 $out[] = str_replace('" "', '', trim($d, '"'));
+            } elseif ($want === 5) {
+                $out[] = strtolower(rtrim($d, '.'));
             } elseif (filter_var($d, FILTER_VALIDATE_IP)) {
                 $out[] = $d;
             }
@@ -457,7 +497,10 @@ final class LetsEncrypt
             return ['ok' => false, 'error' => t('Er loopt al een opdracht; wacht tot die klaar is')];
         }
         if (in_array($action, ['test', 'issue'], true) && $opt) {
-            $method = ($opt['method'] ?? 'http') === 'dns' ? 'dns' : 'http';
+            $method = in_array($opt['method'] ?? '', self::METHODS, true) ? (string) $opt['method'] : 'http';
+            if ($method === 'acmedns' && !self::acmeDnsPublic()) {
+                return ['ok' => false, 'error' => t('Meld RzSense eerst aan bij acme-dns (knop Aanmelden bij acme-dns)')];
+            }
             $ns = strtolower(trim((string) ($opt['ns'] ?? '')));
             $port = (int) ($opt['port'] ?? 443);
             if ($method === 'dns' && $ns !== '' && !self::validDomain($ns)) {
@@ -609,7 +652,7 @@ final class LetsEncrypt
 
         // 2. http: geeft de webserver de controlebestanden? dns: start het DNS-servertje en test de delegatie van buiten
         $method = self::method();
-        if (in_array($action, ['renew', 'force'], true) && in_array($st['method'] ?? '', ['http', 'dns'], true)) {
+        if (in_array($action, ['renew', 'force'], true) && in_array($st['method'] ?? '', self::METHODS, true)) {
             $method = (string) $st['method'];   // vernieuwen gaat zoals het certificaat aangevraagd is
         }
         $dnsProc = null;
@@ -619,6 +662,21 @@ final class LetsEncrypt
             if (!$w['ok']) {
                 return $fail($w['error'], $mode === 'apache' ? t('Voer install-rocky.sh opnieuw uit (de webserver krijgt dan /.well-known/acme-challenge/)') : t('Start de container opnieuw met een nieuwere image'));
             }
+        } elseif ($method === 'acmedns') {
+            $reg = self::acmeDnsPublic();
+            if (!$reg) {
+                return $fail(t('RzSense is nog niet aangemeld bij acme-dns'), t('Klik op Aanmelden bij acme-dns en zet daarna de CNAME'));
+            }
+            if ($action === 'test' || $action === 'issue') {
+                $step('dns', t('Controleren of {z} naar {t} wijst (CNAME)', ['z' => AcmeDns::zone($domain), 't' => $reg['fulldomain']]), 15);
+                $cn = self::doh(AcmeDns::zone($domain), 'CNAME');
+                if ($cn !== null && !in_array(strtolower($reg['fulldomain']), $cn, true)) {
+                    return $fail(t('De CNAME {z} wijst niet naar {t}', ['z' => AcmeDns::zone($domain), 't' => $reg['fulldomain']]),
+                        t('Maak bij je DNS-beheer een CNAME-record met naam {n} en als doel {t}. Een nieuw record kan tot een uur duren.', ['n' => self::shortName(AcmeDns::zone($domain)), 't' => $reg['fulldomain']]));
+                }
+            }
+        } elseif ($method === 'manual') {
+            $step('dns', t('Met de hand: zo meteen verschijnt hier de code voor het TXT-record'), 15);
         } else {
             $ns = self::ns($domain);
             $step('dns', t('DNS-servertje starten voor {z} (poort {p})', ['z' => AcmeDns::zone($domain), 'p' => AcmeDns::port()]), 15);
@@ -643,7 +701,7 @@ final class LetsEncrypt
         $before = self::fileFp($files['cert']);
         $base = array_merge(['--non-interactive'], self::dirArgs());
         if ($action === 'test' || $action === 'issue') {
-            $how = $method === 'dns' ? ['--manual', '--preferred-challenges', 'dns', '--manual-auth-hook', self::hook('auth'), '--manual-cleanup-hook', self::hook('cleanup')]
+            $how = $method !== 'http' ? ['--manual', '--preferred-challenges', 'dns', '--manual-auth-hook', self::hook('auth', $method), '--manual-cleanup-hook', self::hook('cleanup', $method)]
                 : ['--webroot', '-w', self::WEBROOT];
             // Andere methode dan het bestaande certificaat: opnieuw aanvragen (anders onthoudt certbot de oude manier)
             $again = $action === 'issue' && is_file($files['cert']) && ($st['method'] ?? 'http') !== $method ? ['--force-renewal'] : ['--keep-until-expiring'];
@@ -663,7 +721,7 @@ final class LetsEncrypt
             $args = array_merge([$cb, 'renew'], $base, ['--cert-name', $domain], $action === 'force' ? ['--force-renewal'] : []);
             $step('certbot', $action === 'force' ? t('Nu vernieuwen bij Let\'s Encrypt') : t('Vernieuwen (alleen als het binnen {n} dagen verloopt)', ['n' => self::RENEW_DAYS]), 30);
         }
-        $x = self::exec($args, 300, static function (): void {
+        $x = self::exec($args, $method === 'manual' ? self::MANUAL_WAIT + 300 : 300, static function (): void {
             touch(Installer::HELPER_DIR . '/acme.status');
         });
         if ($dnsProc !== null) {
@@ -777,6 +835,19 @@ final class LetsEncrypt
     public static function explain(string $out, string $domain, string $method = 'http'): array
     {
         $o = strtolower($out);
+        if ($method === 'acmedns' || $method === 'manual') {
+            $z = AcmeDns::zone($domain);
+            if (str_contains($o, 'auth hook') || str_contains($o, 'manual-auth-hook') || str_contains($o, 'hook command')) {
+                return $method === 'acmedns'
+                    ? [t('De code kon niet bij acme-dns worden gezet'), t('Is de acme-dns-server bereikbaar? Meld je anders opnieuw aan, of kies Met de hand.')]
+                    : [t('Het TXT-record verscheen niet op tijd in de openbare DNS'), t('Zet het TXT-record {z} met de getoonde code en probeer het opnieuw. Sommige DNS-beheerders hebben een paar minuten nodig.', ['z' => $z])];
+            }
+            if (str_contains($o, 'no txt record found') || str_contains($o, 'incorrect txt record') || str_contains($o, 'nxdomain looking up txt')) {
+                return $method === 'acmedns'
+                    ? [t('Let\'s Encrypt vond de code niet via de CNAME'), t('Wijst {z} met een CNAME naar de naam bij acme-dns? Staat er geen TXT-record op dezelfde naam?', ['z' => $z])]
+                    : [t('Let\'s Encrypt vond het TXT-record niet (of een oude code)'), t('Klopt de naam {z} en de code? Haal oude TXT-records op die naam weg.', ['z' => $z])];
+            }
+        }
         if ($method === 'dns') {
             $z = AcmeDns::zone($domain);
             if (str_contains($o, 'nxdomain looking up txt')) {
@@ -819,11 +890,136 @@ final class LetsEncrypt
 
     // ------------------------------------------------------------------ Let's Encrypt via DNS
 
-    /** De hook die certbot uitvoert (via een shell): install.php --acme-hook auth|cleanup */
-    private static function hook(string $what): string
+    /** De hook die certbot uitvoert (via een shell): install.php --acme-hook auth|cleanup [dns|acmedns|manual] */
+    private static function hook(string $what, string $method = 'dns'): string
     {
         $php = is_executable(PHP_BINDIR . '/php') ? PHP_BINDIR . '/php' : 'php';
-        return escapeshellarg($php) . ' ' . escapeshellarg((realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php') . ' --acme-hook ' . $what;
+        return escapeshellarg($php) . ' ' . escapeshellarg((realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php') . ' --acme-hook ' . $what
+            . ($method !== 'dns' ? ' ' . $method : '');
+    }
+
+    /** De naam zoals je hem bij de meeste DNS-beheerders invult: zonder het hoofddomein (_acme-challenge.reserve) */
+    public static function shortName(string $fqdn): string
+    {
+        $p = explode('.', strtolower($fqdn));
+        return count($p) > 2 ? implode('.', array_slice($p, 0, -2)) : $fqdn;
+    }
+
+    // ------------------------------------------------------------------ via CNAME (acme-dns)
+
+    /** @return array{server: string, fulldomain: string, at: int}|null de aanmelding bij acme-dns, zonder het wachtwoord */
+    public static function acmeDnsPublic(): ?array
+    {
+        $j = json_decode(self::fresh('le_acmedns'), true);
+        return is_array($j) && !empty($j['fulldomain']) && !empty($j['server'])
+            ? ['server' => (string) $j['server'], 'fulldomain' => (string) $j['fulldomain'], 'at' => (int) ($j['at'] ?? 0)] : null;
+    }
+
+    /**
+     * Eén keer aanmelden bij een acme-dns-server. Het wachtwoord komt in le_acmedns_secret (een geheim: nooit getoond,
+     * gelogd of geëxporteerd); de naam waar de CNAME naar moet wijzen in le_acmedns.
+     * @return array<string, mixed> ok, error, fulldomain
+     */
+    public static function acmeDnsRegister(string $server, string $by): array
+    {
+        $server = rtrim(trim($server), '/') ?: self::ACMEDNS_SERVER;
+        if (!preg_match('~^https://[a-z0-9.\-]+(:\d{1,5})?(/[a-z0-9._\-/]*)?$~i', $server)) {
+            return ['ok' => false, 'error' => t('Gebruik een https-adres voor de acme-dns-server, bv. {u}', ['u' => self::ACMEDNS_SERVER])];
+        }
+        $r = self::acmeDnsCall($server . '/register', [], []);
+        $j = $r['json'];
+        if ($r['code'] !== 201 && $r['code'] !== 200 || !is_array($j) || empty($j['username']) || empty($j['password']) || empty($j['fulldomain']) || empty($j['subdomain'])) {
+            return ['ok' => false, 'error' => t('Aanmelden bij {s} mislukt ({e})', ['s' => $server, 'e' => $r['error'] ?: 'HTTP ' . $r['code']])];
+        }
+        $full = strtolower(rtrim((string) $j['fulldomain'], '.'));
+        if (!self::validDomain($full)) {
+            return ['ok' => false, 'error' => t('De acme-dns-server gaf een ongeldige naam terug')];
+        }
+        save_setting('le_acmedns_secret', (string) json_encode(['username' => (string) $j['username'], 'password' => (string) $j['password'], 'subdomain' => (string) $j['subdomain']]));
+        save_setting('le_acmedns', (string) json_encode(['server' => $server, 'fulldomain' => $full, 'at' => time()]));
+        AgentCommands::audit($by, 'Let\'s Encrypt', "aangemeld bij acme-dns ($server): $full");
+        return ['ok' => true, 'fulldomain' => $full, 'server' => $server];
+    }
+
+    /** De controlecode bij acme-dns zetten (vanuit de hook van certbot) */
+    public static function acmeDnsUpdate(string $value): bool
+    {
+        $pub = self::acmeDnsPublic();
+        $sec = json_decode(self::fresh('le_acmedns_secret'), true);
+        if (!$pub || !is_array($sec) || empty($sec['username']) || empty($sec['password']) || strlen($value) !== 43) {
+            return false;
+        }
+        $r = self::acmeDnsCall($pub['server'] . '/update', ['X-Api-User: ' . $sec['username'], 'X-Api-Key: ' . $sec['password']],
+            ['subdomain' => (string) $sec['subdomain'], 'txt' => $value]);
+        return $r['code'] === 200;
+    }
+
+    /**
+     * @param list<string> $headers
+     * @param array<string, string> $body
+     * @return array{code: int, json: mixed, error: string}
+     */
+    private static function acmeDnsCall(string $url, array $headers, array $body): array
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json', 'Accept: application/json'], $headers),
+            CURLOPT_POSTFIELDS => $body ? (string) json_encode($body) : '', CURLOPT_USERAGENT => 'RzSense/' . RZMON_VERSION, CURLOPT_FOLLOWLOCATION => false]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        return ['code' => $code, 'json' => is_string($raw) ? json_decode($raw, true) : null, 'error' => $err];
+    }
+
+    // ------------------------------------------------------------------ met de hand (TXT)
+
+    /** Bestand met de code die je met de hand als TXT-record zet (voor de kaart) */
+    private static function manualFile(): string
+    {
+        return AcmeDns::DIR . '/manual.json';
+    }
+
+    /** @return array{zone: string, name: string, value: string, at: int, until: int}|null */
+    public static function manualPending(): ?array
+    {
+        $j = json_decode((string) @file_get_contents(self::manualFile()), true);
+        return is_array($j) && !empty($j['value']) && (int) ($j['until'] ?? 0) > time() ? $j : null;
+    }
+
+    /**
+     * Hook bij "met de hand": de code klaarzetten voor de kaart, en wachten tot het TXT-record in de openbare DNS staat
+     * (Cloudflare en Google, elke 15 seconden, hooguit MANUAL_WAIT). true = gevonden.
+     */
+    public static function manualWait(string $domain, string $value): bool
+    {
+        $zone = AcmeDns::zone($domain);
+        @mkdir(AcmeDns::DIR, 0750, true);
+        $until = time() + self::MANUAL_WAIT;
+        file_put_contents(self::manualFile(), (string) json_encode(['zone' => $zone, 'name' => self::shortName($zone), 'value' => $value, 'at' => time(), 'until' => $until]));
+        @chmod(self::manualFile(), 0640);
+        if (($g = @filegroup(Installer::HELPER_DIR)) !== false) {
+            @chgrp(self::manualFile(), $g);
+        }
+        self::log(t('Zet nu bij je DNS-beheer een TXT-record: naam {z}, waarde {v}', ['z' => $zone, 'v' => $value]));
+        while (time() < $until) {
+            foreach (['https://1.1.1.1/dns-query', 'https://dns.google/resolve'] as $srv) {
+                if (in_array($value, self::doh($zone, 'TXT', $srv) ?? [], true)) {
+                    self::log('✔ ' . t('Het TXT-record staat in de openbare DNS'));
+                    sleep(20);   // nog even, zodat ook de servers van Let's Encrypt hem zien
+                    return true;
+                }
+            }
+            @touch(Installer::HELPER_DIR . '/acme.status');
+            sleep(15);
+        }
+        self::log('✘ ' . t('Het TXT-record verscheen niet binnen {n} minuten', ['n' => (int) (self::MANUAL_WAIT / 60)]));
+        return false;
+    }
+
+    public static function manualDone(): void
+    {
+        @unlink(self::manualFile());
     }
 
     /**
@@ -1115,6 +1311,17 @@ final class LetsEncrypt
             return null;
         }
         save_setting('le_cron_at', (string) time());
+        // Met de hand: niet vanzelf vernieuwen (dat wacht op jou), maar melden vanaf 30 dagen vooraf, eens per week
+        if (($st['method'] ?? '') === 'manual') {
+            $to = (int) ($st['to'] ?? 0);
+            if ($to > 0 && $to - time() < self::RENEW_DAYS * 86400 && (int) ($st['told'] ?? 0) < time() - 7 * 86400) {
+                $st['told'] = time();
+                self::saveState($st);
+                Monitor::notifySystem('🔐 ' . t('Let\'s Encrypt: vernieuwen met de hand'), t('Het certificaat van {d} verloopt op {to}. Klik bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let\'s Encrypt op Nu vernieuwen en zet de code die RzSense toont als TXT-record.', ['d' => $st['domain'], 'to' => date('d-m-Y', $to)]), STATUS_WARN, 'problem');
+                return "Let's Encrypt: met de hand vernieuwen gemeld voor {$st['domain']}";
+            }
+            return null;
+        }
         $cur = self::status();
         if ($cur && in_array($cur['state'] ?? '', ['running', 'queued'], true)) {
             return null;

@@ -341,11 +341,41 @@ if (($argv[1] ?? '') === '--renew-cert') {
 if (($argv[1] ?? '') === '--acme-hook') {
     // Let's Encrypt via DNS: aangeroepen door certbot (--manual-auth-hook / --manual-cleanup-hook). Zet of haalt de
     // controlecode voor het DNS-servertje (src/AcmeDns.php); dat geeft hem aan Let's Encrypt. Geen database nodig.
+    // Met "acmedns" zet hij de code via de API van acme-dns (CNAME), met "manual" wacht hij tot jij het TXT-record zet.
     $dom = strtolower((string) getenv('CERTBOT_DOMAIN'));
     $val = (string) getenv('CERTBOT_VALIDATION');
     if (!LetsEncrypt::validDomain($dom)) {
         fwrite(STDERR, "CERTBOT_DOMAIN ontbreekt of is ongeldig\n");
         exit(1);
+    }
+    $how = (string) ($argv[3] ?? 'dns');   // 1.390.0: dns (eigen servertje), acmedns (CNAME) of manual (TXT met de hand)
+    if ($how === 'acmedns' || $how === 'manual') {
+        if (($argv[2] ?? '') === 'cleanup') {
+            if ($how === 'manual') {
+                LetsEncrypt::manualDone();
+            }
+            exit(0);
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $val)) {
+            fwrite(STDERR, "Ongeldige controlecode\n");
+            exit(1);
+        }
+        if ($how === 'manual') {
+            exit(LetsEncrypt::manualWait($dom, $val) ? 0 : 1);
+        }
+        if (!LetsEncrypt::acmeDnsUpdate($val)) {
+            fwrite(STDERR, "De code kon niet bij acme-dns worden gezet\n");
+            exit(1);
+        }
+        // Wachten tot hij via de CNAME in de openbare DNS te zien is (hooguit 2 minuten; niet te testen = toch door)
+        for ($i = 0; $i < 12; $i++) {
+            $t = LetsEncrypt::doh(AcmeDns::zone($dom), 'TXT');
+            if ($t === null || in_array($val, $t, true)) {
+                exit(0);
+            }
+            sleep(10);
+        }
+        exit(0);   // Let's Encrypt kijkt zelf; die vraagt rechtstreeks bij acme-dns
     }
     if (($argv[2] ?? '') === 'cleanup') {
         AcmeDns::removeToken($dom, $val);

@@ -8,11 +8,23 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 - **1.388.0**: **Certificaten (SSL/TLS) op één pagina**: een eigen certificaat toevoegen (PEM of PFX), koppelen aan de beheerpagina of de agents, en verwijderen.
 - **1.387.0**: **Datalekken gratis via XposedOrNot**: e-mailadressen controleren zonder betaalde sleutel van Have I Been Pwned.
 - **1.386.0**: **Meldingen opnieuw ingedeeld**: Kanalen · Wat krijg ik waar · Minder meldingen · Rapporten, met bevestigen en melden na N op één plek.
-- **1.385.0**: **De reserve volgt de hoofdserver**: na 30 minuten werkt de reserve zich bij naar dezelfde versie, ook in een container (via de agent).
+
+## 1.390.0 – 2026-12-03
+### Nieuw
+- **Let's Encrypt via een CNAME (acme-dns).** Voor wie poort 80 niet vrij heeft en bij wie het DNS-beheer geen NS-record op een subdomein toelaat, zoals STRATO. Kies bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt* de manier **Via DNS met een CNAME**, klik op **Aanmelden bij acme-dns** en laat `_acme-challenge.<domein>` met een CNAME naar de naam wijzen die je krijgt. Daarna gaan aanvragen en vernieuwen vanzelf; poort 80 en 53 zijn niet nodig.
+  - Standaard de gratis openbare server `auth.acme-dns.io`; een eigen acme-dns-server kan ook. Die kan alleen TXT-records op die ene naam zetten, niets anders aan je domein.
+  - Het wachtwoord bij acme-dns bewaart RzSense als geheim: nooit zichtbaar, niet in het wijzigingslogboek en niet in een export.
+  - De voorcontrole en de proefaanvraag kijken eerst of de CNAME goed staat.
+- **Let's Encrypt met de hand (TXT-record).** De manier **Via DNS met de hand**: RzSense toont bij de aanvraag de naam en de code van het TXT-record om te kopiëren, en kijkt elke 15 seconden via de openbare DNS of hij er staat (hooguit 40 minuten). Vernieuwen gaat dan niet vanzelf: RzSense stuurt 30 dagen voordat het certificaat verloopt een melding (eens per week).
+- Het stappenplan toont per manier precies welke records je zet en hoe je ze bij je DNS-beheer invult (bv. bij STRATO `_acme-challenge.reserve`, zonder je domein erachter).
+
+### Goed om te weten
+- **Gewone installatie:** de hulpdienst mag voor Let's Encrypt nu tot een uur doen, voor de manier *met de hand*. Werk RzSense bij met de knop (of voer `install-rocky.sh` opnieuw uit) om dat mee te nemen.
 
 ## 1.389.2 – 2026-12-02
 ### Opgelost

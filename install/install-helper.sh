@@ -191,7 +191,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-TimeoutStartSec=900
+TimeoutStartSec=3600
 ExecStart=$PHP $DIR/install/install.php --acme --helper
 ACME_EOF
 systemctl daemon-reload

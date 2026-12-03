@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0)
+// ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0; CNAME en met de hand 1.390.0)
 // Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
@@ -7,7 +7,14 @@ let leTimer = null;
 let leFilled = false;   // keuzes (manier, DNS-server, poort) één keer uit de opgeslagen stand invullen
 
 /** De gekozen manier (http of dns) en de poort voor https van buiten */
-function leMethod() { return $('#le-method').value === 'dns' ? 'dns' : 'http'; }
+function leMethod() { const m = $('#le-method').value; return ['dns', 'acmedns', 'manual'].includes(m) ? m : 'http'; }
+/** De velden bij de gekozen manier tonen (1.390.0: ook CNAME via acme-dns en met de hand) */
+function leShowFields() {
+  const m = leMethod();
+  $('#le-dns-fields').hidden = m !== 'dns';
+  $('#le-acmedns-fields').hidden = m !== 'acmedns';
+  $('#le-manual-fields').hidden = m !== 'manual';
+}
 function lePort() { const p = parseInt($('#le-port').value, 10); return p > 0 && p < 65536 ? p : 443; }
 function leUrl(dom, port) { return 'https://' + dom + (port && port !== 443 ? ':' + port : ''); }
 /** Standaardnaam van de DNS-server: acme.<bovenliggend domein> (zoals LetsEncrypt::defaultNs) */
@@ -69,7 +76,8 @@ function renderLe() {
   if (document.activeElement !== em && !em.value) em.value = i.email || '';
   if (!leFilled) {
     leFilled = true;
-    $('#le-method').value = i.method === 'dns' ? 'dns' : 'http';
+    $('#le-method').value = ['dns', 'acmedns', 'manual'].includes(i.method) ? i.method : 'http';
+    $('#le-acmedns-server').value = i.acmedns && i.acmedns.server !== i.acmedns_default ? i.acmedns.server : '';
     $('#le-ns').value = i.ns_set ? i.ns : '';
     $('#le-port').value = i.ext_port && i.ext_port !== 443 ? i.ext_port : '';
     $('#le-tls-port').value = i.tls_port || '';
@@ -77,7 +85,9 @@ function renderLe() {
   $('#le-tls-row').hidden = i.mode !== 'container';
   $('#le-tls-port').placeholder = i.tls_port_env || 9443;
   $('#le-ns').placeholder = leDefaultNs($('#le-domain').value.trim() || i.domain);
-  $('#le-dns-fields').hidden = leMethod() !== 'dns';
+  leShowFields();
+  $('#le-acmedns-state').innerHTML = i.acmedns ? `✔ ${L('Aangemeld: de CNAME moet naar {t} wijzen', { t: `<code>${esc(i.acmedns.fulldomain)}</code>` })}` : L('Nog niet aangemeld');
+  $('#le-acmedns-reg').innerHTML = '🔗 ' + (i.acmedns ? L('Opnieuw aanmelden') : L('Aanmelden bij acme-dns'));
   const can = i.mode !== 'none';
   $('#le-renew').hidden = !s.active;
   $('#le-remove').hidden = !s.active;
@@ -110,8 +120,15 @@ function renderLeProgress(st) {
   const what = esc(names[st.action] || '');
   const log = st.log ? `<details class="adv"><summary>${L('Logboek')}</summary><pre class="mono small le-log">${esc(st.log)}</pre></details>` : '';
   if (st.state === 'running' || st.state === 'queued') {
+    // 1.390.0: met de hand: de naam en de code van het TXT-record, om te kopiëren
+    const m = st.manual;
+    const man = m ? `<div class="cert-box warn"><div class="cert-h">✍️ ${L('Zet nu dit TXT-record bij je DNS-beheer')}</div>
+        <div class="small">${L('Naam (bij de meeste DNS-beheerders zonder je domein erachter):')}</div>${leCmd('mname', m.name)}
+        <div class="small">${L('Waarde:')}</div>${leCmd('mval', m.value)}
+        <div class="muted small">${L('Volledige naam: {z}. RzSense kijkt elke 15 seconden of hij er staat en gaat dan vanzelf verder (nog tot {t}).', { z: esc(m.zone), t: esc(new Date(m.until * 1000).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })) })}</div></div>` : '';
     box.innerHTML = `<div class="cert-box"><div class="cert-h">⏳ ${what}</div><progress max="100" value="${+st.pct || 0}" style="width:100%"></progress>
-      <div class="small">${esc(st.message || '')}</div>${log}</div>`;
+      <div class="small">${esc(st.message || '')}</div>${man}${log}</div>`;
+    if (m) wireCopy(box);
   } else if (st.state === 'ok') {
     box.innerHTML = `<div class="cert-box ok"><div class="cert-h">✔ ${what}</div><div class="small">${esc(st.message || '')}</div>${log}</div>`;
   } else {
@@ -127,6 +144,7 @@ function renderLeSteps() {
   const pub = (i.check && i.check.public_ip) || L('<je publieke IP-adres>');
   const lan = (i.server_ips || []).filter((ip) => !ip.includes(':'))[0] || L('<LAN-IP van RzSense>');
   if (leMethod() === 'dns') { renderLeStepsDns(dom, pub, lan); return; }
+  if (leMethod() === 'acmedns' || leMethod() === 'manual') { renderLeStepsCname(dom, pub, lan); return; }
   const steps = [];
   steps.push(`<li>${L('<b>Bij je domeinprovider</b> (TransIP, Cloudflare, Versio …): maak een <b>A-record</b> voor <code>{d}</code> naar je publieke IP-adres <code>{ip}</code>. Gebruik je Cloudflare, zet de proxy dan uit (grijze wolk, <i>DNS only</i>).', { d: esc(dom), ip: esc(pub) })}
     <div class="muted small">${L('Een AAAA-record (IPv6) alleen als poort 80 en 443 ook via IPv6 bij RzSense uitkomen; anders weghalen, want Let\'s Encrypt probeert IPv6 eerst.')}</div></li>`);
@@ -191,6 +209,48 @@ function renderLeStepsDns(dom, pub, lan) {
   steps.push(`<li>${L('<b>Hier</b>: kies <i>Via DNS</i>, vul het domein en de naam van de DNS-server in, klik op <b>Voorcontrole</b> en daarna op <b>Proefaanvraag</b>. De proef test eerst zelf of een DNS-vraag van buiten bij RzSense aankomt. Gelukt? Dan <b>Aanvragen en koppelen</b>.')}</li>`);
   steps.push(`<li>${L('<b>Daarna</b>: zet het beheeradres op <code>{url}</code>, open RzSense via dat adres en zet bij <i>Beheer via https</i> <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.', { url: esc(url) })}
     <div class="muted small">${L('Vernieuwen gaat vanzelf: elke 60 dagen start RzSense het DNS-servertje een minuut. Laat poort 53 dus open staan. De agents hoef je niet aan te passen.')}</div></li>`);
+  $('#le-steps-body').innerHTML = `<ol class="https-steps small">${steps.join('')}</ol>`;
+}
+
+/** Stappenplan via een CNAME (acme-dns) of met de hand (TXT): geen poort 80 of 53, alleen https (1.390.0) */
+function renderLeStepsCname(dom, pub, lan) {
+  const i = leInfo;
+  const manual = leMethod() === 'manual';
+  const zone = '_acme-challenge.' + dom;
+  const short = zone.split('.').length > 2 ? zone.split('.').slice(0, -2).join('.') : zone;
+  const port = lePort();
+  const url = leUrl(dom, port);
+  const target = i.acmedns ? i.acmedns.fulldomain : L('<de naam die je bij Aanmelden krijgt>');
+  const steps = [];
+  if (!manual) {
+    steps.push(`<li>${L('<b>Hier</b>: kies <i>Via DNS met een CNAME</i> en klik op <b>Aanmelden bij acme-dns</b> (één keer). Je krijgt dan de naam waar de CNAME naar moet wijzen.')}${i.acmedns ? ` <span class="good">✔ ${L('gedaan')}</span>` : ''}</li>`);
+  }
+  steps.push(`<li>${L('<b>Bij je DNS-beheer</b> (één keer):')}
+    <table class="small le-dns-tbl"><tr><th>${L('Soort')}</th><th>${L('Naam')}</th><th>${L('Wijst naar')}</th></tr>
+      <tr><td>A</td><td><code>${esc(dom)}</code></td><td><code>${esc(pub)}</code></td></tr>
+      ${manual ? '' : `<tr><td>CNAME</td><td><code>${esc(short)}</code></td><td><code>${esc(target)}</code></td></tr>`}</table>
+    <div class="muted small">${manual ? L('Het TXT-record op {z} zet je pas als RzSense de code toont (bij de aanvraag). Staat er al een CNAME op {z}? Haal die dan weg: een CNAME en een TXT op dezelfde naam kan niet.', { z: esc(zone) })
+      : L('De naam is {s}: bij de meeste DNS-beheerders (zoals STRATO) vul je die in zonder je domein erachter; voluit is het {z}. Zet geen TXT-record op dezelfde naam. Een nieuw record kan tot een uur duren.', { s: `<code>${esc(short)}</code>`, z: esc(zone) })}</div></li>`);
+  const fw = [];
+  if (i.mode === 'container') {
+    fw.push(port === i.tls_port ? leCmd('fw1', `sudo firewall-cmd --permanent --add-port=${port}/tcp`)
+      : leCmd('fw1', `sudo firewall-cmd --permanent --add-forward-port=port=${port}:proto=tcp:toport=${i.tls_port}`));
+  } else {
+    fw.push(leCmd('fw1', 'sudo firewall-cmd --permanent --add-service=https'));
+  }
+  fw.push(leCmd('fw2', 'sudo firewall-cmd --reload'));
+  steps.push(`<li>${L('<b>Op de server</b>: alleen https binnenlaten op poort {h}; poort 80 en 53 zijn niet nodig:', { h: port })}
+    ${fw.join('')}
+    <div class="muted small">${L('Heeft je hostingpartij ook een firewall (in hun controlepaneel)? Zet daar dan TCP {h} open.', { h: port })}</div>
+    ${i.mode === 'container' && !i.certbot ? `<div class="small"><b class="bad">${L('Eerst de nieuwste image:')}</b></div>${leCmd('pull', 'sudo podman pull ghcr.io/rembrand20/rzsense:latest && sudo systemctl restart rzsense')}` : ''}</li>`);
+  if (i.mode === 'apache' && i.via !== 'helper') {
+    steps.push(`<li>${L('<b>Hulpdienst</b>: certbot en Apache hebben root nodig. Installeer de hulpdienst (eenmalig), dan werken de knoppen hier:')}
+      ${leCmd('helper', `sudo bash ${i.dir}/install/install-helper.sh`)}</li>`);
+  }
+  steps.push(`<li>${manual ? L('<b>Hier</b>: klik op <b>Proefaanvraag</b>. RzSense toont de naam en de code van het TXT-record: zet dat bij je DNS-beheer, RzSense gaat dan vanzelf verder. Gelukt? Dan <b>Aanvragen en koppelen</b> (met een nieuwe code).')
+    : L('<b>Hier</b>: klik op <b>Voorcontrole</b> (kijkt of de CNAME goed staat) en daarna op <b>Proefaanvraag</b>. Gelukt? Dan <b>Aanvragen en koppelen</b>.')}</li>`);
+  steps.push(`<li>${L('<b>Daarna</b>: zet het beheeradres op <code>{url}</code>, open RzSense via dat adres en zet bij <i>Beheer via https</i> <b>Beheer alleen via https</b> en <b>2FA verplicht</b> aan.', { url: esc(url) })}
+    <div class="muted small">${manual ? L('Vernieuwen gaat niet vanzelf: elke 60 dagen krijg je een melding; klik dan op Nu vernieuwen en zet de nieuwe code.') : L('Vernieuwen gaat vanzelf. De agents hoef je niet aan te passen.')}</div></li>`);
   $('#le-steps-body').innerHTML = `<ol class="https-steps small">${steps.join('')}</ol>`;
 }
 
@@ -259,7 +319,23 @@ function initLe() {
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
     b.disabled = false;
   };
-  $('#le-method').addEventListener('change', () => { $('#le-dns-fields').hidden = leMethod() !== 'dns'; reSteps(); });
+  $('#le-method').addEventListener('change', () => { leShowFields(); reSteps(); });
+  // 1.390.0: aanmelden bij acme-dns (opnieuw aanmelden geeft een nieuwe naam: dan moet de CNAME mee)
+  $('#le-acmedns-reg').onclick = async (e) => {
+    const b = e.currentTarget;
+    const err = $('#le-card .form-error');
+    const again = !!(leInfo && leInfo.acmedns);
+    if (again && !confirm(L('Opnieuw aanmelden geeft een nieuwe naam bij acme-dns. Daarna moet je de CNAME aanpassen. Doorgaan?'))) return;
+    err.hidden = true;
+    b.disabled = true;
+    try {
+      const r = await api('le_acmedns_register', { server: $('#le-acmedns-server').value.trim(), again });
+      toast(L('Aangemeld: laat de CNAME naar {t} wijzen', { t: r.fulldomain }));
+      await loadLe();
+      wireCopy(card);
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    b.disabled = false;
+  };
   $('#le-check').onclick = async (e) => {
     const b = e.currentTarget;
     const err = $('#le-card .form-error');

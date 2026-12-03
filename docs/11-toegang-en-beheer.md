@@ -390,6 +390,50 @@ aankomt. Vernieuwen gaat vanzelf, op dezelfde manier: laat poort 53 dus open sta
 | *Geen antwoord van het DNS-servertje* | Poort 53 (UDP en TCP) staat niet open of gaat niet naar 8053. |
 | *Ander TXT-record dan RzSense gaf* | Het NS-record wijst naar een andere server, of er staat ook een gewoon TXT-record op die naam. |
 
+#### Via een CNAME of met de hand, als je DNS-beheer geen NS-record op een subdomein kan
+
+Sommige DNS-beheerders, zoals STRATO, laten alleen voor het hele domein een NS-record toe, niet voor één subdomein.
+**Wijzig daar nooit de nameservers van je hele domein**: dan werkt je website en je mail niet meer. Kies in plaats
+daarvan een van deze twee manieren.
+
+**Via DNS met een CNAME** (aangeraden: daarna gaat alles vanzelf):
+
+1. Kies **Via DNS met een CNAME** en klik op **Aanmelden bij acme-dns** (één keer). RzSense meldt zich aan bij de gratis
+   openbare server `auth.acme-dns.io` (of bij je eigen acme-dns-server, als je dat adres invult) en toont de naam waar
+   de CNAME naar moet wijzen, bijvoorbeeld `8f3e1c2ab9d04e7f.auth.acme-dns.io`.
+2. **Bij je DNS-beheer** een CNAME-record:
+
+   | Soort | Naam | Wijst naar |
+   |---|---|---|
+   | CNAME | `_acme-challenge.reserve` | de naam uit stap 1 |
+
+   Bij de meeste DNS-beheerders (zoals STRATO) vul je de naam in zonder je domein erachter; voluit is het
+   `_acme-challenge.reserve.jouwdomein.nl`. Zet geen TXT-record op dezelfde naam.
+3. **Op de server** alleen https binnenlaten (poort 80 en 53 zijn niet nodig), bijvoorbeeld op 9443 in de container.
+4. **Voorcontrole** (kijkt of de CNAME goed staat), dan **Proefaanvraag**, dan **Aanvragen en koppelen**.
+
+De acme-dns-server kan alleen TXT-records op die ene naam zetten, niets anders aan je domein. RzSense bewaart het
+wachtwoord bij acme-dns als geheim. Valt de openbare server een keer weg, dan mislukt het vernieuwen; RzSense meldt dat
+ruim voordat het certificaat verloopt, en je kunt dan overstappen op *met de hand*. *Opnieuw aanmelden* geeft een nieuwe
+naam: pas dan ook de CNAME aan.
+
+**Via DNS met de hand** (geen andere partij nodig, wel onderhoud):
+
+1. Kies **Via DNS met de hand** en klik op **Proefaanvraag**.
+2. RzSense toont de **naam** en de **code** van een TXT-record, om te kopiëren. Zet dat record bij je DNS-beheer
+   (staat er een CNAME op dezelfde naam, haal die dan eerst weg). RzSense kijkt elke 15 seconden via de openbare DNS
+   of hij er staat, hooguit 40 minuten, en gaat dan zelf verder.
+3. Gelukt? Klik op **Aanvragen en koppelen** en zet de nieuwe code die RzSense dan toont.
+
+Een certificaat van Let's Encrypt is 90 dagen geldig. Met de hand vernieuwt RzSense het niet zelf: 30 dagen voordat
+het verloopt krijg je een melding (eens per week). Klik dan op **Nu vernieuwen** en zet de nieuwe code.
+
+| Melding | Oorzaak en oplossing |
+|---|---|
+| *De CNAME wijst niet naar …* | De CNAME ontbreekt, heeft een andere naam of wijst ergens anders heen. Een nieuw record kan tot een uur duren. |
+| *De code kon niet bij acme-dns worden gezet* | De acme-dns-server is niet bereikbaar. Probeer het later, meld je opnieuw aan of kies *met de hand*. |
+| *Het TXT-record verscheen niet op tijd* | Met de hand: het record stond er niet binnen 40 minuten, of met een andere naam of code. |
+
 Draait je proxy op een andere machine en stuurt hij het verkeer via http door, dan gaat het laatste stuk onversleuteld
 over je netwerk. *Status* waarschuwt daarvoor en toont de regels voor SWAG om te kopiëren:
 
