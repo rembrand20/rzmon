@@ -12923,4 +12923,12 @@ return [
     'Welke certificaten RzSense gebruikt en waarvoor; een eigen certificaat toevoegen, koppelen of verwijderen.' => 'Which certificates RzSense uses and for what; add, attach or remove a certificate of your own.',
     'Het beheeradres, alleen via https, HSTS, inloggen via http weigeren en 2FA van buiten.' => 'The management address, https only, HSTS, refusing login over http and 2FA from outside.',
     'Een gratis certificaat voor je domein: aanvragen, koppelen en vanzelf vernieuwen.' => 'A free certificate for your domain: request, attach and renew automatically.',
+    'Hoofd' => 'Primary',
+    'Deze' => 'This one',
+    'Stand-by' => 'Standby',
+    'Je kijkt nu op deze server' => 'You are looking at this server',
+    'kopie {t}' => 'copy {t}',
+    'Laatste kopie' => 'Latest copy',
+    'Agents klaar' => 'Agents ready',
+    '{n} mislukte rapporten' => '{n} failed reports',
 ];

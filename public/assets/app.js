@@ -21055,6 +21055,14 @@ function rsMini(active, me, name) {
     + `<text x="12" y="14.6" text-anchor="middle">${active ? 'A' : 'S'}</text></svg>`;
 }
 
+/**
+ * 1.394.0: in de bovenbalk per node het logootje mét de naam van de server (Hoofd / Reserve), zodat je ziet welke
+ * server welke is, ook als het werk gewisseld is. "me" = deze RzSense (een streepje onder de naam).
+ */
+function rsSeg(name, short, active, me) {
+  return `<span class="rs-seg${active ? ' on' : ''}${me ? ' me' : ''}">${rsMini(active, me, name)}<span class="rs-lbl">${esc(short)}</span></span>`;
+}
+
 function renderStandby() {
   const r = state && state.reserve;
   const chip = $('#sb-reserve');
@@ -21063,35 +21071,40 @@ function renderStandby() {
   if (box) box.hidden = !r;
   if (!r) return;
   const cls = { ok: 's0', warn: 's1', bad: 's2', active: 's1' }[r.level] || 's1';
+  const lvl = { warn: 'warn', bad: 'bad' }[r.level] || '';
   const me = r.role === 'primary' ? L('Hoofdserver') : L('Reserve');
-  const txt = r.active === 'reserve' ? L('Reserve actief')
-    : r.level === 'ok' ? (r.role === 'primary' ? L('Hoofd actief · reserve klaar') : L('Reserve klaar · hoofd actief'))
+  const prim = r.role === 'primary';
+  const resAct = r.active === 'reserve';
+  const txt = resAct ? L('Reserve actief')
+    : r.level === 'ok' ? (prim ? L('Hoofd actief · reserve klaar') : L('Reserve klaar · hoofd actief'))
       : r.level === 'bad' ? L('Reserve loopt achter') : L('Reserve: let op');
   if (chip) {
     chip.className = 'sb-status sb-reserve ' + cls;
-    // 1.393.0: subtiel: twee logootjes (hoofdserver, reserve); de tekst staat in de tooltip
-    const resAct = r.active === 'reserve';
-    chip.querySelector('.sb-t').innerHTML = rsMini(!resAct, r.role === 'primary', L('Hoofdserver')) + rsMini(resAct, r.role !== 'primary', L('Reserve'));
+    chip.querySelector('.sb-t').innerHTML = rsSeg(L('Hoofdserver'), L('Hoofd'), !resAct, prim) + rsSeg(L('Reserve'), L('Reserve'), resAct, !prim);
     chip.querySelector('.sb-t').removeAttribute('data-n');
     chip.title = [txt, L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
     chip.setAttribute('aria-label', chip.title);
   }
   if (!box) return;
   const when = (t) => (t ? ago(t) : '–');
-  const node = (name, url, active, seen) => `<div class="sb-node ${active ? 'on' : ''}"><b>${rsMini(active, false, name)} ${esc(name)}</b>
-    <span class="muted small">${esc(url || '')}</span><span class="small">${active ? L('actief') : L('stand-by')}${seen ? ' · ' + L('laatst gezien {t}', { t: when(seen) }) : ''}</span></div>`;
-  const prim = r.role === 'primary';
-  const nodes = prim
-    ? node(L('Hoofdserver (deze)'), location.host, r.active === 'primary', '') + node(L('Reserve'), r.other_url, r.active === 'reserve', r.other_seen)
-    : node(L('Hoofdserver'), r.other_url, r.active === 'primary', r.other_seen) + node(L('Reserve (deze)'), location.host, r.active === 'reserve', '');
+  const node = (kind, name, url, active, isMe, seen) => `<div class="rs-node ${kind}${active ? ' on' : ''}${!active && lvl ? ' ' + lvl : ''}">
+      <div class="rs-node-h"><span class="rs-ic">${rsMini(active, isMe, name)}</span><div class="rs-node-t"><b>${esc(name)}</b>${isMe ? `<span class="rs-me">${esc(L('Deze'))}</span>` : ''}</div>
+        <span class="rs-role"><i class="rs-dot" aria-hidden="true"></i>${esc(active ? L('Actief') : L('Stand-by'))}</span></div>
+      <code class="rs-url">${esc(url || '–')}</code>
+      <span class="small muted">${isMe ? esc(L('Je kijkt nu op deze server')) : esc(L('laatst gezien {t}', { t: when(seen) }))}</span></div>`;
+  const hNode = node('prim', L('Hoofdserver'), prim ? location.host : r.other_url, !resAct, prim, prim ? '' : r.other_seen);
+  const rNode = node('res', L('Reserve'), prim ? r.other_url : location.host, resAct, !prim, prim ? r.other_seen : '');
   const ag = r.agents || {};
-  box.innerHTML = `<div class="sb-box ${cls}"><div class="sb-box-h"><b>🛟 ${L('Hoofdserver en reserve')}</b> <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
+  const stat = (k, v, bad) => `<div class="rs-stat${bad ? ' warn' : ''}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const vers = r.other_version && r.other_version !== r.version ? `${r.version} / ${r.other_version}` : r.version;
+  box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Hoofdserver en reserve')}</b>
+      <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
       <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
-    <div class="sb-nodes">${nodes}</div>
-    <div class="small muted">${[L('laatste kopie {t}', { t: when(r.snap_at) }), L('volledige kopie {t}', { t: when(r.full_at) }),
-      r.other_version && r.other_version !== r.version ? L('versies {a} en {b}', { a: r.version, b: r.other_version }) : L('versie {v} op beide', { v: r.version }),
-      L('{n} agents kennen de reserve', { n: ag.ready || 0 }) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''),
-      L('agents stappen over na {n} mislukte rapporten', { n: r.after })].map(esc).join(' · ')}</div>
+    <div class="rs-pair">${hNode}<div class="rs-link" aria-hidden="true"><span class="rs-flow"></span><small>${esc(L('kopie {t}', { t: when(r.snap_at) }))}</small></div>${rNode}</div>
+    <div class="rs-stats">${stat(L('Laatste kopie'), when(r.snap_at))}${stat(L('Volledige kopie'), when(r.full_at))}
+      ${stat(L('Versie'), vers, r.other_version && r.other_version !== r.version)}
+      ${stat(L('Agents klaar'), String(ag.ready || 0) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''), !!ag.old)}
+      ${stat(L('Overstappen na'), L('{n} mislukte rapporten', { n: r.after }))}</div>
     ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}
     ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de reserve: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
 }

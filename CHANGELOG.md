@@ -20,6 +20,8 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
   - De lijst toegestane apparaten komt met de kopie mee (alleen de vingerafdruk van de sleutel, nooit de sleutel zelf). Een apparaat dat je op de hoofdserver intrekt, verdwijnt ook van de reserve; een apparaat dat je op de reserve zelf toestaat, blijft daar staan.
   - Met een gekoppelde reserve geldt het apparaat-cookie voor het domein dat beide delen (bv. `rzmon.jouwdomein.nl` en `reserve.jouwdomein.nl` → `jouwdomein.nl`), zodat je browser het ook naar de reserve stuurt. Elk apparaat krijgt dat vanzelf bij het volgende bezoek aan de hoofdserver (via https).
   - *Onthoud mij* en passkeys gaan niet mee: op de reserve log je in met je wachtwoord en 2FA.
+- **Hoofdserver en reserve: duidelijker en in een nieuw jasje.** De logootjes blijven (groen met A = actief, paars met S = stand-by), maar staan nu met de naam van de server erbij: *Hoofd* en *Reserve*, in de zijbalk en op het dashboard. Zo zie je altijd welke server welke is, ook als het werk gewisseld is. Onder de naam van de server waarop je kijkt staat een streepje.
+  - Het blokje op het dashboard is een moderne kaart: per server het adres, *Actief* of *Stand-by*, *Deze* en wanneer hij het laatst gezien is; ertussen hoe oud de laatste kopie is, en eronder de cijfers in tegels (kopieën, versie, agents, overstappen).
 - **Https en Let's Encrypt als eigen onderdelen in het zijmenu**, onder *Instellingen → Toegang tot RzSense*, naast *Certificaten (SSL/TLS)*. Die tabbladen zijn er niet meer.
 
 ### Goed om te weten
