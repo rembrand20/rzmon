@@ -6402,5 +6402,13 @@ ok(str_contains(LetsEncrypt::explain("Hook '--manual-auth-hook' for x ran with e
 save_setting('le_acmedns', (string) $leOldA);
 save_setting('le_acmedns_secret', (string) $leOldS);
 
+section("Let's Encrypt: de hook voor certbot (1.393.2)");
+// certbot controleert vooraf of het eerste woord van de hook een programma is, en neemt aanhalingstekens daarbij letterlijk mee
+$lhAuth = LetsEncrypt::hook('auth', 'acmedns');
+$lhFirst = explode(' ', $lhAuth, 2)[0];
+ok(!str_contains($lhFirst, "'") && is_executable($lhFirst), 'hook: het eerste woord is een bestaand programma, zonder aanhalingstekens (' . $lhFirst . ')');
+ok(str_contains($lhAuth, '/install/install.php --acme-hook auth acmedns') && str_ends_with(LetsEncrypt::hook('cleanup', 'dns'), '--acme-hook cleanup'), 'hook: de juiste opdracht per manier');
+ok(str_contains(LetsEncrypt::explain("Unable to find manual-auth-hook command '/usr/local/bin/php' in the PATH.", 'rz.nl', 'acmedns')[0], 'hook'), 'hook niet gevonden: in gewone taal');
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

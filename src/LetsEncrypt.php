@@ -701,8 +701,7 @@ final class LetsEncrypt
         $before = self::fileFp($files['cert']);
         $base = array_merge(['--non-interactive'], self::dirArgs());
         if ($action === 'test' || $action === 'issue') {
-            $how = $method !== 'http' ? ['--manual', '--preferred-challenges', 'dns', '--manual-auth-hook', self::hook('auth', $method), '--manual-cleanup-hook', self::hook('cleanup', $method)]
-                : ['--webroot', '-w', self::WEBROOT];
+            $how = $method !== 'http' ? self::hookArgs($method) : ['--webroot', '-w', self::WEBROOT];
             // Andere methode dan het bestaande certificaat: opnieuw aanvragen (anders onthoudt certbot de oude manier)
             $again = $action === 'issue' && is_file($files['cert']) && ($st['method'] ?? 'http') !== $method ? ['--force-renewal'] : ['--keep-until-expiring'];
             $args = array_merge([$cb, 'certonly'], $base, $how, ['-d', $domain, '--cert-name', $domain, '--agree-tos', '--key-type', 'ecdsa'], $again,
@@ -835,6 +834,10 @@ final class LetsEncrypt
     public static function explain(string $out, string $domain, string $method = 'http'): array
     {
         $o = strtolower($out);
+        if (str_contains($o, 'unable to find manual-auth-hook command') || str_contains($o, 'hook command') && str_contains($o, 'not executable')) {
+            // 1.393.2: certbot vond het programma van de hook niet (een fout in RzSense, geen instelling van jou)
+            return [t('certbot kan de hook van RzSense niet starten'), t('Werk RzSense bij naar de nieuwste versie; daarin is dit opgelost.')];
+        }
         if ($method === 'acmedns' || $method === 'manual') {
             $z = AcmeDns::zone($domain);
             if (str_contains($o, 'auth hook') || str_contains($o, 'manual-auth-hook') || str_contains($o, 'hook command')) {
@@ -895,11 +898,35 @@ final class LetsEncrypt
     // ------------------------------------------------------------------ Let's Encrypt via DNS
 
     /** De hook die certbot uitvoert (via een shell): install.php --acme-hook auth|cleanup [dns|acmedns|manual] */
-    private static function hook(string $what, string $method = 'dns'): string
+    public static function hook(string $what, string $method = 'dns'): string
     {
         $php = is_executable(PHP_BINDIR . '/php') ? PHP_BINDIR . '/php' : 'php';
-        return escapeshellarg($php) . ' ' . escapeshellarg((realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php') . ' --acme-hook ' . $what
+        return self::shellWord($php) . ' ' . self::shellWord((realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php') . ' --acme-hook ' . $what
             . ($method !== 'dns' ? ' ' . $method : '');
+    }
+
+    /**
+     * 1.393.2: een pad voor de hook. Certbot controleert vooraf of het eerste woord een programma is, en neemt
+     * aanhalingstekens daarbij letterlijk mee ("Unable to find manual-auth-hook command '/usr/local/bin/php'").
+     * Een gewoon pad dus zonder aanhalingstekens; alleen met bijzondere tekens wel (dan zonder die controle, zie hookArgs).
+     */
+    private static function shellWord(string $path): string
+    {
+        return preg_match('#^[A-Za-z0-9_./+-]+$#', $path) ? $path : escapeshellarg($path);
+    }
+
+    /**
+     * De opties voor certbot --manual met de hooks van RzSense
+     * @return list<string>
+     */
+    private static function hookArgs(string $method): array
+    {
+        $auth = self::hook('auth', $method);
+        $args = ['--manual', '--preferred-challenges', 'dns', '--manual-auth-hook', $auth, '--manual-cleanup-hook', self::hook('cleanup', $method)];
+        if (str_starts_with($auth, "'")) {
+            $args[] = '--disable-hook-validation';   // gequote pad: de controle van certbot zou het niet vinden
+        }
+        return $args;
     }
 
     /** De naam zoals je hem bij de meeste DNS-beheerders invult: zonder het hoofddomein (_acme-challenge.reserve) */
