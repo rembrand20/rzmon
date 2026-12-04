@@ -59,6 +59,50 @@ func daemonUnitPath() string {
 	return "/etc/systemd/system/" + daemonName
 }
 
+// 0.45.1: rzsense.service kan ook van iets anders zijn: de RzSense-container zelf heet via quadlet ook "rzsense"
+// (/etc/containers/systemd/rzsense.container, de dienst staat dan in /run/systemd/generator). Een eigen
+// /etc/systemd/system/rzsense.service gaat daar vóór en zou de container stoppen en weghalen. Dan nooit de daemon: de
+// Go-agent blijft op zijn timer.
+var quadletRzsense = []string{"/etc/containers/systemd/rzsense.container", "/usr/share/containers/systemd/rzsense.container"}
+
+// ownDaemonUnit: staat er een daemon-dienst van de Go-agent zelf?
+func ownDaemonUnit() bool {
+	b, err := os.ReadFile(daemonUnitPath())
+	return err == nil && strings.Contains(string(b), "RzSense Go-agent")
+}
+
+// foreignDaemon: hoort rzsense.service bij iets anders (bv. de RzSense-container)? Dan blijft de Go-agent eraf.
+func foreignDaemon() bool {
+	if ownDaemonUnit() {
+		return false
+	}
+	if _, err := os.Stat(daemonUnitPath()); err == nil {
+		return true // een rzsense.service die niet van ons is
+	}
+	if os.Getenv("RZSENSE_TEST_DAEMON_UNIT") != "" {
+		return os.Getenv("RZSENSE_TEST_FOREIGN") == "1"
+	}
+	for _, q := range quadletRzsense {
+		if _, err := os.Stat(q); err == nil {
+			return true
+		}
+	}
+	if !haveCmd("systemctl") {
+		return false
+	}
+	out, _ := exec.Command("systemctl", "show", "-p", "LoadState", "--value", daemonName).Output()
+	return strings.TrimSpace(string(out)) == "loaded"
+}
+
+// daemonActive: draait de daemon van de Go-agent? known = systemd is er. Een rzsense.service van iets anders telt niet.
+func daemonActive() (active, known bool) {
+	active, known = systemctlActive(daemonName)
+	if active && foreignDaemon() {
+		return false, known
+	}
+	return active, known
+}
+
 // daemonOffset: de vaste plek in de minuut voor deze server (0-19 seconden), zodat niet alle servers tegelijk sturen
 func daemonOffset(host string) time.Duration {
 	h := fnv.New32a()
@@ -519,6 +563,9 @@ func toDaemon() (changed bool, err error) {
 	if _, err := os.Stat(daemonUnitPath()); err == nil {
 		return false, nil // er is al een daemon
 	}
+	if foreignDaemon() {
+		return false, nil // 0.45.1: rzsense.service is van iets anders (de RzSense-container): de timer blijft
+	}
 	shadow, err := os.ReadFile(unitPath())
 	if err != nil {
 		return false, nil // geen proefdienst (cron of geen systemd): niets te doen
@@ -563,13 +610,16 @@ func daemonWanted() bool {
 	if _, err := os.Stat(daemonUnitPath()); err == nil {
 		return false
 	}
+	if foreignDaemon() {
+		return false
+	}
 	_, err := os.Stat(unitPath())
 	return err == nil
 }
 
 // schedText: hoe de rondes gepland worden, voor status en de zelftest. ok = er is een planning.
 func schedText() (string, bool) {
-	if active, known := systemctlActive(daemonName); known && active {
+	if active, known := daemonActive(); known && active {
 		return daemonName + " (daemon, elke minuut een ronde)", true
 	}
 	if active, _ := systemctlActive(shadowTimer); active {
@@ -583,7 +633,7 @@ func schedText() (string, bool) {
 
 // schedUnit: de systemd-eenheid waarin de rondes lopen (voor het log)
 func schedUnit() string {
-	if active, _ := systemctlActive(daemonName); active {
+	if active, _ := daemonActive(); active {
 		return daemonName
 	}
 	return "rzsense-shadow.service"

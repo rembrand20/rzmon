@@ -145,6 +145,44 @@ func TestToDaemon(t *testing.T) {
 	}
 }
 
+// 0.45.1: rzsense.service van iets anders (de RzSense-container via quadlet): nooit een eigen daemon eroverheen
+func TestToDaemonForeign(t *testing.T) {
+	dir := t.TempDir()
+	shadow := filepath.Join(dir, "rzsense-shadow.service")
+	daemon := filepath.Join(dir, "rzsense.service")
+	t.Setenv("RZSENSE_TEST_UNIT", shadow)
+	t.Setenv("RZSENSE_TEST_DAEMON_UNIT", daemon)
+	if err := os.WriteFile(shadow, []byte("[Unit]\nDescription=RzSense Go-agent: proefronde naast de bash-agent\n[Service]\nType=oneshot\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// quadlet: de dienst bestaat alleen in /run/systemd/generator
+	t.Setenv("RZSENSE_TEST_FOREIGN", "1")
+	if !foreignDaemon() || daemonWanted() {
+		t.Fatal("een rzsense.service van de container hoort te tellen als niet van ons")
+	}
+	if c, err := toDaemon(); c || err != nil {
+		t.Fatalf("over de container heen: %v %v", c, err)
+	}
+	if _, err := os.Stat(daemon); err == nil {
+		t.Fatal("er hoort geen rzsense.service geschreven te zijn")
+	}
+	// een eigen bestand rzsense.service dat niet van de Go-agent is
+	t.Setenv("RZSENSE_TEST_FOREIGN", "")
+	if err := os.WriteFile(daemon, []byte("[Unit]\nDescription=RzSense\n[Service]\nExecStart=/usr/bin/podman run rzsense\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !foreignDaemon() || ownDaemonUnit() || daemonWanted() {
+		t.Fatal("een rzsense.service van iets anders hoort niet van ons te zijn")
+	}
+	// de eigen daemon wel
+	if err := os.WriteFile(daemon, []byte(daemonUnitFrom("", "/x")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if foreignDaemon() || !ownDaemonUnit() {
+		t.Fatal("de eigen daemon hoort van ons te zijn")
+	}
+}
+
 func TestRoundLock(t *testing.T) {
 	t.Setenv("RZSENSE_DATA", t.TempDir())
 	rel, ok := roundLock()

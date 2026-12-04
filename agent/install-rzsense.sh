@@ -49,6 +49,18 @@ die() { printf '✘ %s\n' "$1" >&2; exit 1; }
 
 has_systemd() { command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; }
 
+# RzSense 1.394.1: rzsense.service kan ook de RzSense-container zelf zijn (quadlet: /etc/containers/systemd/rzsense.container,
+# de dienst staat dan in /run/systemd/generator). Een eigen /etc/systemd/system/rzsense.service gaat daar vóór en zou de
+# container stoppen en weghalen. own_daemon = de daemon van de Go-agent; foreign_daemon = rzsense.service is van iets anders.
+own_daemon() { [ -f "$DAEMON" ] && grep -q 'RzSense Go-agent' "$DAEMON" 2>/dev/null; }
+foreign_daemon() {
+    own_daemon && return 1
+    [ -e "$DAEMON" ] && return 0
+    [ -e /etc/containers/systemd/rzsense.container ] || [ -e /usr/share/containers/systemd/rzsense.container ] && return 0
+    has_systemd && [ "$(systemctl show -p LoadState --value rzsense.service 2>/dev/null)" = loaded ] && return 0
+    return 1
+}
+
 remove_all() {
     if has_systemd; then
         # Deed de Go-agent het werk? Dan eerst de bash-agent weer aan, zodat de server nooit zonder agent zit
@@ -56,8 +68,13 @@ remove_all() {
             systemctl enable --now rzmon-agent.timer >/dev/null 2>&1 && ok "De bash-agent doet het werk weer (rzmon-agent.timer)"
             systemctl enable --now rzmon-agent-guard.timer >/dev/null 2>&1
         fi
-        systemctl disable --now rzsense.service rzsense-shadow.timer rzsense-fallback.timer >/dev/null 2>&1
-        rm -f "$DAEMON" "$UNIT.service" "$UNIT.timer" "$FALLBACK.service" "$FALLBACK.timer" "$FALLBACK_BIN"
+        # Alleen onze eigen rzsense.service: die naam kan ook de RzSense-container zijn (1.394.1)
+        if own_daemon; then
+            systemctl disable --now rzsense.service >/dev/null 2>&1
+            rm -f "$DAEMON"
+        fi
+        systemctl disable --now rzsense-shadow.timer rzsense-fallback.timer >/dev/null 2>&1
+        rm -f "$UNIT.service" "$UNIT.timer" "$FALLBACK.service" "$FALLBACK.timer" "$FALLBACK_BIN"
         systemctl daemon-reload >/dev/null 2>&1
     fi
     if [ -L "$LINK" ] && [ "$(readlink "$LINK")" = "$BIN" ]; then rm -f "$LINK"; fi
@@ -67,6 +84,16 @@ remove_all() {
     rm -f "$OWN_CONF" "$OWN_CONF.tmp"
     rmdir /etc/rzsense 2>/dev/null || true
 }
+
+# RzSense 1.394.1: TrueNAS SCALE nog niet. /usr en /etc horen daar bij TrueNAS zelf en komen bij elke TrueNAS-update terug
+# zoals ze waren (dan zou de Go-agent verdwijnen), en de bash-agent staat er op een pool, niet in /etc/default.
+is_truenas() { { command -v midclt >/dev/null 2>&1 && [ -d /mnt ]; } || grep -qi truenas /etc/version 2>/dev/null; }
+if [ "$MODE" != remove ] && is_truenas; then
+    printf '✘ %s\n' "Dit is TrueNAS SCALE: daar wordt de Go-agent (rzsense) nog niet ondersteund." >&2
+    info "TrueNAS zet /usr en /etc bij elke update terug, dus de Go-agent zou daarna weg zijn."
+    info "De bash-agent blijft hier gewoon alles doen (hij staat op een pool, bv. /mnt/<pool>/rzmon-agent). Er is niets veranderd."
+    exit 1
+fi
 
 if [ "$MODE" = remove ]; then
     remove_all
@@ -219,7 +246,11 @@ OnUnitActiveSec=2min
 [Install]
 WantedBy=timers.target
 EOF
-    if "$BIN" daemon --probe >/dev/null 2>&1; then
+    foreign=0; foreign_daemon && foreign=1
+    if [ "$foreign" = 1 ]; then
+        info "rzsense.service is hier van iets anders (bv. de RzSense-container); de Go-agent draait daarom met een timer."
+    fi
+    if [ "$foreign" = 0 ] && "$BIN" daemon --probe >/dev/null 2>&1; then
         # RzSense 1.376.0: een daemon die blijft draaien en zelf elke minuut een ronde start, met een tijdslimiet.
         # Dezelfde afscherming als de proefdienst hierboven (die blijft als voorbeeld). RzSense 1.378.0: een worker met
         # de systemd-watchdog (Type=notify), als de agent dat kan.

@@ -5680,6 +5680,15 @@ ok($tkPv['Proxmox: guests']['ok'] && $tkPv['Proxmox-guest 100']['ok'] && !$tkPv[
 q("INSERT INTO checks (host_id, name, type, target, enabled) VALUES (?, 'pve', 'pve', 'guests', 1), (?, 'tn', 'truenas', '', 1)", [$tkH, $tkH]);
 ok(!preg_match('/pve|truenas/', implode(' ', AgentTakeover::blockers($tkHost()))), 'checks op Proxmox en TrueNAS houden het overnemen niet meer tegen (1.354.0): ' . implode(', ', AgentTakeover::blockers($tkHost())));
 q("DELETE FROM checks WHERE host_id = ? AND type IN ('pve', 'truenas')", [$tkH]);
+// 1.394.1: op TrueNAS SCALE nog niet overnemen (eigen server, want Truenas::is onthoudt het per server)
+q("INSERT INTO hosts (name, address, mode, enabled) VALUES ('go-take-tn', '192.0.2.81', 'agent', 1)");
+$tkTn = (int) db()->lastInsertId();
+AgentData::put($tkTn, 'cfg', ['sched' => 'truenas']);
+$tkTnB = AgentTakeover::blockers(q('SELECT * FROM hosts WHERE id = ?', [$tkTn])->fetch());
+ok(in_array(t('TrueNAS SCALE (de Go-agent wordt hier nog niet ondersteund)'), $tkTnB, true) && !in_array(t('TrueNAS SCALE (de Go-agent wordt hier nog niet ondersteund)'), AgentTakeover::blockers($tkHost()), true),
+    'de Go-agent neemt het werk niet over op TrueNAS SCALE (1.394.1), wel op een gewone server: ' . implode(', ', $tkTnB));
+q('DELETE FROM agent_data WHERE host_id = ?', [$tkTn]);
+q('DELETE FROM hosts WHERE id = ?', [$tkTn]);
 $tkWg = static fn(array $go) => array_column(AgentShadow::compare(['wg' => $go], ['wg' => [['id' => 'wg0:AbCd', 'endpoint' => '203.0.113.7:51820', 'hs' => 30, 'rx' => 1], ['id' => 'wg0:Zz99', 'endpoint' => '', 'hs' => -1]]]), null, 'k')['WireGuard: peers']['ok'];
 ok($tkWg([['id' => 'wg0:Zz99', 'endpoint' => '', 'hs' => -1], ['id' => 'wg0:AbCd', 'endpoint' => '203.0.113.7:51820', 'hs' => 95, 'rx' => 999]]) && !$tkWg([['id' => 'wg0:AbCd', 'endpoint' => '198.51.100.1:51820', 'hs' => 30]]),
     'proef: WireGuard-peers gelijk (handshake en verkeer lopen door en tellen niet); een ander endpoint of een peer minder is een verschil');
