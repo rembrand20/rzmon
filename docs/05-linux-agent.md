@@ -708,6 +708,10 @@ terug, dus de Go-agent zou daarna weg zijn. Bij een TrueNAS-server staat in de A
 proef, kan hij het werk niet overnemen, en stopt het installatiescript met een duidelijke melding. De bash-agent (op een
 pool) blijft daar alles doen.
 
+**Op de server van RzSense zelf (container).** De container heet via quadlet ook `rzsense.service`. Daarom zet de
+Go-agent daar geen eigen dienst `rzsense.service` neer, maar draait hij met zijn timer (`rzsense-shadow.timer`).
+`rzsense status` en `rzsense doctor` zeggen dat ook.
+
 ### Wat de proef doet
 
 - Elke minuut meet de Go-agent de hostnaam, de opstarttijd, CPU, geheugen, schijven, de luisterende poorten (poort,

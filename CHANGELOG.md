@@ -16,6 +16,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 
 ## 1.394.1 – 2026-12-04
 ### Opgelost
+- **De Go-agent haalde de RzSense-container weg.** Installeerde je de Go-agent (proef) op de server waar RzSense zelf als container draait (bv. je Standby), dan stopte en verdween de container: allebei heten ze `rzsense.service`, en het bestand van de Go-agent in `/etc/systemd/system` ging vóór de container van quadlet. Je gegevens blijven gewoon staan.
+  - Het installatiescript en de Go-agent zetten nu nooit meer een eigen `rzsense.service` neer als die naam van iets anders is; de Go-agent draait daar met zijn timer (`rzsense-shadow.timer`).
+  - *Weghalen* (`--remove`) stopt alleen nog de eigen dienst van de Go-agent, nooit de container.
+  - Nieuwe Go-agent 0.45.1.
+  - **Is het je overkomen?** Op die server: `sudo systemctl disable --now rzsense.service`, `sudo rm -f /etc/systemd/system/rzsense.service`, `sudo systemctl daemon-reload` en `sudo systemctl start rzsense`.
 - **Go-agent niet meer op TrueNAS SCALE.** Het installatiecommando van de Go-agent (proef) zei op TrueNAS "De bash-agent is hier niet geïnstalleerd", terwijl die er gewoon is (op TrueNAS staat hij op een pool, niet in `/etc/default`). De Go-agent wordt op TrueNAS nog niet ondersteund: TrueNAS zet `/usr` en `/etc` bij elke update terug, dus hij zou daarna weg zijn.
   - Het installatiescript herkent TrueNAS nu en stopt met een duidelijke melding; er verandert niets aan de server.
   - In de *Agent Manager* staat bij een TrueNAS-server geen commando meer voor de proef, alleen uitleg (en het commando om een proef weg te halen, als die er toch staat).

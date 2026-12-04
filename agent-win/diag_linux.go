@@ -105,8 +105,15 @@ func platformTests(c *Config) []probeLine {
 		}
 	}
 	// Systemd
-	if active, known := systemctlActive(daemonName); known {
-		if active {
+	if active, known := daemonActive(); known {
+		if foreignDaemon() {
+			// 0.45.1: rzsense.service is van iets anders (bv. de RzSense-container): de Go-agent draait met zijn timer
+			if s, ok := schedText(); ok {
+				add("systemd", "ok", "Daemon", daemonName+" is van een andere dienst (bv. de RzSense-container); de Go-agent draait met "+s)
+			} else {
+				add("systemd", "bad", "Daemon", daemonName+" is van een andere dienst (bv. de RzSense-container) en de timer van de Go-agent draait niet: sudo systemctl enable --now "+shadowTimer)
+			}
+		} else if active {
 			wd, _ := stdoutOf(5*time.Second, "systemctl", "show", "-p", "WatchdogUSec", "--value", daemonName)
 			wd = strings.TrimSpace(wd)
 			if wd != "" && wd != "0" && wd != "infinity" {

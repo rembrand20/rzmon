@@ -295,7 +295,7 @@ func collectSelftestLinux(c *Config) map[string]any {
 	items := []map[string]string{}
 	add := func(k, ok, d string) { items = append(items, map[string]string{"k": k, "ok": ok, "d": cleanText(d)}) }
 	// Planning: de daemon (0.39.0) of de timer van de Go-agent
-	if _, known := systemctlActive(daemonName); !known {
+	if _, known := daemonActive(); !known {
 		add("sched", "warn", "geen systemd gevonden: draait de Go-agent via cron?")
 	} else if s, ok := schedText(); ok {
 		add("sched", "ok", s+"; de Go-agent doet het werk")
