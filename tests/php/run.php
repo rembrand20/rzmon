@@ -624,6 +624,20 @@ ok(setting('ids_modern') === '0', 'een update zet de keuze voor de compacte weer
 ok(q('SELECT title FROM ids_incidents WHERE id = ?', [$swagId])->fetchColumn() === 'Web: aanvalspad /.env vanaf 203.0.113.9'
     && Ids::reasonText('SWAG: scanner sqlmap') === 'Web: scanner sqlmap', 'webaanval: "SWAG:" heet na een update "Web:" (incidenten en blokkades)');
 save_setting('ids_modern', '1');
+// 1.394.3: valse incidenten over RzSense zelf gaan bij een update weg, met hun wachtende "proces stoppen"; echte blijven
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, detail, ip) VALUES (?, 2, 'edr', 'c0d3734d-330f-4a03-aae2-65dacc6a8222|/usr/bin/sed<bash', 'Sigma: Webshell Remote Command Execution · sed', 'Trigger: sed -n s/x/y/p /tmp/rzsense-le.conf · ⛔ proces 4242 wordt gestopt', NULL),
+    (?, 1, 'edr', 'rz-hidden-exec|/usr/local/bin/.rzsense-new<rzsense', 'Verborgen programma gestart · .rzsense-new', 'Trigger: /usr/local/bin/.rzsense-new version', NULL),
+    (?, 1, 'edr', 'rz-hidden-exec|/tmp/.x<bash', 'Verborgen programma gestart · .x', 'Trigger: /tmp/.x', NULL)", [$hd['id'], $hd['id'], $hd['id']]);
+$rzReal = (int) db()->lastInsertId() + 2;
+q('INSERT INTO ids_kills (host_id, pid, start, dkey, created_at) VALUES (?, 4242, 77, ?, NOW()), (?, 4343, 77, ?, NOW())', [$hd['id'], 'c0d3734d-330f-4a03-aae2-65dacc6a8222|x', $hd['id'], 'y']);
+Installer::runSchema();
+ok((int) q('SELECT COUNT(*) FROM ids_incidents WHERE id IN (?, ?)', [$rzReal - 2, $rzReal - 1])->fetchColumn() === 0
+    && (int) q("SELECT COUNT(*) FROM ids_incidents WHERE dkey LIKE 'c0d3734d-330f-4a03-aae2-65dacc6a8222|/usr/bin/php8.2<%'")->fetchColumn() === 1
+    && (int) q('SELECT COUNT(*) FROM ids_incidents WHERE id = ?', [$rzReal])->fetchColumn() === 1
+    && (int) q('SELECT COUNT(*) FROM ids_kills WHERE host_id = ? AND pid = 4242', [$hd['id']])->fetchColumn() === 0
+    && (int) q('SELECT COUNT(*) FROM ids_kills WHERE host_id = ? AND pid = 4343', [$hd['id']])->fetchColumn() === 1,
+    'update: valse incidenten over RzSense zelf (container, update-test van de Go-agent) weg, met hun stop-opdracht; een echt verborgen programma blijft');
+q('DELETE FROM ids_kills WHERE host_id = ? AND pid = 4343', [$hd['id']]);
 
 section('Snelheid (1.119.0)');
 ok(class_exists('SnmpDown') && class_exists('VulnFetchError') && function_exists('t'), 'klassen worden pas geladen als ze nodig zijn, ook de hulpklassen');

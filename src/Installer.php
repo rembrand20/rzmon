@@ -463,6 +463,7 @@ final class Installer
         self::swagToWeb($pdo);
         self::redactWebPaths($pdo);
         self::closeAgentSelf($pdo);
+        self::dropRzSelf($pdo);
         self::redactCmdSecrets($pdo);
         Triage::migrate($pdo);   // 1.223.0: eerdere AI-oordelen bij de incidenten
         AgentAudit::migrateServiceChecks($pdo);
@@ -516,6 +517,28 @@ final class Installer
             if (Edr::isAgentCurl(['id' => $r['hid'], 'agent_key_id' => $r['agent_key_id'], 'agent_token' => $r['agent_token']], $r['title'] . ' ' . $r['detail'])) {
                 $up->execute([$r['id']]);
             }
+        }
+    }
+
+    /**
+     * 1.394.3: valse incidenten over RzSense zelf weghalen (het waren geen aanvallen): de opstart van de RzSense-container
+     * (sed op /tmp/rzsense-le.conf, Sigma "Webshell Remote Command Execution") en de update-test van de Go-agent
+     * (/usr/local/bin/.rzsense-new version, "Verborgen programma gestart"). Een nog wachtende opdracht om zo'n proces te
+     * stoppen vervalt. Het bewijs gaat mee weg (ON DELETE CASCADE).
+     */
+    private static function dropRzSelf(PDO $pdo): void
+    {
+        $rows = $pdo->query("SELECT id, host_id, detail FROM ids_incidents WHERE type = 'edr' AND (
+                (dkey LIKE 'rz-hidden-exec|/usr/local/bin/.rzsense-new<%' AND detail LIKE '%/usr/local/bin/.rzsense-new version%')
+                OR (dkey LIKE 'c0d3734d-330f-4a03-aae2-65dacc6a8222|%' AND detail LIKE '%/tmp/rzsense-le.conf%')) LIMIT 5000")->fetchAll();
+        $kill = $pdo->prepare('DELETE FROM ids_kills WHERE host_id = ? AND pid = ? AND done_at IS NULL');
+        $del = $pdo->prepare('DELETE FROM ids_incidents WHERE id = ?');
+        foreach ($rows as $r) {
+            preg_match_all('/\b(?:proces|process) (\d+)\b/i', (string) $r['detail'], $m);
+            foreach (array_unique($m[1]) as $pid) {
+                $kill->execute([$r['host_id'], (int) $pid]);
+            }
+            $del->execute([$r['id']]);
         }
     }
 
