@@ -693,7 +693,7 @@ switch ($action) {
         // 1.371.0: op de reserve alleen de eigen instellingen; de rest komt van de hoofdserver
         $rsvRo = ReserveGuard::on();
         if ($rsvRo && !array_filter(array_keys($in), static fn($k) => in_array($k, $allowed, true) && ReserveGuard::settingOk((string) $k))) {
-            out(['error' => t('Alleen-lezen: dit is de reserve. Stel dit in op de hoofdserver ({url}); het komt dan vanzelf mee.',
+            out(['error' => t('Alleen-lezen: dit is de Standby. Stel dit in op de Active ({url}); het komt dan vanzelf mee.',
                 ['url' => (string) setting('reserve_primary_url', '')]), 'reserve_ro' => true], 403);
         }
         foreach ($allowed as $k) {

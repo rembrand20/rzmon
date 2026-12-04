@@ -31,7 +31,7 @@ if ($action === 'login' && $method === 'POST') {
         out(['error' => t('Dit account is geblokkeerd na te veel mislukte pogingen. Vraag een beheerder om het te deblokkeren.'), 'locked' => true], 403);
     }
     if ($r === 'reserve') {   // 1.371.0
-        out(['error' => t('Dit account mag niet op de reserve inloggen. Zet op de hoofdserver bij het account "Mag inloggen op de reserve" aan.'), 'reserve' => true], 403);
+        out(['error' => t('Dit account mag niet op de Standby inloggen. Zet op de Active bij het account "Mag inloggen op de Standby" aan.'), 'reserve' => true], 403);
     }
     if ($r === 'local_only') {
         out(['error' => t('Dit account mag alleen vanaf het interne netwerk inloggen.'), 'local_only' => true], 403);
@@ -68,7 +68,7 @@ if ($action === 'passkey_login' && $method === 'POST') {
         out(['error' => $u], 401);
     }
     if (!ReserveGuard::userAllowed((int) $u['id'])) {   // 1.371.0
-        out(['error' => t('Dit account mag niet op de reserve inloggen. Zet op de hoofdserver bij het account "Mag inloggen op de reserve" aan.'), 'reserve' => true], 403);
+        out(['error' => t('Dit account mag niet op de Standby inloggen. Zet op de Active bij het account "Mag inloggen op de Standby" aan.'), 'reserve' => true], 403);
     }
     if (!Stealth::userAllowed($u['id'])) {
         out(['error' => t('Dit apparaat is van buiten niet toegestaan voor dit account')], 403);

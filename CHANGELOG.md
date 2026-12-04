@@ -8,11 +8,26 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
-- **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
+
+## 1.394.0 – 2026-12-04
+### Nieuw
+- **Toegestane apparaten ook op de Standby.** Gebruik je *Onzichtbaar van buiten*, dan mogen de apparaten die van buiten op de Active mogen, nu ook op de Standby, ook als de Active plat ligt.
+  - De lijst toegestane apparaten komt met de kopie mee (alleen de vingerafdruk van de sleutel, nooit de sleutel zelf). Een apparaat dat je op de Active intrekt, verdwijnt ook van de Standby; een apparaat dat je op de Standby zelf toestaat, blijft daar staan.
+  - Met een gekoppelde Standby geldt het apparaat-cookie voor het domein dat beide delen (bv. `rzmon.jouwdomein.nl` en `standby.jouwdomein.nl` → `jouwdomein.nl`), zodat je browser het ook naar de Standby stuurt. Elk apparaat krijgt dat vanzelf bij het volgende bezoek aan de Active (via https).
+  - *Onthoud mij* en passkeys gaan niet mee: op de Standby log je in met je wachtwoord en 2FA.
+- **Active en Standby.** Overal in RzSense en in de handleiding heten de hoofdserver en de reserve nu **Active** en **Standby** (ook *Active node* en *Passive node*). De namen volgen het werk: de server die het werk doet heet Active. Neemt de Standby het over, dan heet die vanaf dan Active en de andere Standby; welke server het is, zie je aan het adres. Het menu heet nu *Instellingen → Systeem → Standby-RzSense*. *Reservekopie* (back-up), *reserve-adres* en *reserve-relay* van een agent en "e-mail als reserve" bij meldingen blijven zo heten: dat is iets anders.
+- **Logootjes met naam en een nieuwe kaart.** De logootjes blijven (groen met A = Active, paars met S = Standby), maar staan nu met hun naam erbij, in de zijbalk en op het dashboard. Onder de naam van de server waarop je kijkt staat een streepje.
+  - Het blokje op het dashboard is een moderne kaart *Active en Standby*: per server het adres, *Deze* en wanneer hij het laatst gezien is; ertussen hoe oud de laatste kopie is, en eronder de cijfers in tegels (kopieën, versie, agents, overstappen).
+- **Https en Let's Encrypt als eigen onderdelen in het zijmenu**, onder *Instellingen → Toegang tot RzSense*, naast *Certificaten (SSL/TLS)*. Die tabbladen zijn er niet meer.
+
+### Goed om te weten
+- Het gedeelde cookie werkt alleen als de Active en de Standby een naam onder hetzelfde domein hebben (geen IP-adres). Het gaat dan ook naar je andere subdomeinen; wie het daar onderschept, komt alleen langs de apparaat-controle: wachtwoord en 2FA blijven nodig.
+- Werk **eerst de Active** bij en open die één keer per apparaat (dat zet het nieuwe cookie), daarna de Standby.
 
 ## 1.393.2 – 2026-12-04
 ### Opgelost

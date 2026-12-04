@@ -8696,7 +8696,7 @@ function connText(h) {
   const via = h.agent_fb_at ? `<b class="bad">⚠️ ${L('via reserve-adres')}</b> <span class="muted">${esc(ago(h.agent_fb_at))}</span>`
     : h.agent_conn === 'proxy' ? `🔒 ${L('https via proxy')}` : h.agent_conn === 'https' ? `🔒 https` : h.agent_conn === 'http' ? `<span class="warn-txt">🔓 http</span>` : '<span class="muted">–</span>';
   return `${via}${h.agent_url ? `<br><span class="muted mono conn-url" title="${esc(L('Adres van RzSense dat de agent gebruikt'))}">${esc(h.agent_url)}</span>${specIcon(h.agent_url, h.agent_url_pin)}` : ''}`
-    + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Tweede route naar de active node'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
+    + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Tweede route naar de Active'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
     + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '')
     + rsvText(h) + extAdvice(h);
 }
@@ -8715,11 +8715,11 @@ function extAdvice(h) {
 function rsvText(h) {
   const r = h.rsv;
   if (!r || !r.url) return '';
-  return `<br><span class="small conn-url" title="${esc(L('Passieve node: de reserve-RzSense waar de agent heen gaat als de hoofdserver niet bereikbaar is'))}">🛟 ${esc(r.url)}</span>`
+  return `<br><span class="small conn-url" title="${esc(L('Standby: de Standby-RzSense waar de agent heen gaat als de Active niet bereikbaar is'))}">🛟 ${esc(r.url)}</span>`
     + ` <span class="muted small">${esc(L('na {n} mislukte rapporten', { n: r.after }))}${r.own ? ' · ' + esc(L('zelf ingesteld')) : ''}</span>`
     + (+r.fails ? ` <span class="warn-txt small">· ${esc(L('nu {n} mislukt', { n: r.fails }))}</span>` : '')
-    + (r.node === 'reserve' ? ` <b class="warn-txt small">· ${esc(L('de passive node is nu de active node'))}</b>`   // 1.393.0
-      : r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de reserve'))}</span>` : '');
+    + (r.node === 'reserve' ? ` <b class="warn-txt small">· ${esc(L('de Standby is nu de Active'))}</b>`   // 1.393.0
+      : r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de Standby'))}</span>` : '');
 }
 
 /** Hoe de agent een adres controleert (1.78.0): 📌 eigen certificaat vastgezet, 🔒 geldig certificaat, of niets bekend */
@@ -8773,14 +8773,14 @@ async function agentUrlDialog(h = null) {
     title: '🌐 ' + (h ? L('Adres van RzSense – {name}', { name: h.name }) : L('Alle agents naar een ander adres')),
     body: `<p class="small" style="margin-top:0">${L('De agent krijgt het nieuwe adres versleuteld, <b>test het eerst</b> (verbinding, certificaat en zijn eigen sleutel) en gebruikt het pas als alles klopt; anders blijft het oude adres. Het resultaat zie je na één of twee rapporten in de kolom <i>Verbinding</i>.')}</p>
       ${h && h.agent_url ? `<p class="small">${L('Nu')}: <code>${esc(h.agent_url)}</code>${specIcon(h.agent_url, h.agent_url_pin)}${h.agent_url_fb ? ` · ${L('tweede route')}: <code>${esc(h.agent_url_fb)}</code>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : ''}</p>` : ''}
-      <label class="node-lbl">🟢 ${L('Active node')} <span class="hint">${L('(de hoofdserver: hier levert de agent normaal af)')}</span></label>${field('url', defUrl, false)}
-      <details class="node-adv" ${defFb ? 'open' : ''}><summary class="small">${L('Geavanceerd: tweede route naar de active node')}</summary>
-        <p class="small muted" style="margin:.3rem 0">💡 ${L('Een tweede weg naar dezelfde hoofdserver, als de eerste niet werkt. Advies: rechtstreeks naar RzSense (https op het IP-adres, het eigen certificaat wordt vastgezet) bij Active node, en je beheeradres (via de DNS-rewrite naar je proxy) hier. Zo hangen de agents niet af van je proxy.')}</p>
+      <label class="node-lbl">🟢 ${L('Active')} <span class="hint">${L('(de Active: hier levert de agent normaal af)')}</span></label>${field('url', defUrl, false)}
+      <details class="node-adv" ${defFb ? 'open' : ''}><summary class="small">${L('Geavanceerd: tweede route naar de Active')}</summary>
+        <p class="small muted" style="margin:.3rem 0">💡 ${L('Een tweede weg naar dezelfde Active, als de eerste niet werkt. Advies: rechtstreeks naar RzSense (https op het IP-adres, het eigen certificaat wordt vastgezet) bij Active, en je beheeradres (via de DNS-rewrite naar je proxy) hier. Zo hangen de agents niet af van je proxy.')}</p>
         ${field('fallback', defFb, true)}</details>
-      ${pas ? `<label class="node-lbl">🛟 ${L('Passive node')} <span class="hint">${L('(de reserve-RzSense; geldt voor alle agents)')}</span></label>
+      ${pas ? `<label class="node-lbl">🛟 ${L('Standby')} <span class="hint">${L('(de Standby-RzSense; geldt voor alle agents)')}</span></label>
         <input name="passive" type="url" spellcheck="false" value="${esc(pas.url)}" placeholder="${esc(pas.auto || 'https://reserve.voorbeeld.nl')}">
-        <p class="small muted" style="margin:.3rem 0">${L('De agent levert hier alleen af als de passive node het werk heeft overgenomen (na {n} minuten zonder hoofdserver). Tot dan bewaart hij zijn metingen. Daarna gaat alles naar de passive node, tot die zegt dat de hoofdserver weer de active node is. Leeg = automatisch.', { n: pas.takeover_min })}</p>`
-    : `<p class="small muted">🛟 ${L('Passive node: koppel eerst een reserve-RzSense (Instellingen → Systeem → Reserve-RzSense).')}</p>`}
+        <p class="small muted" style="margin:.3rem 0">${L('De agent levert hier alleen af als de Standby het werk heeft overgenomen (na {n} minuten zonder Active). Tot dan bewaart hij zijn metingen. Daarna gaat alles naar de Standby, tot die zegt dat de Active weer de Active is. Leeg = automatisch.', { n: pas.takeover_min })}</p>`
+    : `<p class="small muted">🛟 ${L('Standby: koppel eerst een Standby-RzSense (Instellingen → Systeem → Standby-RzSense).')}</p>`}
       <div class="small" id="url-warn"></div>`,
     buttons: [{ label: L('Annuleren'), onClick: () => $('#modal').close() }, { label: '🌐 ' + L('Testen en overstappen'), cls: 'primary', submit: true }],
     onSubmit: async () => {
@@ -8814,7 +8814,7 @@ async function agentUrlDialog(h = null) {
       const old2 = hosts.filter((x) => !capV(x) || verCmp(capV(x), o.url_min || '1.51.0') < 0);
       if (old2.length) out.push(`⚠️ ${L('Agent {v} of nieuwer nodig; deze worden overgeslagen: {names}. Werk ze eerst bij, of pas het adres op de server zelf aan.', { v: o.url_min || '1.51.0', names: old2.map((x) => esc(x.name)).join(', ') })}`);
     }
-    if (urls.length === 2 && urls[0] === urls[1]) out.push(`⚠️ ${L('De tweede route is hetzelfde als de active node')}`);
+    if (urls.length === 2 && urls[0] === urls[1]) out.push(`⚠️ ${L('De tweede route is hetzelfde als de Active')}`);
     $('#url-warn', m).innerHTML = out.map((x) => `<p class="warn-txt" style="margin:.3rem 0">${x}</p>`).join('');
   };
   const show = (name) => {
@@ -10805,7 +10805,7 @@ const dmWhen = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: 'numeric'
 const dmAgo = (t) => (t ? ago(new Date(t * 1000).toISOString()) : L('nog niet'));
 const dmMark = (ok) => ({ ok: '✔', warn: '⚠', bad: '✘', info: '·' })[ok] || '·';
 const dmRow = (ok, label, detail) => `<div class="dm-row ${esc(ok)}"><span class="dm-m">${dmMark(ok)}</span><b>${label}</b><span class="dm-d">${detail}</span></div>`;
-const DM_ROLE = { main: L('hoofdadres'), fallback: L('tweede adres'), reserve: L('reserve') };
+const DM_ROLE = { main: L('hoofdadres'), fallback: L('tweede adres'), reserve: L('Standby') };
 
 /** De uitklaprij "Daemon en verbinding": workers, verbindingen, hash en de laatste verbindingstest */
 function dmSection(d) {
@@ -15569,9 +15569,10 @@ const SET_NAV = [
   ['toegang', SET_IC('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), L('Toegang tot RzSense'), [
     ['access', L('Inloggen'), ['access'], L('Lokaal netwerk, uitloggen en blokkeren na mislukte pogingen.')],
     ['outside', L('Beheer van buiten'), ['outside'], L('Veilig beheren van buiten je netwerk: toegestane apparaten en de noodlink.')],
-    // 1.388.0: alles met certificaten op één plek
-    ['certs', L('Certificaten (SSL/TLS)'), ['certs', 'https', 'letsencrypt'], L('Welke certificaten RzSense gebruikt, waarvoor, een eigen certificaat toevoegen of verwijderen, https en Let\'s Encrypt.'),
-      [['overzicht', L('Overzicht'), ['certs']], ['https', L('Https'), ['https']], ['le', 'Let\'s Encrypt', ['letsencrypt']]]],
+    // 1.388.0: alles met certificaten op één plek; 1.394.0: als drie onderdelen in het zijmenu (waren tabbladen)
+    ['certs', L('Certificaten (SSL/TLS)'), ['certs'], L('Welke certificaten RzSense gebruikt en waarvoor; een eigen certificaat toevoegen, koppelen of verwijderen.')],
+    ['https', L('Https'), ['https'], L('Het beheeradres, alleen via https, HSTS, inloggen via http weigeren en 2FA van buiten.')],
+    ['letsencrypt', 'Let\'s Encrypt', ['letsencrypt'], L('Een gratis certificaat voor je domein: aanvragen, koppelen en vanzelf vernieuwen.')],
     ['users', L('Gebruikers'), ['users', 'confirmpw'], L('Accounts, rollen, tweestapsverificatie en bevestigen bij acties.')]]],
   ['koppelingen', SET_IC('<path d="M9 2v5M15 2v5"/><path d="M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v5"/>'), L('Koppelingen'), [
     ['mqtt', L('Home Assistant (MQTT)'), ['mqtt'], L('Sensoren en meldingen in Home Assistant.')],
@@ -15583,7 +15584,7 @@ const SET_NAV = [
   ['systeem', SET_IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), L('Systeem'), [
     ['update', L('Bijwerken'), ['update'], L('Nieuwe versies van RzSense, met of zonder automatisch bijwerken.')],
     ['backup', L('Back-up'), ['backup'], L('Automatische back-ups en terugzetten.')],
-    ['reserve', L('Reserve-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
+    ['reserve', L('Standby-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
     ['db', L('Database en server'), ['dbconn', 'db', 'storage', 'dbuse', 'server', 'syscheck', 'cron'], L('Databaseverbinding, bewaartermijnen, tijdzone, PHP en de systeemcheck.'),
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
@@ -15610,12 +15611,12 @@ if (document.body.dataset.role === 'user') {
   }
 }
 /** Oude adressen (vóór 1.92.0) → nieuwe plek */
-const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', https: 'certs', letsencrypt: 'certs', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
+const SET_ALIAS = { netlinks: 'unifi', ids_rules: 'ids_edr', enc: 'agentdef', setup: 'db', syscheck: 'db', smart: 'advice', cleanup: 'advice', notify: 'rules', server: 'db', changelog: 'actlog', features: 'overview',
   quiet: 'less', ids_prot: 'prot', dnsbl: 'ids_dns', hunt: 'ids',
   idspush: 'rules', sysinfo: 'rules', secch: 'channels', confirm: 'less', alarm: 'forecast', escalate: 'channels', bundle: 'less' };   // 1.386.0: nieuwe indeling Meldingen   // 1.330.0: Datalekken eigen onderdeel bij Toegang   // 1.276.0: nieuwe indeling   // 1.120.0: samengevoegde onderdelen
 const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels', cleanup: 'opschonen', syscheck: 'server', setup: 'server', quiet: 'stil',
   idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen',   // 1.386.0
-  https: 'https', letsencrypt: 'le' };   // 1.388.0   // oude adressen → tabblad op de pagina Advies
+};   // oude adressen → tabblad op de pagina Advies
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
 let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'actlog', 'changelog', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
@@ -15679,7 +15680,7 @@ function showSettingsSection(id, focusEl) {
       if (lock && !c.classList.contains('set-off')) any = true;
       if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
     });
-    if (any) $('#set-lead').textContent = '🛟 ' + L('Reserve: alleen-lezen. Grijs = komt van de hoofdserver; stel het daar in.') + ' · ' + (f.sub[3] || '');
+    if (any) $('#set-lead').textContent = '🛟 ' + L('Standby: alleen-lezen. Grijs = komt van de Active; stel het daar in.') + ' · ' + (f.sub[3] || '');
     if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
   }
   $('#set-crumb').textContent = `${L('Instellingen')} › ${f.group}`;
@@ -17173,7 +17174,7 @@ async function loadUsers() {
         <span class="role-tag r-${esc(u.role)}">${ROLE_LABEL[u.role] || esc(u.role)}</span>
         ${u.totp ? `<span class="tfa on" title="${L('Tweestapsverificatie staat aan')}">🔐 ${L('2FA aan')}</span>` : `<span class="tfa" title="${L('Alleen wachtwoord')}">${L('2FA uit')}</span>`}
         ${u.locked ? `<span class="locked-tag" title="${esc(L('Te veel mislukte pogingen vanaf {ip}; vanaf het lokale netwerk kan inloggen nog wel', { ip: u.locked_ip || '?' }))}">🔒 ${u.locked_until ? L('geblokkeerd tot {t}', { t: esc(fmtDateTime(u.locked_until)) }) : L('geblokkeerd')}</span>` : ''}
-        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de reserve-RzSense'))}">🛟 ${L('reserve')}</span>` : ''}
+        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de Standby-RzSense'))}">🛟 ${L('Standby')}</span>` : ''}
         ${u.local_only ? `<span class="u-tag local" title="${L('Mag alleen vanaf je interne netwerken inloggen (Toegang → Lokale netwerken)')}">🏠 ${L('alleen lokaal')}</span>` : ''}
         ${usersHibp && !u.hibp ? `<span class="u-tag" title="${L('Wachtwoord en e-mailadres van dit account worden niet gecontroleerd')}">🔕 ${L('geen datalek-controle')}</span>` : ''}
         ${usersHibp && u.hibp && +u.pw_pwned > 0 ? `<span class="u-tag bad" title="${L('Bij het inloggen moet eerst een nieuw wachtwoord worden gekozen')}">🔓 ${L('wachtwoord gelekt ({n}×)', { n: (+u.pw_pwned).toLocaleString(LOCALE) })}</span>` : ''}
@@ -17200,7 +17201,7 @@ async function loadUsers() {
 /** Per account: alleen lokaal (🏠) en de datalek-controle (🔓 aan, 🔕 uit); alleen beheerders */
 function userFlags(u) {
   return `<button class="icon-btn need-admin flag-btn ${u.local_only ? 'on' : ''}" data-uact="flag-local" data-id="${u.id}" title="${esc(u.local_only ? L('Alleen lokaal: aan (klik om uit te zetten)') : L('Alleen vanaf de interne netwerken laten inloggen (bv. een noodaccount)'))}">🏠</button>`
-    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de reserve: aan (klik om uit te zetten)') : L('Mag inloggen op de reserve-RzSense (standaard uit)'))}">🛟</button>` : '')
+    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de Standby: aan (klik om uit te zetten)') : L('Mag inloggen op de Standby-RzSense (standaard uit)'))}">🛟</button>` : '')
     + (usersHibp ? `<button class="icon-btn need-admin flag-btn ${u.hibp ? 'on' : ''}" data-uact="flag-hibp" data-id="${u.id}" title="${esc(u.hibp ? L('Datalek-controle: aan (klik om uit te zetten)') : L('Datalek-controle: uit (klik om aan te zetten)'))}">${u.hibp ? '🔓' : '🔕'}</button>` : '');
 }
 
@@ -17248,7 +17249,7 @@ async function onUsersClick(e) {
         return loadUsers();
       case 'flag-reserve':   // 1.371.0
         await api('user_flags', { id: u.id, reserve_login: !u.reserve_login });
-        toast(!u.reserve_login ? L('{user} mag nu op de reserve inloggen', { user: u.username }) : L('{user} mag niet meer op de reserve inloggen', { user: u.username }));
+        toast(!u.reserve_login ? L('{user} mag nu op de Standby inloggen', { user: u.username }) : L('{user} mag niet meer op de Standby inloggen', { user: u.username }));
         return loadUsers();
       case 'flag-hibp':
         await api('user_flags', { id: u.id, hibp: !u.hibp });
@@ -18515,9 +18516,9 @@ function updateFollow(f) {
   }
   const lbl = (m) => (m === 0 ? L('meteen') : m === 30 ? L('na 30 minuten') : m === 120 ? L('na 2 uur') : L('na 1 dag'));
   box.innerHTML = `<label class="switch"><input type="checkbox" id="upd-follow-on" ${f.on ? 'checked' : ''}><span></span>
-      <span><b>${esc(L('Reserve-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
+      <span><b>${esc(L('Standby-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
     <div class="upd-follow-min"><span>${esc(L('Wachten'))}</span> <select id="upd-follow-min" aria-label="${esc(L('Wachten'))}" ${f.on ? '' : 'disabled'}>${f.choices.map((m) => `<option value="${m}" ${m === f.min ? 'selected' : ''}>${esc(lbl(m))}</option>`).join('')}</select></div>
-    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Reserve: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
+    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Standby: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
   const save = async () => {
     try { const r = await api('reserve_follow', { on: $('#upd-follow-on').checked, min: +$('#upd-follow-min').value }); toast(L('Opgeslagen')); updateFollow(r.follow); }
     catch (ex) { toast(ex.message, 'err'); }
@@ -21054,6 +21055,14 @@ function rsMini(active, me, name) {
     + `<text x="12" y="14.6" text-anchor="middle">${active ? 'A' : 'S'}</text></svg>`;
 }
 
+/**
+ * 1.394.0: in de bovenbalk per node het logootje mét de naam van de server (Hoofd / Reserve), zodat je ziet welke
+ * server welke is, ook als het werk gewisseld is. "me" = deze RzSense (een streepje onder de naam).
+ */
+function rsSeg(name, short, active, me) {
+  return `<span class="rs-seg${active ? ' on' : ''}${me ? ' me' : ''}">${rsMini(active, me, name)}<span class="rs-lbl">${esc(short)}</span></span>`;
+}
+
 function renderStandby() {
   const r = state && state.reserve;
   const chip = $('#sb-reserve');
@@ -21062,37 +21071,50 @@ function renderStandby() {
   if (box) box.hidden = !r;
   if (!r) return;
   const cls = { ok: 's0', warn: 's1', bad: 's2', active: 's1' }[r.level] || 's1';
-  const me = r.role === 'primary' ? L('Hoofdserver') : L('Reserve');
-  const txt = r.active === 'reserve' ? L('Reserve actief')
-    : r.level === 'ok' ? (r.role === 'primary' ? L('Hoofd actief · reserve klaar') : L('Reserve klaar · hoofd actief'))
-      : r.level === 'bad' ? L('Reserve loopt achter') : L('Reserve: let op');
+  const lvl = { warn: 'warn', bad: 'bad' }[r.level] || '';
+  // 1.394.0: de namen volgen het werk: wie het werk doet heet Active, de andere Standby (na een overname wisselen ze).
+  // Welke server het is, zie je aan het adres.
+  const prim = r.role === 'primary';
+  const resAct = r.active === 'reserve';
+  const meAct = prim !== resAct;                       // doet deze server het werk?
+  const primUrl = prim ? location.host : r.other_url, resUrl = prim ? r.other_url : location.host;
+  const actUrl = resAct ? resUrl : primUrl, sbUrl = resAct ? primUrl : resUrl;
+  const otherSeen = r.other_seen;
+  const txt = resAct ? L('Overgenomen · Active is nu {h}', { h: String(actUrl || '').replace(/^https?:\/\//, '') })
+    : r.level === 'ok' ? L('Active werkt · Standby klaar')
+      : r.level === 'bad' ? L('Standby loopt achter') : L('Standby: let op');
   if (chip) {
     chip.className = 'sb-status sb-reserve ' + cls;
-    // 1.393.0: subtiel: twee logootjes (hoofdserver, reserve); de tekst staat in de tooltip
-    const resAct = r.active === 'reserve';
-    chip.querySelector('.sb-t').innerHTML = rsMini(!resAct, r.role === 'primary', L('Hoofdserver')) + rsMini(resAct, r.role !== 'primary', L('Reserve'));
+    chip.querySelector('.sb-t').innerHTML = rsSeg(L('Active'), L('Active'), true, meAct) + rsSeg(L('Standby'), L('Standby'), false, !meAct);
     chip.querySelector('.sb-t').removeAttribute('data-n');
-    chip.title = [txt, L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
+    chip.title = [txt, L('Deze server: {n}', { n: meAct ? L('Active') : L('Standby') }), ...(r.why || [])].join(' · ');
     chip.setAttribute('aria-label', chip.title);
   }
   if (!box) return;
   const when = (t) => (t ? ago(t) : '–');
-  const node = (name, url, active, seen) => `<div class="sb-node ${active ? 'on' : ''}"><b>${rsMini(active, false, name)} ${esc(name)}</b>
-    <span class="muted small">${esc(url || '')}</span><span class="small">${active ? L('actief') : L('stand-by')}${seen ? ' · ' + L('laatst gezien {t}', { t: when(seen) }) : ''}</span></div>`;
-  const prim = r.role === 'primary';
-  const nodes = prim
-    ? node(L('Hoofdserver (deze)'), location.host, r.active === 'primary', '') + node(L('Reserve'), r.other_url, r.active === 'reserve', r.other_seen)
-    : node(L('Hoofdserver'), r.other_url, r.active === 'primary', r.other_seen) + node(L('Reserve (deze)'), location.host, r.active === 'reserve', '');
+  const node = (active, url, isMe, seen) => {
+    const name = active ? L('Active') : L('Standby');
+    return `<div class="rs-node${active ? ' on' : ''}${!active && lvl ? ' ' + lvl : ''}">
+      <div class="rs-node-h"><span class="rs-ic">${rsMini(active, isMe, name)}</span><div class="rs-node-t"><b>${esc(name)}</b>${isMe ? `<span class="rs-me">${esc(L('Deze'))}</span>` : ''}</div>
+        <span class="rs-role"><i class="rs-dot" aria-hidden="true"></i>${esc(active ? L('Doet het werk') : L('Stand-by'))}</span></div>
+      <code class="rs-url">${esc(url || '–')}</code>
+      <span class="small muted">${isMe ? esc(L('Je kijkt nu op deze server')) : esc(L('laatst gezien {t}', { t: when(seen) }))}</span></div>`;
+  };
+  const hNode = node(true, actUrl, meAct, otherSeen);
+  const rNode = node(false, sbUrl, !meAct, otherSeen);
   const ag = r.agents || {};
-  box.innerHTML = `<div class="sb-box ${cls}"><div class="sb-box-h"><b>🛟 ${L('Hoofdserver en reserve')}</b> <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
+  const stat = (k, v, bad) => `<div class="rs-stat${bad ? ' warn' : ''}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const vers = r.other_version && r.other_version !== r.version ? `${r.version} / ${r.other_version}` : r.version;
+  box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Active en Standby')}</b>
+      <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
       <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
-    <div class="sb-nodes">${nodes}</div>
-    <div class="small muted">${[L('laatste kopie {t}', { t: when(r.snap_at) }), L('volledige kopie {t}', { t: when(r.full_at) }),
-      r.other_version && r.other_version !== r.version ? L('versies {a} en {b}', { a: r.version, b: r.other_version }) : L('versie {v} op beide', { v: r.version }),
-      L('{n} agents kennen de reserve', { n: ag.ready || 0 }) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''),
-      L('agents stappen over na {n} mislukte rapporten', { n: r.after })].map(esc).join(' · ')}</div>
+    <div class="rs-pair">${hNode}<div class="rs-link" aria-hidden="true"><span class="rs-flow"></span><small>${esc(L('kopie {t}', { t: when(r.snap_at) }))}</small></div>${rNode}</div>
+    <div class="rs-stats">${stat(L('Laatste kopie'), when(r.snap_at))}${stat(L('Volledige kopie'), when(r.full_at))}
+      ${stat(L('Versie'), vers, r.other_version && r.other_version !== r.version)}
+      ${stat(L('Agents klaar'), String(ag.ready || 0) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''), !!ag.old)}
+      ${stat(L('Overstappen na'), L('{n} mislukte rapporten', { n: r.after }))}</div>
     ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}
-    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de reserve: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
+    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de Standby: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-reserve')) showTab('home'); });
 
@@ -23208,7 +23230,7 @@ function amState(h, pk) {
     case 'conn': {
       const own = ['enc', 'pin_mode', 'ip_lock', 'agent_https'].filter((k) => (h[k] || '') !== '').length;
       return {
-        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}${h.rsv && h.rsv.url ? ' · 🛟 ' + L('reserve bekend') : ''}`,
+        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}${h.rsv && h.rsv.url ? ' · 🛟 ' + L('Standby bekend') : ''}`,
         own: own > 0, attn: !!(h.agent_ip_new || h.agent_fb_at),
       };
     }
@@ -25958,14 +25980,14 @@ const rsPeriods = (list) => (list && list.length ? rsRow(L('Overgenomen'), list.
 function rsCertPrimary(c) {
   if (!c) return '';
   let v;
-  if (!c.known) v = `<span class="muted">${L('De reserve meldt dit vanaf RzSense 1.375.0: werk de reserve bij.')}</span>`;
-  else if (!c.share) v = `${L('De reserve gebruikt een eigen certificaat (zo ingesteld op de reserve).')} <span class="muted small">${L('Agents krijgen het adres van de reserve dan alleen als dat een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).')}</span>`;
-  else if (c.shared) v = `✔ ${L('Gedeeld: de reserve gebruikt hetzelfde certificaat, dus agents vertrouwen hem ook zonder reverse proxy.')}`;
-  else if (c.pending) v = `⏳ ${L('Een nieuw certificaat met de namen van de reserve staat klaar. Het gaat in gebruik zodra de agents de nieuwe vingerafdruk hebben; daarna krijgt de reserve het.')}`;
+  if (!c.known) v = `<span class="muted">${L('De Standby meldt dit vanaf RzSense 1.375.0: werk de Standby bij.')}</span>`;
+  else if (!c.share) v = `${L('De Standby gebruikt een eigen certificaat (zo ingesteld op de Standby).')} <span class="muted small">${L('Agents krijgen het adres van de Standby dan alleen als dat een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).')}</span>`;
+  else if (c.shared) v = `✔ ${L('Gedeeld: de Standby gebruikt hetzelfde certificaat, dus agents vertrouwen hem ook zonder reverse proxy.')}`;
+  else if (c.pending) v = `⏳ ${L('Een nieuw certificaat met de namen van de Standby staat klaar. Het gaat in gebruik zodra de agents de nieuwe vingerafdruk hebben; daarna krijgt de Standby het.')}`;
   else if (c.cli) v = `⚠ ${L('Voer op deze server uit:')} <code class="mono">${esc(c.cli)}</code>`;
-  else if (c.need === 'names') v = `⏳ ${L('Er komt een nieuw certificaat met ook de namen van de reserve (binnen 10 minuten).')}`;
-  else v = `⏳ ${L('De reserve krijgt het certificaat bij het volgende contact.')}`;
-  const names = c.share && c.names && c.names.length ? `<br><span class="muted small">${L('Namen van de reserve in het certificaat: {n}', { n: esc(c.names.join(', ')) })}</span>` : '';
+  else if (c.need === 'names') v = `⏳ ${L('Er komt een nieuw certificaat met ook de namen van de Standby (binnen 10 minuten).')}`;
+  else v = `⏳ ${L('De Standby krijgt het certificaat bij het volgende contact.')}`;
+  const names = c.share && c.names && c.names.length ? `<br><span class="muted small">${L('Namen van de Standby in het certificaat: {n}', { n: esc(c.names.join(', ')) })}</span>` : '';
   return rsRow(L('Certificaat'), v + names);
 }
 
@@ -25973,18 +25995,18 @@ function rsCertPrimary(c) {
 function rsCertReserve(c) {
   if (!c) return '';
   let v;
-  if (!c.share) v = L('Uit: deze reserve gebruikt een eigen certificaat. Agents krijgen dit adres dan alleen als het een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).');
-  else if (c.same) v = `✔ ${c.door ? L('In gebruik: dezelfde vingerafdruk als de hoofdserver. Agents kunnen hier ook zonder reverse proxy terecht, via {u}.', { u: `<code class="mono">${esc(c.door)}</code>` }) : L('In gebruik: dezelfde vingerafdruk als de hoofdserver. Agents kunnen hier ook zonder reverse proxy terecht.')}`;
+  if (!c.share) v = L('Uit: deze Standby gebruikt een eigen certificaat. Agents krijgen dit adres dan alleen als het een geldig certificaat heeft (Let\'s Encrypt of een reverse proxy).');
+  else if (c.same) v = `✔ ${c.door ? L('In gebruik: dezelfde vingerafdruk als de Active. Agents kunnen hier ook zonder reverse proxy terecht, via {u}.', { u: `<code class="mono">${esc(c.door)}</code>` }) : L('In gebruik: dezelfde vingerafdruk als de Active. Agents kunnen hier ook zonder reverse proxy terecht.')}`;
   else if (c.state === 'cli' && c.cli) v = `⚠ ${L('Voer op deze server uit:')} <code class="mono">${esc(c.cli)}</code>`;
   else if (c.state === 'error') v = `<span class="form-error">${esc(c.error)}</span>`;
   else if (c.state === 'wait') v = `⏳ ${L('De hulpdienst zet het certificaat in de webserver.')}`;
-  else v = `⏳ ${L('Komt bij het volgende contact met de hoofdserver (kan tot 10 minuten duren).')}`;
-  return rsRow(L('Certificaat'), `<label class="switch"><input type="checkbox" id="rs-cert-share" ${c.share ? 'checked' : ''}><span></span> ${L('Het certificaat van de hoofdserver gebruiken')}</label>
+  else v = `⏳ ${L('Komt bij het volgende contact met de Active (kan tot 10 minuten duren).')}`;
+  return rsRow(L('Certificaat'), `<label class="switch"><input type="checkbox" id="rs-cert-share" ${c.share ? 'checked' : ''}><span></span> ${L('Het certificaat van de Active gebruiken')}</label>
     <br><span class="small">${v}</span><br><span class="muted small">${L('Een eigen naam met Let\'s Encrypt kan daarnaast gewoon (Toegang tot RzSense → Let\'s Encrypt); het IP-adres houdt dit certificaat.')}</span>`);
 }
 
 /** 1.288.0: geschiedenis van een overname bij de hoofdserver: binnen en ingelezen */
-const rsHistIn = (list) => (list && list.length ? rsRow(L('Geschiedenis van de reserve'), list.slice(-3).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}: ${x.finished
+const rsHistIn = (list) => (list && list.length ? rsRow(L('Geschiedenis van de Standby'), list.slice(-3).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}: ${x.finished
   ? L('ingelezen, {a} rijen toegevoegd', { a: x.added }) : x.complete ? L('inlezen: deel {i} van {n} ({a} rijen toegevoegd)', { i: Math.min(x.pos[0], x.parts), n: x.parts, a: x.added }) : L('komt binnen ({n} delen)', { n: x.parts })}`).join('<br>')) : '');
 
 async function loadReserveSet() {
@@ -25999,15 +26021,15 @@ async function loadReserveSet() {
 /** Nog niet gekoppeld: een code maken (hoofdserver) of koppelen als reserve */
 function rsNone(d) {
   return `<div class="rs-grid">
-    <div><h3 class="set-sub">${L('Dit is de hoofdserver')}</h3>
-      <p class="muted small">${L('Maak een koppelcode en vul die in op de reserve. De code is 1 uur geldig.')}</p>
+    <div><h3 class="set-sub">${L('Dit is de Active')}</h3>
+      <p class="muted small">${L('Maak een koppelcode en vul die in op de Standby. De code is 1 uur geldig.')}</p>
       ${d.code_until ? `<p class="small">${L('Er is een code geldig tot {t}.', { t: esc(fmtDateTime(d.code_until)) })}</p>` : ''}
       <button type="button" class="btn primary" id="rs-code">🔑 ${L('Koppelcode maken')}</button></div>
-    <div><h3 class="set-sub">${L('Dit wordt de reserve')}</h3>
-      <p class="muted small">${L('Alleen op een <b>nieuwe</b> RzSense: na het koppelen wordt deze database elke 15 minuten overschreven met die van de hoofdserver. Daarna log je hier in met je account van de hoofdserver.')}</p>
-      <label>${L('Adres van de hoofdserver')}<input id="rs-url" type="url" placeholder="https://rzsense.voorbeeld.nl" spellcheck="false"></label>
+    <div><h3 class="set-sub">${L('Dit wordt de Standby')}</h3>
+      <p class="muted small">${L('Alleen op een <b>nieuwe</b> RzSense: na het koppelen wordt deze database elke 15 minuten overschreven met die van de Active. Daarna log je hier in met je account van de Active.')}</p>
+      <label>${L('Adres van de Active')}<input id="rs-url" type="url" placeholder="https://rzsense.voorbeeld.nl" spellcheck="false"></label>
       <label>${L('Koppelcode')}<input id="rs-pcode" placeholder="ABCDE-FGHJK-LMNPQ-RSTUV" spellcheck="false" autocomplete="off"></label>
-      <button type="button" class="btn" id="rs-pair">🛟 ${L('Koppelen als reserve')}</button></div></div>`;
+      <button type="button" class="btn" id="rs-pair">🛟 ${L('Koppelen als Standby')}</button></div></div>`;
 }
 
 function rsPrimary(d) {
@@ -26015,29 +26037,29 @@ function rsPrimary(d) {
   const dl = st.dl && st.dl.size ? L('haalt nu de {k} op: {p}%', { k: st.dl.kind === 'full' ? L('volledige kopie') : L('kleine kopie'), p: Math.floor((st.dl.off / st.dl.size) * 100) }) : '';
   const late = !d.seen || Date.now() - new Date(d.seen.replace(' ', 'T')).getTime() > 5 * 60000;
   const ag = d.agents || { ready: 0, old: 0 };
-  return `${d.handover ? `<p class="warn-txt"><b>🛟 ${L('Overgedragen aan de reserve (sinds {t}).', { t: esc(fmtDateTime(d.handover)) })}</b> ${L('Deze server doet geen checks of meldingen en stuurt de agents naar de reserve. Klaar met het onderhoud? Klik op Teruggeven.')}</p>`
-    : st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De reserve doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server tien minuten achter elkaar bereikt, geeft hij het terug. Tot dan neemt deze server geen rapporten aan: er is altijd maar één active node.')}</p>` : ''}
-    ${rsRow(L('Reserve'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="${d.follow && d.follow.ok ? 'muted' : 'warn-txt'}">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
+  return `${d.handover ? `<p class="warn-txt"><b>🛟 ${L('Overgedragen aan de Standby (sinds {t}).', { t: esc(fmtDateTime(d.handover)) })}</b> ${L('Deze server doet geen checks of meldingen en stuurt de agents naar de Standby. Klaar met het onderhoud? Klik op Teruggeven.')}</p>`
+    : st.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('De Standby doet nu het werk (sinds {t}).', { t: esc(fmtDateTime(st.active_since)) })}</b> ${L('Zodra hij deze server tien minuten achter elkaar bereikt, geeft hij het terug. Tot dan neemt deze server geen rapporten aan: er is altijd maar één Active.')}</p>` : ''}
+    ${rsRow(L('Standby'), `<b>${esc(d.reserve_url || '?')}</b> · RzSense ${esc(d.reserve_version || '?')}${d.reserve_version && d.reserve_version !== d.version ? ` <span class="${d.follow && d.follow.ok ? 'muted' : 'warn-txt'}">(${L('hier {v}', { v: esc(d.version) })})</span>` : ''}`)}
     ${d.follow ? rsRow(L('Bijwerken'), d.follow.on ? `🔁 ${esc(L('volgt deze server, {w}', { w: [L('meteen'), L('na 30 minuten'), L('na 2 uur'), L('na 1 dag')][[0, 30, 120, 1440].indexOf(d.follow.min)] || '' }))}${d.follow.text ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''}`
-      : esc(L('uit: werk de reserve zelf bij (Instellingen → Systeem → Bijwerken)'))) : ''}
+      : esc(L('uit: werk de Standby zelf bij (Instellingen → Systeem → Bijwerken)'))) : ''}
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
     ${rsCertPrimary(d.cert)}
     ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}">
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
       <label class="small rs-after">${L('Overstappen na')}<input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}">${L('mislukte rapporten achter elkaar')}</label>
       <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
-      <label class="small rs-after">${L('Overnemen na')}<input id="rs-takeover-min" type="number" min="1" max="30" value="${esc(String(d.takeover_min || 5))}">${L('minuten zonder hoofdserver')}</label>
+      <label class="small rs-after">${L('Overnemen na')}<input id="rs-takeover-min" type="number" min="1" max="30" value="${esc(String(d.takeover_min || 5))}">${L('minuten zonder Active')}</label>
       <label class="small rs-ext">${L('Extern adres (voor agents buiten je lokale netwerk)')}<input id="rs-agent-url-ext" type="url" spellcheck="false" value="${esc(d.agent_url_ext || '')}" placeholder="https://reserve.jouwdomein.nl"></label>
-      <br><span class="muted small">${L('Leeg = automatisch: het adres dat de reserve zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
-      ${L('{n} agent(s) kennen de reserve', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
+      <br><span class="muted small">${L('Leeg = automatisch: het adres dat de Standby zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
+      ${L('{n} agent(s) kennen de Standby', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
-    ${rsRow(L('Bij de reserve'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
-    ${rsRow(L('Inloggen op de reserve'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
-      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de reserve inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de reserve niet gebruiken als de hoofdserver weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
+    ${rsRow(L('Bij de Standby'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
+    ${rsRow(L('Inloggen op de Standby'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
+      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de Standby inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de Standby niet gebruiken als de Active weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
     ${rsPeriods(st.periods)}${rsHistIn(d.hist_in)}
-    ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Reserve')}: ${esc(st.apply_error)}</p>` : ''}
-    <div class="btn-row">${d.handover ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven')}</button>` : `<button type="button" class="btn" id="rs-take" title="${esc(L('Bijvoorbeeld voor gepland onderhoud aan deze server'))}">🛟 ${L('Overdragen aan de reserve')}</button>`}
+    ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Standby')}: ${esc(st.apply_error)}</p>` : ''}
+    <div class="btn-row">${d.handover ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven')}</button>` : `<button type="button" class="btn" id="rs-take" title="${esc(L('Bijvoorbeeld voor gepland onderhoud aan deze server'))}">🛟 ${L('Overdragen aan de Standby')}</button>`}
       <button type="button" class="btn" id="rs-now">📦 ${L('Nu een kleine kopie maken')}</button>
       <button type="button" class="btn" id="rs-code">🔑 ${L('Nieuwe koppelcode')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;
@@ -26045,8 +26067,8 @@ function rsPrimary(d) {
 
 function rsReserve(d) {
   const dl = d.dl && d.dl.size ? `${d.dl.kind === 'full' ? L('volledige kopie') : L('kleine kopie')}: ${Math.floor((d.dl.off / d.dl.size) * 100)}% (${esc(fmtBytes(d.dl.off))} / ${esc(fmtBytes(d.dl.size))})` : '';
-  return `${d.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('Deze reserve doet nu het werk van de hoofdserver (sinds {t}).', { t: esc(fmtDateTime(d.active_since)) })}</b> ${L('Checks en meldingen lopen hier. Is de hoofdserver twee minuten achter elkaar bereikbaar, dan geeft de reserve het terug.')}</p>` : ''}
-    ${rsRow(L('Hoofdserver'), `<b>${esc(d.primary_url)}</b> · RzSense ${esc(d.primary_version || '?')}`)}
+  return `${d.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('Deze Standby doet nu het werk van de Active (sinds {t}).', { t: esc(fmtDateTime(d.active_since)) })}</b> ${L('Checks en meldingen lopen hier. Is de Active twee minuten achter elkaar bereikbaar, dan geeft de Standby het terug.')}</p>` : ''}
+    ${rsRow(L('Active'), `<b>${esc(d.primary_url)}</b> · RzSense ${esc(d.primary_version || '?')}`)}
     ${rsRow(L('Bijwerken'), esc({ git: L('zelf, via de hulpdienst (git)'), agent: L('via de agent op deze server (container)'), manual: L('met de hand (geen hulpdienst of agent gevonden)') }[d.update_how] || '?')
       + (d.follow ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''))}
     ${rsRow(L('Laatste contact'), `${d.down_since ? '⚠ ' : '✔ '}${rsWhen(d.primary_seen)}${d.down_since ? ` · <span class="warn-txt">${L('onbereikbaar sinds {t}', { t: esc(fmtDateTime(d.down_since)) })}</span>` : ''}`)}
@@ -26054,12 +26076,12 @@ function rsReserve(d) {
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
     ${rsCertReserve(d.cert)}
-    ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de reserve')}</label>
-      <br><span class="muted small">${d.own_notify ? L('Deze reserve gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de hoofdserver en komen mee met elke kopie.')}</span>`)}
+    ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de Standby')}</label>
+      <br><span class="muted small">${d.own_notify ? L('Deze Standby gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de Active en komen mee met elke kopie.')}</span>`)}
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
     ${d.error && !(d.follow && d.follow.text === d.error) ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
-    <div class="btn-row">${d.state === 'active' ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven aan de hoofdserver')}</button>` : `<button type="button" class="btn" id="rs-take">🛟 ${L('Nu overnemen')}</button>`}
+    <div class="btn-row">${d.state === 'active' ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven aan de Active')}</button>` : `<button type="button" class="btn" id="rs-take">🛟 ${L('Nu overnemen')}</button>`}
       <button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;
 }
@@ -26067,12 +26089,12 @@ function rsReserve(d) {
 function rsEvents(box, d) {
   const code = $('#rs-code', box);
   if (code) code.onclick = async () => {
-    const pw = await askConfirm({ title: L('Koppelcode voor een reserve maken?'), text: L('Met deze code krijgt een reserve een volledige kopie van deze RzSense, met wachtwoorden en sleutels. Geef hem alleen aan je eigen reserve.'), word: 'RESERVE' });
+    const pw = await askConfirm({ title: L('Koppelcode voor een Standby maken?'), text: L('Met deze code krijgt een Standby een volledige kopie van deze RzSense, met wachtwoorden en sleutels. Geef hem alleen aan je eigen Standby.'), word: 'RESERVE' });
     if (pw === null) return;
     try {
       const r = await api('reserve_code', { confirm: pw });
-      modal({ title: '🔑 ' + L('Koppelcode'), body: `<p>${L('Vul op de reserve in (Instellingen → Systeem → Reserve-RzSense):')}</p>
-        ${rsRow(L('Adres van de hoofdserver'), `<code class="mono">${esc(r.url)}</code>`)}${rsRow(L('Koppelcode'), `<code class="mono" style="font-size:1.15rem">${esc(r.code)}</code>`)}
+      modal({ title: '🔑 ' + L('Koppelcode'), body: `<p>${L('Vul op de Standby in (Instellingen → Systeem → Standby-RzSense):')}</p>
+        ${rsRow(L('Adres van de Active'), `<code class="mono">${esc(r.url)}</code>`)}${rsRow(L('Koppelcode'), `<code class="mono" style="font-size:1.15rem">${esc(r.code)}</code>`)}
         <p class="muted small">${L('Geldig tot {t}. Een nieuwe code maakt deze ongeldig.', { t: esc(fmtDateTime(r.until)) })}</p>`, buttons: [] });
       loadReserveSet();
     } catch (ex) { toast(ex.message, 'err'); }
@@ -26081,7 +26103,7 @@ function rsEvents(box, d) {
   if (pair) pair.onclick = async () => {
     const url = $('#rs-url', box).value.trim(), c = $('#rs-pcode', box).value.trim();
     if (!url || !c) { toast(L('Vul het adres en de koppelcode in'), 'err'); return; }
-    const pw = await askConfirm({ title: L('Deze RzSense als reserve koppelen?'), text: L('<b>Alles in deze RzSense wordt overschreven</b> met de gegevens van {u}, ook de gebruikers. Daarna log je hier in met je account van de hoofdserver.', { u: esc(url) }), word: 'RESERVE', danger: true });
+    const pw = await askConfirm({ title: L('Deze RzSense als Standby koppelen?'), text: L('<b>Alles in deze RzSense wordt overschreven</b> met de gegevens van {u}, ook de gebruikers. Daarna log je hier in met je account van de Active.', { u: esc(url) }), word: 'RESERVE', danger: true });
     if (pw === null) return;
     pair.disabled = true;
     try { await api('reserve_pair', { url, code: c, confirm: pw }); toast(L('Gekoppeld: de eerste kopie komt binnen een paar minuten')); } catch (ex) { toast(ex.message, 'err'); }
@@ -26102,27 +26124,27 @@ function rsEvents(box, d) {
   };
   const take = $('#rs-take', box);
   if (take) take.onclick = async () => {
-    const pw = await askConfirm({ title: d.role === 'primary' ? L('Het werk overdragen aan de reserve?') : L('Nu het werk overnemen?'),
-      text: d.role === 'primary' ? L('Deze server stopt met checks en meldingen en stuurt de agents naar de reserve (na hun ingestelde aantal pogingen). De reserve neemt het meteen over en houdt het tot je op Teruggeven klikt. Handig voor gepland onderhoud.')
-        : L('De reserve neemt het werk meteen over. Is de hoofdserver bereikbaar, dan stopt die met checks en meldingen tot je op Teruggeven klikt; is hij weg, dan wacht de reserve niet de gewone 5 minuten.'),
+    const pw = await askConfirm({ title: d.role === 'primary' ? L('Het werk overdragen aan de Standby?') : L('Nu het werk overnemen?'),
+      text: d.role === 'primary' ? L('Deze server stopt met checks en meldingen en stuurt de agents naar de Standby (na hun ingestelde aantal pogingen). De Standby neemt het meteen over en houdt het tot je op Teruggeven klikt. Handig voor gepland onderhoud.')
+        : L('De Standby neemt het werk meteen over. Is de Active bereikbaar, dan stopt die met checks en meldingen tot je op Teruggeven klikt; is hij weg, dan wacht de Standby niet de gewone 5 minuten.'),
       word: 'OVERNEMEN' });
     if (pw === null) return;
     take.disabled = true;
-    try { await api('reserve_take', { confirm: pw }); toast(L('Overgedragen: de reserve doet nu het werk')); } catch (ex) { toast(ex.message, 'err'); }
+    try { await api('reserve_take', { confirm: pw }); toast(L('Overgedragen: de Standby doet nu het werk')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
   };
   const give = $('#rs-give', box);
   if (give) give.onclick = async () => {
-    if (!confirm(L('Het werk teruggeven aan de hoofdserver? De reserve geeft het binnen een paar minuten terug, met de geschiedenis van deze periode.'))) return;
+    if (!confirm(L('Het werk teruggeven aan de Active? De Standby geeft het binnen een paar minuten terug, met de geschiedenis van deze periode.'))) return;
     give.disabled = true;
-    try { await api('reserve_give', {}); toast(L('Teruggeven gestart: binnen een paar minuten doet de hoofdserver het werk weer')); } catch (ex) { toast(ex.message, 'err'); }
+    try { await api('reserve_give', {}); toast(L('Teruggeven gestart: binnen een paar minuten doet de Active het werk weer')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
   };
   const own = $('#rs-own-notify', box);
   if (own) own.onchange = async () => {
     try {
       await api('reserve_own_notify', { on: own.checked });
-      toast(own.checked ? L('E-mail en meldkanalen: eigen instelling op de reserve') : L('E-mail en meldkanalen volgen weer de hoofdserver (bij de volgende kopie)'));
+      toast(own.checked ? L('E-mail en meldkanalen: eigen instelling op de Standby') : L('E-mail en meldkanalen volgen weer de Active (bij de volgende kopie)'));
       setTimeout(() => location.reload(), 900);   // de kaarten die je nu wel of niet kunt wijzigen
     } catch (ex) { toast(ex.message, 'err'); own.checked = !own.checked; }
   };
@@ -26131,13 +26153,13 @@ function rsEvents(box, d) {
     cs.disabled = true;
     try {
       const r = await api('reserve_cert_share', { on: cs.checked });
-      toast(r.message || (cs.checked ? L('Het certificaat van de hoofdserver komt bij het volgende contact') : L('Deze reserve gebruikt weer een eigen certificaat')));
+      toast(r.message || (cs.checked ? L('Het certificaat van de Active komt bij het volgende contact') : L('Deze Standby gebruikt weer een eigen certificaat')));
     } catch (ex) { toast(ex.message, 'err'); cs.checked = !cs.checked; }
     loadReserveSet();
   };
   const un = $('#rs-unpair', box);
   if (un) un.onclick = async () => {
-    const pw = await askConfirm({ title: L('Reserve ontkoppelen?'), text: d.role === 'primary' ? L('De reserve krijgt geen kopieën meer. De kopieën hier worden weggehaald.') : L('Deze RzSense haalt geen kopieën meer op. De gegevens blijven staan zoals ze nu zijn.'), word: 'ONTKOPPELEN', danger: true });
+    const pw = await askConfirm({ title: L('Standby ontkoppelen?'), text: d.role === 'primary' ? L('De Standby krijgt geen kopieën meer. De kopieën hier worden weggehaald.') : L('Deze RzSense haalt geen kopieën meer op. De gegevens blijven staan zoals ze nu zijn.'), word: 'ONTKOPPELEN', danger: true });
     if (pw === null) return;
     try { await api('reserve_unpair', { confirm: pw }); toast(L('Ontkoppeld')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
@@ -27869,7 +27891,7 @@ async function loadGoMigrate(force = false) {
   $$('[data-gm-host]', box).forEach((b) => { b.onclick = () => { const h = findHost(+b.dataset.gmHost); if (h) agentInstructions(h); }; });
 }
 // ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0; CNAME en met de hand 1.390.0)
-// Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
+// Instellingen → Toegang tot RzSense → Let's Encrypt: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
 let leInfo = null;
@@ -27922,7 +27944,7 @@ function renderLe() {
     rows.push(`<span class="bad">✘ ${L('Hier kan RzSense geen certificaat koppelen (geen installatie met install-rocky.sh en geen container). Vraag het aan bij je webserver of reverse proxy.')}</span>`);
   }
   // 1.389.2: reserve met het beheeradres van de hoofdserver
-  if (i.foreign_admin) rows.push(`<span class="warn-txt">⚠️ ${L('Op deze reserve staat het beheeradres van de hoofdserver ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze reserve in, bv. https://{d}.', { url: esc(i.admin_url), d: esc((i.state && i.state.domain) || i.domain || 'reserve.jouwdomein.nl') })}</span>`);
+  if (i.foreign_admin) rows.push(`<span class="warn-txt">⚠️ ${L('Op deze Standby staat het beheeradres van de Active ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze Standby in, bv. https://{d}.', { url: esc(i.admin_url), d: esc((i.state && i.state.domain) || i.domain || 'reserve.jouwdomein.nl') })}</span>`);
   if (i.via_proxy) rows.push(`<span class="warn-txt">⚠️ ${L('Je komt nu via een reverse proxy binnen. Die regelt het certificaat meestal zelf; aanvragen hier werkt alleen als poort 80 en 443 van het domein rechtstreeks bij RzSense uitkomen.')}</span>`);
   let html = rows.map((x) => `<div class="small">${x}</div>`).join('');
   if (s.active) {

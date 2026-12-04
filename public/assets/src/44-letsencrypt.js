@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0; CNAME en met de hand 1.390.0)
-// Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
+// Instellingen → Toegang tot RzSense → Let's Encrypt: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
 let leInfo = null;
@@ -52,7 +52,7 @@ function renderLe() {
     rows.push(`<span class="bad">✘ ${L('Hier kan RzSense geen certificaat koppelen (geen installatie met install-rocky.sh en geen container). Vraag het aan bij je webserver of reverse proxy.')}</span>`);
   }
   // 1.389.2: reserve met het beheeradres van de hoofdserver
-  if (i.foreign_admin) rows.push(`<span class="warn-txt">⚠️ ${L('Op deze reserve staat het beheeradres van de hoofdserver ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze reserve in, bv. https://{d}.', { url: esc(i.admin_url), d: esc((i.state && i.state.domain) || i.domain || 'reserve.jouwdomein.nl') })}</span>`);
+  if (i.foreign_admin) rows.push(`<span class="warn-txt">⚠️ ${L('Op deze Standby staat het beheeradres van de Active ({url}). RzSense negeert het hier; vul bij <i>Https</i> het eigen adres van deze Standby in, bv. https://{d}.', { url: esc(i.admin_url), d: esc((i.state && i.state.domain) || i.domain || 'reserve.jouwdomein.nl') })}</span>`);
   if (i.via_proxy) rows.push(`<span class="warn-txt">⚠️ ${L('Je komt nu via een reverse proxy binnen. Die regelt het certificaat meestal zelf; aanvragen hier werkt alleen als poort 80 en 443 van het domein rechtstreeks bij RzSense uitkomen.')}</span>`);
   let html = rows.map((x) => `<div class="small">${x}</div>`).join('');
   if (s.active) {

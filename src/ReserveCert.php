@@ -225,15 +225,15 @@ final class ReserveCert
         $via = OwnCert::via();
         if ($via === 'direct') {
             $r = $what === 'share' ? self::exportShare() : ($what === 'prepare' ? OwnCert::prepare('RzSense') : OwnCert::renew('RzSense'));
-            return $r['ok'] ? t('Gedeeld certificaat voor de reserve: {w}', ['w' => $what]) : t('Gedeeld certificaat voor de reserve mislukt: {e}', ['e' => (string) $r['error']]);
+            return $r['ok'] ? t('Gedeeld certificaat voor de Standby: {w}', ['w' => $what]) : t('Gedeeld certificaat voor de Standby mislukt: {e}', ['e' => (string) $r['error']]);
         }
         if ($via === 'helper') {
             @file_put_contents(Installer::HELPER_DIR . '/cert.request', json_encode(['nonce' => bin2hex(random_bytes(16)), 'by' => 'RzSense', 'action' => $what]));
-            return t('Gedeeld certificaat voor de reserve: gevraagd aan de hulpdienst ({w})', ['w' => $what]);
+            return t('Gedeeld certificaat voor de Standby: gevraagd aan de hulpdienst ({w})', ['w' => $what]);
         }
         $cmd = OwnCert::cliCommand() . ($what === 'share' ? ' --share' : '');
-        Monitor::sysInfo('cert', null, null, '🔐 ' . t('Certificaat delen met de reserve'),
-            fn() => t('De reserve kan hetzelfde certificaat gebruiken als deze server, zodat agents hem ook zonder reverse proxy vertrouwen. Voer daarvoor op de server uit: {cmd}', ['cmd' => $cmd]));
+        Monitor::sysInfo('cert', null, null, '🔐 ' . t('Certificaat delen met de Standby'),
+            fn() => t('De Standby kan hetzelfde certificaat gebruiken als deze server, zodat agents hem ook zonder reverse proxy vertrouwen. Voer daarvoor op de server uit: {cmd}', ['cmd' => $cmd]));
         return null;
     }
 
@@ -291,7 +291,7 @@ final class ReserveCert
         $key = (string) ($c['key'] ?? '');
         $pin = self::check($crt, $key);
         if ($pin === null) {
-            self::state('error', t('De hoofdserver stuurde een certificaat dat niet bij de sleutel hoort'));
+            self::state('error', t('De Active stuurde een certificaat dat niet bij de sleutel hoort'));
             return null;
         }
         if (!self::writePrivate(Reserve::dir() . '/' . self::INCOMING, (string) json_encode(['crt' => $crt, 'key' => $key, 'pin' => $pin, 'at' => time()]))) {
@@ -308,12 +308,12 @@ final class ReserveCert
         if ($via === 'direct') {
             $r = $what === 'shared' ? OwnCert::installShared('RzSense') : OwnCert::renew('RzSense');
             self::state($r['ok'] ? ($what === 'shared' ? 'ok' : 'off') : 'error', $r['ok'] ? '' : (string) $r['error']);
-            return $r['ok'] ? ($what === 'shared' ? t('Reserve: certificaat van de hoofdserver in gebruik') : t('Reserve: weer een eigen certificaat')) : t('Reserve: certificaat wisselen mislukt: {e}', ['e' => (string) $r['error']]);
+            return $r['ok'] ? ($what === 'shared' ? t('Standby: certificaat van de Active in gebruik') : t('Standby: weer een eigen certificaat')) : t('Standby: certificaat wisselen mislukt: {e}', ['e' => (string) $r['error']]);
         }
         if ($via === 'helper') {
             @file_put_contents(Installer::HELPER_DIR . '/cert.request', json_encode(['nonce' => bin2hex(random_bytes(16)), 'by' => 'RzSense', 'action' => $what === 'shared' ? 'shared' : 'renew']));
             self::state('wait', '');
-            return t('Reserve: certificaat wisselen gevraagd aan de hulpdienst');
+            return t('Standby: certificaat wisselen gevraagd aan de hulpdienst');
         }
         self::state('cli', '', OwnCert::cliCommand() . ($what === 'shared' ? ' --shared' : ' --now'));
         return null;

@@ -69,9 +69,9 @@ function updateFollow(f) {
   }
   const lbl = (m) => (m === 0 ? L('meteen') : m === 30 ? L('na 30 minuten') : m === 120 ? L('na 2 uur') : L('na 1 dag'));
   box.innerHTML = `<label class="switch"><input type="checkbox" id="upd-follow-on" ${f.on ? 'checked' : ''}><span></span>
-      <span><b>${esc(L('Reserve-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
+      <span><b>${esc(L('Standby-node ook bijwerken'))}</b>: ${esc(L('naar dezelfde versie als deze server, als die een tijd goed draait'))}</span></label>
     <div class="upd-follow-min"><span>${esc(L('Wachten'))}</span> <select id="upd-follow-min" aria-label="${esc(L('Wachten'))}" ${f.on ? '' : 'disabled'}>${f.choices.map((m) => `<option value="${m}" ${m === f.min ? 'selected' : ''}>${esc(lbl(m))}</option>`).join('')}</select></div>
-    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Reserve: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
+    <p class="small ${f.ok ? 'muted' : 'warn-txt'}">${f.reserve_version ? esc(L('Standby: {v}', { v: f.reserve_version })) + (f.text ? ' · ' + esc(f.text) : f.reserve_version === updateInfo?.current ? ' · ✔ ' + esc(L('zelfde versie')) : '') : ''}</p>`;
   const save = async () => {
     try { const r = await api('reserve_follow', { on: $('#upd-follow-on').checked, min: +$('#upd-follow-min').value }); toast(L('Opgeslagen')); updateFollow(r.follow); }
     catch (ex) { toast(ex.message, 'err'); }

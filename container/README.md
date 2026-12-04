@@ -49,7 +49,7 @@ sudo firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=9443
 sudo firewall-cmd --reload
 ```
 
-Daarna: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt*. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
+Daarna: *Instellingen → Toegang tot RzSense → Let's Encrypt*. Zie [Toegang en beheer](../docs/11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
 
 **Poort 80 en 443 al in gebruik** (bijvoorbeeld door een mailserver op dezelfde server)? Kies dan op de kaart *Via DNS*: RzSense beantwoordt de vraag van Let's Encrypt zelf met een klein DNS-servertje op **8053** (`RZMON_DNS_PORT`), alleen tijdens een aanvraag of vernieuwing. Eén NS-record en de firewall sturen 53 daarheen; https komt dan op 9443.
 
@@ -76,9 +76,9 @@ Een bepaalde versie vastzetten: zet in `rzsense.container` `Image=ghcr.io/rembra
 3. *Instellingen → Systeem → Back-up* → **⬆ Zip uploaden** → **↺ Terugzetten**. `config.php` uit de zip wordt in een container niet overgenomen: de container houdt zijn eigen database-instellingen.
 4. Werkt alles, zet dan de oude installatie uit. Wijzigt het adres van RzSense, zet dan bij de agents het nieuwe adres (*Servers → adres wisselen*).
 
-## Als reserve van je hoofdserver
+## Als Standby van je Active
 
-Een container op een andere machine is een goede **reserve-RzSense**: hij houdt een kopie bij van je hoofdserver. Start hem zoals hierboven en log in. Maak op de hoofdserver bij *Instellingen → Systeem → Reserve-RzSense* een koppelcode, en vul die met het adres van de hoofdserver in op dezelfde pagina van de container. Zie [Reserve-RzSense](../docs/11-toegang-en-beheer.md) in de handleiding. Houd de reserve op dezelfde versie als de hoofdserver of nieuwer: een oudere reserve zet geen kopieën terug.
+Een container op een andere machine is een goede **Standby-RzSense**: hij houdt een kopie bij van je Active. Start hem zoals hierboven en log in. Maak op de Active bij *Instellingen → Systeem → Standby-RzSense* een koppelcode, en vul die met het adres van de Active in op dezelfde pagina van de container. Zie [Standby-RzSense](../docs/11-toegang-en-beheer.md) in de handleiding. Houd de Standby op dezelfde versie als de Active of nieuwer: een oudere Standby zet geen kopieën terug.
 
 ## Wat in een container anders is
 

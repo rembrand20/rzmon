@@ -6992,14 +6992,6 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 @media (min-width: 1101px) { .sb-reserve { margin-top: 6px; } }
 /* op een smal scherm (en in de smalle zijbalk) alleen het rondje met 🛟, net als het statuslampje */
 .sb-reserve > i { animation: none; }
-.sb-box { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--card, transparent); display: grid; gap: 8px; }
-.sb-box.s1 { border-color: var(--warn); } .sb-box.s2 { border-color: var(--crit); }
-.sb-box-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sb-box p { margin: 0; }
-.sb-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
-.sb-node { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); min-width: 0; }
-.sb-node span { overflow-wrap: anywhere; }
-.sb-node.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }
 
 /* 1.371.0: op de reserve: kaarten die van de hoofdserver komen */
 #tab-settings [data-sk].rs-ro { opacity: .72; }
@@ -7147,22 +7139,82 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .node-adv summary { cursor: pointer; color: var(--muted); }
 #modal input[name="passive"] { width: 100%; }
 
-/* 1.393.0: hoofdserver en reserve als twee kleine logo's: groen A = active node, paars S = standby node */
+/* 1.394.0: hoofdserver en reserve. Chip: twee segmenten met de naam en een bolletje (groen kloppend = actief, hol = stand-by) */
+:root { --rs-prim: #2f6bff; --rs-res: #0891b2; }
+.sb-reserve { gap: 6px; padding: 3px; width: fit-content; align-self: flex-start; border-radius: 999px; }
+.sb-reserve.s0 { background: color-mix(in srgb, var(--text) 5%, transparent); border-color: color-mix(in srgb, var(--text) 10%, transparent); }
+.sb-reserve.s0:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.sb-reserve > i { display: none; }
+.sb-reserve .sb-t { display: inline-flex; gap: 2px; align-items: center; font-size: inherit; }
+.sb-reserve .sb-t::after { content: none !important; }
+.side-mini .app-top .sb-reserve, .app-top .sb-reserve { width: fit-content; min-width: 0; height: auto; padding: 3px; }
+.side-mini .app-top .sb-reserve .sb-t, .app-top .sb-reserve .sb-t { display: inline-flex !important; font-size: inherit !important; }
+.side-mini .app-top .sb-reserve .sb-t::after, .app-top .sb-reserve .sb-t::after { content: none !important; }
+.rs-seg { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border-radius: 999px; font-size: .74rem; font-weight: 600; color: var(--muted); line-height: 1.2; }
+.rs-seg.on { color: var(--text); background: color-mix(in srgb, var(--rs-on) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rs-on) 38%, transparent); }
+.rs-seg:not(.on) { background: color-mix(in srgb, var(--rs-sb) 10%, transparent); }
+.rs-seg.me .rs-lbl { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+.rs-dot { --d: var(--muted); flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--d); background: transparent; }
+.rs-node.on .rs-role .rs-dot { --d: var(--ok); background: var(--d); animation: rs-beat 2.2s ease-out infinite; }
+.rs-node.warn .rs-role .rs-dot { --d: var(--warn); } .rs-node.bad .rs-role .rs-dot { --d: var(--crit); }
+@keyframes rs-beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--d) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .rs-dot { animation: none !important; } }
+body.no-anim .rs-dot { animation: none !important; }
+/* het logootje (1.393.0): groen A = actief, paars S = stand-by; "me" = een dun randje */
 :root { --rs-on: #16a34a; --rs-sb: #7c3aed; }
 .rs-mini { width: 22px; height: 22px; flex: none; vertical-align: middle; display: inline-block; }
 .rs-mini rect { fill: var(--rs-sb); }
 .rs-mini.on rect { fill: var(--rs-on); }
 .rs-mini .rs-sh { fill: rgba(255, 255, 255, .16); stroke: rgba(255, 255, 255, .85); stroke-width: 1.4; stroke-linejoin: round; }
 .rs-mini text { fill: #fff; font: 800 8.6px/1 system-ui, sans-serif; }
-.rs-mini.me rect { stroke: var(--text); stroke-width: 1.2; }
-.sb-reserve { gap: 6px; padding: 3px 5px; width: fit-content; align-self: flex-start; }
-.sb-reserve.s0 { background: transparent; border-color: transparent; }
-.sb-reserve.s0:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.sb-reserve .sb-t { display: inline-flex; gap: 4px; align-items: center; font-size: inherit; }
-.sb-reserve .sb-t::after { content: none !important; }
-.sb-reserve.s0 > i { display: none; }
-.side-mini .app-top .sb-reserve, .app-top .sb-reserve { width: fit-content; min-width: 0; height: auto; padding: 3px 5px; }
-.side-mini .app-top .sb-reserve .sb-t, .app-top .sb-reserve .sb-t { display: inline-flex !important; font-size: inherit !important; }
-.side-mini .app-top .sb-reserve .sb-t::after, .app-top .sb-reserve .sb-t::after { content: none !important; }
-@media (max-width: 480px) { .rs-mini { width: 19px; height: 19px; } }
-.sb-node b .rs-mini { width: 18px; height: 18px; margin-right: 2px; }
+.rs-seg .rs-mini.me rect, .rs-ic .rs-mini.me rect { stroke: none; }
+/* smalle zijbalk: alleen de logootjes (de naam staat in de tooltip) */
+@media (min-width: 1101px) { .side-mini .app-top .sb-reserve .rs-lbl { display: none; } .side-mini .app-top .sb-reserve .rs-seg { padding: 2px; } }
+
+/* de kaart op het dashboard */
+.rs-card { margin: 0 0 16px; padding: 16px; border-radius: 16px; display: grid; gap: 14px; border: 1px solid var(--border);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rs-prim) 6%, var(--card)) 0%, var(--card) 45%, color-mix(in srgb, var(--rs-res) 6%, var(--card)) 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -12px rgba(0, 0, 0, .18); }
+.rs-card.s1 { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); } .rs-card.s2 { border-color: color-mix(in srgb, var(--crit) 60%, var(--border)); }
+.rs-card p { margin: 0; }
+.rs-card-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rs-card-h > b { font-size: 1rem; }
+.rs-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; font-size: 1rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rs-prim) 22%, transparent), color-mix(in srgb, var(--rs-res) 22%, transparent)); }
+.rs-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.rs-node { --k: var(--rs-sb); position: relative; display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 14px; min-width: 0;
+  background: var(--card); border: 1px solid var(--border); box-shadow: inset 0 3px 0 color-mix(in srgb, var(--k) 70%, transparent); transition: border-color .2s, box-shadow .2s; }
+.rs-node.on { --k: var(--rs-on); }
+.rs-node.on { border-color: color-mix(in srgb, var(--ok) 55%, var(--border)); box-shadow: inset 0 3px 0 color-mix(in srgb, var(--k) 70%, transparent), 0 0 0 3px color-mix(in srgb, var(--ok) 12%, transparent); }
+.rs-node-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rs-ic { flex: none; display: grid; place-items: center; }
+.rs-ic .rs-mini { width: 38px; height: 38px; filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--rs-sb) 30%, transparent)); }
+.rs-node.on .rs-ic .rs-mini { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--rs-on) 35%, transparent)); }
+.rs-node-t { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.rs-node-t b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-me { flex: none; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 6px; border-radius: 999px; color: var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); }
+.rs-role { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; color: var(--muted);
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.rs-node.on .rs-role { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.rs-node.warn .rs-role { color: var(--warn); } .rs-node.bad .rs-role { color: var(--crit); }
+.rs-url { font-size: .78rem; color: var(--muted); background: none; padding: 0; overflow-wrap: anywhere; }
+.rs-link { display: grid; place-items: center; align-content: center; gap: 6px; min-width: 70px; color: var(--muted); text-align: center; }
+.rs-link small { font-size: .7rem; white-space: nowrap; }
+.rs-flow { position: relative; display: block; width: 56px; height: 2px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.rs-flow::after { content: ''; position: absolute; top: 0; left: -40%; width: 40%; height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--rs-prim), var(--rs-res)); animation: rs-flow 2.4s linear infinite; }
+@keyframes rs-flow { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .rs-flow::after { animation: none; left: 30%; } }
+body.no-anim .rs-flow::after { animation: none; left: 30%; }
+.rs-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.rs-stat { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--text) 4%, transparent); min-width: 0; }
+.rs-stat span { font-size: .7rem; color: var(--muted); }
+.rs-stat b { font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+.rs-stat.warn b { color: var(--warn); }
+@media (max-width: 720px) {
+  .rs-pair { grid-template-columns: minmax(0, 1fr); }
+  .rs-link { grid-auto-flow: column; justify-content: center; gap: 10px; min-width: 0; }
+  .rs-flow { width: 2px; height: 22px; }
+  .rs-flow::after { left: 0; top: -40%; width: 100%; height: 40%; background: linear-gradient(180deg, transparent, var(--rs-prim), var(--rs-res)); animation-name: rs-flow-v; }
+  @keyframes rs-flow-v { to { top: 100%; } }
+}

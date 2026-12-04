@@ -35,7 +35,7 @@ final class Notify
         // 1.381.2: een passieve node (reserve in stand-by, of een hoofdserver die het werk heeft overgedragen) verstuurt
         // niets: de actieve node meldt. De melding komt wel op de pagina Meldingen, met de reden.
         if (empty($o['passive_ok']) && Reserve::passive()) {
-            $out['errors'][] = t('passieve node: de actieve node verstuurt de meldingen');
+            $out['errors'][] = t('Standby: de Active verstuurt de meldingen');
             $out['push_skipped'] = true;
             return $out;
         }

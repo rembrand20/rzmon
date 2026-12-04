@@ -93,7 +93,7 @@ erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je met
 | | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Certificaten (SSL/TLS) · Gebruikers |
 | | **Koppelingen** | Home Assistant (MQTT) · AI-advies · REST API |
 | | **Weergave en delen** | Weergave · Statuspagina en schermlink |
-| | **Systeem** | Bijwerken · Back-up · Reserve-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Exporteren en importeren |
+| | **Systeem** | Bijwerken · Back-up · Standby-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Exporteren en importeren |
 
 *Alle checks* staat als tabblad op de pagina **Servers**, de NIS2-instellingen op het tabblad **Instellingen** van
 **Compliance**. Een oud adres (bijvoorbeeld in een melding of een bladwijzer) gaat vanzelf naar de nieuwe plek.
@@ -117,7 +117,7 @@ dan schakelt RzSense vanzelf naar Uitgebreid. Een link naar een onderdeel dat al
 
 Alleen in Uitgebreid staan in de zijbalk: *Logs verzamelen*, *Beveiligingskanaal*, *Datalekken*,
 *Dreigingsinformatie*, *DNS, Suricata en YARA*, *Ransomware*, *Programma's*, *Netwerk en weblogs*,
-*E-mailbeveiliging*, *SNMP*, *Netwerken en relays*, *Tijdelijk sudo*, *Commando-checks*, *Reserve-RzSense*,
+*E-mailbeveiliging*, *SNMP*, *Netwerken en relays*, *Tijdelijk sudo*, *Commando-checks*, *Standby-RzSense*,
 *Database en server*, *Prestaties en fouten*, *Achtergrondtaken*, *REST API* en *Exporteren en importeren*.
 
 **Zo werkt de beheerportal:**
