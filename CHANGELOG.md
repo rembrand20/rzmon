@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 
+## 1.396.1 – 2026-12-04
+### Opgelost
+- **Instellingen: hooguit twee boxen naast elkaar.** Ook op een heel breed scherm staan er nooit meer dan twee boxen naast elkaar, en twee boxen op een rij zijn even hoog. Op een smal scherm staat er één. Past de inhoud van een box niet in een halve breedte (een tabel, een lijst of te brede tekst), dan meet RzSense dat en zet hem over de hele breedte. Een box die alleen op zijn rij overblijft, neemt ook de hele breedte.
+
 ## 1.396.0 – 2026-12-04
 ### Nieuw
 - **Instellingen in boxen: één pagina per groep.** Kies je in de beheerportal *Monitoring*, *Agents*, *IDS en EDR* of een andere groep, dan staat alles van die groep op één pagina, elk deel in een eigen afgeronde box, twee naast elkaar als er ruimte is. Boxen met een tabel of lijst nemen de hele breedte, en een onderdeel met meer boxen krijgt een kopje. Een klik op een onderdeel in het zijmenu springt naar zijn box, en tijdens het scrollen licht het onderdeel op dat je in beeld hebt. De tabbladen binnen een onderdeel zijn daarmee niet meer nodig. Aan je instellingen en aan het opslaan verandert niets; oude links naar een onderdeel komen bij zijn box uit.

@@ -1045,8 +1045,9 @@ function setGrpLayout(gsubs) {
   if (!tab || !box) return;
   tab.classList.toggle('set-grp', !!gsubs);
   $$('.set-subh', box).forEach((x) => x.remove());
-  $$('[data-sk]', box).forEach((c) => { c.style.removeProperty('--so'); delete c.dataset.grpk; });
+  $$('[data-sk]', box).forEach((c) => { c.style.removeProperty('--so'); delete c.dataset.grpk; c.classList.remove('set-wide', 'set-lone'); });
   if (setGrpSpy) { setGrpSpy.disconnect(); setGrpSpy = null; }
+  if (setGrpRO) { setGrpRO.disconnect(); setGrpRO = null; }
   if (!gsubs) return;
   const anchors = [];
   gsubs.forEach(([k, l, cards, desc], i) => {
@@ -1070,6 +1071,46 @@ function setGrpLayout(gsubs) {
     }, { rootMargin: '-15% 0px -70% 0px' });
     anchors.forEach((a) => setGrpSpy.observe(a));
   }
+  // 1.396.1: opnieuw passen als een box van grootte verandert (inhoud geladen, venster breder of smaller)
+  setGrpFit();
+  [300, 1200, 3000].forEach((ms) => setTimeout(setGrpFit, ms));   // inhoud die later binnenkomt (tabellen, lijsten)
+  if ('ResizeObserver' in window) {
+    let t = 0;
+    setGrpRO = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(setGrpFit, 150); });
+    setGrpRO.observe(box);
+    $$('[data-sk]', box).filter((c) => c.style.getPropertyValue('--so')).forEach((c) => setGrpRO.observe(c));
+  }
+}
+
+let setGrpRO = null;
+/**
+ * 1.396.1: hooguit twee boxen naast elkaar. Een box waarvan de inhoud niet in een halve breedte past (een tabel, een lijst,
+ * of iets dat horizontaal zou moeten scrollen) gaat over de hele breedte, en blijft dat tot je de pagina opnieuw opent.
+ * Een box die daarna alleen op zijn rij staat, neemt ook de hele breedte.
+ */
+function setGrpFit() {
+  const box = $('#set-cards');
+  if (!box || !setGrpSubs || $('#tab-settings').hidden) return;
+  const so = (el) => +el.style.getPropertyValue('--so');
+  const items = [...$$('[data-sk]', box).filter((c) => c.style.getPropertyValue('--so') && !c.hidden && !c.classList.contains('set-off')), ...$$('.set-subh', box)]
+    .sort((a, b) => so(a) - so(b));
+  const two = getComputedStyle(box).gridTemplateColumns.trim().split(/\s+/).length > 1;
+  if (two) items.forEach((c) => { if (!c.classList.contains('set-subh') && !c.classList.contains('set-wide') && !c.classList.contains('set-lone') && setGrpTooWide(c)) c.classList.add('set-wide'); });
+  const full = (c) => !c || c.classList.contains('set-subh') || c.classList.contains('set-wide');
+  let left = true;
+  items.forEach((c, i) => {
+    if (full(c)) { left = true; return; }
+    const lone = left && full(items[i + 1]);
+    c.classList.toggle('set-lone', lone);
+    left = lone ? true : !left;
+  });
+}
+
+/** Past de inhoud van deze box niet in zijn breedte? */
+function setGrpTooWide(c) {
+  if (c.querySelector('table, .al-list')) return true;
+  if (c.scrollWidth > c.clientWidth + 2) return true;
+  return $$('*', c).some((el) => el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && /auto|scroll/.test(getComputedStyle(el).overflowX));
 }
 
 let setGrpJump = 0;

@@ -7214,11 +7214,11 @@ body.no-anim .rs-flow::after { animation: none; left: 30%; }
 /* ---------------------------------------------------------------- 1.396.0: groepspagina's in Instellingen
    Een groep met meer onderdelen (Monitoring, Agents …) toont alle kaarten in één raster met afgeronde boxen, in de
    volgorde van het menu (--so). Grote kaarten (tabellen, lijsten) nemen de hele breedte. */
-#tab-settings.set-grp #set-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 1.25rem; align-items: start; grid-auto-flow: row; }
+#tab-settings.set-grp #set-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(460px, calc((100% - 1.25rem) / 2))), 1fr)); gap: 1.25rem; align-items: stretch; grid-auto-flow: row; }   /* 1.396.1: hooguit 2 naast elkaar, even hoog */
 #tab-settings.set-grp #set-cards > .settings-grid { display: contents; }
 #tab-settings.set-grp #set-cards [data-pgrid] > [data-sk] { order: var(--so, 9999) !important; grid-column: auto; margin: 0; border-radius: 16px; scroll-margin-top: 84px; }
 #tab-settings.set-grp #set-cards [data-pgrid] > :not([data-sk]) { grid-column: 1 / -1; order: 99999; }
-#tab-settings.set-grp #set-cards [data-pgrid] > [data-sk]:is(.set-wide, :has(table, .al-list, .tbl-wrap, .ov-list, .lg-src, textarea[rows="8"])) { grid-column: 1 / -1; }
+#tab-settings.set-grp #set-cards [data-pgrid] > [data-sk]:is(.set-wide, .set-lone) { grid-column: 1 / -1; }   /* te breed, of alleen op zijn rij */
 #tab-settings.set-grp .set-subh { grid-column: 1 / -1; order: var(--so, 0); margin: .6rem 0 -.5rem; scroll-margin-top: 84px; }
 #tab-settings.set-grp .set-subh:first-child { margin-top: 0; }
 #tab-settings.set-grp .set-subh h2 { margin: 0; font-size: 1.05rem; }
