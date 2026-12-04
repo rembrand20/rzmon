@@ -12916,4 +12916,7 @@ return [
     // 1.393.1
     'Poort 80 van {d} komt niet bij RzSense uit' => 'Port 80 of {d} does not reach RzSense',
     'Draait er op dit IP-adres een ander programma op poort 80, zoals een mailserver? Kies dan een manier via DNS (met een CNAME of met de hand): daarvoor is poort 80 niet nodig.' => 'Is another program running on port 80 at this IP address, such as a mail server? Then choose a way via DNS (with a CNAME or by hand): that does not need port 80.',
+    // 1.393.2
+    'certbot kan de hook van RzSense niet starten' => 'certbot cannot start the RzSense hook',
+    'Werk RzSense bij naar de nieuwste versie; daarin is dit opgelost.' => 'Update RzSense to the latest version; this is fixed there.',
 ];

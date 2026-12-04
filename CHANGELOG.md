@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 
+## 1.393.2 – 2026-12-04
+### Opgelost
+- **Let's Encrypt via DNS (CNAME, met de hand of met een NS-record) mislukte altijd met *"Unable to find manual-auth-hook command '/usr/local/bin/php' in the PATH"*.** RzSense zette het pad naar PHP in de opdracht voor certbot tussen aanhalingstekens; certbot controleert vooraf of dat programma bestaat en nam de aanhalingstekens daarbij letterlijk mee. Het pad staat nu zonder aanhalingstekens in de opdracht. Een test bewaakt dat voortaan.
+- Lukt het certbot toch niet om de hook te starten, dan zegt de kaart dat in gewone taal (*"certbot kan de hook van RzSense niet starten"*), in plaats van te verwijzen naar acme-dns.
+
 ## 1.393.1 – 2026-12-04
 ### Opgelost
 - **Let's Encrypt via een CNAME werkte niet op de reserve.** *Aanmelden bij acme-dns* werd daar geweigerd met *"Alleen-lezen: dit is de reserve"*, waardoor de reserve nooit een eigen certificaat via de CNAME kon aanvragen. Aanmelden mag nu op de reserve, net als de rest van Let's Encrypt. Een test controleert voortaan dat elke Let's Encrypt-actie op de reserve mag.
