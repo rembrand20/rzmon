@@ -12931,4 +12931,5 @@ return [
     'TrueNAS SCALE (de Go-agent wordt hier nog niet ondersteund)' => 'TrueNAS SCALE (the Go agent is not supported here yet)',
     'Dit is TrueNAS SCALE: daar wordt de Go-agent nog niet ondersteund. TrueNAS zet /usr en /etc bij elke update terug, dus de Go-agent zou daarna weg zijn. De bash-agent blijft hier alles doen.' => 'This is TrueNAS SCALE: the Go agent is not supported there yet. TrueNAS resets /usr and /etc on every update, so the Go agent would be gone afterwards. The bash agent keeps doing everything here.',
     'Er loopt hier toch een proef. Haal hem weg met:' => 'A trial is running here anyway. Remove it with:',
+    'Wat er op je servers gebeurde, wie het deed en wat er veranderde, met terugzetten.' => 'What happened on your servers, who did it and what changed, with undo.',
 ];

@@ -33,7 +33,7 @@ function init() {
 { const h = location.hash.slice(1); showTab(MDS_MQ.matches && (!h || /^[a-z]+$/.test(h)) ? 'mds' : (h || 'home')); }
   // 1.322.4: linkjes naar een andere pagina (data-goto of href="#pagina/…") werken overal, niet alleen op de pagina's die
   // er zelf naar luisteren. Een eigen afhandeling op de pagina gaat voor (die roept preventDefault aan).
-  const hashPage = (to) => { const p = String(to).split(/[/?]/)[0].replace(/^monitoring$/, 'dashboard'); return p && $('#tab-' + p) ? p : ''; };
+  const hashPage = (to) => { const p = String(to).split(/[/?]/)[0].replace(/^monitoring$/, 'dashboard'); return p && ($('#tab-' + p) || p === 'logboek') ? p : ''; };   // 1.395.0: #logboek gaat naar Instellingen → Systeem
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest && e.target.closest('[data-goto], a[href^="#"]');
@@ -51,7 +51,6 @@ function init() {
   initCC();   // 1.154.0
   initSettingsNav();
   initCmdk();
-  initSetMode();   // 1.336.0
   initScreen();   // 1.337.0
   if ($('#advice-run')) $('#advice-run').onclick = async (e) => {
     e.target.disabled = true;
@@ -601,7 +600,7 @@ function showTab(name) {
   if (openRef && /^[a-z0-9]+:[\w.:|-]{1,120}$/.test(openRef)) setTimeout(() => { if (!$('#modal').open) detailOpen(openRef); }, 700);
   if (name === 'settings/blocks') name = 'ids/blk';   // 1.92.0: blokkades en whitelist staan in het IDS-tabblad
   // 1.276.0: nieuwe indeling; oude adressen (ook in meldingen en e-mails) sturen door naar de nieuwe plek
-  const MOVED = { 'settings/agents': 'servers', 'settings/actlog': 'logboek', 'settings/changelog': 'logboek', 'settings/nis2': 'compliance',
+  const MOVED = { 'settings/agents': 'servers', logboek: 'settings/actlog', 'settings/changelog': 'settings/actlog', 'settings/nis2': 'compliance',   // 1.395.0: Logboek weer in Instellingen
     'vulns/patch': 'updates', 'ids/prot': 'settings/prot', 'settings/quiet': 'settings/less',
     // 1.330.0: nieuwe indeling
     'dashboard/paths': 'net/paths', 'incidents/ids': 'ids/inc', 'vulns/leak': 'ids/leak', 'settings/allchecks': 'servers/checks', 'dashboard/allchecks': 'servers/checks', 'settings/nis2set': 'compliance/set', 'settings/ids_hunt': 'ids/hunt' };
@@ -663,7 +662,6 @@ function showTab(name) {
   if (name === 'incidents') { loadIncidents(); incSrcShow(); }
   if (name === 'servers') { loadSecurity(); renderAgentUpdates(); setSrvSub(srvReq || srvSub); }   // 1.276.0: de Agent Manager als pagina
   if (name === 'updates') loadPatch();
-  if (name === 'logboek') loadActLog();
   if (name === 'compliance') loadNis2();
   if (name === 'vulns') { showVulnTab(); if ($('#vuln-search')) loadVulns(); if ($('#eol-list') && !$('#vuln-tabs')) loadEol(); }
   pageWaitClose();

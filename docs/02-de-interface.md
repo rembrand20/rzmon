@@ -43,7 +43,7 @@ groep, de pagina waar je bent een gevulde tegel, en de gekozen subpagina een gek
 | **Monitoring** | **Monitoring** (al je servers en checks, containers, Shelly's en beschikbaarheid) · **Servers** (servers toevoegen en beheren, de Agent Manager en *Alle checks*; alleen beheerders) |
 | **Beveiliging** | **Incidenten** · **IDS** (ook *Toegang* en *Datalekken*) · **Kwetsbaarheden** · **Updates** · **Reverse proxy** (alleen beheerders) |
 | **Netwerk** | **Netwerk** (de netwerkkaart, apparaten, ontdekken, netwerksnelheid, paden en, voor beheerders, van buitenaf) |
-| **Analyse** | **Analyse** · **Logs** · **Logboek** · **Compliance** (NIS2 met zijn instellingen, alleen beheerders) |
+| **Analyse** | **Analyse** · **Logs** · **Compliance** (NIS2 met zijn instellingen, alleen beheerders) |
 
 Wat je ziet hangt af van je rol en van wat aan staat. Met de rol *alleen lezen* zie je onder meer geen Incidenten,
 Analyse, Kwetsbaarheden en Netwerk. Zie [Toegang en beheer](11-toegang-en-beheer.md) voor de rollen.
@@ -93,32 +93,15 @@ erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je met
 | | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Certificaten (SSL/TLS) · Gebruikers |
 | | **Koppelingen** | Home Assistant (MQTT) · AI-advies · REST API |
 | | **Weergave en delen** | Weergave · Statuspagina en schermlink |
-| | **Systeem** | Bijwerken · Back-up · Standby-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Exporteren en importeren |
+| | **Systeem** | Bijwerken · Back-up · Standby-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Logboek · Exporteren en importeren |
 
 *Alle checks* staat als tabblad op de pagina **Servers**, de NIS2-instellingen op het tabblad **Instellingen** van
 **Compliance**. Een oud adres (bijvoorbeeld in een melding of een bladwijzer) gaat vanzelf naar de nieuwe plek.
 
-Beheerders zien alles. Gewone gebruikers zien alleen *Status en functies*, *Rapporten* en een deel van *Slimme drempels
+Beheerders zien alles. Gewone gebruikers zien alleen *Status en functies*, *Rapporten*, het *Logboek* en een deel van *Slimme drempels
 en advies*, om te bekijken.
 
-#### Eenvoudig of Uitgebreid
-
-Rechtsboven in de beheerportal kies je hoeveel je ziet. De keuze geldt voor jouw account.
-
-- **Eenvoudig** (de standaard) toont per kaart alleen de instellingen die de meeste mensen nodig hebben, bijvoorbeeld
-  bij *IDS algemeen* na hoeveel mislukte logins er geblokkeerd wordt, binnen hoeveel minuten en voor hoe lang. Onderaan
-  de kaart staat *Nog … instellingen in Uitgebreid* met **Toon alles**. In de zijbalk staan alleen de onderdelen die
-  de meeste mensen gebruiken; per groep staat er **＋ … meer in Uitgebreid**.
-- **Uitgebreid** toont alles.
-
-Er verandert niets aan je instellingen als je wisselt: een instelling die je in Eenvoudig niet ziet, houdt gewoon zijn
-waarde, ook als je opslaat. Zoek je een instelling (🔍 *Zoek een instelling* of Ctrl+K) die in Eenvoudig verborgen is,
-dan schakelt RzSense vanzelf naar Uitgebreid. Een link naar een onderdeel dat alleen in Uitgebreid staat werkt gewoon.
-
-Alleen in Uitgebreid staan in de zijbalk: *Logs verzamelen*, *Beveiligingskanaal*, *Datalekken*,
-*Dreigingsinformatie*, *DNS, Suricata en YARA*, *Ransomware*, *Programma's*, *Netwerk en weblogs*,
-*E-mailbeveiliging*, *SNMP*, *Netwerken en relays*, *Tijdelijk sudo*, *Commando-checks*, *Standby-RzSense*,
-*Database en server*, *Prestaties en fouten*, *Achtergrondtaken*, *REST API* en *Exporteren en importeren*.
+De beheerportal toont altijd alle instellingen en alle onderdelen.
 
 **Zo werkt de beheerportal:**
 

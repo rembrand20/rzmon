@@ -902,6 +902,7 @@ const SET_NAV = [
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
     ['conn', L('Achtergrondtaken'), ['conn'], L('Verbindingen en taken die RzSense elke minuut uitvoert.')],   // 1.330.0: was bij Overzicht
+    ['actlog', L('Logboek'), ['actlog'], L('Wat er op je servers gebeurde, wie het deed en wat er veranderde, met terugzetten.')],   // 1.395.0: was een eigen pagina
     ['transfer', L('Exporteren en importeren'), ['transfer'], L('Servers, checks en instellingen overzetten.')]]],
 ];
 /** 1.382.0: het menu in vier delen; een kopje staat boven de eerste groep van elk deel (sleutel = die groep) */
@@ -931,7 +932,7 @@ const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels
   idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen',   // 1.386.0
 };   // oude adressen → tabblad op de pagina Advies
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
-let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'actlog', 'changelog', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
+let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
@@ -945,7 +946,7 @@ function setFind(id) {
 function showSettingsSection(id, focusEl) {
   xpClose();
   // 1.276.0: deze onderdelen zijn eigen pagina's in het hoofdmenu geworden
-  const MAIN = { agents: 'servers', actlog: 'logboek', changelog: 'logboek', nis2: 'compliance', nis2set: 'compliance/set', allchecks: 'servers/checks', ids_hunt: 'ids/hunt' };   // 1.330.0
+  const MAIN = { agents: 'servers', nis2: 'compliance', nis2set: 'compliance/set', allchecks: 'servers/checks', ids_hunt: 'ids/hunt' };   // 1.330.0
   if (MAIN[id]) {
     // 1.277.2: niet onthouden als laatste onderdeel, anders opent Instellingen voortaan deze pagina
     if (setSection === id) setSection = 'overview';
@@ -1007,12 +1008,10 @@ function showSettingsSection(id, focusEl) {
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden
   if (document.body.classList.contains('side-admin-on')) { const a = $('#side-admin-body .set-nav-subs .active') || $('#side-admin-body .set-nav-head.cur'); if (a) a.scrollIntoView({ block: 'nearest' }); }
   setPickerSet(f);
-  $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all.filter(([k]) => !setAdvHidden(k))]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
+  $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
   history.replaceState(null, '', '#settings/' + setSection);
   renderSetAttn();
   cs2Apply(setSection);   // 1.312.0: de schone stijl
-  setSimpleApply();   // 1.336.0: Eenvoudig of Uitgebreid
-  if (focusEl && focusEl.closest && focusEl.closest('.set-adv')) setModeSet('full');   // gevonden via zoeken, maar in Eenvoudig verborgen: alles tonen
   if (setSection === 'overview' || Date.now() - setHealthAt > 60000) loadSettingsHealth();
   if (setSection === 'conn') loadConn();
   if (setSection === 'templates') loadTemplates();
@@ -1150,8 +1149,7 @@ function renderSettingsNav() {
   const chev = '<svg class="set-nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   let sec = '';
   $('#set-navlist').innerHTML = SET_NAV.map(([g, icon, label, all]) => {
-    // 1.336.0: in Eenvoudig alleen de onderdelen die de meeste mensen gebruiken; de rest staat achter "meer in Uitgebreid"
-    const subs = all.filter(([k]) => !setAdvHidden(k)), more = all.length - subs.length;
+    const subs = all;   // 1.395.0: altijd alle onderdelen (Eenvoudig is weg)
     if (!subs.length) return '';
     const worst = all.map(([k]) => setHealth[k]).find((s) => s === 'bad') || all.map(([k]) => setHealth[k]).find((s) => s === 'warn');
     const why = all.flatMap(([k]) => setHealthWhy[k] || []);
@@ -1159,12 +1157,11 @@ function renderSettingsNav() {
     // pijltje dat draait als de groep open is
     const s0 = SET_SEC_OF[g], secHead = s0 !== sec ? `<div class="set-nav-sec">${esc((Object.values(SET_SEC).find((x) => x[0] === s0) || ['', ''])[1])}</div>` : '';
     sec = s0;
-    const one = subs.length === 1 && !more;
+    const one = subs.length === 1;
     return `${secHead}<div class="set-nav-group ${g === f.g ? 'open' : ''}" data-sec="${s0}">
       <button type="button" data-set-go="${subs[0][0]}" class="set-nav-head ${g === f.g ? 'cur' : ''}" ${g === f.g ? 'aria-current="true"' : ''}><span class="set-nav-ic">${icon}</span><span class="set-nav-l">${esc(label)}</span>${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}${
         one ? '' : chev}</button>
-      <div class="set-nav-subs">${subs.length > 1 || more ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}${
-        more ? `<button type="button" class="set-nav-more" data-set-mode="full" title="${esc(all.filter(([k]) => setAdvHidden(k)).map(([, l]) => l).join(' · '))}">＋ ${esc(L('{n} meer in Uitgebreid', { n: more }))}</button>` : ''}</div></div>`;
+      <div class="set-nav-subs">${subs.length > 1 ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}</div></div>`;
   }).join('');
 }
 

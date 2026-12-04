@@ -200,7 +200,6 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       <?php if ($showStats || $role === 'admin' || $role === 'user'): ?><span class="tab-group side-only" role="presentation" data-sec="admin"><?= th('Analyse') ?></span><?php endif; ?>
       <?php if ($showStats): ?><button class="tab" data-tab="analytics" role="tab"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></span><span class="tab-lbl"><?= th('Analyse') ?></span></button><?php endif; ?>
       <?php if ($showStats): ?><button class="tab" data-tab="logs" role="tab"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span><span class="tab-lbl"><?= th('Logs') ?></span></button><?php endif; ?>
-      <?php if ($role === 'admin' || $role === 'user'): ?><button class="tab" data-tab="logboek" role="tab"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><span class="tab-lbl"><?= th('Logboek') ?></span></button><?php endif; ?>
       <?php if ($role === 'admin'): ?><button class="tab" data-tab="compliance" role="tab"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="tab-lbl"><?= th('Compliance') ?></span></button><?php endif; ?>
       <!-- 1.196.0: op een telefoon de rest onder "Meer" (een blad van onderaf) -->
       <button class="tab mobile-only tab-more" type="button" id="tab-more" aria-haspopup="dialog" title="<?= th('Meer pagina\'s') ?>"><span class="tab-icw"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span class="tab-badge" id="more-badge" hidden></span></span><span class="tab-lbl"><?= th('Meer') ?></span></button>
@@ -729,27 +728,6 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
     </section>
     <?php endif; ?>
 
-    <?php if ($role === 'admin' || $role === 'user'): ?>
-    <section id="tab-logboek" class="tab-panel" role="tabpanel" hidden>
-      <!-- 1.276.0: het Logboek uit de beheerportal -->
-      <div class="card" id="actlog-card">
-        <h2>📒 <?= th('Logboek') ?> <button type="button" class="btn small-btn" id="al-reload" title="<?= th('Vernieuwen') ?>">🔄</button></h2>
-        <?= xp(t('Wat er op je servers gebeurde, wie het deed en wat er veranderde.'), t('<b>Wat het is:</b> één logboek voor alles wat er gebeurde: wat de agent zelf veranderde (firewall, EDR-regels, de beschermingen), wat RzSense deed (isoleren, processen stoppen, zelf herstellen, bijwerken, rapporten), wat een beheerder deed (blokkeren, API-sleutels, apparaten …) en elke <b>wijziging</b> aan instellingen, servers, checks en sjablonen. <b>Terugzetten:</b> bij een wijziging zet ↩ hem terug; een verwijderde check of server komt terug (zonder meetgeschiedenis). <b>Bron:</b> 🧑 een beheerder, 🤖 RzSense zelf, 🖥️ de agent. <b>Per server:</b> ook in de Agent Manager (kaart Logboek). <b>Goed om te weten:</b> wachtwoorden, tokens en sleutels staan er nooit in.')) ?>
-        <div class="ac-bar al-bar">
-          <select id="al-host" aria-label="<?= th('Server') ?>"><option value="0"><?= th('Alle servers') ?></option></select>
-          <select id="al-module" aria-label="<?= th('Onderdeel') ?>"><option value=""><?= th('Alle onderdelen') ?></option></select>
-          <select id="al-source" aria-label="<?= th('Bron') ?>"><option value=""><?= th('Iedereen') ?></option><option value="user">🧑 <?= th('Beheerder') ?></option><option value="rzsense">🤖 RzSense</option><option value="agent">🖥️ <?= th('Agent') ?></option></select>
-          <select id="al-days" aria-label="<?= th('Periode') ?>"><option value="1"><?= th('24 uur') ?></option><option value="7"><?= th('7 dagen') ?></option><option value="30" selected><?= th('30 dagen') ?></option><option value="90"><?= th('90 dagen') ?></option><option value="365"><?= th('1 jaar') ?></option></select>
-          <label class="switch small"><input type="checkbox" id="al-fail"><span></span> <?= th('Alleen mislukt') ?></label>
-          <input type="search" id="al-q" placeholder="<?= th('Zoeken…') ?>" aria-label="<?= th('Zoeken') ?>">
-          <a class="btn small-btn" id="al-csv" href="#" download>⬇ CSV</a>
-        </div>
-        <div id="al-list" class="al-list"><p class="muted"><?= th('Laden…') ?></p></div>
-        <p class="muted small need-admin"><?= th('Bewaren') ?> <select id="al-keep" aria-label="<?= th('Bewaren') ?>"><option value="30"><?= th('30 dagen') ?></option><option value="90"><?= th('90 dagen') ?></option><option value="180"><?= th('180 dagen') ?></option><option value="365"><?= th('1 jaar') ?></option><option value="730"><?= th('2 jaar') ?></option><option value="1095"><?= th('3 jaar') ?></option><option value="3650"><?= th('10 jaar') ?></option></select>
-          · <?= th('geldt voor het hele logboek, ook voor wijzigingen') ?></p>
-      </div>
-    </section>
-    <?php endif; ?>
 
     <?php if ($role === 'admin'): ?>
     <section id="tab-compliance" class="tab-panel" role="tabpanel" hidden>
@@ -864,8 +842,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       <div class="set-mobile"><button type="button" class="set-picker" id="set-picker" aria-haspopup="dialog" aria-expanded="false" aria-label="<?= th('Kies een onderdeel') ?>"></button>
         <button type="button" class="set-msearch" id="set-msearch" aria-label="<?= th('Zoek een instelling') ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
         <select id="set-mselect" aria-label="<?= th('Onderdeel') ?>" hidden></select></div>
-      <div class="set-crumb muted small"><span id="set-crumb"></span> <span class="autosave-state" id="save-state" aria-live="polite"></span>
-        <span class="seg set-mode" id="set-mode" role="group" aria-label="<?= th('Hoeveel instellingen je ziet') ?>"><button type="button" class="seg-btn" data-set-mode="simple" title="<?= th('Alleen wat de meeste mensen nodig hebben') ?>"><?= th('Eenvoudig') ?></button><button type="button" class="seg-btn" data-set-mode="full" title="<?= th('Alle instellingen en alle onderdelen') ?>"><?= th('Uitgebreid') ?></button></span></div>
+      <div class="set-crumb muted small"><span id="set-crumb"></span> <span class="autosave-state" id="save-state" aria-live="polite"></span></div>
       <h1 class="set-title" id="set-title"></h1>
       <p class="set-lead" id="set-lead"></p>
       <div class="set-attn" id="set-attn" hidden></div>
@@ -1864,7 +1841,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <p class="muted small" id="storage-growth"></p>
           <label><?= th('Meldingen bewaren (dagen)') ?> <span class="muted small"><?= th('(de pagina Meldingen toont ze per dag)') ?></span><input type="number" name="alerts_days" min="1" max="3650"></label>
           <label><?= th('Logs van je servers bewaren (dagen)') ?> <span class="muted small"><?= th('(Logs)') ?></span><input type="number" name="logs_days" min="1" max="365" step="1"></label>
-          <p class="small muted"><?= th('Het Logboek (acties en wijzigingen) heeft een eigen termijn, omdat het je bewijs is van wat er gebeurde:') ?> <a href="#logboek" data-goto="logboek"><?= th('Logboek') ?> →</a></p>
+          <p class="small muted"><?= th('Het Logboek (acties en wijzigingen) heeft een eigen termijn, omdat het je bewijs is van wat er gebeurde:') ?> <a href="#settings/actlog" data-goto="settings/actlog"><?= th('Logboek') ?> →</a></p>
         </div>
 
       </form>
@@ -2189,6 +2166,23 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       </div>
 
 
+      <!-- 1.395.0: het Logboek weer in de beheerportal (Systeem) -->
+      <div data-sk="actlog" class="card" id="actlog-card">
+        <h2>📒 <?= th('Logboek') ?> <button type="button" class="btn small-btn" id="al-reload" title="<?= th('Vernieuwen') ?>">🔄</button></h2>
+        <?= xp(t('Wat er op je servers gebeurde, wie het deed en wat er veranderde.'), t('<b>Wat het is:</b> één logboek voor alles wat er gebeurde: wat de agent zelf veranderde (firewall, EDR-regels, de beschermingen), wat RzSense deed (isoleren, processen stoppen, zelf herstellen, bijwerken, rapporten), wat een beheerder deed (blokkeren, API-sleutels, apparaten …) en elke <b>wijziging</b> aan instellingen, servers, checks en sjablonen. <b>Terugzetten:</b> bij een wijziging zet ↩ hem terug; een verwijderde check of server komt terug (zonder meetgeschiedenis). <b>Bron:</b> 🧑 een beheerder, 🤖 RzSense zelf, 🖥️ de agent. <b>Per server:</b> ook in de Agent Manager (kaart Logboek). <b>Goed om te weten:</b> wachtwoorden, tokens en sleutels staan er nooit in.')) ?>
+        <div class="ac-bar al-bar">
+          <select id="al-host" aria-label="<?= th('Server') ?>"><option value="0"><?= th('Alle servers') ?></option></select>
+          <select id="al-module" aria-label="<?= th('Onderdeel') ?>"><option value=""><?= th('Alle onderdelen') ?></option></select>
+          <select id="al-source" aria-label="<?= th('Bron') ?>"><option value=""><?= th('Iedereen') ?></option><option value="user">🧑 <?= th('Beheerder') ?></option><option value="rzsense">🤖 RzSense</option><option value="agent">🖥️ <?= th('Agent') ?></option></select>
+          <select id="al-days" aria-label="<?= th('Periode') ?>"><option value="1"><?= th('24 uur') ?></option><option value="7"><?= th('7 dagen') ?></option><option value="30" selected><?= th('30 dagen') ?></option><option value="90"><?= th('90 dagen') ?></option><option value="365"><?= th('1 jaar') ?></option></select>
+          <label class="switch small"><input type="checkbox" id="al-fail"><span></span> <?= th('Alleen mislukt') ?></label>
+          <input type="search" id="al-q" placeholder="<?= th('Zoeken…') ?>" aria-label="<?= th('Zoeken') ?>">
+          <a class="btn small-btn" id="al-csv" href="#" download>⬇ CSV</a>
+        </div>
+        <div id="al-list" class="al-list"><p class="muted"><?= th('Laden…') ?></p></div>
+        <p class="muted small need-admin"><?= th('Bewaren') ?> <select id="al-keep" aria-label="<?= th('Bewaren') ?>"><option value="30"><?= th('30 dagen') ?></option><option value="90"><?= th('90 dagen') ?></option><option value="180"><?= th('180 dagen') ?></option><option value="365"><?= th('1 jaar') ?></option><option value="730"><?= th('2 jaar') ?></option><option value="1095"><?= th('3 jaar') ?></option><option value="3650"><?= th('10 jaar') ?></option></select>
+          · <?= th('geldt voor het hele logboek, ook voor wijzigingen') ?></p>
+      </div>
       <div data-sk="transfer" class="card need-admin" id="transfer-card">
         <h2>📦 <?= th('Exporteren en importeren') ?></h2>
         <?= xp(t('Servers, checks en sjablonen als bestand, om over te zetten of als reserve.'), t('<b>Wat het is:</b> servers, checks en sjablonen (en eventueel instellingen) als één JSON-bestand, om naar een andere RzSense te kopiëren of als leesbare reserve naast de back-up. <b>Zonder geheimen:</b> wachtwoorden, tokens, sleutels en SNMP-community gaan niet mee; agents koppel je op de nieuwe RzSense opnieuw.')) ?>

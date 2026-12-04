@@ -24,7 +24,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
     console.log(`✔ tabblad ${tab}`);
   }
   // 1.276.0: oude adressen (ook in meldingen en e-mails) komen op de nieuwe plek uit
-  const moved = { 'settings/agents': 'tab-servers', 'settings/actlog': 'tab-logboek', 'settings/nis2': 'tab-compliance', 'vulns/patch': 'tab-updates',
+  const moved = { 'settings/agents': 'tab-servers', 'settings/actlog': 'tab-settings', logboek: 'tab-settings', 'settings/nis2': 'tab-compliance', 'vulns/patch': 'tab-updates',
     'ids/inc': 'tab-ids', 'ids/prot': 'tab-settings', 'settings/quiet': 'tab-settings', 'settings/ids_ti': 'tab-settings',
     // 1.330.0: nieuwe indeling
     'dashboard/paths': 'tab-net', 'incidents/ids': 'tab-ids', 'settings/allchecks': 'tab-servers', 'dashboard/allchecks': 'tab-servers', 'settings/nis2set': 'tab-compliance', 'settings/ids_hunt': 'tab-ids', 'settings/unifi': 'tab-settings' };
@@ -90,7 +90,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   if (!(await linkTo('<a href="#alerts">x</a>', 'alerts'))) throw new Error('linkje met href="#alerts" reageert niet');
   await pg.evaluate(() => { location.hash = 'logboek'; });
   await pg.waitForTimeout(500);
-  if (await pg.evaluate(() => document.querySelector('#tab-logboek').hidden)) throw new Error('het adres #logboek opent de pagina niet');
+  if (await pg.evaluate(() => document.querySelector('#tab-settings').hidden || document.querySelector('#actlog-card').hidden || location.hash !== '#settings/actlog')) throw new Error('het adres #logboek opent het Logboek in Instellingen niet');   // 1.395.0
   console.log('✔ linkjes naar een andere pagina werken overal (ook op Reverse proxy en via het adres)');
   // 1.323.0: Aan de slag: de wizard (alleen advies), het knopje om verder te gaan, de checklist en de rondleiding
   await pg.evaluate(() => { sessionStorage.removeItem('rzs-wz-later'); wzOpen(1); });

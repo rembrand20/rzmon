@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
-- **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
+
+## 1.395.0 – 2026-12-04
+### Nieuw
+- **Instellingen toont altijd alles.** De keuze *Eenvoudig* / *Uitgebreid* rechtsboven in de beheerportal is weg: je ziet voortaan altijd alle instellingen en alle onderdelen in het zijmenu. Er verandert niets aan je instellingen.
+- **Het Logboek staat in de beheerportal**, onder *Instellingen → Systeem → Logboek*, en niet meer in het hoofdmenu. Links naar het oude Logboek (in meldingen, de ochtendsamenvatting en bladwijzers) gaan vanzelf naar de nieuwe plek. Gewone gebruikers kunnen het Logboek daar nog steeds bekijken.
 
 ## 1.394.3 – 2026-12-04
 ### Opgelost

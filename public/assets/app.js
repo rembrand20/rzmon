@@ -269,7 +269,7 @@ const STATUS_WORD = ['OK', 'WARNING', 'CRITICAL', L('onbekend')];
 const MDS_MQ = window.matchMedia ? window.matchMedia('(max-width: 720px)') : { matches: false, addEventListener() {} };
 let mdsData = null, mdsAt = 0, mdsAll = false;
 // 1.196.0: op een telefoon staan deze pagina's onder "Meer" (de tabbalk houdt mDS, Checks, Meldingen, IDS en Meer)
-const MORE_TABS = ['home', 'incidents', 'servers', 'vulns', 'updates', 'proxy', 'analytics', 'logs', 'logboek', 'compliance', 'net', 'settings'];   // 1.276.0
+const MORE_TABS = ['home', 'incidents', 'servers', 'vulns', 'updates', 'proxy', 'analytics', 'logs', 'compliance', 'net', 'settings'];   // 1.276.0
 /** 1.277.1: de vaste icoontjes in de balk onderaan op een telefoon (plus Meer); elke andere pagina staat alleen in Meer */
 const BAR_TABS = ['mds', 'alerts', 'dashboard', 'ids'];
 document.querySelectorAll('#main-tabs .tab[data-tab]').forEach((t) => { if (!BAR_TABS.includes(t.dataset.tab) && t.dataset.tab !== 'settings') t.classList.add('not-bar'); });
@@ -1345,7 +1345,7 @@ function init() {
 { const h = location.hash.slice(1); showTab(MDS_MQ.matches && (!h || /^[a-z]+$/.test(h)) ? 'mds' : (h || 'home')); }
   // 1.322.4: linkjes naar een andere pagina (data-goto of href="#pagina/…") werken overal, niet alleen op de pagina's die
   // er zelf naar luisteren. Een eigen afhandeling op de pagina gaat voor (die roept preventDefault aan).
-  const hashPage = (to) => { const p = String(to).split(/[/?]/)[0].replace(/^monitoring$/, 'dashboard'); return p && $('#tab-' + p) ? p : ''; };
+  const hashPage = (to) => { const p = String(to).split(/[/?]/)[0].replace(/^monitoring$/, 'dashboard'); return p && ($('#tab-' + p) || p === 'logboek') ? p : ''; };   // 1.395.0: #logboek gaat naar Instellingen → Systeem
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest && e.target.closest('[data-goto], a[href^="#"]');
@@ -1363,7 +1363,6 @@ function init() {
   initCC();   // 1.154.0
   initSettingsNav();
   initCmdk();
-  initSetMode();   // 1.336.0
   initScreen();   // 1.337.0
   if ($('#advice-run')) $('#advice-run').onclick = async (e) => {
     e.target.disabled = true;
@@ -1913,7 +1912,7 @@ function showTab(name) {
   if (openRef && /^[a-z0-9]+:[\w.:|-]{1,120}$/.test(openRef)) setTimeout(() => { if (!$('#modal').open) detailOpen(openRef); }, 700);
   if (name === 'settings/blocks') name = 'ids/blk';   // 1.92.0: blokkades en whitelist staan in het IDS-tabblad
   // 1.276.0: nieuwe indeling; oude adressen (ook in meldingen en e-mails) sturen door naar de nieuwe plek
-  const MOVED = { 'settings/agents': 'servers', 'settings/actlog': 'logboek', 'settings/changelog': 'logboek', 'settings/nis2': 'compliance',
+  const MOVED = { 'settings/agents': 'servers', logboek: 'settings/actlog', 'settings/changelog': 'settings/actlog', 'settings/nis2': 'compliance',   // 1.395.0: Logboek weer in Instellingen
     'vulns/patch': 'updates', 'ids/prot': 'settings/prot', 'settings/quiet': 'settings/less',
     // 1.330.0: nieuwe indeling
     'dashboard/paths': 'net/paths', 'incidents/ids': 'ids/inc', 'vulns/leak': 'ids/leak', 'settings/allchecks': 'servers/checks', 'dashboard/allchecks': 'servers/checks', 'settings/nis2set': 'compliance/set', 'settings/ids_hunt': 'ids/hunt' };
@@ -1975,7 +1974,6 @@ function showTab(name) {
   if (name === 'incidents') { loadIncidents(); incSrcShow(); }
   if (name === 'servers') { loadSecurity(); renderAgentUpdates(); setSrvSub(srvReq || srvSub); }   // 1.276.0: de Agent Manager als pagina
   if (name === 'updates') loadPatch();
-  if (name === 'logboek') loadActLog();
   if (name === 'compliance') loadNis2();
   if (name === 'vulns') { showVulnTab(); if ($('#vuln-search')) loadVulns(); if ($('#eol-list') && !$('#vuln-tabs')) loadEol(); }
   pageWaitClose();
@@ -15589,6 +15587,7 @@ const SET_NAV = [
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
     ['conn', L('Achtergrondtaken'), ['conn'], L('Verbindingen en taken die RzSense elke minuut uitvoert.')],   // 1.330.0: was bij Overzicht
+    ['actlog', L('Logboek'), ['actlog'], L('Wat er op je servers gebeurde, wie het deed en wat er veranderde, met terugzetten.')],   // 1.395.0: was een eigen pagina
     ['transfer', L('Exporteren en importeren'), ['transfer'], L('Servers, checks en instellingen overzetten.')]]],
 ];
 /** 1.382.0: het menu in vier delen; een kopje staat boven de eerste groep van elk deel (sleutel = die groep) */
@@ -15618,7 +15617,7 @@ const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels
   idspush: 'ids', sysinfo: 'systeem', secch: 'escalatie', escalate: 'escalatie', confirm: 'bevestigen', bundle: 'bundelen',   // 1.386.0
 };   // oude adressen → tabblad op de pagina Advies
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
-let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'actlog', 'changelog', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
+let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
@@ -15632,7 +15631,7 @@ function setFind(id) {
 function showSettingsSection(id, focusEl) {
   xpClose();
   // 1.276.0: deze onderdelen zijn eigen pagina's in het hoofdmenu geworden
-  const MAIN = { agents: 'servers', actlog: 'logboek', changelog: 'logboek', nis2: 'compliance', nis2set: 'compliance/set', allchecks: 'servers/checks', ids_hunt: 'ids/hunt' };   // 1.330.0
+  const MAIN = { agents: 'servers', nis2: 'compliance', nis2set: 'compliance/set', allchecks: 'servers/checks', ids_hunt: 'ids/hunt' };   // 1.330.0
   if (MAIN[id]) {
     // 1.277.2: niet onthouden als laatste onderdeel, anders opent Instellingen voortaan deze pagina
     if (setSection === id) setSection = 'overview';
@@ -15694,12 +15693,10 @@ function showSettingsSection(id, focusEl) {
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden
   if (document.body.classList.contains('side-admin-on')) { const a = $('#side-admin-body .set-nav-subs .active') || $('#side-admin-body .set-nav-head.cur'); if (a) a.scrollIntoView({ block: 'nearest' }); }
   setPickerSet(f);
-  $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all.filter(([k]) => !setAdvHidden(k))]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
+  $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
   history.replaceState(null, '', '#settings/' + setSection);
   renderSetAttn();
   cs2Apply(setSection);   // 1.312.0: de schone stijl
-  setSimpleApply();   // 1.336.0: Eenvoudig of Uitgebreid
-  if (focusEl && focusEl.closest && focusEl.closest('.set-adv')) setModeSet('full');   // gevonden via zoeken, maar in Eenvoudig verborgen: alles tonen
   if (setSection === 'overview' || Date.now() - setHealthAt > 60000) loadSettingsHealth();
   if (setSection === 'conn') loadConn();
   if (setSection === 'templates') loadTemplates();
@@ -15837,8 +15834,7 @@ function renderSettingsNav() {
   const chev = '<svg class="set-nav-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   let sec = '';
   $('#set-navlist').innerHTML = SET_NAV.map(([g, icon, label, all]) => {
-    // 1.336.0: in Eenvoudig alleen de onderdelen die de meeste mensen gebruiken; de rest staat achter "meer in Uitgebreid"
-    const subs = all.filter(([k]) => !setAdvHidden(k)), more = all.length - subs.length;
+    const subs = all;   // 1.395.0: altijd alle onderdelen (Eenvoudig is weg)
     if (!subs.length) return '';
     const worst = all.map(([k]) => setHealth[k]).find((s) => s === 'bad') || all.map(([k]) => setHealth[k]).find((s) => s === 'warn');
     const why = all.flatMap(([k]) => setHealthWhy[k] || []);
@@ -15846,12 +15842,11 @@ function renderSettingsNav() {
     // pijltje dat draait als de groep open is
     const s0 = SET_SEC_OF[g], secHead = s0 !== sec ? `<div class="set-nav-sec">${esc((Object.values(SET_SEC).find((x) => x[0] === s0) || ['', ''])[1])}</div>` : '';
     sec = s0;
-    const one = subs.length === 1 && !more;
+    const one = subs.length === 1;
     return `${secHead}<div class="set-nav-group ${g === f.g ? 'open' : ''}" data-sec="${s0}">
       <button type="button" data-set-go="${subs[0][0]}" class="set-nav-head ${g === f.g ? 'cur' : ''}" ${g === f.g ? 'aria-current="true"' : ''}><span class="set-nav-ic">${icon}</span><span class="set-nav-l">${esc(label)}</span>${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}${
         one ? '' : chev}</button>
-      <div class="set-nav-subs">${subs.length > 1 || more ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}${
-        more ? `<button type="button" class="set-nav-more" data-set-mode="full" title="${esc(all.filter(([k]) => setAdvHidden(k)).map(([, l]) => l).join(' · '))}">＋ ${esc(L('{n} meer in Uitgebreid', { n: more }))}</button>` : ''}</div></div>`;
+      <div class="set-nav-subs">${subs.length > 1 ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}</div></div>`;
   }).join('');
 }
 
@@ -27508,127 +27503,6 @@ document.addEventListener('click', async (e) => {
     await advReload();
   } catch (ex) { toast(ex.message, 'err'); b.disabled = false; }
 });
-// ---------------------------------------------------------------- 1.336.0: de beheerportal Eenvoudig of Uitgebreid
-// Eenvoudig (de standaard) toont per kaart alleen de instellingen die je echt nodig hebt, en in de zijbalk alleen de
-// onderdelen die de meeste mensen gebruiken. Uitgebreid toont alles, zoals het altijd was. Er verandert niets aan de
-// instellingen zelf: een verborgen veld blijft in het formulier staan en houdt zijn waarde. De keuze geldt per account.
-//
-// SET_BASIC: per kaart (data-sk) de velden die in Eenvoudig blijven staan (een naam of een patroon). Kaarten die hier
-// niet staan, blijven helemaal zichtbaar. SET_ADV: onderdelen van de zijbalk die alleen in Uitgebreid staan.
-const SET_BASIC = {
-  pushover: ['pushover_enabled', 'pushover_user', 'pushover_token'],
-  ntfy: ['ntfy_enabled', 'ntfy_server', 'ntfy_topic'],
-  confirm: ['confirm_fails', 'confirm_ok'],
-  idspush: ['ids_push_mode', 'ids_digest_on', 'ids_digest_time'],
-  alarm: ['disk_forecast_days', 'trend_alert_days', 'auto_maint_enabled'],
-  chat: [/^chat_\w+_(on|url)$/],
-  mqtt: ['mqtt_enabled', 'mqtt_host', 'mqtt_port', 'mqtt_user', 'mqtt_pass'],
-  ai: ['ai_on', 'ai_provider', 'ai_ollama_url', /^ai_\w+_(key|model)$/],
-  ids: ['ids_fail_count', 'ids_fail_minutes', 'ids_block_hours'],
-  ids_edr: ['edr_on', 'edr_kill', 'edr_block', 'edr_isolate'],
-  ids_ti: ['ti_on', 'ti_abuseipdb_key', 'ti_block'],
-  ids_net: ['dns_on', 'suricata_on', 'edr_yara'],
-  dnsbl: ['dnsbl_on', 'dnsbl_ti'],
-  ids_attack: ['ids_blocklists', 'ids_geo', 'ids_geo_allowed', 'ids_outbound'],
-  proxy: ['proxy_on', 'waf_on', 'waf_mode', 'av_on', 'nids_on'],
-  cvebuzz: ['cve_buzz_on', 'cve_buzz_alert'],
-  netscan: ['net_scan', 'net_sweep_minutes'],
-  logs: ['logs_on', 'logs_max_gb'],
-  internet: ['inet_down', 'inet_up'],
-  smartmore: ['anomaly_on', 'disk_jump_on'],
-  agentdef: ['agent_auto_update', 'agent_stale_minutes'],
-  backup: ['backup_freq', 'backup_time', 'backup_keep'],
-  storage: ['retention_days', 'logs_days'],
-  access: ['lan_no_login', 'session_idle', 'login_lock_fails', 'login_lock_minutes'],
-};
-const SET_ADV = new Set(['logs', 'hibp', 'ids_ti', 'ids_dns', 'ids_ransom', 'ids_apps', 'ids_attack', 'mailsec', 'snmp', 'relays', 'sudo', 'commands',
-  'reserve', 'db', 'perf', 'conn', 'api', 'transfer']);
-const SET_FIELDS = 'input[name]:not([type=hidden]), select[name], textarea[name]';
-let setSimpleBusy = false, setSimpleTimer = null;
-
-/** 'simple' (de standaard) of 'full' */
-const setMode = () => (PREFS.set_mode === 'full' ? 'full' : 'simple');
-/** Een onderdeel dat in Eenvoudig niet in de zijbalk staat (het onderdeel dat nu open is blijft altijd staan) */
-const setAdvHidden = (key) => setMode() === 'simple' && SET_ADV.has(key) && key !== setSection;
-
-function setModeSet(mode) {
-  savePref('set_mode', mode === 'full' ? 'full' : 'simple');
-  setModePaint();
-  renderSettingsNav();
-  setSimpleApply();
-}
-
-function setModePaint() {
-  const box = $('#set-mode');
-  if (!box) return;
-  $$('[data-set-mode]', box).forEach((b) => { const on = b.dataset.setMode === setMode(); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  document.body.classList.toggle('set-simple', setMode() === 'simple');
-}
-
-/**
- * Eenvoudig toepassen op de kaarten die nu in beeld zijn: velden buiten SET_BASIC verbergen (met hun uitleg, en met een
- * rij of tussenkop waar dan niets meer in staat), en onderaan de kaart zeggen hoeveel er in Uitgebreid nog zijn.
- */
-function setSimpleApply() {
-  const root = $('#tab-settings');
-  if (!root || setSimpleBusy) return;
-  setSimpleBusy = true;
-  try {
-    $$('.set-adv', root).forEach((el) => el.classList.remove('set-adv'));
-    $$('.set-more', root).forEach((el) => el.remove());
-    if (setMode() !== 'simple') return;
-    for (const [sk, basic] of Object.entries(SET_BASIC)) {
-      const card = $(`[data-sk="${sk}"]`, root);
-      if (!card || card.classList.contains('set-off')) continue;
-      const keep = (name) => basic.some((b) => (b instanceof RegExp ? b.test(name) : b === name));
-      const blocks = new Set();
-      $$(SET_FIELDS, card).forEach((f) => {
-        if (keep(f.name)) return;
-        const blk = f.closest('label') || f.parentElement;
-        if (blk && blk !== card && !$$(SET_FIELDS, blk).some((x) => keep(x.name))) blocks.add(blk);
-      });
-      if (!blocks.size) continue;
-      const hideXp = (el) => { let n = el.nextElementSibling; while (n && n.classList.contains('xp')) { n.classList.add('set-adv'); n = n.nextElementSibling; } };
-      blocks.forEach((b) => { b.classList.add('set-adv'); hideXp(b); });
-      // een rij of groep waarin elk veld verborgen is
-      $$('.row2, .row3, .row4, fieldset, details', card).forEach((c) => {
-        const fs = $$(SET_FIELDS, c);
-        if (fs.length && fs.every((f) => f.closest('.set-adv'))) { c.classList.add('set-adv'); hideXp(c); }
-      });
-      // een tussenkop waar alleen nog uitleg of verborgen velden onder staan
-      $$('h3, h4', card).forEach((h) => {
-        const under = [];
-        for (let n = h.nextElementSibling; n && !/^H[2-4]$/.test(n.tagName); n = n.nextElementSibling) under.push(n);
-        if (under.length && under.some((n) => n.classList.contains('set-adv')) && under.every((n) => n.classList.contains('set-adv') || n.classList.contains('xp'))) {
-          h.classList.add('set-adv');
-          under.forEach((n) => n.classList.add('set-adv'));
-        }
-      });
-      const n = $$(SET_FIELDS, card).filter((f) => f.closest('.set-adv')).length;
-      if (n) {
-        card.insertAdjacentHTML('beforeend', `<p class="set-more muted small">${esc(n === 1 ? L('Nog 1 instelling in Uitgebreid.') : L('Nog {n} instellingen in Uitgebreid.', { n }))}
-          <button type="button" class="link-btn" data-set-mode="full">${esc(L('Toon alles'))}</button></p>`);
-      }
-    }
-  } finally {
-    setSimpleBusy = false;
-  }
-}
-
-function initSetMode() {
-  const root = $('#tab-settings');
-  if (!root || !$('#set-mode')) return;
-  setModePaint();
-  root.addEventListener('click', (e) => { const b = e.target.closest('[data-set-mode]'); if (b) setModeSet(b.dataset.setMode); });
-  // Een kaart die zijn velden later tekent (na het laden): opnieuw toepassen
-  new MutationObserver(() => {
-    if (setSimpleBusy || setMode() !== 'simple' || root.hidden) return;
-    clearTimeout(setSimpleTimer);
-    setSimpleTimer = setTimeout(setSimpleApply, 120);
-  }).observe(root, { childList: true, subtree: true });
-  // Een verborgen veld met een ongeldige waarde zou het opslaan stil tegenhouden: dan alles tonen
-  root.addEventListener('invalid', (e) => { if (e.target.closest && e.target.closest('.set-adv')) setModeSet('full'); }, true);
-}
 // ---------------------------------------------------------------- 1.337.0: schermmodus en de schermlink
 // Schermmodus (ingelogd): Monitoring schermvullend, zonder menu, het scherm blijft aan en de pagina wisselt om de beurt
 // tussen Monitoring, Netwerk en IDS. Esc of de knop zet hem uit. Gebruikt de bestaande TV-weergave (body.tv).

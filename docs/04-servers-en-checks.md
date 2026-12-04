@@ -886,8 +886,8 @@ Klik op een Shelly voor de grafieken van vandaag: het verbruik met de normale ba
 
 ## Wijzigingen terugzetten
 
-Elke wijziging aan servers, checks, sjablonen en instellingen staat op de pagina *Logboek* (onderdeel
-*RzSense-instellingen*), met wie, wanneer, de oude en de nieuwe waarde.
+Elke wijziging aan servers, checks, sjablonen en instellingen staat in het *Logboek* (*Instellingen → Systeem →
+Logboek*), met wie, wanneer, de oude en de nieuwe waarde.
 
 - **↩ Terugzetten** op een regel zet een gewijzigde instelling, server of check terug zoals hij was. Een verwijderde check
   of server komt terug, en een agent werkt dan meteen weer, maar de meethistorie komt niet terug. Een nieuw aangemaakte
