@@ -76,9 +76,9 @@ Een bepaalde versie vastzetten: zet in `rzsense.container` `Image=ghcr.io/rembra
 3. *Instellingen → Systeem → Back-up* → **⬆ Zip uploaden** → **↺ Terugzetten**. `config.php` uit de zip wordt in een container niet overgenomen: de container houdt zijn eigen database-instellingen.
 4. Werkt alles, zet dan de oude installatie uit. Wijzigt het adres van RzSense, zet dan bij de agents het nieuwe adres (*Servers → adres wisselen*).
 
-## Als reserve van je hoofdserver
+## Als Standby van je Active
 
-Een container op een andere machine is een goede **reserve-RzSense**: hij houdt een kopie bij van je hoofdserver. Start hem zoals hierboven en log in. Maak op de hoofdserver bij *Instellingen → Systeem → Reserve-RzSense* een koppelcode, en vul die met het adres van de hoofdserver in op dezelfde pagina van de container. Zie [Reserve-RzSense](../docs/11-toegang-en-beheer.md) in de handleiding. Houd de reserve op dezelfde versie als de hoofdserver of nieuwer: een oudere reserve zet geen kopieën terug.
+Een container op een andere machine is een goede **Standby-RzSense**: hij houdt een kopie bij van je Active. Start hem zoals hierboven en log in. Maak op de Active bij *Instellingen → Systeem → Standby-RzSense* een koppelcode, en vul die met het adres van de Active in op dezelfde pagina van de container. Zie [Standby-RzSense](../docs/11-toegang-en-beheer.md) in de handleiding. Houd de Standby op dezelfde versie als de Active of nieuwer: een oudere Standby zet geen kopieën terug.
 
 ## Wat in een container anders is
 

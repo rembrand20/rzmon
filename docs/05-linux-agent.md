@@ -168,8 +168,8 @@ Bijna alles stel je in RzSense in. In `/etc/default/rzmon-agent` (op TrueNAS: `a
 | `GUARD_MIN=6` | Na hoeveel minuten zonder rapport de bewaker ingrijpt (standaard 6, minimaal 5) |
 | `WATCHDOG=0` | Deze server doet nooit mee als waakhond |
 | `REMOTE_UPDATE=0` | Alleen met de hand bijwerken |
-| `RESERVE_AFTER=1..10` | Na hoeveel mislukte rapporten achter elkaar de agent naar de reserve-RzSense gaat (anders wat RzSense zegt, standaard 3) |
-| `MONITOR_URL_RESERVE="https://…"` | Een eigen adres voor de reserve-RzSense, in plaats van het adres dat RzSense geeft (met een geldig certificaat) |
+| `RESERVE_AFTER=1..10` | Na hoeveel mislukte rapporten achter elkaar de agent naar de Standby-RzSense gaat (anders wat RzSense zegt, standaard 3) |
+| `MONITOR_URL_RESERVE="https://…"` | Een eigen adres voor de Standby-RzSense, in plaats van het adres dat RzSense geeft (met een geldig certificaat) |
 | `RZSENSE_SELFUPDATE=0` | Draait RzSense zelf op deze server als container, dan werkt de agent die container niet bij (zie [Een container bijwerken](01-installatie.md#een-container-bijwerken)). Standaard doet hij dat wel, als RzSense erom vraagt |
 | `COMMANDS=0` / `COMMANDS=nobody` | Nooit commando's uitvoeren / nooit als root |
 | `HEAL=0` | Nooit zelf herstellen (services of containers herstarten) |
@@ -962,7 +962,7 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 |---|---|
 | `rzsense status` | de versies, het adres van RzSense, wie het werk doet, hoe hij draait (daemon, timer of cronjob), de laatste ronde en de laatste proefronde |
 | `rzsense test` | alles op een rij: de verbinding, of RzSense de server herkent, de hash en handtekening van het eigen bestand, de testlijst, de rechten op instellingen en sleutel, en systemd (daemon, watchdog, terugval). `--quick`: alleen herkennen; `--json` voor scripts |
-| `rzsense connect` | de verbinding live testen, per adres (hoofdadres, tweede adres, reserve): DNS, TCP, TLS-versie en cipher, het certificaat, de vastgezette vingerafdruk, de versleuteling (eigen sleutel, ondertekend antwoord, nonce) en het klokverschil met RzSense. `--json` voor scripts |
+| `rzsense connect` | de verbinding live testen, per adres (hoofdadres, tweede adres, Standby): DNS, TCP, TLS-versie en cipher, het certificaat, de vastgezette vingerafdruk, de versleuteling (eigen sleutel, ondertekend antwoord, nonce) en het klokverschil met RzSense. `--json` voor scripts |
 | `rzsense doctor` | loopt alles na: instellingen, adres, sleutel, DNS, verbinding, of RzSense de server herkent en de planning van de bash-agent. Bij elk probleem staat hoe je het oplost |
 | `rzsense collect` | laat zien wat de Go-agent meet, zonder iets te versturen |
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |

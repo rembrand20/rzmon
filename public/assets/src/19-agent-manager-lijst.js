@@ -32,7 +32,7 @@ function amState(h, pk) {
     case 'conn': {
       const own = ['enc', 'pin_mode', 'ip_lock', 'agent_https'].filter((k) => (h[k] || '') !== '').length;
       return {
-        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}${h.rsv && h.rsv.url ? ' · 🛟 ' + L('reserve bekend') : ''}`,
+        s: `${+h.enc_seen === 1 ? '🔐 ' + L('versleuteld') : '🔓 ' + L('onversleuteld')} · ${h.agent_fb_at ? '⚠ ' + L('via het reserve-adres') : h.agent_conn === 'http' ? 'http' : 'https'}${h.rsv && h.rsv.url ? ' · 🛟 ' + L('Standby bekend') : ''}`,
         own: own > 0, attn: !!(h.agent_ip_new || h.agent_fb_at),
       };
     }

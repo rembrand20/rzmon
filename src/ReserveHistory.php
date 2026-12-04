@@ -57,7 +57,7 @@ final class ReserveHistory
     {
         $dir = Reserve::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-            throw new RuntimeException(t('Reserve: kan de map {d} niet maken', ['d' => $dir]));
+            throw new RuntimeException(t('Standby: kan de map {d} niet maken', ['d' => $dir]));
         }
         [$from, $to] = self::window($p);
         $parts = [];
@@ -69,7 +69,7 @@ final class ReserveHistory
             $file = sprintf('out-%s-%03d.jsonl.gz', $pid, count($parts) + 1);
             $gz = gzopen("$dir/$file", 'wb6');
             if ($gz === false) {
-                throw new RuntimeException(t('Reserve: schrijven mislukt (schijf vol?)'));
+                throw new RuntimeException(t('Standby: schrijven mislukt (schijf vol?)'));
             }
             gzwrite($gz, json_encode(['h' => ['pid' => $pid, 'from' => $from, 'to' => $to, 'part' => count($parts) + 1]]) . "\n");
             $bytes = 0;
@@ -138,7 +138,7 @@ final class ReserveHistory
             try {
                 $parts = self::export($p, $pid);
             } catch (Throwable $e) {
-                return t('Reserve: geschiedenis inpakken mislukt: {e}', ['e' => $e->getMessage()]);
+                return t('Standby: geschiedenis inpakken mislukt: {e}', ['e' => $e->getMessage()]);
             }
             [$wf, $wt] = self::window($p);
             $st = ['from' => $p['from'], 'to' => $p['to'], 'wfrom' => $wf, 'wto' => $wt, 'pid' => $pid, 'parts' => $parts, 'next' => 0,
@@ -152,16 +152,16 @@ final class ReserveHistory
             $data = @file_get_contents("$dir/{$part['file']}");
             if ($data === false || !hash_equals($part['sha'], hash('sha256', $data))) {
                 save_setting('reserve_hist', '');   // weg of beschadigd: opnieuw inpakken
-                return t('Reserve: geschiedenis opnieuw inpakken');
+                return t('Standby: geschiedenis opnieuw inpakken');
             }
             $meta = ['pid' => $st['pid'], 'part' => $st['next'] + 1, 'parts' => $n, 'from' => $st['wfrom'], 'to' => $st['wto'], 'sha' => $part['sha']];
             $r = $send('hist', (string) json_encode($meta), $data);
             if (!$r['ok']) {
-                return t('Reserve: geschiedenis versturen mislukt ({e}); de volgende minuut opnieuw', ['e' => $r['error']]);
+                return t('Standby: geschiedenis versturen mislukt ({e}); de volgende minuut opnieuw', ['e' => $r['error']]);
             }
             $st['next']++;
             save_setting('reserve_hist', (string) json_encode($st));
-            return t('Reserve: geschiedenis deel {i} van {n} verstuurd', ['i' => $st['next'], 'n' => $n]);
+            return t('Standby: geschiedenis deel {i} van {n} verstuurd', ['i' => $st['next'], 'n' => $n]);
         }
         $r = $send('hist_done', (string) json_encode(['pid' => $st['pid'], 'parts' => $n]), '');
         $j = $r['ok'] ? json_decode((string) $r['body'], true) : null;
@@ -172,7 +172,7 @@ final class ReserveHistory
                 $st['next'] = max(0, min($missing) - 1);
                 save_setting('reserve_hist', (string) json_encode($st));
             }
-            return t('Reserve: hoofdserver heeft nog niet alles ({e})', ['e' => $r['error'] ?? implode(',', $missing)]);
+            return t('Standby: Active heeft nog niet alles ({e})', ['e' => $r['error'] ?? implode(',', $missing)]);
         }
         foreach ($st['parts'] as $part) {
             @unlink("$dir/{$part['file']}");
@@ -181,7 +181,7 @@ final class ReserveHistory
         $periods[$idx]['rows'] = $st['rows'];
         save_setting('reserve_periods', (string) json_encode($periods));
         save_setting('reserve_hist', '');
-        return t('Reserve: geschiedenis van {from} tot {to} is terug bij de hoofdserver ({n} rijen)', ['from' => $p['from'], 'to' => $p['to'], 'n' => $st['rows']]);
+        return t('Standby: geschiedenis van {from} tot {to} is terug bij de Active ({n} rijen)', ['from' => $p['from'], 'to' => $p['to'], 'n' => $st['rows']]);
     }
 
     // ------------------------------------------------------------------ hoofdserver: ontvangen en inlezen
@@ -278,7 +278,7 @@ final class ReserveHistory
                 $msg = t('De metingen, meldingen en gebeurtenissen van {from} tot {to} staan weer hier: {a} rijen toegevoegd ({n} bekeken).',
                     ['from' => date('d-m-Y H:i', (int) strtotime($job['from'])), 'to' => date('d-m-Y H:i', (int) strtotime($job['to'])), 'a' => $job['added'], 'n' => $job['rows']]);
                 self::saveInbox($in);
-                I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Geschiedenis van de reserve is terug'), $msg, STATUS_OK, 'system'));
+                I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Geschiedenis van de Standby is terug'), $msg, STATUS_OK, 'system'));
                 return $msg;
             }
             break;   // één periode per keer

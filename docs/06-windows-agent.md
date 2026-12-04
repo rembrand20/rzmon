@@ -261,14 +261,14 @@ en KEV zoals bij Linux. Is de update geïnstalleerd, dan staan ze bij *opgelost*
 
 Meer in [Kwetsbaarheden en updates](09-kwetsbaarheden-en-updates.md).
 
-## Adressen, relay en reserve-RzSense
+## Adressen, relay en Standby-RzSense
 
 Net als bij de Linux-agent:
 
 - **Reserve-adres** (`--fallback` bij `install`, bv. het LAN-adres van RzSense): de agent gebruikt het als het gewone
   adres niet bereikbaar is.
-- **Reserve-RzSense**: heb je een reserve-RzSense ingesteld, dan krijgt de agent dat adres vanzelf. Zijn het gewone adres
-  en het reserve-adres allebei onbereikbaar, dan rapporteert hij daarheen. Een antwoord van de reserve verandert geen
+- **Standby-RzSense**: heb je een Standby-RzSense ingesteld, dan krijgt de agent dat adres vanzelf. Zijn het gewone adres
+  en het reserve-adres allebei onbereikbaar, dan rapporteert hij daarheen. Een antwoord van de Standby verandert geen
   sleutels, adressen of opdrachten. Zie [Toegang en beheer](11-toegang-en-beheer.md).
 - **Adres van RzSense wijzigen** (*Agent Manager → Adres van RzSense*): de agent test het nieuwe adres eerst met een
   ondertekend verzoek, en stapt alleen over als het antwoord klopt. De uitkomst zie je in de Agent Manager.

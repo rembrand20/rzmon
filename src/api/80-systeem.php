@@ -90,7 +90,7 @@ switch ($action) {
     case 'reserve_code':
         // Hoofdserver: koppelcode voor een reserve (een nieuwe code maakt een oude ongeldig)
         if (Reserve::role() === 'reserve') {
-            out(['error' => t('Deze RzSense is zelf een reserve')], 422);
+            out(['error' => t('Deze RzSense is zelf een Standby')], 422);
         }
         $confirm('RESERVE');
         // 1.371.0: wie koppelt, mag in elk geval op de reserve inloggen (anders sluit je jezelf buiten)
@@ -140,7 +140,7 @@ switch ($action) {
     case 'reserve_own_notify':
         // 1.371.0: op de reserve: e-mail en meldkanalen volgen de hoofdserver, of een eigen instelling
         if (Reserve::role() !== 'reserve') {
-            out(['error' => t('Alleen op de reserve')], 422);
+            out(['error' => t('Alleen op de Standby')], 422);
         }
         $on = !empty(input()['on']);
         save_setting('reserve_own_notify', $on ? '1' : '0');
@@ -150,7 +150,7 @@ switch ($action) {
     case 'reserve_follow':
         // 1.385.0: op de hoofdserver: de reserve werkt zich bij naar dezelfde versie, na een wachttijd
         if (Reserve::role() !== 'primary') {
-            out(['error' => t('Alleen op de hoofdserver')], 422);
+            out(['error' => t('Alleen op de Active')], 422);
         }
         $in = input();
         $min = (int) ($in['min'] ?? Reserve::followMinutes());
@@ -165,7 +165,7 @@ switch ($action) {
     case 'reserve_cert_share':
         // 1.375.0: op de reserve: het certificaat van de hoofdserver gebruiken (standaard), of een eigen
         if (Reserve::role() !== 'reserve') {
-            out(['error' => t('Alleen op de reserve')], 422);
+            out(['error' => t('Alleen op de Standby')], 422);
         }
         $on = !empty(input()['on']);
         $msg = ReserveCert::setWanted($on);

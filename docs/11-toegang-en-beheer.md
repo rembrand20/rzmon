@@ -3,7 +3,7 @@
 Dit hoofdstuk gaat over wie er in RzSense mag, en hoe je RzSense zelf veilig en in de lucht houdt. Je leest hoe inloggen
 werkt (ook zonder wachtwoord op je eigen netwerk), hoe je apparaten, gebruikers, rollen en 2FA beheert, hoe RzSense van
 buiten onzichtbaar wordt en hoe je het alleen via https beheert. Daarna: de beveiligde verbinding met de agents,
-blokkades, back-up en herstel, een reserve-RzSense, de REST API, de statuspagina en een beveiligingschecklist.
+blokkades, back-up en herstel, een Standby-RzSense, de REST API, de statuspagina en een beveiligingschecklist.
 
 ## Inloggen zonder wachtwoord op je LAN
 
@@ -234,8 +234,8 @@ de database en nooit terug in de browser. Op een gewone installatie zet de hulpd
 **Verlopen.** RzSense kan een eigen certificaat niet zelf vernieuwen. Je krijgt 30, 14, 7 en 1 dag voordat het verloopt
 een melding: een warning als het in gebruik is, anders een info-melding.
 
-Op een **reserve** zijn de eigen certificaten en de koppelingen van de reserve zelf; ze komen niet mee met de kopie van
-de hoofdserver.
+Op een **Standby** zijn de eigen certificaten en de koppelingen van de Standby zelf; ze komen niet mee met de kopie van
+de Active.
 
 Zonder hulpdienst kan koppelen alleen in de terminal: `sudo php /var/www/rzmon/install/install.php --renew-cert
 --apply-certs`.
@@ -364,13 +364,13 @@ hebt geen API van je DNS-provider nodig: RzSense beantwoordt de vraag van Let's 
 
 **Eén keer instellen:**
 
-1. **Bij je DNS-beheer** drie records, bijvoorbeeld voor `reserve.jouwdomein.nl`:
+1. **Bij je DNS-beheer** drie records, bijvoorbeeld voor `standby.jouwdomein.nl`:
 
    | Soort | Naam | Wijst naar |
    |---|---|---|
-   | A | `reserve.jouwdomein.nl` | het publieke IP-adres van de server |
+   | A | `standby.jouwdomein.nl` | het publieke IP-adres van de server |
    | A | `acme.jouwdomein.nl` | hetzelfde IP-adres |
-   | NS | `_acme-challenge.reserve.jouwdomein.nl` | `acme.jouwdomein.nl` |
+   | NS | `_acme-challenge.standby.jouwdomein.nl` | `acme.jouwdomein.nl` |
 
    Het NS-record geeft alleen die ene naam aan RzSense; de rest van je domein blijft bij je eigen DNS. Zet geen
    TXT-record op `_acme-challenge.…`. Een nieuw NS-record kan tot een uur duren.
@@ -389,7 +389,7 @@ hebt geen API van je DNS-provider nodig: RzSense beantwoordt de vraag van Let's 
    https van buiten** in (9443). Het stappenplan op de kaart toont dezelfde records en commando's, ingevuld met jouw
    namen en adressen.
 4. **Voorcontrole**, dan **Proefaanvraag**, dan **Aanvragen en koppelen**. Daarna open je RzSense via
-   `https://reserve.jouwdomein.nl:9443` en zet je dat als beheeradres.
+   `https://standby.jouwdomein.nl:9443` en zet je dat als beheeradres.
 
 **Zo werkt het:** bij een aanvraag of vernieuwing start RzSense een klein DNS-servertje dat alleen op
 `_acme-challenge.<domein>` antwoordt, met de controlecode van Let's Encrypt; op elke andere vraag weigert het. Na een
@@ -418,10 +418,10 @@ daarvan een van deze twee manieren.
 
    | Soort | Naam | Wijst naar |
    |---|---|---|
-   | CNAME | `_acme-challenge.reserve` | de naam uit stap 1 |
+   | CNAME | `_acme-challenge.standby` | de naam uit stap 1 |
 
    Bij de meeste DNS-beheerders (zoals STRATO) vul je de naam in zonder je domein erachter; voluit is het
-   `_acme-challenge.reserve.jouwdomein.nl`. Zet geen TXT-record op dezelfde naam.
+   `_acme-challenge.standby.jouwdomein.nl`. Zet geen TXT-record op dezelfde naam.
 3. **Op de server** alleen https binnenlaten (poort 80 en 53 zijn niet nodig), bijvoorbeeld op 9443 in de container.
 4. **Voorcontrole** (kijkt of de CNAME goed staat), dan **Proefaanvraag**, dan **Aanvragen en koppelen**.
 
@@ -678,28 +678,28 @@ Uitzetten van vastzetten of het IP-slot vraagt om je wachtwoord.
 - De **Algemene sleutel** (onder *Geavanceerd*) is alleen nog voor heel oude agents (1.49.x). Heb je die niet meer, ruim
   hem dan op.
 
-### Active node, passive node en een tweede route
+### Active, Standby en een tweede route
 
 Agents kunnen RzSense via https bereiken: via je reverse proxy met een geldig certificaat, of rechtstreeks via
 `https://<IP van RzSense>` met het vastgezette eigen certificaat (zonder proxy en zonder iets in de trust store van de
 server).
 
 1. Klik op **Alle agents naar een ander adres…** (of per agent bij *Adres van RzSense → Wijzigen* in de Agent Manager).
-2. Kies bij **Active node** het adres van de hoofdserver uit de lijst (IP-adressen, DNS-namen, je beheeradres), of vul
+2. Kies bij **Active** het adres van de Active uit de lijst (IP-adressen, DNS-namen, je beheeradres), of vul
    zelf iets in en klik **Testen**. Onder elk adres zie je wat er staat: het eigen certificaat van RzSense, een geldig
    certificaat, http, een onbekend certificaat (dan weigert RzSense) of *niet bereikbaar*.
-3. Onder **Geavanceerd: tweede route naar de active node** kies je eventueel een tweede weg naar dezelfde hoofdserver.
-4. Is er een reserve-RzSense gekoppeld, dan staat er ook **Passive node**: het adres van de reserve. Dat geldt voor
-   alle agents (hetzelfde veld als *Adres voor de agents* bij de reserve; leeg = automatisch).
+3. Onder **Geavanceerd: tweede route naar de Active** kies je eventueel een tweede weg naar dezelfde Active.
+4. Is er een Standby-RzSense gekoppeld, dan staat er ook **Standby**: het adres van de Standby. Dat geldt voor
+   alle agents (hetzelfde veld als *Adres voor de agents* bij de Standby; leeg = automatisch).
 5. De agent krijgt het adres versleuteld en **test het eerst**. Lukt het niet, dan blijft het oude adres en zie je de
    reden. In de kolom **Verbinding** staat daarna *Overgestapt naar …*.
 
-**Advies:** rechtstreeks `https://<IP van RzSense>` bij Active node, en je beheeradres (via de DNS-rewrite naar je
+**Advies:** rechtstreeks `https://<IP van RzSense>` bij Active, en je beheeradres (via de DNS-rewrite naar je
 proxy) als tweede route. Dan hangen de agents niet af van je proxy en AdGuard. Agents buiten je netwerk (zoals een VPS) laat
 je op het externe adres. Komen alle agents via https binnen, dan stelt *Status* voor om **Agents alleen via https** aan
 te zetten.
 
-Is de active node via het gewone adres niet bereikbaar (geen verbinding, time-out, certificaatfout, 502/503/504), dan
+Is de Active via het gewone adres niet bereikbaar (geen verbinding, time-out, certificaatfout, 502/503/504), dan
 stuurt de agent zijn rapport via de tweede route. RzSense meldt dat pas na 5 minuten, in één melding voor alle agents samen. Een korte
 onderbreking geeft dus geen meldingen.
 
@@ -729,8 +729,8 @@ lokale adres (bv. `https://192.168.2.207`) niet bereiken en hoort het **externe 
 - **Bestaande agents:** staat een server buiten je netwerk en gebruikt hij nog niet het externe adres, dan zie je in de
   Agent Manager bij *Adres van RzSense* een advies met de knop **🌐 Overzetten naar het externe adres**. De agent test het
   nieuwe adres eerst; het huidige adres blijft zijn reserve-adres. RzSense zet nooit zelf over.
-- **Reserve-RzSense:** vul bij *Adres voor de agents* ook het **Extern adres (voor agents buiten je lokale netwerk)** in.
-  Agents buiten je netwerk krijgen dan dat adres van de reserve, de andere het gewone.
+- **Standby-RzSense:** vul bij *Adres voor de agents* ook het **Extern adres (voor agents buiten je lokale netwerk)** in.
+  Agents buiten je netwerk krijgen dan dat adres van de Standby, de andere het gewone.
 
 ### Het certificaat voor de agents
 
@@ -759,7 +759,7 @@ sudo php /var/www/rzmon/install/install.php --renew-cert --now       # meteen ee
 
 In de **container** staat het eigen certificaat op de nooddeur (`RZMON_DOOR_PORT`, standaard 8443); vernieuwen gaat daar
 met dezelfde knop, zonder hulpdienst. Bij het opstarten maakt de container alleen zelf een nieuw certificaat als het
-ontbreekt, of binnen 30 dagen verloopt en geen agent het vastzet. Met een reserve zie *Eén certificaat voor beide*.
+ontbreekt, of binnen 30 dagen verloopt en geen agent het vastzet. Met een Standby zie *Eén certificaat voor beide*.
 
 Dit werkt met de virtuele host van het installatiescript (`/etc/httpd/conf.d/rzmon.conf`). Bij een andere opstelling
 zet je de paden in `config.php`: `'ssl_cert' => '/pad/naar/cert.crt', 'ssl_key' => '/pad/naar/cert.key'`.
@@ -876,196 +876,201 @@ sudo php /var/www/rzmon/install/install.php --restore /pad/naar/rzmon-backup-…
 
 Uit veiligheid wordt een `config.php` met programmacode erin niet teruggezet, alleen gewone instellingen.
 
-## Reserve-RzSense
+## Standby-RzSense
 
-Een reserve is een tweede RzSense, het liefst op een andere machine (bijvoorbeeld als container), die een kopie bijhoudt
-van je hoofdserver. Valt de hoofdserver weg, dan neemt de reserve het werk vanzelf over, en geeft het daarna weer terug.
+Een Standby is een tweede RzSense, het liefst op een andere machine (bijvoorbeeld als container), die een kopie bijhoudt
+van je Active. Valt de Active weg, dan neemt de Standby het werk vanzelf over, en geeft het daarna weer terug.
 
 ### Koppelen
 
 1. Installeer RzSense een tweede keer, bijvoorbeeld als container (zie [Installatie](01-installatie.md)), en log in.
-2. Op de **hoofdserver**: *Instellingen → Systeem → Reserve-RzSense* → **Koppelcode maken** (met je wachtwoord). De code
+2. Op de **Active**: *Instellingen → Systeem → Standby-RzSense* → **Koppelcode maken** (met je wachtwoord). De code
    werkt één keer en 1 uur.
-3. Op de **reserve**, op dezelfde pagina: vul het adres van de hoofdserver in (bijvoorbeeld je beheeradres) en de code,
-   en klik **Koppelen als reserve**.
-4. Binnen een paar minuten komt de eerste volledige kopie binnen. Daarna log je op de reserve in met je account van de
-   hoofdserver.
+3. Op de **Standby**, op dezelfde pagina: vul het adres van de Active in (bijvoorbeeld je beheeradres) en de code,
+   en klik **Koppelen als Standby**.
+4. Binnen een paar minuten komt de eerste volledige kopie binnen. Daarna log je op de Standby in met je account van de
+   Active.
 
 ### In één oogopslag
 
-Zodra een reserve gekoppeld is, zie je op **beide** RzSense-servers hoe het ervoor staat:
+Zodra een Standby gekoppeld is, zie je op **beide** RzSense-servers hoe het ervoor staat:
 
-- **Chip in de bovenbalk** (op elke pagina): 🟢 *Hoofd actief · reserve klaar*, 🟠 *Reserve actief* (de reserve doet
-  het werk) of 🔴 *Reserve loopt achter*. Op een telefoon is het alleen een gekleurd rondje. Klik erop voor het dashboard.
-- **Blokje op het dashboard** (*Hoofdserver en reserve*): beide servers met welke actief is en wanneer de andere het
-  laatst gezien is, de laatste kopie en de laatste volledige kopie, of de versies gelijk zijn, hoeveel agents de reserve
+- **Chip in de bovenbalk** (op elke pagina): 🟢 *Active actief · Standby klaar*, 🟠 *Standby actief* (de Standby doet
+  het werk) of 🔴 *Standby loopt achter*. Op een telefoon is het alleen een gekleurd rondje. Klik erop voor het dashboard.
+- **Blokje op het dashboard** (*Active en Standby*): beide servers met welke actief is en wanneer de andere het
+  laatst gezien is, de laatste kopie en de laatste volledige kopie, of de versies gelijk zijn, hoeveel agents de Standby
   kennen, en wat er aandacht nodig heeft.
-- **Let op** (oranje): 10 minuten geen contact tussen de twee, of een andere versie (behalve als de reserve keurig volgt,
-  zie hieronder). **Loopt achter** (rood): een uur geen kopie. Dan krijg je ook een melding *Reserve-RzSense loopt
+- **Let op** (oranje): 10 minuten geen contact tussen de twee, of een andere versie (behalve als de Standby keurig volgt,
+  zie hieronder). **Loopt achter** (rood): een uur geen kopie. Dan krijg je ook een melding *Standby-RzSense loopt
   achter*, en *loopt weer bij* als het weer goed is.
 
-### De reserve werkt zich vanzelf bij
+### De Standby werkt zich vanzelf bij
 
-Werk je de hoofdserver bij (met de knop, automatisch 's nachts of met een nieuwe image), dan werkt de reserve zich bij
+Werk je de Active bij (met de knop, automatisch 's nachts of met een nieuwe image), dan werkt de Standby zich bij
 naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
 
-- **Niet tegelijk.** De reserve wacht tot de hoofdserver een tijd goed draait op de nieuwe versie, standaard
-  **30 minuten**. Gaat de nieuwe versie op de hoofdserver mis, dan heb je zo nog de reserve op de oude. Tot die tijd
-  houdt de reserve zijn laatste kopie.
-- **Instellen** op de hoofdserver bij *Instellingen → Systeem → Bijwerken*: **Reserve-node ook bijwerken** (standaard
+- **Niet tegelijk.** De Standby wacht tot de Active een tijd goed draait op de nieuwe versie, standaard
+  **30 minuten**. Gaat de nieuwe versie op de Active mis, dan heb je zo nog de Standby op de oude. Tot die tijd
+  houdt de Standby zijn laatste kopie.
+- **Instellen** op de Active bij *Instellingen → Systeem → Bijwerken*: **Standby-node ook bijwerken** (standaard
   aan) en **Wachten**: meteen, na 30 minuten, na 2 uur of na 1 dag.
 - **Elke manier van installeren:**
-  - met git (install-rocky.sh): de reserve werkt zichzelf bij via de hulpdienst, net als met de knop;
-  - in een container: de **agent op de server van de reserve** doet het (zie
+  - met git (install-rocky.sh): de Standby werkt zichzelf bij via de hulpdienst, net als met de knop;
+  - in een container: de **agent op de server van de Standby** doet het (zie
     [Een container bijwerken](01-installatie.md#een-container-bijwerken)). Zet daarvoor een agent op die server en koppel
-    hem aan de hoofdserver;
-  - zonder hulpdienst of agent: de reserve zegt dat hij het niet zelf kan, met het commando erbij.
-- Op de kaart **Reserve-RzSense** zie je bij *Bijwerken* hoe de reserve bijgewerkt wordt en wat hij doet: wachten tot
+    hem aan de Active;
+  - zonder hulpdienst of agent: de Standby zegt dat hij het niet zelf kan, met het commando erbij.
+- Op de kaart **Standby-RzSense** zie je bij *Bijwerken* hoe de Standby bijgewerkt wordt en wat hij doet: wachten tot
   hoe laat, bezig, of waarom het niet lukt. Lukt het een uur na de wachttijd nog niet, dan krijg je een melding
-  *Reserve-RzSense is niet bijgewerkt* (van de hoofdserver; de reserve zelf meldt niets).
+  *Standby-RzSense is niet bijgewerkt* (van de Active; de Standby zelf meldt niets).
 
 ### Hoe het bijhouden werkt
 
-- De reserve vraagt elke minuut aan de hoofdserver hoe het gaat. De hoofdserver hoeft de reserve dus niet te kunnen
+- De Standby vraagt elke minuut aan de Active hoe het gaat. De Active hoeft de Standby dus niet te kunnen
   bereiken.
 - **Elke 15 minuten** komt er een kleine kopie: servers, checks, agentsleutels, instellingen (ook de meldkanalen) en
   gebruikers. **Elke nacht om 3 uur** een volledige kopie, met de geschiedenis.
-- De reserve haalt de kopieën rustig op en controleert elke kopie voordat hij hem terugzet.
-- Van de reserve zelf blijven: sessies, onthouden apparaten en passkeys, en de instellingen voor zijn eigen adres,
+- De Standby haalt de kopieën rustig op en controleert elke kopie voordat hij hem terugzet.
+- Van de Standby zelf blijven: sessies, onthouden apparaten en passkeys, en de instellingen voor zijn eigen adres,
   proxy, https, Let's Encrypt, toegang van buiten, back-ups en updates.
-- Een reserve in stand-by doet verder niets: geen checks, meldingen of rapporten. Bovenaan staat *Dit is de reserve van
+- Een Standby in stand-by doet verder niets: geen checks, meldingen of rapporten. Bovenaan staat *Dit is de Standby van
   …*.
-- **Een passieve node verstuurt nooit een melding**, via geen enkel kanaal: een reserve in stand-by, en ook een
-  hoofdserver die het werk met de hand heeft overgedragen. Dat geldt ook voor wat er op die node zelf gebeurt (iemand
+- **Een Standby verstuurt nooit een melding**, via geen enkel kanaal: een Standby in stand-by, en ook een
+  Active die het werk met de hand heeft overgedragen. Dat geldt ook voor wat er op die node zelf gebeurt (iemand
   logt in, een blokkade, een toegangsaanvraag, het certificaat). Zulke meldingen staan wel op zijn pagina Meldingen, met
-  *passieve node: de actieve node verstuurt de meldingen*. De melding *Hoofdserver is terug* bij het teruggeven komt wel.
-  Wat je zelf met een knop doet (een testbericht 🧪, *wachtwoord vergeten*, de noodlink), werkt ook op een passieve node.
-  Zodra de reserve het werk overneemt, verstuurt hij alles via alle kanalen.
+  *Standby: de Active verstuurt de meldingen*. De melding *Active is terug* bij het teruggeven komt wel.
+  Wat je zelf met een knop doet (een testbericht 🧪, *wachtwoord vergeten*, de noodlink), werkt ook op een Standby.
+  Zodra de Standby het werk overneemt, verstuurt hij alles via alle kanalen.
 
-### De reserve is alleen-lezen
+### De Standby is alleen-lezen
 
-Alles staat ingesteld vanuit de hoofdserver. Op de reserve kun je servers, checks en instellingen niet wijzigen: RzSense
-weigert dat met *Alleen-lezen: dit is de reserve*, en in *Instellingen* zijn die kaarten grijs. Wél op de reserve:
+Alles staat ingesteld vanuit de Active. Op de Standby kun je servers, checks en instellingen niet wijzigen: RzSense
+weigert dat met *Alleen-lezen: dit is de Standby*, en in *Instellingen* zijn die kaarten grijs. Wél op de Standby:
 
 - **de eigen instellingen**: https en Let's Encrypt, het beheeradres, toegang van buiten, back-ups, updates en de kaart
-  *Reserve-RzSense* zelf;
-  staat op de reserve het beheeradres van de hoofdserver (bijvoorbeeld na het terugzetten van een back-up van de
-  hoofdserver), dan negeert de reserve dat adres en verdwijnt het bij de volgende kopie. Geef de reserve een eigen
-  adres, bijvoorbeeld `https://reserve.jouwdomein.nl`;
-- **e-mail en meldkanalen**, als je bij *Instellingen → Systeem → Reserve-RzSense* (op de reserve) **Eigen instelling op
-  de reserve** aanzet. Dan stel je ze op de reserve in en worden ze niet overschreven. Uit: ze volgen de hoofdserver;
+  *Standby-RzSense* zelf;
+  staat op de Standby het beheeradres van de Active (bijvoorbeeld na het terugzetten van een back-up van de
+  Active), dan negeert de Standby dat adres en verdwijnt het bij de volgende kopie. Geef de Standby een eigen
+  adres, bijvoorbeeld `https://standby.jouwdomein.nl`;
+- **e-mail en meldkanalen**, als je bij *Instellingen → Systeem → Standby-RzSense* (op de Standby) **Eigen instelling op
+  de Standby** aanzet. Dan stel je ze op de Standby in en worden ze niet overschreven. Uit: ze volgen de Active;
 - **storingen bevestigen en onderhoud**, en je eigen sessies, apparaten en passkeys;
-- als de reserve **het werk heeft overgenomen**, ook bedienen: IDS-incidenten afhandelen en IP's blokkeren. Wat je dan
-  doet, gaat bij het teruggeven mee naar de hoofdserver.
+- als de Standby **het werk heeft overgenomen**, ook bedienen: IDS-incidenten afhandelen en IP's blokkeren. Wat je dan
+  doet, gaat bij het teruggeven mee naar de Active.
 
-### Toegestane apparaten op de reserve
+### Toegestane apparaten op de Standby
 
-Gebruik je *Onzichtbaar van buiten* met toegestane apparaten, dan mogen **dezelfde apparaten ook op de reserve**. De
+Gebruik je *Onzichtbaar van buiten* met toegestane apparaten, dan mogen **dezelfde apparaten ook op de Standby**. De
 lijst toegestane apparaten komt met de kopie mee (alleen de vingerafdruk van de sleutel, nooit de sleutel zelf), en
-een apparaat dat je op de hoofdserver intrekt, verdwijnt ook van de reserve. Een apparaat dat je op de reserve zelf
+een apparaat dat je op de Active intrekt, verdwijnt ook van de Standby. Een apparaat dat je op de Standby zelf
 toestaat, blijft daar staan.
 
-Daarvoor moet je browser het apparaat-cookie ook naar de reserve sturen. Met een gekoppelde reserve zet RzSense dat
-cookie daarom voor het domein dat beide delen: bij `rzmon.jouwdomein.nl` en `reserve.jouwdomein.nl` is dat
-`jouwdomein.nl`. Een apparaat krijgt dat nieuwe cookie vanzelf bij zijn volgende bezoek aan de hoofdserver (via https);
-daarna komt het ook op de reserve binnen, ook als de hoofdserver plat ligt.
+Daarvoor moet je browser het apparaat-cookie ook naar de Standby sturen. Met een gekoppelde Standby zet RzSense dat
+cookie daarom voor het domein dat beide delen: bij `rzmon.jouwdomein.nl` en `standby.jouwdomein.nl` is dat
+`jouwdomein.nl`. Een apparaat krijgt dat nieuwe cookie vanzelf bij zijn volgende bezoek aan de Active (via https);
+daarna komt het ook op de Standby binnen, ook als de Active plat ligt.
 
 Goed om te weten:
 
 - Dit werkt alleen als beide een naam onder hetzelfde domein hebben, niet met een IP-adres.
 - Het cookie gaat dan ook naar je andere subdomeinen (zoals `ha.jouwdomein.nl`). Wie het daar zou onderscheppen, komt
   alleen langs de apparaat-controle: wachtwoord en 2FA blijven altijd nodig.
-- *Onthoud mij* en passkeys gaan niet mee: op de reserve log je met je wachtwoord en 2FA in.
+- *Onthoud mij* en passkeys gaan niet mee: op de Standby log je met je wachtwoord en 2FA in.
 
-### Wie mag op de reserve inloggen
+### Wie mag op de Standby inloggen
 
-Standaard niemand. Op de **hoofdserver** zet je bij *Instellingen → Toegang tot RzSense → Gebruikers* per account **🛟** aan (*Mag
-inloggen op de reserve*); dat komt mee met de kopie. Wie de koppelcode maakt, krijgt het vinkje vanzelf. Heeft geen
-enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserver.
+Standaard niemand. Op de **Active** zet je bij *Instellingen → Toegang tot RzSense → Gebruikers* per account **🛟** aan (*Mag
+inloggen op de Standby*); dat komt mee met de kopie. Wie de koppelcode maakt, krijgt het vinkje vanzelf. Heeft geen
+enkele beheerder het, dan waarschuwt de kaart *Standby-RzSense* op de Active.
 
-- Inloggen zonder account op je lokale netwerk werkt op de reserve niet.
-- **Noodgeval** (de hoofdserver is weg en niemand heeft het vinkje): op de reserve-server zelf
-  `sudo -u apache php /var/www/rzmon/install/install.php --reserve-login <gebruiker>` (bij een container: in de container).
-  Dat blijft staan bij een kopie; met `--off` erachter haal je het weer weg. Op de kaart *Reserve-RzSense* staat het bij
+- Inloggen zonder account op je lokale netwerk werkt op de Standby niet.
+- **Noodgeval** (de Active is weg en niemand heeft het vinkje): op de Standby-server zelf
+  `sudo -u apache php /var/www/rzmon/install/install.php --Standby-login <gebruiker>` (bij een container: in de container).
+  Dat blijft staan bij een kopie; met `--off` erachter haal je het weer weg. Op de kaart *Standby-RzSense* staat het bij
   *Noodtoegang*.
-- Heeft de reserve een oudere versie dan de hoofdserver, dan zet hij niets terug tot hij is bijgewerkt.
+- Heeft de Standby een oudere versie dan de Active, dan zet hij niets terug tot hij is bijgewerkt.
 
 ### Overnemen en teruggeven
 
-- **Adres voor de agents:** de hoofdserver geeft zijn agents het adres van de reserve versleuteld mee. Laat je het veld
-  leeg, dan kiest RzSense zelf: het adres dat de reserve meldt als agents dat kunnen controleren, en anders https op het
-  IP-adres van de reserve met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
-  ander. Op de pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
-- **Extern adres (voor agents buiten je lokale netwerk):** het adres van de reserve voor agents waarvan het IP-adres
+- **Adres voor de agents:** de Active geeft zijn agents het adres van de Standby versleuteld mee. Laat je het veld
+  leeg, dan kiest RzSense zelf: het adres dat de Standby meldt als agents dat kunnen controleren, en anders https op het
+  IP-adres van de Standby met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
+  ander. Op de pagina zie je hoeveel agents de Standby al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
+- **Extern adres (voor agents buiten je lokale netwerk):** het adres van de Standby voor agents waarvan het IP-adres
   niet bij *Lokale netwerken* staat (zie *Servers buiten je lokale netwerk*). Leeg = alle agents krijgen hetzelfde adres.
-- Een agent probeert de reserve alleen als hij de hoofdserver én zijn tweede route niet bereikt, en pas na een
+- Een agent probeert de Standby alleen als hij de Active én zijn tweede route niet bereikt, en pas na een
   aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
   10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.
-- **Altijd maar één active node.** De reserve neemt pas iets aan als hij het werk heeft overgenomen; in stand-by zegt hij
-  "nog niet" en bewaart de agent zijn metingen. Heeft de reserve overgenomen, dan gaan de rapporten en logs daarheen,
-  zonder eerst de hoofdserver te proberen. Zolang de reserve actief is, neemt de hoofdserver zelf niets aan en verstuurt
-  hij geen meldingen, ook als hij weer bereikbaar is. Zegt de reserve dat hij weer stand-by is, dan is dat voor de agent
+- **Altijd maar één Active.** De Standby neemt pas iets aan als hij het werk heeft overgenomen; in stand-by zegt hij
+  "nog niet" en bewaart de agent zijn metingen. Heeft de Standby overgenomen, dan gaan de rapporten en logs daarheen,
+  zonder eerst de Active te proberen. Zolang de Standby actief is, neemt de Active zelf niets aan en verstuurt
+  hij geen meldingen, ook als hij weer bereikbaar is. Zegt de Standby dat hij weer stand-by is, dan is dat voor de agent
   het seintje om terug te gaan. Per server kun je het aantal overschrijven met `RESERVE_AFTER=` in de instellingen van de agent, en een
   eigen adres zetten met `MONITOR_URL_RESERVE=`.
-- In de **Agent Manager** staat bij *Verbinding* per agent de **passieve node**: 🛟 met het adres van de reserve, na
-  hoeveel mislukte rapporten hij overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging. Zie je
-  geen 🛟, dan kent de agent de reserve nog niet. Doet de reserve het werk, dan staat er *de passive node is nu de
-  active node*.
-- De reserve **neemt over** als hij de hoofdserver zelf al een aantal minuten niet bereikt (bij *Adres voor de agents*:
-  *Overnemen na … minuten zonder hoofdserver*, 1 tot 30, standaard 5) én er een echt rapport van een
-  bekende agent binnenkomt. Zo werken er nooit twee tegelijk. Je krijgt de melding *Reserve-RzSense heeft het werk
+- In de **Agent Manager** staat bij *Verbinding* per agent de **Standby**: 🛟 met het adres van de Standby, na
+  hoeveel mislukte rapporten hij overstapt, hoeveel het er nu zijn, en of het laatste rapport via de Standby ging. Zie je
+  geen 🛟, dan kent de agent de Standby nog niet. Doet de Standby het werk, dan staat er *de Standby is nu de
+  Active*.
+- De Standby **neemt over** als hij de Active zelf al een aantal minuten niet bereikt (bij *Adres voor de agents*:
+  *Overnemen na … minuten zonder Active*, 1 tot 30, standaard 5) én er een echt rapport van een
+  bekende agent binnenkomt. Zo werken er nooit twee tegelijk. Je krijgt de melding *Standby-RzSense heeft het werk
   overgenomen* en bovenaan staat een oranje balk.
-- Een actieve reserve verandert niets aan de agents: geen nieuwe sleutels, adressen of updates.
-- Bereikt de reserve de hoofdserver **tien minuten achter elkaar**, dan gaat hij terug naar stand-by (*Hoofdserver is
-  terug*), laat dat meteen aan de hoofdserver weten en stuurt de agents terug.
-- **In de bovenbalk** staan twee kleine RzSense-logo's: de hoofdserver en de reserve. Groen met een **A** is de active
-  node, paars met een **S** de standby node; wisselt het werk, dan wisselen letter en kleur mee. Een dun randje = de
-  RzSense waar je nu op kijkt. Een gekleurd bolletje ervoor betekent dat er iets aandacht nodig heeft (zie de tooltip of
-  het blokje op het dashboard).
+- Een actieve Standby verandert niets aan de agents: geen nieuwe sleutels, adressen of updates.
+- Bereikt de Standby de Active **tien minuten achter elkaar**, dan gaat hij terug naar stand-by (*Active is
+  terug*), laat dat meteen aan de Active weten en stuurt de agents terug.
+- **In de zijbalk** (op een telefoon in de bovenbalk) staan twee logootjes met hun naam: groen met een **A** is
+  **Active**, de server die het werk doet; paars met een **S** is **Standby**. De namen volgen het werk: neemt de
+  Standby het over, dan heet die server vanaf dat moment Active en de andere Standby. Welke server het is, zie je aan
+  het adres. Een streepje onder de naam = de server waar je nu op kijkt. Een gekleurde rand betekent dat er iets
+  aandacht nodig heeft (zie de tooltip).
+- **Op het dashboard** staat de kaart *Active en Standby*: per server het logootje, de naam, *Deze* bij de server waar
+  je op kijkt, het adres en wanneer hij het laatst gezien is; ertussen hoe oud de laatste kopie is, en eronder de
+  laatste en volledige kopie, de versies, hoeveel agents de Standby kennen en na hoeveel mislukte rapporten ze
+  overstappen.
 - De **geschiedenis van die periode** (metingen, statuswisselingen, meldingen, EDR- en SSH-gebeurtenissen) gaat daarna
-  vanzelf terug naar de hoofdserver, in delen van één per minuut. Dubbele rijen ontstaan niet. Bij een lange periode kan
-  dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de reserve is
+  vanzelf terug naar de Active, in delen van één per minuut. Dubbele rijen ontstaan niet. Bij een lange periode kan
+  dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de Standby is
   terug*.
 
 ### Eén certificaat voor beide (zonder reverse proxy)
 
-Agents controleren het eigen certificaat van RzSense aan de vingerafdruk van de sleutel. Daarom gebruiken de hoofdserver
-en de reserve standaard **hetzelfde eigen certificaat**:
+Agents controleren het eigen certificaat van RzSense aan de vingerafdruk van de sleutel. Daarom gebruiken de Active
+en de Standby standaard **hetzelfde eigen certificaat**:
 
-- De hoofdserver zet de namen en IP-adressen van de reserve erbij in zijn eigen certificaat (*Certificaat voor de
+- De Active zet de namen en IP-adressen van de Standby erbij in zijn eigen certificaat (*Certificaat voor de
   agents*). Ontbreken ze, dan maakt hij vanzelf een nieuw certificaat, in twee stappen als er agents met een vastgezet
   certificaat zijn, zodat er geen enkele agent buiten de deur komt te staan.
-- Certificaat en sleutel gaan versleuteld mee naar de reserve, die ze in zijn webserver zet: Apache op een gewone
-  installatie (via de hulpdienst), of nginx op de nooddeur in de container. Wordt het certificaat op de hoofdserver
-  vernieuwd, dan volgt de reserve vanzelf.
-- Zo vertrouwen de agents de reserve meteen op `https://<IP-adres van de reserve>` (in de container met de poort van de
+- Certificaat en sleutel gaan versleuteld mee naar de Standby, die ze in zijn webserver zet: Apache op een gewone
+  installatie (via de hulpdienst), of nginx op de nooddeur in de container. Wordt het certificaat op de Active
+  vernieuwd, dan volgt de Standby vanzelf.
+- Zo vertrouwen de agents de Standby meteen op `https://<IP-adres van de Standby>` (in de container met de poort van de
   nooddeur, standaard `:8443`), **zonder reverse proxy** en zonder Let's Encrypt.
-- Op de kaart *Reserve-RzSense* staat bij **Certificaat** hoe het ervoor staat, op beide servers. Kan RzSense het niet
-  zelf doen (geen hulpdienst), dan staat daar het commando voor de terminal: `--renew-cert --share` op de hoofdserver,
-  `--renew-cert --shared` op de reserve.
-- Liever een eigen certificaat op de reserve? Zet op de **reserve** *Het certificaat van de hoofdserver gebruiken* uit;
-  hij maakt dan weer een eigen. Agents krijgen het adres van de reserve dan alleen als het een geldig certificaat heeft.
-- **Let's Encrypt** voor een eigen naam kan op de reserve daarnaast gewoon (*Toegang tot RzSense → Let's Encrypt*): dat
+- Op de kaart *Standby-RzSense* staat bij **Certificaat** hoe het ervoor staat, op beide servers. Kan RzSense het niet
+  zelf doen (geen hulpdienst), dan staat daar het commando voor de terminal: `--renew-cert --share` op de Active,
+  `--renew-cert --shared` op de Standby.
+- Liever een eigen certificaat op de Standby? Zet op de **Standby** *Het certificaat van de Active gebruiken* uit;
+  hij maakt dan weer een eigen. Agents krijgen het adres van de Standby dan alleen als het een geldig certificaat heeft.
+- **Let's Encrypt** voor een eigen naam kan op de Standby daarnaast gewoon (*Toegang tot RzSense → Let's Encrypt*): dat
   certificaat is voor die naam, het gedeelde blijft voor het IP-adres.
-- De sleutel staat zo op twee machines. Dat voegt weinig toe: de reserve heeft al een volledige kopie van de database,
+- De sleutel staat zo op twee machines. Dat voegt weinig toe: de Standby heeft al een volledige kopie van de database,
   met de sleutels van alle agents. Je browser blijft het eigen certificaat een waarschuwing geven; voor het beheer via
   een naam is Let's Encrypt de nette weg.
 
 ### Met de hand overdragen (gepland onderhoud)
 
-Wil je de hoofdserver bijwerken, herstarten of verhuizen, dan draag je het werk vooraf over:
+Wil je de Active bijwerken, herstarten of verhuizen, dan draag je het werk vooraf over:
 
-1. Op de **hoofdserver**: *Instellingen → Systeem → Reserve-RzSense* → **🛟 Overdragen aan de reserve** (bevestig met
-   *OVERNEMEN*). De hoofdserver stopt met checks en meldingen en weigert de rapporten van de agents; die gaan na hun
-   ingestelde aantal pogingen naar de reserve.
-2. De reserve ziet dat bij zijn volgende contact (binnen een minuut) en **neemt meteen over**, zonder de gewone 5 minuten
-   te wachten. Hij houdt het werk, ook als de hoofdserver tussendoor even weg is of terugkomt.
-3. Klaar? Klik op **↩ Teruggeven**, op de hoofdserver of op de reserve. De reserve geeft het werk binnen een paar minuten
+1. Op de **Active**: *Instellingen → Systeem → Standby-RzSense* → **🛟 Overdragen aan de Standby** (bevestig met
+   *OVERNEMEN*). De Active stopt met checks en meldingen en weigert de rapporten van de agents; die gaan na hun
+   ingestelde aantal pogingen naar de Standby.
+2. De Standby ziet dat bij zijn volgende contact (binnen een minuut) en **neemt meteen over**, zonder de gewone 5 minuten
+   te wachten. Hij houdt het werk, ook als de Active tussendoor even weg is of terugkomt.
+3. Klaar? Klik op **↩ Teruggeven**, op de Active of op de Standby. De Standby geeft het werk binnen een paar minuten
    terug, met de geschiedenis van die periode, zoals na een storing.
 
-Op de **reserve** staat ook **🛟 Nu overnemen**. Is de hoofdserver bereikbaar, dan doet dat hetzelfde als hierboven. Is
-hij weg, dan neemt de reserve meteen over in plaats van na 5 minuten. Teruggeven vanaf de reserve kan pas als de
-hoofdserver weer bereikbaar is.
+Op de **Standby** staat ook **🛟 Nu overnemen**. Is de Active bereikbaar, dan doet dat hetzelfde als hierboven. Is
+hij weg, dan neemt de Standby meteen over in plaats van na 5 minuten. Teruggeven vanaf de Standby kan pas als de
+Active weer bereikbaar is.
 
 ### Veiligheid
 
@@ -1073,9 +1078,9 @@ hoofdserver weer bereikbaar is.
   versleuteld, bovenop https. Een verzoek telt één keer en is 5 minuten geldig.
 - Een verkeerde code of sleutel krijgt een gewone 404.
 - De sleutel staat niet in de export van instellingen en niet in het logboek.
-- Gebruik je de bescherming van je reverse proxy met *alleen vanaf mijn netwerk*, dan komt de reserve er na het eerste
+- Gebruik je de bescherming van je reverse proxy met *alleen vanaf mijn netwerk*, dan komt de Standby er na het eerste
   contact vanzelf bij. Komt hij van buiten je netwerk, koppel hem dan eerst vanuit je netwerk.
-- **Ontkoppelen** kan aan beide kanten. Op de hoofdserver gaan dan ook de kopieën weg.
+- **Ontkoppelen** kan aan beide kanten. Op de Active gaan dan ook de kopieën weg.
 
 ## De REST API
 

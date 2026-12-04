@@ -201,7 +201,7 @@ final class OwnCert
         $p = self::paths();
         $in = ReserveCert::incoming();
         if (!$p || !$in) {
-            return ['ok' => false, 'error' => !$p ? t('Waar het certificaat staat, is niet bekend. Zet ssl_cert en ssl_key in config.php.') : t('Nog geen certificaat van de hoofdserver')];
+            return ['ok' => false, 'error' => !$p ? t('Waar het certificaat staat, is niet bekend. Zet ssl_cert en ssl_key in config.php.') : t('Nog geen certificaat van de Active')];
         }
         if ((string) (self::current()['pin'] ?? '') === $in['pin'] && is_file($p['cert'] . '.shared')) {
             return ['ok' => true, 'error' => null, 'same' => true];

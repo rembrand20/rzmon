@@ -256,7 +256,7 @@ podman build -f container/Containerfile -t localhost/rzsense .
 4. Werkt alles, zet dan de oude installatie uit. Verandert het adres van RzSense, geef de agents dan het nieuwe adres
    (zie [Linux-agent](05-linux-agent.md)).
 
-Een container op een andere machine is ook een goede **reserve-RzSense** die een kopie van je hoofdserver bijhoudt.
+Een container op een andere machine is ook een goede **Standby-RzSense** die een kopie van je Active bijhoudt.
 Zie [Toegang en beheer](11-toegang-en-beheer.md).
 
 ## Met de hand op Rocky Linux, RHEL of AlmaLinux

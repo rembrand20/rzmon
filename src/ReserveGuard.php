@@ -64,7 +64,7 @@ final class ReserveGuard
     public static function gate(string $action): void
     {
         if (!self::allows($action)) {
-            out(['error' => t('Alleen-lezen: dit is de reserve. Stel dit in op de hoofdserver ({url}); het komt dan vanzelf mee.',
+            out(['error' => t('Alleen-lezen: dit is de Standby. Stel dit in op de Active ({url}); het komt dan vanzelf mee.',
                 ['url' => (string) setting('reserve_primary_url', '')]), 'reserve_ro' => true], 403);
         }
     }

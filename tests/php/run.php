@@ -4236,7 +4236,7 @@ $GLOBALS['sm_config']['backup_dir'] = sys_get_temp_dir() . '/rzmon-ci-rs-' . get
 @mkdir(Backup::dir(), 0700, true);
 $rk = random_bytes(32);
 $rbox = Reserve::seal('geheim 🛟', $rk);
-ok(Reserve::open($rbox, $rk) === 'geheim 🛟' && Reserve::open($rbox, random_bytes(32)) === null && Reserve::open(substr($rbox, 0, -1) . 'x', $rk) === null,
+ok(Reserve::open($rbox, $rk) === 'geheim 🛟' && Reserve::open($rbox, random_bytes(32)) === null && Reserve::open(substr($rbox, 0, -1) . ($rbox[-1] === 'x' ? 'y' : 'x'), $rk) === null,
     'reserve: versleuteld, alleen met de juiste sleutel, niet te veranderen');
 ok(Reserve::codeKey('abcde-fghjk-lmnpq-rstuv') === Reserve::codeKey('ABCDEFGHJKLMNPQRSTUV') && Reserve::codeKey('ABCDEFGHJKLMNPQRSTUV') !== Reserve::codeKey('ABCDEFGHJKLMNPQRSTUW'),
     'reserve: koppelcode met of zonder streepjes en kleine letters');
@@ -4491,11 +4491,11 @@ save_setting('reserve_state', '');
 unset($GLOBALS['rz_settings']);
 $pn = Notify::send('ci passief', 'x', ['status' => STATUS_CRIT, 'event' => 'problem']);
 $pnOk = Notify::send('ci passief', 'x', ['status' => STATUS_CRIT, 'event' => 'problem', 'passive_ok' => true]);
-ok(Reserve::passive() && $pn['push_skipped'] && str_contains(implode(' ', $pn['errors']), 'passieve node') && !str_contains(implode(' ', $pnOk['errors']), 'passieve node'),
+ok(Reserve::passive() && $pn['push_skipped'] && str_contains(implode(' ', $pn['errors']), 'de Active verstuurt') && !str_contains(implode(' ', $pnOk['errors']), 'de Active verstuurt'),
     'passieve node: een reserve in stand-by verstuurt niets (behalve de melding van het teruggeven zelf)');
 Monitor::notifySystem('⚠️ ci-test passief', 'x', STATUS_WARN, 'problem');
 $pnRow = q("SELECT message, sent_ok, email_ok FROM alerts WHERE title = '⚠️ ci-test passief' ORDER BY id DESC LIMIT 1")->fetch();
-ok($pnRow !== false && (int) $pnRow['sent_ok'] === 0 && $pnRow['email_ok'] === null && str_contains((string) $pnRow['message'], 'passieve node'),
+ok($pnRow !== false && (int) $pnRow['sent_ok'] === 0 && $pnRow['email_ok'] === null && str_contains((string) $pnRow['message'], 'de Active verstuurt'),
     'passieve node: de melding staat wel op de pagina Meldingen, met de reden');
 q("DELETE FROM alerts WHERE title = '⚠️ ci-test passief'");
 save_setting('reserve_state', 'active');

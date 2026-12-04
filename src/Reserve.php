@@ -135,7 +135,7 @@ final class Reserve
     public static function takeNow(): ?string
     {
         if (self::key() === '') {
-            return t('Er is geen reserve gekoppeld');
+            return t('Er is geen Standby gekoppeld');
         }
         if (self::role() === 'primary') {
             save_setting('reserve_handover', now());
@@ -164,7 +164,7 @@ final class Reserve
             return null;
         }
         $r = self::call((string) setting('reserve_primary_url', ''), 'handover', ['on' => false], self::key(), 20);
-        return $r['ok'] ? null : t('De hoofdserver is niet bereikbaar: teruggeven kan pas als hij er weer is ({e})', ['e' => (string) $r['error']]);
+        return $r['ok'] ? null : t('De Active is niet bereikbaar: teruggeven kan pas als hij er weer is ({e})', ['e' => (string) $r['error']]);
     }
 
     /** 1.371.0: is deze RzSense gekoppeld (als hoofdserver of reserve)? */
@@ -255,15 +255,15 @@ final class Reserve
         $base = (string) setting('reserve_primary_url', '');
         if (setting('reserve_notify', '') === 'handover') {   // 1.373.0
             save_setting('reserve_notify', '');
-            I18n::forNotify(static fn() => Monitor::notifySystem('🛟 ' . t('Reserve-RzSense heeft het werk overgenomen (op verzoek)'),
-                t('Het werk van {url} is overgedragen aan de reserve, bijvoorbeeld voor onderhoud. De agents rapporteren nu aan de reserve; checks en meldingen lopen hier door. Met "Teruggeven" gaat het terug.',
+            I18n::forNotify(static fn() => Monitor::notifySystem('🛟 ' . t('Standby-RzSense heeft het werk overgenomen (op verzoek)'),
+                t('Het werk van {url} is overgedragen aan de Standby, bijvoorbeeld voor onderhoud. De agents rapporteren nu aan de Standby; checks en meldingen lopen hier door. Met "Teruggeven" gaat het terug.',
                     ['url' => $base]), STATUS_WARN, 'system'));
         }
         if (setting('reserve_notify', '') === 'takeover') {
             save_setting('reserve_notify', '');
             $since = (string) setting('reserve_active_down', '');
-            I18n::forNotify(static fn() => Monitor::notifySystem('🛟 ' . t('Reserve-RzSense heeft het werk overgenomen'),
-                t('De hoofdserver {url} is sinds {t} niet bereikbaar. De agents rapporteren nu aan de reserve; checks en meldingen lopen hier door.',
+            I18n::forNotify(static fn() => Monitor::notifySystem('🛟 ' . t('Standby-RzSense heeft het werk overgenomen'),
+                t('De Active {url} is sinds {t} niet bereikbaar. De agents rapporteren nu aan de Standby; checks en meldingen lopen hier door.',
                     ['url' => $base, 't' => $since !== '' ? date('d-m-Y H:i', (int) strtotime($since)) : '?']), STATUS_CRIT, 'system'));
         }
         $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], self::key(), 20);
@@ -314,8 +314,8 @@ final class Reserve
         save_setting('reserve_primary_down_since', '');
         save_setting('reserve_error', '');
         // 1.381.2: de reserve is nu al weer passief, maar deze ene melding (het teruggeven zelf) moet nog weg
-        I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Hoofdserver is terug'),
-            t('{url} is weer bereikbaar. De reserve deed het werk van {from} tot {to} en is weer stand-by; de agents gaan vanzelf terug.',
+        I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Active is terug'),
+            t('{url} is weer bereikbaar. De Standby deed het werk van {from} tot {to} en is weer stand-by; de agents gaan vanzelf terug.',
                 ['url' => $base, 'from' => $from !== '' ? date('d-m-Y H:i', (int) strtotime($from)) : '?', 'to' => date('d-m-Y H:i')]), STATUS_OK, 'system', true));
     }
 
@@ -554,14 +554,14 @@ final class Reserve
     {
         $dir = self::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-            return t('Reserve: kan de map {d} niet maken', ['d' => $dir]);
+            return t('Standby: kan de map {d} niet maken', ['d' => $dir]);
         }
         $id = sprintf('%s-%s-%s.zip', $kind, date('Ymd-His'), bin2hex(random_bytes(4)));
         $skip = $kind === 'snap' ? array_merge(self::LOCAL_TABLES, self::SNAP_SKIP) : self::LOCAL_TABLES;
         $r = Backup::export("$dir/$id", $kind === 'full', $kind === 'snap', $skip);
         if (!$r['ok']) {
             save_setting('reserve_build_error', mb_substr((string) $r['error'], 0, 300));
-            return t('Reserve: kopie maken mislukt: {e}', ['e' => $r['error']]);
+            return t('Standby: kopie maken mislukt: {e}', ['e' => $r['error']]);
         }
         save_setting("reserve_$kind", (string) json_encode(['id' => $id, 'size' => $r['size'], 'sha' => hash_file('sha256', "$dir/$id"), 'at' => time()]));
         save_setting('reserve_build_error', '');
@@ -574,7 +574,7 @@ final class Reserve
                 @unlink($old);
             }
         }
-        return $kind === 'snap' ? t('Reserve: kleine kopie klaar ({s})', ['s' => self::mb($r['size'])]) : t('Reserve: volledige kopie klaar ({s})', ['s' => self::mb($r['size'])]);
+        return $kind === 'snap' ? t('Standby: kleine kopie klaar ({s})', ['s' => self::mb($r['size'])]) : t('Standby: volledige kopie klaar ({s})', ['s' => self::mb($r['size'])]);
     }
 
     public static function unpair(): void
@@ -629,13 +629,13 @@ final class Reserve
         $err = curl_error($ch);
         curl_close($ch);
         if ($res === false) {
-            return ['ok' => false, 'body' => null, 'error' => t('Hoofdserver niet bereikbaar') . ": $err", 'code' => 0];
+            return ['ok' => false, 'body' => null, 'error' => t('Active niet bereikbaar') . ": $err", 'code' => 0];
         }
         if ($code !== 200) {
-            return ['ok' => false, 'body' => null, 'error' => $code === 404 ? t('De hoofdserver weigert (verkeerde code of sleutel, of ontkoppeld)') : "HTTP $code", 'code' => $code];
+            return ['ok' => false, 'body' => null, 'error' => $code === 404 ? t('De Active weigert (verkeerde code of sleutel, of ontkoppeld)') : "HTTP $code", 'code' => $code];
         }
         $plain = self::open((string) $res, $key);
-        return $plain === null ? ['ok' => false, 'body' => null, 'error' => t('Antwoord van de hoofdserver klopt niet'), 'code' => $code]
+        return $plain === null ? ['ok' => false, 'body' => null, 'error' => t('Antwoord van de Active klopt niet'), 'code' => $code]
             : ['ok' => true, 'body' => $plain, 'error' => null, 'code' => $code];
     }
 
@@ -644,13 +644,13 @@ final class Reserve
     {
         $primaryUrl = rtrim(trim($primaryUrl), '/');
         if (!preg_match('#^https?://#i', $primaryUrl)) {
-            return t('Vul het adres van de hoofdserver in, met https://');
+            return t('Vul het adres van de Active in, met https://');
         }
         if (strlen(preg_replace('/[^A-Za-z0-9]/', '', $code) ?? '') !== 20) {
             return t('De koppelcode heeft 20 tekens (bv. ABCDE-FGHJK-LMNPQ-RSTUV)');
         }
         if (self::role() === 'primary') {
-            return t('Deze RzSense is zelf een hoofdserver met een reserve');
+            return t('Deze RzSense is zelf een Active met een Standby');
         }
         $ck = self::codeKey($code);
         $r = self::call($primaryUrl, 'pair', ['url' => public_url(), 'version' => RZMON_VERSION], $ck);
@@ -659,7 +659,7 @@ final class Reserve
         }
         $j = json_decode((string) $r['body'], true);
         if (!is_array($j) || !preg_match('/^[0-9a-f]{64}$/', (string) ($j['key'] ?? ''))) {
-            return t('Antwoord van de hoofdserver klopt niet');
+            return t('Antwoord van de Active klopt niet');
         }
         save_setting('reserve_key', (string) $j['key']);
         save_setting('reserve_role', 'reserve');
@@ -694,13 +694,13 @@ final class Reserve
         if (!empty($m['handover']) && self::snapAt() > 0) {   // 1.373.0: de hoofdserver heeft het werk overgedragen
             self::activate(now());
             save_setting('reserve_notify', 'handover');
-            return t('Reserve: het werk overgenomen op verzoek van de hoofdserver');
+            return t('Standby: het werk overgenomen op verzoek van de Active');
         }
         save_setting('reserve_primary_version', (string) ($m['version'] ?? ''));
         save_setting('reserve_clock_skew', (string) ((int) ($m['time'] ?? time()) - time()));
         $follow = self::follow($m);   // 1.385.0: de versie van de hoofdserver volgen
         if (version_compare(RZMON_VERSION, (string) ($m['version'] ?? '0'), '<')) {
-            save_setting('reserve_error', $follow ?? t('De reserve heeft RzSense {r}, de hoofdserver {p}: werk de reserve eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
+            save_setting('reserve_error', $follow ?? t('De Standby heeft RzSense {r}, de Active {p}: werk de Standby eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
             return null;
         }
         save_setting('reserve_error', '');
@@ -730,7 +730,7 @@ final class Reserve
     {
         $dir = self::dir();
         if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-            return t('Reserve: kan de map {d} niet maken', ['d' => $dir]);
+            return t('Standby: kan de map {d} niet maken', ['d' => $dir]);
         }
         $dl = json_decode((string) setting('reserve_dl', ''), true);
         if (!is_array($dl)) {
@@ -758,12 +758,12 @@ final class Reserve
                 // Weg bij de hoofdserver (een nieuwere is er al): opnieuw beginnen bij de volgende ronde
                 save_setting('reserve_dl', '');
                 @unlink($part);
-                return t('Reserve: ophalen afgebroken ({e})', ['e' => $r['error'] ?? t('bestand weg')]);
+                return t('Standby: ophalen afgebroken ({e})', ['e' => $r['error'] ?? t('bestand weg')]);
             }
             if (file_put_contents($part, $r['body'], FILE_APPEND) === false) {
                 save_setting('reserve_dl', '');
                 @unlink($part);
-                return t('Reserve: schrijven mislukt (schijf vol?)');
+                return t('Standby: schrijven mislukt (schijf vol?)');
             }
             $dl['off'] += strlen($r['body']);
             save_setting('reserve_dl', (string) json_encode($dl));
@@ -774,13 +774,13 @@ final class Reserve
         save_setting('reserve_dl', '');
         if (!hash_equals((string) $dl['sha'], (string) hash_file('sha256', $part))) {
             @unlink($part);
-            return t('Reserve: kopie beschadigd onderweg, opnieuw');
+            return t('Standby: kopie beschadigd onderweg, opnieuw');
         }
         $res = self::apply($part, (string) ($m['pass'] ?? ''));
         @unlink($part);
         if ($res !== null) {
             save_setting('reserve_apply_error', mb_substr($res, 0, 300));
-            return t('Reserve: terugzetten mislukt: {e}', ['e' => $res]);
+            return t('Standby: terugzetten mislukt: {e}', ['e' => $res]);
         }
         save_setting('reserve_apply_error', '');
         save_setting("reserve_{$dl['kind']}_at", (string) $dl['at']);
@@ -788,7 +788,7 @@ final class Reserve
         if ($dl['kind'] === 'full') {
             save_setting('reserve_snap_at', '0');   // daarna meteen weer de nieuwste kleine kopie
         }
-        return $dl['kind'] === 'full' ? t('Reserve: volledige kopie teruggezet') : t('Reserve: kleine kopie teruggezet');
+        return $dl['kind'] === 'full' ? t('Standby: volledige kopie teruggezet') : t('Standby: kleine kopie teruggezet');
     }
 
     /** Een kopie van de hoofdserver terugzetten; eigen instellingen en tabellen blijven. Geeft een foutmelding of null. */
@@ -897,7 +897,7 @@ final class Reserve
         $level = 'ok';
         if ($active === 'reserve') {
             $level = 'active';
-            $why[] = t('de reserve doet het werk sinds {t}', ['t' => date('d-m H:i', (int) strtotime((string) setting($role === 'reserve' ? 'reserve_active_since' : 'reserve_seen', '')))]);
+            $why[] = t('de Standby doet het werk sinds {t}', ['t' => date('d-m H:i', (int) strtotime((string) setting($role === 'reserve' ? 'reserve_active_since' : 'reserve_seen', '')))]);
         } else {
             $copyAge = $snap > 0 ? time() - $snap : null;
             if (($copyAge === null && $paired > 0 && $paired < time() - 3600) || ($copyAge !== null && $copyAge > 3600)) {
@@ -906,8 +906,8 @@ final class Reserve
             }
             if ($seen < time() - 600) {
                 $level = $level === 'bad' ? 'bad' : 'warn';
-                $why[] = $role === 'primary' ? t('geen contact met de reserve sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?'])
-                    : t('geen contact met de hoofdserver sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?']);
+                $why[] = $role === 'primary' ? t('geen contact met de Standby sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?'])
+                    : t('geen contact met de Active sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?']);
             }
             if ($otherV !== '' && $otherV !== RZMON_VERSION) {
                 // 1.385.0: de reserve volgt de hoofdserver (nog binnen de wachttijd, of de update loopt): geen waarschuwing
@@ -991,7 +991,7 @@ final class Reserve
         };
         if (time() < $at) {
             return $save(['state' => 'wait', 'to' => $pv, 'from' => RZMON_VERSION, 'at' => $at,
-                'msg' => t('De hoofdserver draait {p}. Als die {m} minuten goed draait, werkt de reserve zich bij naar dezelfde versie (om {t}).',
+                'msg' => t('De Active draait {p}. Als die {m} minuten goed draait, werkt de Standby zich bij naar dezelfde versie (om {t}).',
                     ['p' => $pv, 'm' => (int) ($f['min'] ?? 30), 't' => date('H:i', $at)])]);
         }
         if ($prev !== null && ($prev['state'] ?? '') === 'asked' && (int) ($prev['asked'] ?? 0) > time() - 3600) {
@@ -1000,14 +1000,14 @@ final class Reserve
         if (Updater::running()) {
             return $prev !== null ? (string) $prev['msg'] : null;
         }
-        $res = Updater::request(true, t('reserve (volgt de hoofdserver)'), $pv);
+        $res = Updater::request(true, t('Standby (volgt de Active)'), $pv);
         if ($res === true) {
             return $save(['state' => 'asked', 'to' => $pv, 'from' => RZMON_VERSION, 'asked' => time(), 'at' => $at,
-                'msg' => t('De reserve wordt bijgewerkt naar {p}, dezelfde versie als de hoofdserver.', ['p' => $pv])]);
+                'msg' => t('De Standby wordt bijgewerkt naar {p}, dezelfde versie als de Active.', ['p' => $pv])]);
         }
-        $cmd = rz_container() ? ' ' . t('Of op de server van de reserve: {c}', ['c' => Updater::containerCommands($pv)['podman']]) : '';
+        $cmd = rz_container() ? ' ' . t('Of op de server van de Standby: {c}', ['c' => Updater::containerCommands($pv)['podman']]) : '';
         return $save(['state' => 'error', 'to' => $pv, 'from' => RZMON_VERSION, 'at' => $at, 'asked' => time(),
-            'msg' => t('De reserve kan zich niet zelf bijwerken naar {p}: {e}.', ['p' => $pv, 'e' => rtrim($res, '.')]) . $cmd]);
+            'msg' => t('De Standby kan zich niet zelf bijwerken naar {p}: {e}.', ['p' => $pv, 'e' => rtrim($res, '.')]) . $cmd]);
     }
 
     /**
@@ -1058,8 +1058,8 @@ final class Reserve
         }
         save_setting('reserve_follow_warned', RZMON_VERSION);
         $fl = self::followText();
-        I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Reserve-RzSense is niet bijgewerkt'),
-            t('De hoofdserver draait {p}, de reserve nog {r}. {why} Kijk bij Instellingen → Systeem → Reserve-RzSense.',
+        I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Standby-RzSense is niet bijgewerkt'),
+            t('De Active draait {p}, de Standby nog {r}. {why} Kijk bij Instellingen → Systeem → Standby-RzSense.',
                 ['p' => RZMON_VERSION, 'r' => setting('reserve_version', '?'), 'why' => $fl['text'] ?? '']), STATUS_WARN, 'system'));
     }
 
@@ -1077,13 +1077,13 @@ final class Reserve
         $was = (string) setting('reserve_behind', '') !== '';
         if ($bad && !$was) {
             save_setting('reserve_behind', now());
-            I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Reserve-RzSense loopt achter'),
-                t('De reserve {url} heeft geen recente kopie: {why}. Valt de hoofdserver nu weg, dan werkt de reserve met oude gegevens. Kijk bij Instellingen → Systeem → Reserve-RzSense.',
+            I18n::forNotify(static fn() => Monitor::notifySystem('⚠️ ' . t('Standby-RzSense loopt achter'),
+                t('De Standby {url} heeft geen recente kopie: {why}. Valt de Active nu weg, dan werkt de Standby met oude gegevens. Kijk bij Instellingen → Systeem → Standby-RzSense.',
                     ['url' => (string) $s['other_url'], 'why' => implode('; ', (array) $s['why'])]), STATUS_WARN, 'system'));
         } elseif (!$bad && $was) {
             save_setting('reserve_behind', '');
-            I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Reserve-RzSense loopt weer bij'),
-                t('De reserve {url} heeft weer een recente kopie.', ['url' => (string) setting('reserve_url', '')]), STATUS_OK, 'system'));
+            I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Standby-RzSense loopt weer bij'),
+                t('De Standby {url} heeft weer een recente kopie.', ['url' => (string) setting('reserve_url', '')]), STATUS_OK, 'system'));
         }
     }
 

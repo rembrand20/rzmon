@@ -43,32 +43,40 @@ function renderStandby() {
   if (!r) return;
   const cls = { ok: 's0', warn: 's1', bad: 's2', active: 's1' }[r.level] || 's1';
   const lvl = { warn: 'warn', bad: 'bad' }[r.level] || '';
-  const me = r.role === 'primary' ? L('Hoofdserver') : L('Reserve');
+  // 1.394.0: de namen volgen het werk: wie het werk doet heet Active, de andere Standby (na een overname wisselen ze).
+  // Welke server het is, zie je aan het adres.
   const prim = r.role === 'primary';
   const resAct = r.active === 'reserve';
-  const txt = resAct ? L('Reserve actief')
-    : r.level === 'ok' ? (prim ? L('Hoofd actief · reserve klaar') : L('Reserve klaar · hoofd actief'))
-      : r.level === 'bad' ? L('Reserve loopt achter') : L('Reserve: let op');
+  const meAct = prim !== resAct;                       // doet deze server het werk?
+  const primUrl = prim ? location.host : r.other_url, resUrl = prim ? r.other_url : location.host;
+  const actUrl = resAct ? resUrl : primUrl, sbUrl = resAct ? primUrl : resUrl;
+  const otherSeen = r.other_seen;
+  const txt = resAct ? L('Overgenomen · Active is nu {h}', { h: String(actUrl || '').replace(/^https?:\/\//, '') })
+    : r.level === 'ok' ? L('Active werkt · Standby klaar')
+      : r.level === 'bad' ? L('Standby loopt achter') : L('Standby: let op');
   if (chip) {
     chip.className = 'sb-status sb-reserve ' + cls;
-    chip.querySelector('.sb-t').innerHTML = rsSeg(L('Hoofdserver'), L('Hoofd'), !resAct, prim) + rsSeg(L('Reserve'), L('Reserve'), resAct, !prim);
+    chip.querySelector('.sb-t').innerHTML = rsSeg(L('Active'), L('Active'), true, meAct) + rsSeg(L('Standby'), L('Standby'), false, !meAct);
     chip.querySelector('.sb-t').removeAttribute('data-n');
-    chip.title = [txt, L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
+    chip.title = [txt, L('Deze server: {n}', { n: meAct ? L('Active') : L('Standby') }), ...(r.why || [])].join(' · ');
     chip.setAttribute('aria-label', chip.title);
   }
   if (!box) return;
   const when = (t) => (t ? ago(t) : '–');
-  const node = (kind, name, url, active, isMe, seen) => `<div class="rs-node ${kind}${active ? ' on' : ''}${!active && lvl ? ' ' + lvl : ''}">
+  const node = (active, url, isMe, seen) => {
+    const name = active ? L('Active') : L('Standby');
+    return `<div class="rs-node${active ? ' on' : ''}${!active && lvl ? ' ' + lvl : ''}">
       <div class="rs-node-h"><span class="rs-ic">${rsMini(active, isMe, name)}</span><div class="rs-node-t"><b>${esc(name)}</b>${isMe ? `<span class="rs-me">${esc(L('Deze'))}</span>` : ''}</div>
-        <span class="rs-role"><i class="rs-dot" aria-hidden="true"></i>${esc(active ? L('Actief') : L('Stand-by'))}</span></div>
+        <span class="rs-role"><i class="rs-dot" aria-hidden="true"></i>${esc(active ? L('Doet het werk') : L('Stand-by'))}</span></div>
       <code class="rs-url">${esc(url || '–')}</code>
       <span class="small muted">${isMe ? esc(L('Je kijkt nu op deze server')) : esc(L('laatst gezien {t}', { t: when(seen) }))}</span></div>`;
-  const hNode = node('prim', L('Hoofdserver'), prim ? location.host : r.other_url, !resAct, prim, prim ? '' : r.other_seen);
-  const rNode = node('res', L('Reserve'), prim ? r.other_url : location.host, resAct, !prim, prim ? r.other_seen : '');
+  };
+  const hNode = node(true, actUrl, meAct, otherSeen);
+  const rNode = node(false, sbUrl, !meAct, otherSeen);
   const ag = r.agents || {};
   const stat = (k, v, bad) => `<div class="rs-stat${bad ? ' warn' : ''}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
   const vers = r.other_version && r.other_version !== r.version ? `${r.version} / ${r.other_version}` : r.version;
-  box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Hoofdserver en reserve')}</b>
+  box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Active en Standby')}</b>
       <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
       <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
     <div class="rs-pair">${hNode}<div class="rs-link" aria-hidden="true"><span class="rs-flow"></span><small>${esc(L('kopie {t}', { t: when(r.snap_at) }))}</small></div>${rNode}</div>
@@ -77,7 +85,7 @@ function renderStandby() {
       ${stat(L('Agents klaar'), String(ag.ready || 0) + (ag.old ? ' · ' + L('{n} te oud', { n: ag.old }) : ''), !!ag.old)}
       ${stat(L('Overstappen na'), L('{n} mislukte rapporten', { n: r.after }))}</div>
     ${(r.why || []).length && r.level !== 'active' ? `<p class="small ${r.level === 'bad' ? 'danger-txt' : 'warn-txt'}">⚠️ ${esc(r.why.join(' · '))}</p>` : ''}
-    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de reserve: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
+    ${r.handover ? `<p class="small warn-txt">🛟 ${esc(L('Overgedragen aan de Standby: deze server doet geen checks of meldingen tot je op Teruggeven klikt.'))}</p>` : ''}</div>`;
 }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-reserve')) showTab('home'); });
 

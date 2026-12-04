@@ -897,7 +897,7 @@ const SET_NAV = [
   ['systeem', SET_IC('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), L('Systeem'), [
     ['update', L('Bijwerken'), ['update'], L('Nieuwe versies van RzSense, met of zonder automatisch bijwerken.')],
     ['backup', L('Back-up'), ['backup'], L('Automatische back-ups en terugzetten.')],
-    ['reserve', L('Reserve-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
+    ['reserve', L('Standby-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
     ['db', L('Database en server'), ['dbconn', 'db', 'storage', 'dbuse', 'server', 'syscheck', 'cron'], L('Databaseverbinding, bewaartermijnen, tijdzone, PHP en de systeemcheck.'),
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
@@ -993,7 +993,7 @@ function showSettingsSection(id, focusEl) {
       if (lock && !c.classList.contains('set-off')) any = true;
       if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
     });
-    if (any) $('#set-lead').textContent = '🛟 ' + L('Reserve: alleen-lezen. Grijs = komt van de hoofdserver; stel het daar in.') + ' · ' + (f.sub[3] || '');
+    if (any) $('#set-lead').textContent = '🛟 ' + L('Standby: alleen-lezen. Grijs = komt van de Active; stel het daar in.') + ' · ' + (f.sub[3] || '');
     if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
   }
   $('#set-crumb').textContent = `${L('Instellingen')} › ${f.group}`;
@@ -2487,7 +2487,7 @@ async function loadUsers() {
         <span class="role-tag r-${esc(u.role)}">${ROLE_LABEL[u.role] || esc(u.role)}</span>
         ${u.totp ? `<span class="tfa on" title="${L('Tweestapsverificatie staat aan')}">🔐 ${L('2FA aan')}</span>` : `<span class="tfa" title="${L('Alleen wachtwoord')}">${L('2FA uit')}</span>`}
         ${u.locked ? `<span class="locked-tag" title="${esc(L('Te veel mislukte pogingen vanaf {ip}; vanaf het lokale netwerk kan inloggen nog wel', { ip: u.locked_ip || '?' }))}">🔒 ${u.locked_until ? L('geblokkeerd tot {t}', { t: esc(fmtDateTime(u.locked_until)) }) : L('geblokkeerd')}</span>` : ''}
-        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de reserve-RzSense'))}">🛟 ${L('reserve')}</span>` : ''}
+        ${usersReserve === 'primary' && u.reserve_login ? `<span class="u-tag ok" title="${esc(L('Mag inloggen op de Standby-RzSense'))}">🛟 ${L('Standby')}</span>` : ''}
         ${u.local_only ? `<span class="u-tag local" title="${L('Mag alleen vanaf je interne netwerken inloggen (Toegang → Lokale netwerken)')}">🏠 ${L('alleen lokaal')}</span>` : ''}
         ${usersHibp && !u.hibp ? `<span class="u-tag" title="${L('Wachtwoord en e-mailadres van dit account worden niet gecontroleerd')}">🔕 ${L('geen datalek-controle')}</span>` : ''}
         ${usersHibp && u.hibp && +u.pw_pwned > 0 ? `<span class="u-tag bad" title="${L('Bij het inloggen moet eerst een nieuw wachtwoord worden gekozen')}">🔓 ${L('wachtwoord gelekt ({n}×)', { n: (+u.pw_pwned).toLocaleString(LOCALE) })}</span>` : ''}
@@ -2514,7 +2514,7 @@ async function loadUsers() {
 /** Per account: alleen lokaal (🏠) en de datalek-controle (🔓 aan, 🔕 uit); alleen beheerders */
 function userFlags(u) {
   return `<button class="icon-btn need-admin flag-btn ${u.local_only ? 'on' : ''}" data-uact="flag-local" data-id="${u.id}" title="${esc(u.local_only ? L('Alleen lokaal: aan (klik om uit te zetten)') : L('Alleen vanaf de interne netwerken laten inloggen (bv. een noodaccount)'))}">🏠</button>`
-    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de reserve: aan (klik om uit te zetten)') : L('Mag inloggen op de reserve-RzSense (standaard uit)'))}">🛟</button>` : '')
+    + (usersReserve === 'primary' ? `<button class="icon-btn need-admin flag-btn ${u.reserve_login ? 'on' : ''}" data-uact="flag-reserve" data-id="${u.id}" title="${esc(u.reserve_login ? L('Mag inloggen op de Standby: aan (klik om uit te zetten)') : L('Mag inloggen op de Standby-RzSense (standaard uit)'))}">🛟</button>` : '')
     + (usersHibp ? `<button class="icon-btn need-admin flag-btn ${u.hibp ? 'on' : ''}" data-uact="flag-hibp" data-id="${u.id}" title="${esc(u.hibp ? L('Datalek-controle: aan (klik om uit te zetten)') : L('Datalek-controle: uit (klik om aan te zetten)'))}">${u.hibp ? '🔓' : '🔕'}</button>` : '');
 }
 
@@ -2562,7 +2562,7 @@ async function onUsersClick(e) {
         return loadUsers();
       case 'flag-reserve':   // 1.371.0
         await api('user_flags', { id: u.id, reserve_login: !u.reserve_login });
-        toast(!u.reserve_login ? L('{user} mag nu op de reserve inloggen', { user: u.username }) : L('{user} mag niet meer op de reserve inloggen', { user: u.username }));
+        toast(!u.reserve_login ? L('{user} mag nu op de Standby inloggen', { user: u.username }) : L('{user} mag niet meer op de Standby inloggen', { user: u.username }));
         return loadUsers();
       case 'flag-hibp':
         await api('user_flags', { id: u.id, hibp: !u.hibp });

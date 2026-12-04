@@ -58,7 +58,7 @@ Liever in een **container** (Podman of Docker), of op **Debian / Ubuntu**? Dat s
 | [Beveiliging](docs/08-beveiliging.md) | IDS, EDR, ransomware, reverse proxy en meer |
 | [Kwetsbaarheden en updates](docs/09-kwetsbaarheden-en-updates.md) | Lekken, end-of-life en updates installeren |
 | [Netwerk](docs/10-netwerk.md) | Netwerkscan en apparaten |
-| [Toegang en beheer](docs/11-toegang-en-beheer.md) | Inloggen, gebruikers, back-up, reserve-RzSense en de REST API |
+| [Toegang en beheer](docs/11-toegang-en-beheer.md) | Inloggen, gebruikers, back-up, Standby-RzSense en de REST API |
 
 Verder: [alle functies op een rij](FEATURES.md) · [wat er per versie veranderd is](CHANGELOG.md) ·
 [beveiliging en lekken melden](SECURITY.md)
