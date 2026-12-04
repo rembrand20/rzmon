@@ -7210,3 +7210,16 @@ body.no-anim .rs-flow::after { animation: none; left: 30%; }
   .rs-flow::after { left: 0; top: -40%; width: 100%; height: 40%; background: linear-gradient(180deg, transparent, var(--rs-prim), var(--rs-res)); animation-name: rs-flow-v; }
   @keyframes rs-flow-v { to { top: 100%; } }
 }
+
+/* ---------------------------------------------------------------- 1.396.0: groepspagina's in Instellingen
+   Een groep met meer onderdelen (Monitoring, Agents …) toont alle kaarten in één raster met afgeronde boxen, in de
+   volgorde van het menu (--so). Grote kaarten (tabellen, lijsten) nemen de hele breedte. */
+#tab-settings.set-grp #set-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 1.25rem; align-items: start; grid-auto-flow: row; }
+#tab-settings.set-grp #set-cards > .settings-grid { display: contents; }
+#tab-settings.set-grp #set-cards [data-pgrid] > [data-sk] { order: var(--so, 9999) !important; grid-column: auto; margin: 0; border-radius: 16px; scroll-margin-top: 84px; }
+#tab-settings.set-grp #set-cards [data-pgrid] > :not([data-sk]) { grid-column: 1 / -1; order: 99999; }
+#tab-settings.set-grp #set-cards [data-pgrid] > [data-sk]:is(.set-wide, :has(table, .al-list, .tbl-wrap, .ov-list, .lg-src, textarea[rows="8"])) { grid-column: 1 / -1; }
+#tab-settings.set-grp .set-subh { grid-column: 1 / -1; order: var(--so, 0); margin: .6rem 0 -.5rem; scroll-margin-top: 84px; }
+#tab-settings.set-grp .set-subh:first-child { margin-top: 0; }
+#tab-settings.set-grp .set-subh h2 { margin: 0; font-size: 1.05rem; }
+#tab-settings.set-grp .set-subh p { margin: .2rem 0 0; }

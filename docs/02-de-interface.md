@@ -103,6 +103,12 @@ en advies*, om te bekijken.
 
 De beheerportal toont altijd alle instellingen en alle onderdelen.
 
+**Eén pagina per groep.** Kies je in het zijmenu een groep met meer onderdelen (bijvoorbeeld *Monitoring* of *Agents*),
+dan staat alles van die groep op één pagina, elk deel in een eigen afgeronde box, twee naast elkaar als er ruimte is.
+Grote boxen met een tabel of lijst nemen de hele breedte. Heeft een onderdeel meer boxen (zoals *Kanalen*), dan staat
+er een kopje boven. Klik je in het zijmenu op een onderdeel, dan spring je naar zijn box; als je scrolt, licht in het
+zijmenu het onderdeel op dat je in beeld hebt. *Status en functies* blijft een eigen pagina met tabbladen.
+
 **Zo werkt de beheerportal:**
 
 - **Status** (het eerste onderdeel) geeft een score van 0 tot 100% en een lijst: ✔ groen is in orde, **!** oranje is

@@ -15619,6 +15619,8 @@ const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
 let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
+let setGrpSubs = null;   // 1.396.0: de onderdelen van de groepspagina die open is (null = één onderdeel)
+let setGrpSpy = null;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
 let setHealthItems = {};   // 1.133.0: onderdeel → de oranje/rode punten (blok "Aandacht nodig" bovenaan de pagina)
@@ -15646,24 +15648,29 @@ function showSettingsSection(id, focusEl) {
   const f = setFind(SET_ALIAS[id] || id) || setFind('overview');
   setSection = f.sub[0];
   try { localStorage.setItem('rzmon-set-section', setSection); } catch (e) {}
-  // 1.120.0: tabbladen binnen een onderdeel (bv. Advies: drempels, voorstellen, opschonen)
-  const tabs = f.sub[4] || null;
+  // 1.396.0: een groep met meer onderdelen (Monitoring, Agents …) is één pagina met alle kaarten als boxen naast elkaar
+  const gsubs = (SET_NAV.find((x) => x[0] === f.g) || [0, 0, 0, [f.sub]])[3];
+  setGrpSubs = gsubs.length > 1 ? gsubs.map((x) => x[0]) : null;
+  // 1.120.0: tabbladen binnen een onderdeel (bv. Advies: drempels, voorstellen, opschonen); niet op een groepspagina
+  const tabs = setGrpSubs ? null : f.sub[4] || null;
   if (tabs && fk) { const t = tabs.find((x) => x[2].includes(fk)); if (t) setTab[setSection] = t[0]; }
   const tab = tabs ? (tabs.find((x) => x[0] === setTab[setSection]) || tabs[0]) : null;
   $('#set-tabs').hidden = !tabs;
   $('#set-tabs').innerHTML = tabs ? tabs.map(([k, l]) => `<button type="button" class="seg-btn ${k === tab[0] ? 'active' : ''}" data-set-tab="${k}" role="tab">${esc(l)}</button>`).join('') : '';
-  const cards = tab ? tab[2] : f.sub[2];
+  const cards = setGrpSubs ? gsubs.flatMap((x) => x[2]) : tab ? tab[2] : f.sub[2];
   $$('#tab-settings [data-sk]').forEach((c) => c.classList.toggle('set-off', !cards.includes(c.dataset.sk)));
   if (pgEdit === 'set') pgEdit = null;
   pgApply('set');   // 1.160.0: indeling van dit onderdeel (lay-out CC)
   pgTools('set');
+  setGrpLayout(setGrpSubs ? gsubs : null);
   // De knop "Instellingen opslaan" alleen bij onderdelen uit dat formulier
   const inForm = cards.some((k) => { const c = $(`#tab-settings [data-sk="${k}"]`); return c && c.closest('#settings-form') && !c.hasAttribute('data-nodirty'); });
   $('#settings-form').classList.toggle('set-noform', !inForm);
   // 1.382.0: de titel met de icoontegel van de groep, in de kleur van het deel van het menu
   $('#set-title').dataset.sec = SET_SEC_OF[f.g] || 'start';
-  $('#set-title').innerHTML = `<span class="set-nav-ic">${f.icon}</span><span>${esc(f.sub[1])}</span>`;
-  $('#set-lead').textContent = (!isAdmin() ? '👁 ' + L('Alleen bekijken') + ' · ' : '') + (f.sub[3] || '');
+  const lead = setGrpSubs ? gsubs.map((x) => x[1]).join(' · ') : f.sub[3] || '';
+  $('#set-title').innerHTML = `<span class="set-nav-ic">${f.icon}</span><span>${esc(setGrpSubs ? f.group : f.sub[1])}</span>`;
+  $('#set-lead').textContent = (!isAdmin() ? '👁 ' + L('Alleen bekijken') + ' · ' : '') + lead;
   if (!isAdmin()) {
     $('#settings-form').classList.add('set-noform');
     $$('#tab-settings [data-sk] input, #tab-settings [data-sk] select, #tab-settings [data-sk] textarea').forEach((x) => { x.disabled = true; });
@@ -15679,7 +15686,7 @@ function showSettingsSection(id, focusEl) {
       if (lock && !c.classList.contains('set-off')) any = true;
       if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
     });
-    if (any) $('#set-lead').textContent = '🛟 ' + L('Standby: alleen-lezen. Grijs = komt van de Active; stel het daar in.') + ' · ' + (f.sub[3] || '');
+    if (any) $('#set-lead').textContent = '🛟 ' + L('Standby: alleen-lezen. Grijs = komt van de Active; stel het daar in.') + ' · ' + lead;
     if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
   }
   $('#set-crumb').textContent = `${L('Instellingen')} › ${f.group}`;
@@ -15696,37 +15703,10 @@ function showSettingsSection(id, focusEl) {
   $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
   history.replaceState(null, '', '#settings/' + setSection);
   renderSetAttn();
-  cs2Apply(setSection);   // 1.312.0: de schone stijl
+  cs2Apply(setGrpSubs ? setGrpSubs.find((k) => CS2_SECS.includes(k)) || setSection : setSection);   // 1.312.0: de schone stijl
   if (setSection === 'overview' || Date.now() - setHealthAt > 60000) loadSettingsHealth();
-  if (setSection === 'conn') loadConn();
-  if (setSection === 'templates') loadTemplates();
-  if (setSection === 'statuspage') { loadStatusPage(); loadScreenSet(); }
-  if (setSection === 'internet') loadInet();
-  if (setSection === 'logs') loadLogsOverview();   // 1.210.0
-  if (setSection === 'less') confTotal();   // 1.386.0
-  if (cards.includes('certs')) loadCerts();   // 1.388.0
-  if (setSection === 'ai') loadAiSettings();   // 1.171.0
-  if (setSection === 'snmp') loadSnmpGlobal();   // 1.178.0
-  if (setSection === 'reports') loadReports();   // 1.180.0
-  if (setSection === 'overview' && cards.includes('features')) loadFeatures();   // 1.182.0; 1.236.0 tabblad van Status en functies
-  if (cards.includes('quiet')) loadQuiet();   // 1.189.0; 1.276.0 tabblad van Wanneer melden
-  if (setSection === 'advice') { if (cards.includes('noisewk')) loadNoiseWeek(); if (cards.includes('selftune')) loadSelfTune(); if (cards.includes('smart')) loadSmartProposals(); if (cards.includes('advice')) loadAdvice(); if (cards.includes('cleanup')) loadCleanup(); }
-  if (setSection === 'actlog') loadActLog();   // 1.226.0
-  if (setSection === 'ids_ransom') loadRansomSet();   // 1.228.0
-  if (setSection === 'ids_apps') loadAppsSet();   // 1.229.0
-  if (setSection === 'patch') loadPatchSet();   // 1.230.0
-  if (cards.includes('secch')) loadSecCh();   // 1.320.0; 1.386.0: bij Kanalen → Escalatie
-  if (setSection === 'sudo') loadSudoSet();   // 1.231.0
-  if (setSection === 'relays') loadRelaySet();   // 1.282.0
-  if (setSection === 'reserve') loadReserveSet();   // 1.286.0
-  if (setSection === 'exposure') loadExposure();   // 1.290.0
-  if (setSection === 'nis2') loadNis2();   // 1.232.0
-  if (setSection === 'proxy') loadProxyRoles();   // 1.254.0
-  if (setSection === 'ids_dns') loadDnsbl();
-  if (setSection === 'prot') loadProt();   // 1.276.0: van de IDS-pagina naar de portal
-  if (setSection === 'ids_edr' && cards.includes('ids_rules')) { loadEdrRules(); }   // 1.162.0
-  if (setSection === 'db' || setSection === 'perf') loadSyscheck();   // 1.151.0: systeemcheck, cron, database, prestaties
-  if (setSection === 'db') loadSetupInfo();
+  // 1.396.0: op een groepspagina laden alle onderdelen van de groep
+  (setGrpSubs ? SET_NAV.find((x) => x[0] === f.g)[3] : [[setSection, '', cards]]).forEach(([k, , cs]) => setLoadSub(k, setGrpSubs ? cs : cards));
   if (focusEl) {
     // Gevonden via zoeken: ingeklapte "Geavanceerd" openen, ernaartoe en even laten oplichten
     for (let d = focusEl.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
@@ -15736,15 +15716,108 @@ function showSettingsSection(id, focusEl) {
     focusEl.classList.add('set-hit');
     const ctl = focusEl.matches('input, select, textarea') ? focusEl : focusEl.querySelector('input:not([type=hidden]), select, textarea');
     if (ctl) ctl.focus({ preventScroll: true });
-  } else window.scrollTo(0, 0);
+  } else if (setGrpSubs && setSection !== setGrpSubs[0]) setGrpGo(setSection);   // 1.396.0: naar de box van dit onderdeel
+  else window.scrollTo(0, 0);
   refreshClamps();
+}
+
+// ---------------------------------------------------------------- 1.396.0: groepspagina's met boxen
+// Een groep met meer onderdelen toont alle kaarten op één pagina, naast elkaar in afgeronde boxen, in de volgorde van het
+// menu. Heeft een onderdeel meer dan één kaart, dan staat er een kopje boven. Het zijmenu springt naar de box en volgt mee
+// bij het scrollen. Er verhuizen geen elementen: de kaarten krijgen alleen een volgorde (CSS order), dus opslaan blijft gelijk.
+function setGrpLayout(gsubs) {
+  const tab = $('#tab-settings'), box = $('#set-cards');
+  if (!tab || !box) return;
+  tab.classList.toggle('set-grp', !!gsubs);
+  $$('.set-subh', box).forEach((x) => x.remove());
+  $$('[data-sk]', box).forEach((c) => { c.style.removeProperty('--so'); delete c.dataset.grpk; });
+  if (setGrpSpy) { setGrpSpy.disconnect(); setGrpSpy = null; }
+  if (!gsubs) return;
+  const anchors = [];
+  gsubs.forEach(([k, l, cards, desc], i) => {
+    const vis = cards.map((sk) => $(`[data-sk="${sk}"]`, box)).filter((c) => c && !c.hidden && !c.classList.contains('set-off'));
+    vis.forEach((c, j) => c.style.setProperty('--so', String(i * 100 + j + 1)));
+    let a = vis[0];
+    if (vis.length > 1) {
+      a = document.createElement('div');
+      a.className = 'set-subh';
+      a.style.setProperty('--so', String(i * 100));
+      a.innerHTML = `<h2>${esc(l)}</h2>${desc ? `<p class="muted small">${esc(desc)}</p>` : ''}`;
+      box.append(a);
+    }
+    if (a) { a.dataset.grpk = k; anchors.push(a); }
+  });
+  // Het onderdeel dat bovenaan in beeld is, licht op in het zijmenu
+  if ('IntersectionObserver' in window) {
+    setGrpSpy = new IntersectionObserver((ents) => {
+      const e = ents.filter((x) => x.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
+      if (e && !setGrpJump) setGrpMark(e.target.dataset.grpk);
+    }, { rootMargin: '-15% 0px -70% 0px' });
+    anchors.forEach((a) => setGrpSpy.observe(a));
+  }
+}
+
+let setGrpJump = 0;
+/** Naar de box van een onderdeel op de groepspagina */
+function setGrpGo(k, smooth) {
+  const a = $(`#set-cards [data-grpk="${k}"]`);
+  setGrpMark(k);
+  if (!a) return;
+  clearTimeout(setGrpJump);
+  setGrpJump = setTimeout(() => { setGrpJump = 0; }, 900);
+  const behavior = smooth && afMotion(null) ? 'smooth' : 'auto';
+  if (setGrpSubs && k === setGrpSubs[0]) window.scrollTo({ top: 0, behavior });
+  else a.scrollIntoView({ behavior, block: 'start' });
+}
+
+/** Het onderdeel actief maken in het zijmenu (zonder de pagina opnieuw op te bouwen) */
+function setGrpMark(k) {
+  if (!k || !setGrpSubs || !setGrpSubs.includes(k)) return;
+  setSection = k;
+  try { localStorage.setItem('rzmon-set-section', k); } catch (e) {}
+  if (location.hash.startsWith('#settings')) history.replaceState(null, '', '#settings/' + k);
+  $$('.set-nav-subs [data-set-go]').forEach((b) => b.classList.toggle('active', b.dataset.setGo === k));
+  if ($('#set-mselect')) $('#set-mselect').value = k;
+}
+
+/** Wat een onderdeel bij het openen laadt (1.396.0: losgemaakt, zodat een groepspagina het voor elk onderdeel doet) */
+function setLoadSub(sec, cards) {
+  if (sec === 'conn') loadConn();
+  if (sec === 'templates') loadTemplates();
+  if (sec === 'statuspage') { loadStatusPage(); loadScreenSet(); }
+  if (sec === 'internet') loadInet();
+  if (sec === 'logs') loadLogsOverview();   // 1.210.0
+  if (sec === 'less') confTotal();   // 1.386.0
+  if (cards.includes('certs')) loadCerts();   // 1.388.0
+  if (sec === 'ai') loadAiSettings();   // 1.171.0
+  if (sec === 'snmp') loadSnmpGlobal();   // 1.178.0
+  if (sec === 'reports') loadReports();   // 1.180.0
+  if (sec === 'overview' && cards.includes('features')) loadFeatures();   // 1.182.0; 1.236.0 tabblad van Status en functies
+  if (cards.includes('quiet')) loadQuiet();   // 1.189.0; 1.276.0 tabblad van Wanneer melden
+  if (sec === 'advice') { if (cards.includes('noisewk')) loadNoiseWeek(); if (cards.includes('selftune')) loadSelfTune(); if (cards.includes('smart')) loadSmartProposals(); if (cards.includes('advice')) loadAdvice(); if (cards.includes('cleanup')) loadCleanup(); }
+  if (sec === 'actlog') loadActLog();   // 1.226.0
+  if (sec === 'ids_ransom') loadRansomSet();   // 1.228.0
+  if (sec === 'ids_apps') loadAppsSet();   // 1.229.0
+  if (sec === 'patch') loadPatchSet();   // 1.230.0
+  if (cards.includes('secch')) loadSecCh();   // 1.320.0; 1.386.0: bij Kanalen → Escalatie
+  if (sec === 'sudo') loadSudoSet();   // 1.231.0
+  if (sec === 'relays') loadRelaySet();   // 1.282.0
+  if (sec === 'reserve') loadReserveSet();   // 1.286.0
+  if (sec === 'exposure') loadExposure();   // 1.290.0
+  if (sec === 'nis2') loadNis2();   // 1.232.0
+  if (sec === 'proxy') loadProxyRoles();   // 1.254.0
+  if (sec === 'ids_dns') loadDnsbl();
+  if (sec === 'prot') loadProt();   // 1.276.0: van de IDS-pagina naar de portal
+  if (sec === 'ids_edr' && cards.includes('ids_rules')) { loadEdrRules(); }   // 1.162.0
+  if (sec === 'db' || (sec === 'perf' && !setGrpSubs)) loadSyscheck();   // 1.151.0: systeemcheck, cron, database, prestaties
+  if (sec === 'db') loadSetupInfo();
 }
 
 /** 1.133.0: bovenaan een onderdeel met een 🟠/🔴 bolletje: wat er mis is en (als het kan) de knop om het op te lossen */
 function renderSetAttn() {
   const box = $('#set-attn');
   if (!box) return;
-  const items = setSection === 'overview' ? [] : setHealthItems[setSection] || [];
+  const items = setSection === 'overview' ? [] : (setGrpSubs || [setSection]).flatMap((k) => setHealthItems[k] || []);   // 1.396.0: op een groepspagina van alle onderdelen
   renderCardDots(items);
   box.hidden = !items.length;
   if (!items.length) { box.innerHTML = ''; return; }
@@ -16192,6 +16265,9 @@ function initSettingsNav() {
     const hit = b.dataset.hit != null ? $('#set-side')._hits[+b.dataset.hit] : null;
     if (hit) $('#set-search').value = '';
     if ($('#set-side').classList.contains('sheet')) { setSheet(false); $('#set-search').value = ''; }
+    // 1.396.0: een onderdeel op de groepspagina die al open is: alleen naar zijn box
+    const to = SET_ALIAS[b.dataset.setGo] || b.dataset.setGo;
+    if (!hit && setGrpSubs && setGrpSubs.includes(to) && !$('#tab-settings').hidden) { setGrpGo(to, true); return; }
     showSettingsSection(b.dataset.setGo, hit?.el);
     if (!$('#set-side').classList.contains('sheet') && matchMedia('(max-width: 820px)').matches) window.scrollTo({ top: 0 });
   });

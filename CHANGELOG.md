@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
-- **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
+
+## 1.396.0 – 2026-12-04
+### Nieuw
+- **Instellingen in boxen: één pagina per groep.** Kies je in de beheerportal *Monitoring*, *Agents*, *IDS en EDR* of een andere groep, dan staat alles van die groep op één pagina, elk deel in een eigen afgeronde box, twee naast elkaar als er ruimte is. Boxen met een tabel of lijst nemen de hele breedte, en een onderdeel met meer boxen krijgt een kopje. Een klik op een onderdeel in het zijmenu springt naar zijn box, en tijdens het scrollen licht het onderdeel op dat je in beeld hebt. De tabbladen binnen een onderdeel zijn daarmee niet meer nodig. Aan je instellingen en aan het opslaan verandert niets; oude links naar een onderdeel komen bij zijn box uit.
 
 ## 1.395.0 – 2026-12-04
 ### Nieuw

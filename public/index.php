@@ -858,6 +858,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <span class="muted small"><?= th('Klik op een onderdeel om het te openen of te sluiten.') ?></span>
         <button type="button" class="btn" id="set-toggle-all"><?= th('⊞ Alles openen') ?></button>
       </div>
+      <div id="set-cards"><!-- 1.396.0: alle kaarten; op een groepspagina één raster met boxen -->
       <form id="settings-form" class="settings-grid" data-pgrid="set">
 
         <div data-sk="pushover" class="card">
@@ -2244,6 +2245,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <button type="button" class="btn" id="db-rotate"><?= th('🔑 Databasewachtwoord vernieuwen') ?></button>
       </div>
 
+      </div>
       </div>
       </div>
       </div>

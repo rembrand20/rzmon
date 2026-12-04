@@ -92,6 +92,16 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   await pg.waitForTimeout(500);
   if (await pg.evaluate(() => document.querySelector('#tab-settings').hidden || document.querySelector('#actlog-card').hidden || location.hash !== '#settings/actlog')) throw new Error('het adres #logboek opent het Logboek in Instellingen niet');   // 1.395.0
   console.log('✔ linkjes naar een andere pagina werken overal (ook op Reverse proxy en via het adres)');
+  // 1.396.0: een groep in Instellingen is één pagina met boxen; het zijmenu springt naar de box van een onderdeel
+  await pg.evaluate(() => showTab('settings/agentdef'));
+  await pg.waitForTimeout(1200);
+  const grp = await pg.evaluate(() => ({ on: document.querySelector('#tab-settings').classList.contains('set-grp'), title: document.querySelector('#set-title').textContent.trim(), sudo: !!document.querySelector('#set-cards [data-grpk="sudo"]') }));
+  if (!grp.on || !grp.sudo) throw new Error('Instellingen → Agents is geen groepspagina met alle onderdelen: ' + JSON.stringify(grp));
+  await pg.click('#set-navlist .set-nav-subs [data-set-go="sudo"]');
+  await pg.waitForTimeout(1200);
+  const jump = await pg.evaluate(() => ({ y: window.scrollY, hash: location.hash, active: (document.querySelector('#set-navlist .set-nav-subs .active') || {}).dataset?.setGo }));
+  if (jump.y <= 0 || jump.hash !== '#settings/sudo' || jump.active !== 'sudo') throw new Error('zijmenu springt niet naar de box Tijdelijk sudo: ' + JSON.stringify(jump));
+  console.log('✔ groepspagina in Instellingen (Agents) met boxen en springen naar een onderdeel');
   // 1.323.0: Aan de slag: de wizard (alleen advies), het knopje om verder te gaan, de checklist en de rondleiding
   await pg.evaluate(() => { sessionStorage.removeItem('rzs-wz-later'); wzOpen(1); });
   await pg.waitForSelector('#wz:not([hidden]) .wz-prof', { timeout: 10000 });
