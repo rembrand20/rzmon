@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.125.0"
+AGENT_VERSION="1.126.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -6217,6 +6217,21 @@ sig_check() {  # sig_check <bestand> <handtekening (base64)>: 0 = klopt, 1 = klo
     rm -rf "$d"
     [ "$rc" = 0 ] && return 0 || return 1
 }
+# Agent 1.126.0: post-quantum voorbereid. Naast ed25519 kan GitHub een tweede handtekening zetten met ML-DSA-65 (agent/*.sig.pq,
+# met de geheime sleutel AGENT_SIGN_KEY_PQ). Staat hieronder de publieke sleutel en kan OpenSSL op deze server ML-DSA-65
+# (OpenSSL 3.5 of nieuwer), dan moet ook die handtekening kloppen. Zonder sleutel of met een oudere OpenSSL telt alleen ed25519.
+AGENT_SIGN_PUB_PQ=""
+pq_check() {  # pq_check <bestand> <handtekening (base64)>: 0 = klopt, 1 = klopt niet, 2 = niet te controleren
+    local d rc
+    [ -n "$AGENT_SIGN_PUB_PQ" ] && [ -s "$2" ] || return 2
+    command -v openssl >/dev/null 2>&1 && openssl list -signature-algorithms 2>/dev/null | grep -qi 'ML-DSA-65' || return 2
+    d=$(mktemp -d "${TMPDIR:-/tmp}/rzmon-pq.XXXXXX") || return 2
+    { echo '-----BEGIN PUBLIC KEY-----'; printf '%s' "$AGENT_SIGN_PUB_PQ" | fold -w 64; echo; echo '-----END PUBLIC KEY-----'; } >"$d/pub.pem"
+    if ! tr -d '[:space:]' <"$2" | base64 -d >"$d/sig" 2>/dev/null || [ ! -s "$d/sig" ]; then rm -rf "$d"; return 1; fi
+    openssl pkeyutl -verify -pubin -inkey "$d/pub.pem" -rawin -in "$1" -sigfile "$d/sig" >/dev/null 2>&1; rc=$?
+    rm -rf "$d"
+    [ "$rc" = 0 ] && return 0 || return 1
+}
 # UPDATE_UNSIGNED=1 in /etc/default/rzmon-agent: ook zonder (geldige) handtekening bijwerken (niet aangeraden)
 UPDATE_UNSIGNED="${UPDATE_UNSIGNED:-0}"
 remote_update() {  # remote_update <antwoord van RzSense>
@@ -6271,7 +6286,19 @@ remote_update() {  # remote_update <antwoord van RzSense>
         sed "s/^DL_KEY='[A-Za-z0-9]*'\$/DL_KEY=''/" "$upd_dir/setup.new" >"$upd_dir/setup.chk"
         sig_check "$upd_dir/agent.new" "$upd_dir/agent.sig"; s_a=$?
         sig_check "$upd_dir/setup.chk" "$upd_dir/setup.sig"; s_s=$?
-        rm -f "$upd_dir/agent.sig" "$upd_dir/setup.sig" "$upd_dir/setup.chk"
+        # Agent 1.126.0: de post-quantum handtekening (ML-DSA-65), als die er is en deze server hem kan controleren
+        s_q=2
+        if [ -n "$AGENT_SIGN_PUB_PQ" ] && curl "${k[@]}" -o "$upd_dir/agent.sig.pq" "${MONITOR_URL%/}/api.php?action=agent_script_sig&pq=1" 2>/dev/null \
+            && curl "${k[@]}" -o "$upd_dir/setup.sig.pq" "${MONITOR_URL%/}/api.php?action=agent_install_sig&pq=1" 2>/dev/null; then
+            pq_check "$upd_dir/agent.new" "$upd_dir/agent.sig.pq"; s_q=$?
+            if [ "$s_q" = 0 ]; then pq_check "$upd_dir/setup.chk" "$upd_dir/setup.sig.pq"; s_q=$?; fi
+        fi
+        rm -f "$upd_dir/agent.sig" "$upd_dir/setup.sig" "$upd_dir/setup.chk" "$upd_dir/agent.sig.pq" "$upd_dir/setup.sig.pq"
+        if [ "$s_q" = 1 ]; then
+            upd_fail "post-quantum handtekening (ML-DSA-65) klopt niet: deze versie komt niet van de ontwikkelaar; niet bijgewerkt"
+            echo bad >"$upd_dir/update.sig"
+            return 0
+        fi
         if [ "$s_a" = 1 ] || [ "$s_s" = 1 ]; then
             upd_fail "handtekening klopt niet: deze versie komt niet van de ontwikkelaar; niet bijgewerkt"
             echo bad >"$upd_dir/update.sig"
@@ -6284,7 +6311,7 @@ remote_update() {  # remote_update <antwoord van RzSense>
             echo old_openssl >"$upd_dir/update.sig"
             return 0
         fi
-        if [ "$s_a" = 2 ]; then echo old_openssl >"$upd_dir/update.sig"; else echo ok >"$upd_dir/update.sig"; fi
+        if [ "$s_a" = 2 ]; then echo old_openssl >"$upd_dir/update.sig"; elif [ "$s_q" = 0 ]; then echo ok_pq >"$upd_dir/update.sig"; else echo ok >"$upd_dir/update.sig"; fi
     else
         echo off >"$upd_dir/update.sig"
     fi
@@ -6855,7 +6882,7 @@ rsv_turn() {  # een mislukt rapport tellen; 0 = nu de reserve proberen
 rsv_json=""
 if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
-    rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
+    rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
 payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
@@ -6997,15 +7024,34 @@ if [ "$TEST" = 1 ]; then
     exit "$TEST_FAILED"
 fi
 
-s_t0=$(now_ms); fb_used=0
-resp=$(curl "${curl_opts[@]}" \
-    -H "Content-Type: application/json" \
-    "${auth[@]}" \
-    --data-binary "@$send_file" \
-    -w '\n%{http_code}' \
-    "${MONITOR_URL%/}/api.php?action=agent")
-rc=$?
-h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+s_t0=$(now_ms); fb_used=0; rc=1; h_code=""; node_try=0
+# Agent 1.126.0 (RzSense 1.393.0): de actieve node volgen. Heeft de reserve-RzSense het werk overgenomen (hij nam een
+# rapport aan), dan gaan de rapporten en logs daarheen, zonder eerst de hoofdserver te proberen. Zegt de reserve dat hij
+# weer stand-by is (503) of is hij weg, dan is dat het seintje: terug naar de hoofdserver. Neemt die het niet aan (de
+# reserve is voor hem nog actief), dan blijven de metingen in de wachtrij. Zo is er altijd maar één node die aanneemt.
+if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ]; then
+    node_try=1; fb_used=2
+    spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
+    resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${s_tls[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" \
+        --data-binary "@$send_file" -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
+    rc=$?
+    h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+    if [ "$rc" != 0 ]; then
+        echo "Actieve node (reserve-RzSense) $MONITOR_URL_RESERVE niet bereikbaar of weer stand-by (curl $rc${h_code:+, HTTP $h_code}); terug naar de hoofdserver $MONITOR_URL" >&2
+        fb_used=0
+        seal "$body_file" "$payload_file.enc" || seal_n=""
+    fi
+fi
+if [ "$rc" != 0 ]; then
+    resp=$(curl "${curl_opts[@]}" \
+        -H "Content-Type: application/json" \
+        "${auth[@]}" \
+        --data-binary "@$send_file" \
+        -w '\n%{http_code}' \
+        "${MONITOR_URL%/}/api.php?action=agent")
+    rc=$?
+    h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+fi
 # Certificaat van RzSense past niet meer bij de vingerafdruk (curl 90), bv. een nieuw certificaat: één keer opnieuw
 # zonder vastzetten, maar alleen versleuteld. Het antwoord moet dan met onze sleutel ondertekend zijn (dat kan
 # alleen RzSense), en daarin staat de nieuwe vingerafdruk. Een ander certificaat met een vals antwoord: geweigerd.
@@ -7031,7 +7077,7 @@ fi
 # Agent 1.111.0: ook het reserve-adres niet? Dan de reserve-RzSense (een tweede RzSense die het werk overneemt). Alleen
 # versleuteld met de eigen sleutel. Is de reserve nog stand-by (de hoofdserver is er voor hem nog), dan zegt hij 503 en gaat
 # de meting in de wachtrij; zodra hij het werk overneemt, komt de wachtrij mee.
-if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; } && rsv_turn; then
+if [ "$node_try" = 0 ] && [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; } && rsv_turn; then
     echo "RzSense niet bereikbaar (curl $rc${h_code:+, HTTP $h_code}); via de reserve-RzSense $MONITOR_URL_RESERVE" >&2
     if seal "$body_file" "$payload_file.enc"; then
         spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
@@ -7040,6 +7086,18 @@ if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 
             -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
         rc=$?
         h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+    fi
+fi
+# Agent 1.126.0: aangenomen door de reserve = de reserve is de actieve node; door de hoofdserver = de hoofdserver weer.
+node_url=""; node_tls=()
+if [ "$rc" = 0 ]; then
+    if [ "$fb_used" = 2 ]; then
+        [ "$node_try" = 1 ] || echo "De reserve-RzSense is nu de actieve node: rapporten en logs gaan daarheen tot hij teruggeeft" >&2
+        echo reserve >"$t_dir/node.active" 2>/dev/null
+        node_url=$MONITOR_URL_RESERVE; spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"; node_tls=("${s_tls[@]}")
+    elif [ -e "$t_dir/node.active" ]; then
+        echo "De hoofdserver is weer de actieve node" >&2
+        rm -f "$t_dir/node.active"
     fi
 fi
 # Agent 1.124.0: gelukt via de hoofdserver of het reserve-adres? Dan opnieuw tellen. Via de reserve blijft de teller staan:
@@ -7426,8 +7484,13 @@ if [ -r "${t_cache-}" ] && grep -q $'^[0-9]*\tlogsrc\t' "$t_cache" && [ "${LOG_S
             [ -e "$b" ] || continue
             ls_n=$((ls_n + 1)); [ "$ls_n" -gt 5 ] && break
             seal "$b" "$b.enc" || break
-            l_resp=$(curl -fsS -m 60 -X POST "${tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
-                "${MONITOR_URL%/}/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            if [ -n "${node_url-}" ]; then   # agent 1.126.0: de reserve-RzSense is de actieve node
+                l_resp=$(curl -fsS -m 60 -X POST "${node_tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
+                    "$node_url/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            else
+                l_resp=$(curl -fsS -m 60 -X POST "${tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
+                    "${MONITOR_URL%/}/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            fi
             rm -f "$b.enc"
             [ "$l_rc" = 0 ] || break
             # Agent 1.114.0: relay waar RzSense ophaalt: het pakketje staat bij de relay; RzSense haalt het op

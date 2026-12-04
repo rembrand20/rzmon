@@ -49,7 +49,7 @@ rsv_turn() {  # een mislukt rapport tellen; 0 = nu de reserve proberen
 rsv_json=""
 if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
-    rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
+    rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
 payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
@@ -191,15 +191,34 @@ if [ "$TEST" = 1 ]; then
     exit "$TEST_FAILED"
 fi
 
-s_t0=$(now_ms); fb_used=0
-resp=$(curl "${curl_opts[@]}" \
-    -H "Content-Type: application/json" \
-    "${auth[@]}" \
-    --data-binary "@$send_file" \
-    -w '\n%{http_code}' \
-    "${MONITOR_URL%/}/api.php?action=agent")
-rc=$?
-h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+s_t0=$(now_ms); fb_used=0; rc=1; h_code=""; node_try=0
+# Agent 1.126.0 (RzSense 1.393.0): de actieve node volgen. Heeft de reserve-RzSense het werk overgenomen (hij nam een
+# rapport aan), dan gaan de rapporten en logs daarheen, zonder eerst de hoofdserver te proberen. Zegt de reserve dat hij
+# weer stand-by is (503) of is hij weg, dan is dat het seintje: terug naar de hoofdserver. Neemt die het niet aan (de
+# reserve is voor hem nog actief), dan blijven de metingen in de wachtrij. Zo is er altijd maar één node die aanneemt.
+if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ]; then
+    node_try=1; fb_used=2
+    spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
+    resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${s_tls[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" \
+        --data-binary "@$send_file" -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
+    rc=$?
+    h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+    if [ "$rc" != 0 ]; then
+        echo "Actieve node (reserve-RzSense) $MONITOR_URL_RESERVE niet bereikbaar of weer stand-by (curl $rc${h_code:+, HTTP $h_code}); terug naar de hoofdserver $MONITOR_URL" >&2
+        fb_used=0
+        seal "$body_file" "$payload_file.enc" || seal_n=""
+    fi
+fi
+if [ "$rc" != 0 ]; then
+    resp=$(curl "${curl_opts[@]}" \
+        -H "Content-Type: application/json" \
+        "${auth[@]}" \
+        --data-binary "@$send_file" \
+        -w '\n%{http_code}' \
+        "${MONITOR_URL%/}/api.php?action=agent")
+    rc=$?
+    h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+fi
 # Certificaat van RzSense past niet meer bij de vingerafdruk (curl 90), bv. een nieuw certificaat: één keer opnieuw
 # zonder vastzetten, maar alleen versleuteld. Het antwoord moet dan met onze sleutel ondertekend zijn (dat kan
 # alleen RzSense), en daarin staat de nieuwe vingerafdruk. Een ander certificaat met een vals antwoord: geweigerd.
@@ -225,7 +244,7 @@ fi
 # Agent 1.111.0: ook het reserve-adres niet? Dan de reserve-RzSense (een tweede RzSense die het werk overneemt). Alleen
 # versleuteld met de eigen sleutel. Is de reserve nog stand-by (de hoofdserver is er voor hem nog), dan zegt hij 503 en gaat
 # de meting in de wachtrij; zodra hij het werk overneemt, komt de wachtrij mee.
-if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; } && rsv_turn; then
+if [ "$node_try" = 0 ] && [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]] || { [ "$rc" = 22 ] && [[ " 502 503 504 " == *" $h_code "* ]]; }; } && rsv_turn; then
     echo "RzSense niet bereikbaar (curl $rc${h_code:+, HTTP $h_code}); via de reserve-RzSense $MONITOR_URL_RESERVE" >&2
     if seal "$body_file" "$payload_file.enc"; then
         spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
@@ -234,6 +253,18 @@ if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && { [[ " 
             -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
         rc=$?
         h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+    fi
+fi
+# Agent 1.126.0: aangenomen door de reserve = de reserve is de actieve node; door de hoofdserver = de hoofdserver weer.
+node_url=""; node_tls=()
+if [ "$rc" = 0 ]; then
+    if [ "$fb_used" = 2 ]; then
+        [ "$node_try" = 1 ] || echo "De reserve-RzSense is nu de actieve node: rapporten en logs gaan daarheen tot hij teruggeeft" >&2
+        echo reserve >"$t_dir/node.active" 2>/dev/null
+        node_url=$MONITOR_URL_RESERVE; spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"; node_tls=("${s_tls[@]}")
+    elif [ -e "$t_dir/node.active" ]; then
+        echo "De hoofdserver is weer de actieve node" >&2
+        rm -f "$t_dir/node.active"
     fi
 fi
 # Agent 1.124.0: gelukt via de hoofdserver of het reserve-adres? Dan opnieuw tellen. Via de reserve blijft de teller staan:

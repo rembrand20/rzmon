@@ -295,7 +295,10 @@ switch ($action) {
         foreach (array_slice($cand, 0, 12, true) as $u => $src) {
             $list[] = ['url' => $u, 'source' => $src] + AgentCrypto::urlTrust($u);
         }
-        out(['options' => $list, 'pinurl_min' => AgentCrypto::PINURL_MIN, 'url_min' => AgentCrypto::URL_MIN]);
+        // 1.393.0: de passieve node (de reserve-RzSense), als er een gekoppeld is: het adres voor alle agents
+        $passive = Reserve::role() === 'primary' && Reserve::paired()
+            ? ['url' => (string) setting('reserve_agent_url', ''), 'auto' => ReserveCert::agentUrl(), 'takeover_min' => (int) (Reserve::takeoverAfter() / 60)] : null;
+        out(['options' => $list, 'pinurl_min' => AgentCrypto::PINURL_MIN, 'url_min' => AgentCrypto::URL_MIN, 'passive' => $passive]);
 
     // Een adres testen (vanaf RzSense): welk certificaat staat erop?
     case 'agent_url_test':

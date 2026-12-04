@@ -20,6 +20,7 @@ jobs:
       - name: Ondertekenen en controleren
         env:
           AGENT_SIGN_KEY: ${{ secrets.AGENT_SIGN_KEY }}
+          AGENT_SIGN_KEY_PQ: ${{ secrets.AGENT_SIGN_KEY_PQ }}
         run: |
           set -eu
           if [ -z "$AGENT_SIGN_KEY" ]; then
@@ -36,6 +37,30 @@ jobs:
             base64 -w0 "$work/sig" >"$f.sig"
             echo "✔ $f ondertekend"
           done
+          # 1.393.0: post-quantum voorbereid: met het geheim AGENT_SIGN_KEY_PQ (ML-DSA-65) ook een tweede handtekening (.sig.pq).
+          # Ondertekenen gebeurt in Debian 13 (OpenSSL 3.5); de runner zelf kent ML-DSA nog niet. Zonder dat geheim: overslaan.
+          if [ -n "${AGENT_SIGN_KEY_PQ:-}" ]; then
+            pqpub=$(sed -n 's/^AGENT_SIGN_PUB_PQ="\([A-Za-z0-9+\/=]*\)"$/\1/p' agent/rzmon-agent.sh)
+            if [ -z "$pqpub" ]; then
+              echo "::error title=Geen publieke PQ-sleutel::AGENT_SIGN_KEY_PQ staat in GitHub, maar AGENT_SIGN_PUB_PQ in de agent is leeg"; exit 1
+            fi
+            (umask 077; printf '%s\n' "$AGENT_SIGN_KEY_PQ" >"$work/pq.pem")
+            { echo '-----BEGIN PUBLIC KEY-----'; printf '%s' "$pqpub" | fold -w 64; echo; echo '-----END PUBLIC KEY-----'; } >"$work/pqpub.pem"
+            docker run --rm -v "$PWD:/w" -v "$work:/k" -w /w docker.io/library/debian:trixie-slim sh -c '
+              set -eu
+              apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssl >/dev/null
+              for f in agent/rzmon-agent.sh agent/install-agent.sh; do
+                openssl pkeyutl -sign -inkey /k/pq.pem -rawin -in "$f" -out /k/pqsig
+                openssl pkeyutl -verify -pubin -inkey /k/pqpub.pem -rawin -in "$f" -sigfile /k/pqsig >/dev/null \
+                  || { echo "::error title=PQ-sleutels passen niet::AGENT_SIGN_KEY_PQ past niet bij AGENT_SIGN_PUB_PQ in de agent"; exit 1; }
+                base64 -w0 /k/pqsig >"$f.sig.pq"
+                echo "✔ $f post-quantum ondertekend (ML-DSA-65)"
+              done'
+            sudo chown "$(id -u):$(id -g)" agent/*.sig.pq
+            git add agent/rzmon-agent.sh.sig.pq agent/install-agent.sh.sig.pq
+          else
+            echo "::notice title=Post-quantum::Geen AGENT_SIGN_KEY_PQ: alleen ed25519 (zie docs/05-linux-agent.md)"
+          fi
           git config user.name 'rzmon-ondertekening'
           git config user.email 'rzmon-ondertekening@users.noreply.github.com'
           # 1.369.1: welke agent hier ondertekend is: RzSense biedt een nieuwe versie pas aan als zijn agent ondertekend is

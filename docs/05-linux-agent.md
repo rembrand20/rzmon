@@ -625,6 +625,20 @@ Elke nieuwe agent is **ondertekend** door de ontwikkelaar, met een geheime sleut
 - Een oudere versie dan de huidige wordt nooit geïnstalleerd.
 - **OpenSSL ouder dan 3.0** (bijvoorbeeld RHEL/Rocky 8) kan de handtekening niet controleren. Dan werkt de agent niet vanzelf bij, tenzij je `UPDATE_OLD_OPENSSL=1` zet (dan alleen met het controlegetal van RzSense).
 - **Noodgeval:** `UPDATE_UNSIGNED=1` werkt bij zonder handtekening. Niet aan te raden.
+- **Post-quantum (voorbereid):** naast ed25519 kan een update een tweede handtekening krijgen met **ML-DSA-65**, die ook
+  een quantumcomputer niet kan vervalsen. Kent OpenSSL op de server ML-DSA (3.5 of nieuwer, zoals Debian 13 en Rocky
+  10), dan moet ook die kloppen; in de Agent Manager staat dan *ook post-quantum (ML-DSA-65)*. Anders telt alleen
+  ed25519. Dit werkt zodra de ontwikkelaar de sleutel heeft ingesteld (zie hieronder); de Go-agent controleert nog alleen
+  ed25519.
+
+### Post-quantum sleutel instellen (voor wie RzSense zelf bouwt)
+
+1. Maak op een computer met OpenSSL 3.5 of nieuwer een sleutelpaar: `openssl genpkey -algorithm ML-DSA-65 -out pq.pem`
+   en `openssl pkey -in pq.pem -pubout`.
+2. Zet de inhoud van `pq.pem` als geheim **AGENT_SIGN_KEY_PQ** in GitHub (*Settings → Secrets and variables →
+   Actions*). Deel hem nooit, ook niet in een chat.
+3. Zet de publieke sleutel (de regels tussen `BEGIN` en `END`, aan elkaar) in `AGENT_SIGN_PUB_PQ` in
+   `agent/src/80-bijwerken.sh`. De workflow *Agent ondertekenen* zet daarna bij elke nieuwe agent ook een `.sig.pq`.
 
 ## Netwerken en relays
 

@@ -15,6 +15,17 @@ const hmNum = (n) => Number(n || 0).toLocaleString(LOCALE);
  * 1.370.0: hoofdserver en reserve. De chip in de bovenbalk (elke pagina) en het blokje bovenaan het dashboard, op beide
  * nodes: welke node actief is, of de andere bereikbaar is, de laatste kopie en wat er aandacht nodig heeft.
  */
+/**
+ * 1.393.0: een klein RzSense-logo per node: groen met een A = de active node, paars met een S = de standby node. Wisselt
+ * het werk, dan wisselen letter en kleur mee. "me" = deze RzSense (een dun randje).
+ */
+function rsMini(active, me, name) {
+  const what = `${name}: ${active ? L('actief') : L('stand-by')}${me ? ' (' + L('deze') + ')' : ''}`;
+  return `<svg class="rs-mini ${active ? 'on' : 'sb'}${me ? ' me' : ''}" viewBox="0 0 24 24" role="img" aria-label="${esc(what)}"><title>${esc(what)}</title>`
+    + '<rect x="1.5" y="1.5" width="21" height="21" rx="6"/><path class="rs-sh" d="M12 4.6 17.6 6.4V11.2C17.6 15.1 15.2 17.9 12 19.4 8.8 17.9 6.4 15.1 6.4 11.2V6.4Z"/>'
+    + `<text x="12" y="14.6" text-anchor="middle">${active ? 'A' : 'S'}</text></svg>`;
+}
+
 function renderStandby() {
   const r = state && state.reserve;
   const chip = $('#sb-reserve');
@@ -29,13 +40,16 @@ function renderStandby() {
       : r.level === 'bad' ? L('Reserve loopt achter') : L('Reserve: let op');
   if (chip) {
     chip.className = 'sb-status sb-reserve ' + cls;
-    chip.querySelector('.sb-t').textContent = '🛟 ' + txt;
-    chip.querySelector('.sb-t').dataset.n = '🛟';   // op een smal scherm alleen het rondje
-    chip.title = [L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
+    // 1.393.0: subtiel: twee logootjes (hoofdserver, reserve); de tekst staat in de tooltip
+    const resAct = r.active === 'reserve';
+    chip.querySelector('.sb-t').innerHTML = rsMini(!resAct, r.role === 'primary', L('Hoofdserver')) + rsMini(resAct, r.role !== 'primary', L('Reserve'));
+    chip.querySelector('.sb-t').removeAttribute('data-n');
+    chip.title = [txt, L('Deze node: {n}', { n: me }), ...(r.why || [])].join(' · ');
+    chip.setAttribute('aria-label', chip.title);
   }
   if (!box) return;
   const when = (t) => (t ? ago(t) : '–');
-  const node = (name, url, active, seen) => `<div class="sb-node ${active ? 'on' : ''}"><b>${active ? '🟢' : '⚪'} ${esc(name)}</b>
+  const node = (name, url, active, seen) => `<div class="sb-node ${active ? 'on' : ''}"><b>${rsMini(active, false, name)} ${esc(name)}</b>
     <span class="muted small">${esc(url || '')}</span><span class="small">${active ? L('actief') : L('stand-by')}${seen ? ' · ' + L('laatst gezien {t}', { t: when(seen) }) : ''}</span></div>`;
   const prim = r.role === 'primary';
   const nodes = prim

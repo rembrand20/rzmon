@@ -147,8 +147,13 @@ if [ -r "${t_cache-}" ] && grep -q $'^[0-9]*\tlogsrc\t' "$t_cache" && [ "${LOG_S
             [ -e "$b" ] || continue
             ls_n=$((ls_n + 1)); [ "$ls_n" -gt 5 ] && break
             seal "$b" "$b.enc" || break
-            l_resp=$(curl -fsS -m 60 -X POST "${tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
-                "${MONITOR_URL%/}/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            if [ -n "${node_url-}" ]; then   # agent 1.126.0: de reserve-RzSense is de actieve node
+                l_resp=$(curl -fsS -m 60 -X POST "${node_tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
+                    "$node_url/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            else
+                l_resp=$(curl -fsS -m 60 -X POST "${tls[@]}" -H "Content-Type: application/octet-stream" "${auth[@]}" --data-binary "@$b.enc" \
+                    "${MONITOR_URL%/}/api.php?action=agent_logs" 2>/dev/null); l_rc=$?
+            fi
             rm -f "$b.enc"
             [ "$l_rc" = 0 ] || break
             # Agent 1.114.0: relay waar RzSense ophaalt: het pakketje staat bij de relay; RzSense haalt het op

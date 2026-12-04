@@ -157,6 +157,24 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 		return out, r.Code, err, false
 	}
 	lastVia = ""
+	// 0.45.0 (RzSense 1.393.0): de actieve node volgen. Heeft de reserve-RzSense het werk overgenomen (hij nam een rapport
+	// aan), dan gaat alles daarheen, zonder eerst de hoofdserver te proberen. Zegt de reserve dat hij weer stand-by is (503)
+	// of is hij weg, dan terug naar de hoofdserver; neemt die het nog niet aan, dan blijven de metingen bewaard.
+	ru, rpin := reserveURL(c)
+	nodeTried := false
+	if ru != "" && readState("node.active") == "reserve" {
+		lastVia = "reserve"
+		out, code, err, down := try(ru, rpin, map[string]string{"X-Agent-Reserve": "1"})
+		if !down {
+			if err == nil && code < 400 {
+				reserveDone(action)
+			}
+			return out, code, err
+		}
+		logf("Actieve node (reserve-RzSense) %s niet bereikbaar of weer stand-by (%v); terug naar de hoofdserver %s", ru, err, c.URL)
+		lastVia = ""
+		nodeTried = true
+	}
 	out, code, err, down := try(c.URL, c.Pin, nil)
 	if down && c.URLFallback != "" {
 		logf("RzSense niet bereikbaar via %s (%v); via het reserve-adres %s", c.URL, err, c.URLFallback)
@@ -165,7 +183,7 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 	}
 	// Fase 4: ook dat niet? Dan de reserve-RzSense (een tweede RzSense die het werk overneemt; alleen RzSense zet dit adres)
 	// 0.38.0: pas na een aantal mislukte rapporten achter elkaar (reserve.go)
-	if ru, rpin := reserveURL(c); down && ru != "" && reserveTurn(c, action) {
+	if down && !nodeTried && ru != "" && reserveTurn(c, action) {
 		logf("RzSense niet bereikbaar (%v); via de reserve-RzSense %s", err, ru)
 		lastVia = "reserve"
 		out, code, err, _ = try(ru, rpin, map[string]string{"X-Agent-Reserve": "1"})

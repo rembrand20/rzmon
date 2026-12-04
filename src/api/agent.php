@@ -27,7 +27,8 @@ if ($action === 'agent_script_sig' || $action === 'agent_install_sig') {
     if (!Stealth::scriptAllowed()) {
         Stealth::notFound();
     }
-    $f = SM_ROOT . '/agent/' . ($action === 'agent_script_sig' ? 'rzmon-agent.sh.sig' : 'install-agent.sh.sig');
+    $f = SM_ROOT . '/agent/' . ($action === 'agent_script_sig' ? 'rzmon-agent.sh.sig' : 'install-agent.sh.sig')
+        . (($_GET['pq'] ?? '') === '1' ? '.pq' : '');   // 1.393.0: de post-quantum handtekening (ML-DSA-65), als die er is
     if (!is_file($f)) {
         http_response_code(404);
         exit;

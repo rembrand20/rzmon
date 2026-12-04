@@ -112,7 +112,8 @@ switch ($action) {
     case 'reserve_agent_url':
         // 1.287.0: het adres waarop de agents de reserve bereiken; 1.372.0: na hoeveel mislukte rapporten
         $in = input();
-        if (($err = Reserve::setAgentUrl((string) ($in['url'] ?? ''), isset($in['url_ext']) ? (string) $in['url_ext'] : null)) || (isset($in['after']) && ($err = Reserve::setAgentAfter((int) $in['after'])))) {
+        if (($err = Reserve::setAgentUrl((string) ($in['url'] ?? ''), isset($in['url_ext']) ? (string) $in['url_ext'] : null)) || (isset($in['after']) && ($err = Reserve::setAgentAfter((int) $in['after'])))
+            || (isset($in['takeover_min']) && ($err = Reserve::setTakeoverMin((int) $in['takeover_min'])))) {   // 1.393.0
             out(['error' => $err], 422);
         }
         out(['ok' => true]);

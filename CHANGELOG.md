@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
-- **1.388.0**: **Certificaten (SSL/TLS) op één pagina**: een eigen certificaat toevoegen (PEM of PFX), koppelen aan de beheerpagina of de agents, en verwijderen.
+
+## 1.393.0 – 2026-12-04
+### Nieuw
+- **Active node en passive node:** het venster *Adres van RzSense* (Agent Manager, en *Alle agents naar een ander adres*) heeft nu de velden **Active node** (de hoofdserver) en **Passive node** (de reserve-RzSense, voor alle agents). De tweede route naar de hoofdserver (het vroegere reserve-adres) staat onder *Geavanceerd*.
+- **Altijd maar één active node:** een agent levert alleen af bij de passive node als die het werk heeft overgenomen; tot dan bewaart hij zijn metingen. Daarna gaat alles naar de passive node, zonder eerst de hoofdserver te proberen. Zolang de passive node actief is, neemt de hoofdserver zelf niets aan en verstuurt hij geen meldingen. Zo kunnen de gegevens nooit over twee servers verdeeld raken.
+- **Terug na 10 minuten:** is de hoofdserver tien minuten achter elkaar bereikbaar (was twee), dan geeft de passive node het werk terug, laat dat meteen aan de hoofdserver weten en stuurt de agents terug. De geschiedenis van die periode gaat zoals altijd mee terug.
+- **Overnemen na … minuten zelf instellen:** op *Instellingen → Systeem → Reserve-RzSense*, bij *Adres voor de agents* (1 tot 30 minuten, standaard 5).
+- **Post-quantum voorbereid:** agent-updates kunnen naast ed25519 een tweede handtekening krijgen met ML-DSA-65 (geheim `AGENT_SIGN_KEY_PQ` in GitHub). De Agent Manager toont het als een update ook post-quantum is gecontroleerd.
+- **A/S-logo's in de bovenbalk:** in plaats van het lange label staan er twee kleine RzSense-logo's, voor de hoofdserver en de reserve: groen met een **A** voor de active node, paars met een **S** voor de standby node. Wisselt het werk, dan wisselen letter en kleur mee. Ook in het blokje op het dashboard.
+- Nieuwe agent 1.126.0 en Go-agent 0.45.0 (alleen afleveren bij de active node). Oudere agents werken zoals voorheen.
 
 ## 1.392.0 – 2026-12-04
 ### Nieuw

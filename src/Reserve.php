@@ -20,9 +20,13 @@ declare(strict_types=1);
  *   en zijn reserve-adres niet bereikt, probeert de reserve. Die neemt het werk over als de hoofdserver voor hem zelf al
  *   minstens 5 minuten onbereikbaar is én er een echt (versleuteld) rapport van een bekende agent binnenkomt. Zo nemen er
  *   nooit twee tegelijk het werk: ziet de reserve de hoofdserver nog, dan zegt hij 503 en houdt de agent zijn metingen vast.
- *   Overnemen en teruggeven gaan met een melding via je kanalen. Is de hoofdserver twee minuten achter elkaar weer
+ *   Overnemen en teruggeven gaan met een melding via je kanalen. Is de hoofdserver tien minuten achter elkaar weer
  *   bereikbaar, dan gaat de reserve terug naar stand-by en gaan de agents vanzelf terug. Op een actieve reserve
  *   verandert niets aan de agents: geen nieuwe sleutels, adressen of updates.
+ * - 1.393.0: altijd maar één actieve node. Zolang de reserve actief is (hij meldt dat elke minuut), weigert de
+ *   hoofdserver rapporten van agents (503) en verstuurt hij geen meldingen; zo kan een agent die de hoofdserver weer ziet
+ *   niets op de verkeerde plek afleveren. Agents (1.126.0+, Go-agent 0.45.0+) blijven bij de reserve tot die zegt dat hij weer stand-by is
+ *   (503); dat is het seintje om terug te gaan. Na hoeveel minuten de reserve overneemt, stel je zelf in (1-30).
  */
 final class Reserve
 {
@@ -34,10 +38,44 @@ final class Reserve
     private const MAX_SKEW = 300;
     private const CODE_TTL = 3600;
     private const UA = 'RzSense-reserve';
-    /** Zo lang moet de hoofdserver onbereikbaar zijn voor de reserve overneemt */
+    /** Zo lang moet de hoofdserver standaard onbereikbaar zijn voor de reserve overneemt (1.393.0: zelf in te stellen) */
     public const TAKEOVER_AFTER = 300;
-    /** Zo vaak achter elkaar moet de hoofdserver weer antwoorden voor de reserve teruggeeft (1 per minuut) */
-    private const BACK_AFTER = 2;
+    /** Zo vaak achter elkaar moet de hoofdserver weer antwoorden voor de reserve teruggeeft (1 per minuut; 1.393.0: 10) */
+    private const BACK_AFTER = 10;
+    /** 1.393.0: zo lang geldt "de reserve is actief" op de hoofdserver na het laatste contact (daarna neemt hij weer aan) */
+    private const PEER_ACTIVE_TTL = 180;
+
+    /** 1.393.0: na hoeveel seconden zonder hoofdserver de reserve overneemt (1-30 minuten, standaard 5) */
+    public static function takeoverAfter(): int
+    {
+        $m = (int) setting('reserve_takeover_min', '0');
+        return $m >= 1 && $m <= 30 ? 60 * $m : self::TAKEOVER_AFTER;
+    }
+
+    /** 1.393.0: op de hoofdserver: na hoeveel minuten de reserve overneemt (gaat met het volgende contact naar de reserve) */
+    public static function setTakeoverMin(int $n): ?string
+    {
+        if ($n < 1 || $n > 30) {
+            return t('Kies een aantal minuten van 1 tot 30');
+        }
+        save_setting('reserve_takeover_min', (string) $n);
+        return null;
+    }
+
+    /**
+     * 1.393.0: op de hoofdserver: de reserve meldt dat hij nu het werk doet (de hoofdserver was voor hem weg). Dan is de
+     * reserve de actieve node; deze hoofdserver neemt geen rapporten aan tot de reserve weer stand-by is, of de reserve drie
+     * minuten niets meer liet horen.
+     */
+    public static function peerActive(): bool
+    {
+        if (self::role() !== 'primary' || self::key() === '') {
+            return false;
+        }
+        $st = json_decode((string) setting('reserve_status', ''), true);
+        $seen = strtotime((string) setting('reserve_seen', '')) ?: 0;
+        return is_array($st) && ($st['state'] ?? '') === 'active' && $seen >= time() - self::PEER_ACTIVE_TTL;
+    }
     /** Agent met het reserve-adres */
     public const AGENT_MIN = '1.111.0';
 
@@ -144,7 +182,7 @@ final class Reserve
      */
     public static function passive(): bool
     {
-        return self::standby() || self::handedOver();
+        return self::standby() || self::handedOver() || self::peerActive();   // 1.393.0: of de reserve is nu actief
     }
 
     /** 1.287.0: deze reserve doet nu het werk van de hoofdserver */
@@ -159,7 +197,8 @@ final class Reserve
     public static function gate(string $action): void
     {
         // 1.373.0: overgedragen aan de reserve: rapporten van agents horen daar (503 telt voor de agent als niet bereikbaar)
-        if (self::handedOver() && in_array($action, ['agent', 'agent_shadow', 'agent_logs', 'agent_pkg_progress'], true)) {
+        // 1.393.0: ook als de reserve zelf heeft overgenomen: er is altijd maar één actieve node
+        if ((self::handedOver() || self::peerActive()) && in_array($action, ['agent', 'agent_shadow', 'agent_logs', 'agent_pkg_progress'], true)) {
             self::busy();
         }
         if (self::role() !== 'reserve' || self::active() || $action === 'agent' || $action === 'ping') {
@@ -175,7 +214,7 @@ final class Reserve
             return;
         }
         $down = (string) setting('reserve_primary_down_since', '');
-        if ($encrypted && self::key() !== '' && (int) setting('reserve_snap_at', '0') > 0 && $down !== '' && strtotime($down) <= time() - self::TAKEOVER_AFTER) {
+        if ($encrypted && self::key() !== '' && (int) setting('reserve_snap_at', '0') > 0 && $down !== '' && strtotime($down) <= time() - self::takeoverAfter()) {
             self::activate($down);
             return;
         }
@@ -232,6 +271,7 @@ final class Reserve
         }
         save_setting('reserve_primary_seen', now());
         $hm = json_decode((string) $r['body'], true);
+        self::takeTakeoverMin(is_array($hm) ? $hm : []);
         if (is_array($hm) && !empty($hm['handover'])) {   // 1.373.0: overgedragen: actief blijven tot "Teruggeven"
             save_setting('reserve_back_ok', '0');
             return false;
@@ -242,7 +282,18 @@ final class Reserve
             return false;
         }
         self::deactivate($base);
+        // 1.393.0: meteen laten weten dat de reserve weer stand-by is: dan neemt de hoofdserver de rapporten weer aan
+        self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], self::key(), 20);
         return true;
+    }
+
+    /** @param array<string, mixed> $m het antwoord van de hoofdserver: na hoeveel minuten overnemen (1.393.0) */
+    private static function takeTakeoverMin(array $m): void
+    {
+        $n = (int) ($m['takeover_min'] ?? 0);
+        if ($n >= 1 && $n <= 30 && (string) $n !== (string) setting('reserve_takeover_min', '')) {
+            save_setting('reserve_takeover_min', (string) $n);
+        }
     }
 
     private static function deactivate(string $base): void
@@ -393,7 +444,8 @@ final class Reserve
             $cert = ReserveCert::onHello($in);   // 1.375.0: gedeeld certificaat
             return self::seal((string) json_encode(['version' => RZMON_VERSION, 'url' => public_url(), 'time' => time(),
                 'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', ''),
-                'handover' => self::handedOver(), 'follow' => self::followInfo()] + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0; 1.385.0: follow
+                'handover' => self::handedOver(), 'follow' => self::followInfo(), 'takeover_min' => (int) (self::takeoverAfter() / 60)]
+                + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0; 1.385.0: follow; 1.393.0: takeover_min
         }
         if ($op === 'handover') {
             // 1.373.0: de reserve vraagt het werk over te nemen (on) of terug te geven (off)
@@ -635,6 +687,7 @@ final class Reserve
         $m = json_decode((string) $r['body'], true) ?: [];
         save_setting('reserve_primary_seen', now());
         save_setting('reserve_primary_down_since', '');
+        self::takeTakeoverMin($m);
         if (!empty($m['handover']) && self::snapAt() > 0) {   // 1.373.0: de hoofdserver heeft het werk overgedragen
             self::activate(now());
             save_setting('reserve_notify', 'handover');
@@ -832,7 +885,8 @@ final class Reserve
         $ts = static fn(int $t) => $t > 0 ? date('Y-m-d H:i:s', $t) : '';
         return ['role' => $role, 'active' => $active, 'level' => $level, 'why' => $why, 'other_url' => $other, 'other_seen' => $ts($seen),
             'other_version' => $otherV, 'version' => RZMON_VERSION, 'snap_at' => $ts($snap), 'full_at' => $ts($full),
-            'agents' => self::agentCount(), 'after' => self::agentAfter(), 'handover' => self::handedOver()];
+            'agents' => self::agentCount(), 'after' => self::agentAfter(), 'handover' => self::handedOver(),
+            'peer_active' => self::peerActive()];   // 1.393.0: de reserve doet nu het werk
     }
 
     // ------------------------------------------------------------------ 1.385.0: de reserve volgt de versie van de hoofdserver
@@ -1010,7 +1064,7 @@ final class Reserve
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
                 'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''), 'agent_url_ext' => AgentPlace::reserveExternal(), 'after' => self::agentAfter(),
-                'handover' => (string) setting('reserve_handover', ''),
+                'handover' => (string) setting('reserve_handover', ''), 'takeover_min' => (int) (self::takeoverAfter() / 60),   // 1.393.0
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),

@@ -450,7 +450,7 @@ function connText(h) {
   const via = h.agent_fb_at ? `<b class="bad">⚠️ ${L('via reserve-adres')}</b> <span class="muted">${esc(ago(h.agent_fb_at))}</span>`
     : h.agent_conn === 'proxy' ? `🔒 ${L('https via proxy')}` : h.agent_conn === 'https' ? `🔒 https` : h.agent_conn === 'http' ? `<span class="warn-txt">🔓 http</span>` : '<span class="muted">–</span>';
   return `${via}${h.agent_url ? `<br><span class="muted mono conn-url" title="${esc(L('Adres van RzSense dat de agent gebruikt'))}">${esc(h.agent_url)}</span>${specIcon(h.agent_url, h.agent_url_pin)}` : ''}`
-    + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Reserve-adres'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
+    + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Tweede route naar de active node'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
     + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '')
     + rsvText(h) + extAdvice(h);
 }
@@ -472,7 +472,8 @@ function rsvText(h) {
   return `<br><span class="small conn-url" title="${esc(L('Passieve node: de reserve-RzSense waar de agent heen gaat als de hoofdserver niet bereikbaar is'))}">🛟 ${esc(r.url)}</span>`
     + ` <span class="muted small">${esc(L('na {n} mislukte rapporten', { n: r.after }))}${r.own ? ' · ' + esc(L('zelf ingesteld')) : ''}</span>`
     + (+r.fails ? ` <span class="warn-txt small">· ${esc(L('nu {n} mislukt', { n: r.fails }))}</span>` : '')
-    + (r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de reserve'))}</span>` : '');
+    + (r.node === 'reserve' ? ` <b class="warn-txt small">· ${esc(L('de passive node is nu de active node'))}</b>`   // 1.393.0
+      : r.last === 'reserve' ? ` <span class="warn-txt small">· ${esc(L('laatste rapport via de reserve'))}</span>` : '');
 }
 
 /** Hoe de agent een adres controleert (1.78.0): 📌 eigen certificaat vastgezet, 🔒 geldig certificaat, of niets bekend */
@@ -504,6 +505,7 @@ async function agentUrlDialog(h = null) {
   let o;
   try { o = await api('agent_url_options'); } catch (ex) { return toast(ex.message, 'err'); }
   const opts = o.options || [];
+  const pas = o.passive;   // 1.393.0: de passieve node (reserve-RzSense), null = niet gekoppeld
   const trust = new Map(opts.map((x) => [x.url, x]));
   const hosts = ((secInfo && secInfo.hosts) || state.hosts.filter((x) => x.mode === 'agent')).filter((x) => !h || +x.id === +h.id);
   const src = { ip: L('IP-adres van RzSense'), dns: L('naam bij het IP-adres (DNS)'), host: L('hostnaam van RzSense'), cert: L('naam uit het certificaat'), admin: L('beheeradres (via je proxy)') };
@@ -514,7 +516,7 @@ async function agentUrlDialog(h = null) {
   const defFb = h ? (h.agent_url_fb || '') : (admin && admin.url !== defUrl ? admin.url : '');
   const field = (name, cur, none) => {
     const known = opts.some((x) => x.url === cur);
-    return `<select data-url-sel="${name}">${none ? `<option value="" ${cur ? '' : 'selected'}>${L('Geen reserve-adres')}</option>` : ''}
+    return `<select data-url-sel="${name}">${none ? `<option value="" ${cur ? '' : 'selected'}>${L('Geen tweede route')}</option>` : ''}
         ${opts.map((x) => `<option value="${esc(x.url)}" ${x.url === cur ? 'selected' : ''} ${x.kind === 'other' ? 'disabled' : ''}>${esc(x.url)} · ${esc(src[x.source] || '')}</option>`).join('')}
         <option value="custom" ${cur && !known ? 'selected' : ''}>✏️ ${L('Zelf invullen (IP-adres of naam)…')}</option></select>
       <span class="url-custom" ${cur && !known ? '' : 'hidden'}><input name="${name}" type="text" value="${esc(cur)}" placeholder="https://rzmon.thuis.lan" spellcheck="false">
@@ -524,16 +526,23 @@ async function agentUrlDialog(h = null) {
   modal({
     title: '🌐 ' + (h ? L('Adres van RzSense – {name}', { name: h.name }) : L('Alle agents naar een ander adres')),
     body: `<p class="small" style="margin-top:0">${L('De agent krijgt het nieuwe adres versleuteld, <b>test het eerst</b> (verbinding, certificaat en zijn eigen sleutel) en gebruikt het pas als alles klopt; anders blijft het oude adres. Het resultaat zie je na één of twee rapporten in de kolom <i>Verbinding</i>.')}</p>
-      <p class="small muted">💡 ${L('Advies: rechtstreeks naar RzSense (https op het IP-adres, het eigen certificaat wordt vastgezet) als gewoon adres, en je beheeradres (via de DNS-rewrite naar je proxy) als reserve. Zo hangen de agents niet af van je proxy.')}</p>
-      ${h && h.agent_url ? `<p class="small">${L('Nu')}: <code>${esc(h.agent_url)}</code>${specIcon(h.agent_url, h.agent_url_pin)}${h.agent_url_fb ? ` · ${L('reserve')}: <code>${esc(h.agent_url_fb)}</code>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : ''}</p>` : ''}
-      <label>${L('Adres')}</label>${field('url', defUrl, false)}
-      <label style="margin-top:.6rem">${L('Reserve-adres')} <span class="hint">${L('(als het adres hierboven niet bereikbaar is)')}</span></label>${field('fallback', defFb, true)}
+      ${h && h.agent_url ? `<p class="small">${L('Nu')}: <code>${esc(h.agent_url)}</code>${specIcon(h.agent_url, h.agent_url_pin)}${h.agent_url_fb ? ` · ${L('tweede route')}: <code>${esc(h.agent_url_fb)}</code>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : ''}</p>` : ''}
+      <label class="node-lbl">🟢 ${L('Active node')} <span class="hint">${L('(de hoofdserver: hier levert de agent normaal af)')}</span></label>${field('url', defUrl, false)}
+      <details class="node-adv" ${defFb ? 'open' : ''}><summary class="small">${L('Geavanceerd: tweede route naar de active node')}</summary>
+        <p class="small muted" style="margin:.3rem 0">💡 ${L('Een tweede weg naar dezelfde hoofdserver, als de eerste niet werkt. Advies: rechtstreeks naar RzSense (https op het IP-adres, het eigen certificaat wordt vastgezet) bij Active node, en je beheeradres (via de DNS-rewrite naar je proxy) hier. Zo hangen de agents niet af van je proxy.')}</p>
+        ${field('fallback', defFb, true)}</details>
+      ${pas ? `<label class="node-lbl">🛟 ${L('Passive node')} <span class="hint">${L('(de reserve-RzSense; geldt voor alle agents)')}</span></label>
+        <input name="passive" type="url" spellcheck="false" value="${esc(pas.url)}" placeholder="${esc(pas.auto || 'https://reserve.voorbeeld.nl')}">
+        <p class="small muted" style="margin:.3rem 0">${L('De agent levert hier alleen af als de passive node het werk heeft overgenomen (na {n} minuten zonder hoofdserver). Tot dan bewaart hij zijn metingen. Daarna gaat alles naar de passive node, tot die zegt dat de hoofdserver weer de active node is. Leeg = automatisch.', { n: pas.takeover_min })}</p>`
+    : `<p class="small muted">🛟 ${L('Passive node: koppel eerst een reserve-RzSense (Instellingen → Systeem → Reserve-RzSense).')}</p>`}
       <div class="small" id="url-warn"></div>`,
     buttons: [{ label: L('Annuleren'), onClick: () => $('#modal').close() }, { label: '🌐 ' + L('Testen en overstappen'), cls: 'primary', submit: true }],
     onSubmit: async () => {
       const url = value('url');
       if (!url) throw new Error(L('Kies een adres'));
       const r = await api('agent_url_set', { id: h ? h.id : 'all', url, fallback: value('fallback'), keep_fb: false });
+      const pIn = $('input[name="passive"]', $('#modal'));
+      if (pas && pIn && pIn.value.trim().replace(/\/+$/, '') !== (pas.url || '')) await api('reserve_agent_url', { url: pIn.value.trim() });   // 1.393.0
       toast(L('{n} agent(s) krijgen het nieuwe adres bij hun volgende rapport', { n: r.n }) + (r.skipped.length ? ' · ' + L('overgeslagen: {names}', { names: r.skipped.join(', ') }) : ''));
       loadSecurity();
       refresh();
@@ -559,7 +568,7 @@ async function agentUrlDialog(h = null) {
       const old2 = hosts.filter((x) => !capV(x) || verCmp(capV(x), o.url_min || '1.51.0') < 0);
       if (old2.length) out.push(`⚠️ ${L('Agent {v} of nieuwer nodig; deze worden overgeslagen: {names}. Werk ze eerst bij, of pas het adres op de server zelf aan.', { v: o.url_min || '1.51.0', names: old2.map((x) => esc(x.name)).join(', ') })}`);
     }
-    if (urls.length === 2 && urls[0] === urls[1]) out.push(`⚠️ ${L('Het reserve-adres is hetzelfde als het gewone adres')}`);
+    if (urls.length === 2 && urls[0] === urls[1]) out.push(`⚠️ ${L('De tweede route is hetzelfde als de active node')}`);
     $('#url-warn', m).innerHTML = out.map((x) => `<p class="warn-txt" style="margin:.3rem 0">${x}</p>`).join('');
   };
   const show = (name) => {
@@ -2740,7 +2749,8 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         ${xpHtml(L('Waarom was de agent stil?'), L('De reden komt uit het eerste rapport na de stilte. <b>Een lange ronde</b>: welk onderdeel het langst duurde. <b>podman/docker antwoordde niet</b>: bijvoorbeeld \'s nachts een image-update (podman-auto-update) die de opslag op slot zet; vanaf agent 1.113.0 slaat de agent de containeronderdelen dan over en blijft hij rapporteren. <b>Metingen nagestuurd</b>: de agent kon RzSense niet bereiken.'))}</details>`;
     }
     if (s.mode === 'agent' && s.update_sig) {
-      html += `<div class="al-note">${{ ok: `🔏 ${L('Laatste update: handtekening van de ontwikkelaar gecontroleerd')}`, old_openssl: `⚠️ ${L('Laatste update: handtekening niet te controleren (OpenSSL op de server is ouder dan 3.0; alleen het controlegetal)')}`,
+      html += `<div class="al-note">${{ ok: `🔏 ${L('Laatste update: handtekening van de ontwikkelaar gecontroleerd')}`,
+        ok_pq: `🔏 ${L('Laatste update: handtekening van de ontwikkelaar gecontroleerd, ook post-quantum (ML-DSA-65)')}`, old_openssl: `⚠️ ${L('Laatste update: handtekening niet te controleren (OpenSSL op de server is ouder dan 3.0; alleen het controlegetal)')}`,
         off: `⚠️ ${L('Handtekeningen staan uit op deze server (UPDATE_UNSIGNED=1)')}`, bad: `<b class="bad">✘ ${L('Laatste update geweigerd: de handtekening klopte niet')}</b>` }[s.update_sig] || ''}</div>`;
     }
     if (s.mode === 'agent' && s.caps && s.caps.length) {

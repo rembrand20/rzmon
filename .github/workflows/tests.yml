@@ -100,6 +100,20 @@ jobs:
           bash tests/agent-reserve.sh 2>&1 | tee /tmp/reserve.out
           rc=${PIPESTATUS[0]}
           [ "$rc" = 0 ] || { echo "::error title=Reserve op ${{ matrix.image }}::$(tail -n 15 /tmp/reserve.out | tr '\n' '|' | cut -c1-3000)"; exit 1; }
+      - name: Actieve node (alleen afleveren bij de node die het werk doet)
+        shell: bash
+        run: |
+          set +e +o pipefail
+          bash tests/agent-node.sh 2>&1 | tee /tmp/node.out
+          rc=${PIPESTATUS[0]}
+          [ "$rc" = 0 ] || { echo "::error title=Actieve node op ${{ matrix.image }}::$(tail -n 15 /tmp/node.out | tr '\n' '|' | cut -c1-3000)"; exit 1; }
+      - name: Post-quantum handtekening (ML-DSA-65 waar OpenSSL het kent)
+        shell: bash
+        run: |
+          set +e +o pipefail
+          bash tests/agent-pq.sh 2>&1 | tee /tmp/pq.out
+          rc=${PIPESTATUS[0]}
+          [ "$rc" = 0 ] || { echo "::error title=Post-quantum op ${{ matrix.image }}::$(tail -n 15 /tmp/pq.out | tr '\n' '|' | cut -c1-3000)"; exit 1; }
       - name: RzSense-container bijwerken via de agent (nep-podman)
         shell: bash
         run: |

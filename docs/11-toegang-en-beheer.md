@@ -679,26 +679,29 @@ Uitzetten van vastzetten of het IP-slot vraagt om je wachtwoord.
 - De **Algemene sleutel** (onder *Geavanceerd*) is alleen nog voor heel oude agents (1.49.x). Heb je die niet meer, ruim
   hem dan op.
 
-### Agents via https en een reserve-adres
+### Active node, passive node en een tweede route
 
 Agents kunnen RzSense via https bereiken: via je reverse proxy met een geldig certificaat, of rechtstreeks via
 `https://<IP van RzSense>` met het vastgezette eigen certificaat (zonder proxy en zonder iets in de trust store van de
 server).
 
 1. Klik op **Alle agents naar een ander adres…** (of per agent bij *Adres van RzSense → Wijzigen* in de Agent Manager).
-2. Kies het **Adres** en eventueel een **Reserve-adres** uit de lijst (IP-adressen, DNS-namen, je beheeradres), of vul
+2. Kies bij **Active node** het adres van de hoofdserver uit de lijst (IP-adressen, DNS-namen, je beheeradres), of vul
    zelf iets in en klik **Testen**. Onder elk adres zie je wat er staat: het eigen certificaat van RzSense, een geldig
    certificaat, http, een onbekend certificaat (dan weigert RzSense) of *niet bereikbaar*.
-3. De agent krijgt het adres versleuteld en **test het eerst**. Lukt het niet, dan blijft het oude adres en zie je de
+3. Onder **Geavanceerd: tweede route naar de active node** kies je eventueel een tweede weg naar dezelfde hoofdserver.
+4. Is er een reserve-RzSense gekoppeld, dan staat er ook **Passive node**: het adres van de reserve. Dat geldt voor
+   alle agents (hetzelfde veld als *Adres voor de agents* bij de reserve; leeg = automatisch).
+5. De agent krijgt het adres versleuteld en **test het eerst**. Lukt het niet, dan blijft het oude adres en zie je de
    reden. In de kolom **Verbinding** staat daarna *Overgestapt naar …*.
 
-**Advies:** rechtstreeks `https://<IP van RzSense>` als gewoon adres, en je beheeradres (via de DNS-rewrite naar je
-proxy) als reserve. Dan hangen de agents niet af van je proxy en AdGuard. Agents buiten je netwerk (zoals een VPS) laat
+**Advies:** rechtstreeks `https://<IP van RzSense>` bij Active node, en je beheeradres (via de DNS-rewrite naar je
+proxy) als tweede route. Dan hangen de agents niet af van je proxy en AdGuard. Agents buiten je netwerk (zoals een VPS) laat
 je op het externe adres. Komen alle agents via https binnen, dan stelt *Status* voor om **Agents alleen via https** aan
 te zetten.
 
-Is het gewone adres niet bereikbaar (geen verbinding, time-out, certificaatfout, 502/503/504), dan stuurt de agent zijn
-rapport via het reserve-adres. RzSense meldt dat pas na 5 minuten, in één melding voor alle agents samen. Een korte
+Is de active node via het gewone adres niet bereikbaar (geen verbinding, time-out, certificaatfout, 502/503/504), dan
+stuurt de agent zijn rapport via de tweede route. RzSense meldt dat pas na 5 minuten, in één melding voor alle agents samen. Een korte
 onderbreking geeft dus geen meldingen.
 
 Mislukt de overstap met *nieuw IP-adres* (je publieke IP)? Dan wijst de naam op die server niet naar je proxy en gaat
@@ -977,20 +980,30 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
   ander. Op de pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
 - **Extern adres (voor agents buiten je lokale netwerk):** het adres van de reserve voor agents waarvan het IP-adres
   niet bij *Lokale netwerken* staat (zie *Servers buiten je lokale netwerk*). Leeg = alle agents krijgen hetzelfde adres.
-- Een agent probeert de reserve alleen als hij de hoofdserver én zijn gewone reserve-adres niet bereikt, en pas na een
+- Een agent probeert de reserve alleen als hij de hoofdserver én zijn tweede route niet bereikt, en pas na een
   aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
-  10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee. Elk rapport probeert eerst weer
-  de hoofdserver. Per server kun je het aantal overschrijven met `RESERVE_AFTER=` in de instellingen van de agent, en een
+  10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.
+- **Altijd maar één active node.** De reserve neemt pas iets aan als hij het werk heeft overgenomen; in stand-by zegt hij
+  "nog niet" en bewaart de agent zijn metingen. Heeft de reserve overgenomen, dan gaan de rapporten en logs daarheen,
+  zonder eerst de hoofdserver te proberen. Zolang de reserve actief is, neemt de hoofdserver zelf niets aan en verstuurt
+  hij geen meldingen, ook als hij weer bereikbaar is. Zegt de reserve dat hij weer stand-by is, dan is dat voor de agent
+  het seintje om terug te gaan. Per server kun je het aantal overschrijven met `RESERVE_AFTER=` in de instellingen van de agent, en een
   eigen adres zetten met `MONITOR_URL_RESERVE=`.
 - In de **Agent Manager** staat bij *Verbinding* per agent de **passieve node**: 🛟 met het adres van de reserve, na
   hoeveel mislukte rapporten hij overstapt, hoeveel het er nu zijn, en of het laatste rapport via de reserve ging. Zie je
-  geen 🛟, dan kent de agent de reserve nog niet (bijwerken naar agent 1.124.0 of de Go-agent 0.38.0).
-- De reserve **neemt over** als hij de hoofdserver zelf al minstens 5 minuten niet bereikt én er een echt rapport van een
+  geen 🛟, dan kent de agent de reserve nog niet. Doet de reserve het werk, dan staat er *de passive node is nu de
+  active node*.
+- De reserve **neemt over** als hij de hoofdserver zelf al een aantal minuten niet bereikt (bij *Adres voor de agents*:
+  *Overnemen na … minuten zonder hoofdserver*, 1 tot 30, standaard 5) én er een echt rapport van een
   bekende agent binnenkomt. Zo werken er nooit twee tegelijk. Je krijgt de melding *Reserve-RzSense heeft het werk
   overgenomen* en bovenaan staat een oranje balk.
 - Een actieve reserve verandert niets aan de agents: geen nieuwe sleutels, adressen of updates.
-- Bereikt de reserve de hoofdserver **twee minuten achter elkaar**, dan gaat hij terug naar stand-by (*Hoofdserver is
-  terug*). De agents gaan vanzelf terug.
+- Bereikt de reserve de hoofdserver **tien minuten achter elkaar**, dan gaat hij terug naar stand-by (*Hoofdserver is
+  terug*), laat dat meteen aan de hoofdserver weten en stuurt de agents terug.
+- **In de bovenbalk** staan twee kleine RzSense-logo's: de hoofdserver en de reserve. Groen met een **A** is de active
+  node, paars met een **S** de standby node; wisselt het werk, dan wisselen letter en kleur mee. Een dun randje = de
+  RzSense waar je nu op kijkt. Een gekleurd bolletje ervoor betekent dat er iets aandacht nodig heeft (zie de tooltip of
+  het blokje op het dashboard).
 - De **geschiedenis van die periode** (metingen, statuswisselingen, meldingen, EDR- en SSH-gebeurtenissen) gaat daarna
   vanzelf terug naar de hoofdserver, in delen van één per minuut. Dubbele rijen ontstaan niet. Bij een lange periode kan
   dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de reserve is

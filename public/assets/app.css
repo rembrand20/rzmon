@@ -6991,9 +6991,6 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 /* 1.370.0: hoofdserver en reserve (chip in de bovenbalk, blokje op het dashboard) */
 @media (min-width: 1101px) { .sb-reserve { margin-top: 6px; } }
 /* op een smal scherm (en in de smalle zijbalk) alleen het rondje met 🛟, net als het statuslampje */
-@media (max-width: 1100px) { .sb-reserve .sb-t::after { content: attr(data-n) !important; } }
-.side-mini .app-top .sb-reserve .sb-t::after { content: attr(data-n) !important; }
-@media (max-width: 480px) { .sb-reserve { padding: 4px 7px; } .sb-reserve .sb-t { display: none; } }   /* telefoon: alleen het gekleurde rondje */
 .sb-reserve > i { animation: none; }
 .sb-box { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--card, transparent); display: grid; gap: 8px; }
 .sb-box.s1 { border-color: var(--warn); } .sb-box.s2 { border-color: var(--crit); }
@@ -7143,3 +7140,29 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .rs-ext { display: block; margin-top: .5rem; }
 .rs-ext input { display: block; width: 100%; max-width: 32rem; margin-top: .2rem; }
 .ext-advice + .btn { margin: .3rem 0 0 .4rem; }
+
+/* 1.393.0: Active node / Passive node in het adresvenster */
+.node-lbl { display: block; margin-top: .7rem; font-weight: 600; }
+.node-adv { margin: .5rem 0 .2rem; }
+.node-adv summary { cursor: pointer; color: var(--muted); }
+#modal input[name="passive"] { width: 100%; }
+
+/* 1.393.0: hoofdserver en reserve als twee kleine logo's: groen A = active node, paars S = standby node */
+:root { --rs-on: #16a34a; --rs-sb: #7c3aed; }
+.rs-mini { width: 22px; height: 22px; flex: none; vertical-align: middle; display: inline-block; }
+.rs-mini rect { fill: var(--rs-sb); }
+.rs-mini.on rect { fill: var(--rs-on); }
+.rs-mini .rs-sh { fill: rgba(255, 255, 255, .16); stroke: rgba(255, 255, 255, .85); stroke-width: 1.4; stroke-linejoin: round; }
+.rs-mini text { fill: #fff; font: 800 8.6px/1 system-ui, sans-serif; }
+.rs-mini.me rect { stroke: var(--text); stroke-width: 1.2; }
+.sb-reserve { gap: 6px; padding: 3px 5px; width: fit-content; align-self: flex-start; }
+.sb-reserve.s0 { background: transparent; border-color: transparent; }
+.sb-reserve.s0:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sb-reserve .sb-t { display: inline-flex; gap: 4px; align-items: center; font-size: inherit; }
+.sb-reserve .sb-t::after { content: none !important; }
+.sb-reserve.s0 > i { display: none; }
+.side-mini .app-top .sb-reserve, .app-top .sb-reserve { width: fit-content; min-width: 0; height: auto; padding: 3px 5px; }
+.side-mini .app-top .sb-reserve .sb-t, .app-top .sb-reserve .sb-t { display: inline-flex !important; font-size: inherit !important; }
+.side-mini .app-top .sb-reserve .sb-t::after, .app-top .sb-reserve .sb-t::after { content: none !important; }
+@media (max-width: 480px) { .rs-mini { width: 19px; height: 19px; } }
+.sb-node b .rs-mini { width: 18px; height: 18px; margin-right: 2px; }

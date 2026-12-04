@@ -50,6 +50,14 @@ func reserveDone(action string) {
 		dropState("reserve.fails")
 	}
 	writeState("reserve.last", via)
+	// 0.45.0: aangenomen door de reserve = de reserve is de actieve node; door de hoofdserver = de hoofdserver weer
+	if via == "reserve" && readState("node.active") != "reserve" {
+		writeState("node.active", "reserve")
+		logf("De reserve-RzSense is nu de actieve node: alles gaat daarheen tot hij teruggeeft")
+	} else if via != "reserve" && readState("node.active") != "" {
+		dropState("node.active")
+		logf("De hoofdserver is weer de actieve node")
+	}
 }
 
 // setReserveAfter: wat RzSense meegeeft (alleen 1-10)
@@ -70,5 +78,13 @@ func reserveInfo(c *Config) map[string]any {
 		own = 1
 	}
 	return map[string]any{"url": u, "after": reserveAfter(c), "fails": atoiDef(strings.TrimSpace(readState("reserve.fails")), 0),
-		"last": strings.TrimSpace(readState("reserve.last")), "own": own}
+		"last": strings.TrimSpace(readState("reserve.last")), "own": own, "node": activeNode()}
+}
+
+// activeNode: welke node nu het werk doet ("primary" of "reserve"), voor het rapport (0.45.0)
+func activeNode() string {
+	if readState("node.active") == "reserve" {
+		return "reserve"
+	}
+	return "primary"
 }

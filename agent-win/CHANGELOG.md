@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.45.0 – 2026-12-04
+- **Alleen afleveren bij de actieve node** (zoals de Linux-agent 1.126.0): heeft de passive node (reserve-RzSense) het werk overgenomen, dan gaat alles daarheen tot die zegt dat hij weer stand-by is; dan terug naar de hoofdserver. Neemt geen van beide aan, dan blijven de metingen bewaard.
+
 ## 0.44.0 – 2026-12-02
 - **RzSense in een container bijwerken (Linux).** Net als de bash-agent 1.125.0: draait RzSense op deze server als container (podman of docker, via quadlet of compose), dan haalt de Go-agent op verzoek van RzSense de image van die versie op en start de container opnieuw. Alleen de image van RzSense en alleen een versienummer; nooit door een link heen schrijven. Binnen de afscherming van de dienst gebeurt het met een tijdelijke systemd-taak. Uit: `RZSENSE_SELFUPDATE=0`.
 

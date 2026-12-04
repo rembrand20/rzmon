@@ -6254,6 +6254,43 @@ save_setting('own_cert_next', $ctOldNext);
 array_map('unlink', glob("$ctSsl/*") ?: []);
 @rmdir($ctSsl);
 
+// 1.393.0: altijd maar één actieve node; na hoeveel minuten overnemen stel je zelf in; terug na 10 minuten
+$anOld = [];
+foreach (['reserve_role', 'reserve_key', 'reserve_status', 'reserve_seen', 'reserve_takeover_min', 'reserve_state', 'reserve_snap_at', 'reserve_primary_down_since', 'reserve_notify', 'reserve_handover'] as $k) {
+    $anOld[$k] = setting($k, '');
+}
+save_setting('reserve_role', 'primary');
+save_setting('reserve_key', bin2hex(random_bytes(32)));
+save_setting('reserve_handover', '');
+save_setting('reserve_status', (string) json_encode(['state' => 'active']));
+save_setting('reserve_seen', now());
+$anOn = Reserve::peerActive() && Reserve::passive();
+save_setting('reserve_seen', date('Y-m-d H:i:s', time() - 600));
+$anStale = Reserve::peerActive();
+save_setting('reserve_seen', now());
+save_setting('reserve_status', (string) json_encode(['state' => 'standby']));
+$anStandby = Reserve::peerActive() || Reserve::passive();
+ok($anOn && !$anStale && !$anStandby, 'actieve node: de hoofdserver neemt niets aan zolang de reserve actief is; na 3 minuten zonder contact of als hij stand-by is weer wel');
+save_setting('reserve_takeover_min', '');
+$anDef = Reserve::takeoverAfter();
+$anBad = Reserve::setTakeoverMin(0);
+$anOk = Reserve::setTakeoverMin(12);
+ok($anDef === 300 && is_string($anBad) && $anOk === null && Reserve::takeoverAfter() === 720 && Reserve::overview()['takeover_min'] === 12
+    && (new ReflectionClassConstant('Reserve', 'BACK_AFTER'))->getValue() === 10, 'actieve node: overnemen na 1-30 minuten (zelf in te stellen, standaard 5); teruggeven na 10 minuten');
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_state', '');
+$anTake = new ReflectionMethod('Reserve', 'takeTakeoverMin');
+$anTake->invoke(null, ['takeover_min' => 7]);
+$anTake->invoke(null, ['takeover_min' => 99]);
+$an7 = setting('reserve_takeover_min');
+save_setting('reserve_snap_at', (string) time());
+save_setting('reserve_primary_down_since', date('Y-m-d H:i:s', time() - 8 * 60));
+Reserve::agentArrived(true);
+ok($an7 === '7' && Reserve::active(), 'actieve node: de reserve krijgt de minuten van de hoofdserver en neemt pas daarna over');
+foreach ($anOld as $k => $v) {
+    save_setting($k, (string) $v);
+}
+
 // 1.392.0: servers buiten het lokale netwerk gebruiken het externe adres (Externe URL, anders het beheeradres)
 $apOld = [$GLOBALS['sm_config']['external_url'] ?? null, setting('trusted_networks', ''), $_SERVER['REMOTE_ADDR'] ?? null, setting('reserve_agent_url_ext', ''), setting('reserve_agent_url', '')];
 save_setting('trusted_networks', "192.168.2.0/24\n10.0.0.0/8");
