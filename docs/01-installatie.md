@@ -218,8 +218,7 @@ sudo firewall-cmd --reload
 Is poort 9443 al in gebruik, kies dan op de kaart een andere **Https-poort van RzSense op deze server** en gebruik
 die in het tweede commando. RzSense controleert eerst of de poort vrij is.
 
-Vraag het certificaat daarna aan op *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → 🔒 Let's
-Encrypt-certificaat*. Zie [Toegang en beheer](11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
+Vraag het certificaat daarna aan op *Instellingen → Toegang tot RzSense → Let's Encrypt*. Zie [Toegang en beheer](11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf).
 
 ### Met compose of Docker
 
@@ -634,7 +633,7 @@ Hiervoor heb je een domeinnaam nodig die naar je server wijst, en poort 80 en 44
 uitkomen.
 
 **Met het script (`install-rocky.sh`) of in de container** vraagt RzSense het certificaat zelf aan, koppelt het en
-vernieuwt het: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat*. Daar staat ook
+vernieuwt het: *Instellingen → Toegang tot RzSense → Let's Encrypt*. Daar staat ook
 een stappenplan voor je domeinprovider, je router en de firewall. Zie
 [Toegang en beheer](11-toegang-en-beheer.md#zonder-reverse-proxy-lets-encrypt-door-rzsense-zelf). Gebruik bij een
 installatie met het script geen `certbot --apache`: `install-rocky.sh` schrijft `/etc/httpd/conf.d/rzmon.conf` bij elke

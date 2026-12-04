@@ -6410,5 +6410,45 @@ ok(!str_contains($lhFirst, "'") && is_executable($lhFirst), 'hook: het eerste wo
 ok(str_contains($lhAuth, '/install/install.php --acme-hook auth acmedns') && str_ends_with(LetsEncrypt::hook('cleanup', 'dns'), '--acme-hook cleanup'), 'hook: de juiste opdracht per manier');
 ok(str_contains(LetsEncrypt::explain("Unable to find manual-auth-hook command '/usr/local/bin/php' in the PATH.", 'rz.nl', 'acmedns')[0], 'hook'), 'hook niet gevonden: in gewone taal');
 
+section('Toegestane apparaten ook op de reserve (1.394.0)');
+ok(Stealth::parentDomain('rzmon.formulaforce.net') === 'formulaforce.net' && Stealth::parentDomain('rzsense-standby.formulaforce.net') === 'formulaforce.net'
+    && Stealth::parentDomain('formulaforce.net') === 'formulaforce.net', 'gedeeld domein: hoofdserver en reserve onder hetzelfde domein');
+ok(Stealth::parentDomain('192.168.1.10') === null && Stealth::parentDomain('localhost') === null && Stealth::parentDomain('') === null && Stealth::parentDomain('a b.nl') === null,
+    'gedeeld domein: niet voor een IP-adres of een naam zonder punt');
+ok(!in_array('trusted_devices', Reserve::LOCAL_TABLES, true) && in_array('passkeys', Reserve::LOCAL_TABLES, true) && in_array('remember_tokens', Reserve::LOCAL_TABLES, true),
+    'de lijst toegestane apparaten gaat mee naar de reserve; passkeys en Onthoud mij niet');
+$tdOldRole = setting('reserve_role', '');
+$tdOldKey = setting('reserve_key', '');
+$tdOldOwn = setting('reserve_own_devices', '');
+save_setting('reserve_role', '');
+ok(Stealth::cookieDomain('rzmon.formulaforce.net') === null, 'zonder reserve: het apparaat-cookie blijft voor alleen dit adres');
+save_setting('reserve_role', 'reserve');
+save_setting('reserve_key', bin2hex(random_bytes(32)));
+ok(Stealth::cookieDomain('rzsense-standby.formulaforce.net') === 'formulaforce.net', 'met een reserve: het apparaat-cookie voor het gedeelde domein');
+$tdUser = (int) q('SELECT id FROM users ORDER BY id LIMIT 1')->fetchColumn();
+$tdOwn = hash('sha256', 'eigen-apparaat-op-de-reserve');
+$tdPrim = hash('sha256', 'apparaat-van-de-hoofdserver');
+q('DELETE FROM trusted_devices WHERE key_hash IN (?, ?)', [$tdOwn, $tdPrim]);
+q('INSERT INTO trusted_devices (user_id, name, key_hash, created_at, last_seen) VALUES (?, ?, ?, ?, ?)', [$tdUser, 'eigen', $tdOwn, now(), now()]);
+save_setting('reserve_own_devices', (string) json_encode([$tdOwn]));
+$tdGet = new ReflectionMethod('Reserve', 'ownDevices');
+$tdGet->setAccessible(true);
+$tdPut = new ReflectionMethod('Reserve', 'restoreOwnDevices');
+$tdPut->setAccessible(true);
+$tdSaved = $tdGet->invoke(null);
+// de kopie van de hoofdserver vervangt de lijst: zijn eigen apparaat erin, dat van de reserve niet
+q('DELETE FROM trusted_devices WHERE key_hash = ?', [$tdOwn]);
+q('INSERT INTO trusted_devices (user_id, name, key_hash, created_at, last_seen) VALUES (?, ?, ?, ?, ?)', [$tdUser, 'hoofd', $tdPrim, now(), now()]);
+$tdPut->invoke(null, $tdSaved);
+$tdNow = q('SELECT key_hash FROM trusted_devices WHERE key_hash IN (?, ?)', [$tdOwn, $tdPrim])->fetchAll(PDO::FETCH_COLUMN);
+ok(count($tdSaved) === 1 && in_array($tdOwn, $tdNow, true) && in_array($tdPrim, $tdNow, true),
+    'op de reserve: na de kopie van de hoofdserver staan beide (dat van de hoofdserver en het eigen apparaat van de reserve)');
+$tdPut->invoke(null, $tdSaved);
+ok((int) q('SELECT COUNT(*) FROM trusted_devices WHERE key_hash = ?', [$tdOwn])->fetchColumn() === 1, 'op de reserve: het eigen apparaat komt er niet dubbel in');
+q('DELETE FROM trusted_devices WHERE key_hash IN (?, ?)', [$tdOwn, $tdPrim]);
+save_setting('reserve_role', (string) $tdOldRole);
+save_setting('reserve_key', (string) $tdOldKey);
+save_setting('reserve_own_devices', (string) $tdOldOwn);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

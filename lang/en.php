@@ -12208,7 +12208,7 @@ return [
     'Aanvragen en koppelen' => 'Request and attach',
     'Nu vernieuwen' => 'Renew now',
     'Stappenplan: zo maak je RzSense van buiten bereikbaar (wat, hoe en waar)' => 'Step by step: how to make RzSense reachable from outside (what, how and where)',
-    'Het certificaat van {url} verloopt op {d} ({issuer}). RzSense vernieuwt het zelf vanaf 30 dagen van tevoren; kijk bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let\'s Encrypt waarom dat niet lukt.' => 'The certificate of {url} expires on {d} ({issuer}). RzSense renews it itself from 30 days before; see Settings → Access to RzSense → Certificates (SSL/TLS) → Let\'s Encrypt for why that fails.',
+    'Het certificaat van {url} verloopt op {d} ({issuer}). RzSense vernieuwt het zelf vanaf 30 dagen van tevoren; kijk bij Instellingen → Toegang tot RzSense → Let\'s Encrypt waarom dat niet lukt.' => 'The certificate of {url} expires on {d} ({issuer}). RzSense renews it itself from 30 days before; see Settings → Access to RzSense → Let\'s Encrypt for why that fails.',
     'De opdracht is onverwacht gestopt (zie het logboek hieronder)' => 'The task stopped unexpectedly (see the log below)',
     'De hulpdienst reageert niet. Controleer op de server: systemctl status rzmon-acme.path' => 'The helper service does not respond. Check on the server: systemctl status rzmon-acme.path',
     'Geen geldige domeinnaam voor Let\'s Encrypt (een naam als rzsense.jouwdomein.nl; geen IP-adres en geen .local of .lan)' => 'Not a valid domain name for Let\'s Encrypt (a name like rzsense.yourdomain.com; no IP address and no .local or .lan)',
@@ -12855,7 +12855,7 @@ return [
     'Het TXT-record staat in de openbare DNS' => 'The TXT record is in the public DNS',
     'Het TXT-record verscheen niet binnen {n} minuten' => 'The TXT record did not appear within {n} minutes',
     'Let\'s Encrypt: vernieuwen met de hand' => 'Let\'s Encrypt: renew by hand',
-    'Het certificaat van {d} verloopt op {to}. Klik bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let\'s Encrypt op Nu vernieuwen en zet de code die RzSense toont als TXT-record.' => 'The certificate of {d} expires on {to}. Click Renew now under Settings → Access to RzSense → Certificates (SSL/TLS) → Let\'s Encrypt and set the code RzSense shows as a TXT record.',
+    'Het certificaat van {d} verloopt op {to}. Klik bij Instellingen → Toegang tot RzSense → Let\'s Encrypt op Nu vernieuwen en zet de code die RzSense toont als TXT-record.' => 'The certificate of {d} expires on {to}. Click Renew now under Settings → Access to RzSense → Let\'s Encrypt and set the code RzSense shows as a TXT record.',
     'Aangemeld: de CNAME moet naar {t} wijzen' => 'Registered: the CNAME must point to {t}',
     'Nog niet aangemeld' => 'Not registered yet',
     'Opnieuw aanmelden' => 'Register again',
@@ -12919,4 +12919,8 @@ return [
     // 1.393.2
     'certbot kan de hook van RzSense niet starten' => 'certbot cannot start the RzSense hook',
     'Werk RzSense bij naar de nieuwste versie; daarin is dit opgelost.' => 'Update RzSense to the latest version; this is fixed there.',
+    // 1.394.0
+    'Welke certificaten RzSense gebruikt en waarvoor; een eigen certificaat toevoegen, koppelen of verwijderen.' => 'Which certificates RzSense uses and for what; add, attach or remove a certificate of your own.',
+    'Het beheeradres, alleen via https, HSTS, inloggen via http weigeren en 2FA van buiten.' => 'The management address, https only, HSTS, refusing login over http and 2FA from outside.',
+    'Een gratis certificaat voor je domein: aanvragen, koppelen en vanzelf vernieuwen.' => 'A free certificate for your domain: request, attach and renew automatically.',
 ];

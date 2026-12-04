@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Let's Encrypt-certificaat voor het beheeradres (Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt).
+ * Let's Encrypt-certificaat voor het beheeradres (Instellingen → Toegang tot RzSense → Let's Encrypt).
  *
  * Aanvragen gaat met certbot (EPEL op Rocky, Debian in de container) via HTTP-01 met --webroot: Let's Encrypt haalt een
  * controlebestand op via http://<domein>/.well-known/acme-challenge/…, dat de webserver uit WEBROOT geeft. Certbot
@@ -1158,7 +1158,7 @@ final class LetsEncrypt
         }
         return "# RzSense – Let's Encrypt voor $domain (aangemaakt door RzSense; niet zelf wijzigen)\n"
             . "# Gemaakt uit het 443-blok van rzmon.conf. rzmon.conf blijft de standaard op poort 443 (agents op het IP-adres).\n"
-            . "# Loskoppelen: Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt, of: sudo php install/install.php --acme remove\n"
+            . "# Loskoppelen: Instellingen → Toegang tot RzSense → Let's Encrypt, of: sudo php install/install.php --acme remove\n"
             . implode("\n", $out) . "\n";
     }
 
@@ -1302,7 +1302,7 @@ final class LetsEncrypt
             // 1.389.1: is de poort bezet (bv. door een mailserver), dan geen https-blok: anders start nginx niet
             if ($o !== null && !self::portFree(self::tlsPort())) {
                 @unlink(self::NGINX_LE);
-                return 'https niet gekoppeld: poort ' . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Certificaten (SSL/TLS) → Let\'s Encrypt';
+                return 'https niet gekoppeld: poort ' . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Let\'s Encrypt';
             }
             if (is_array($o) && is_readable($o['cert']) && is_readable($o['key'])) {
                 file_put_contents(self::NGINX_LE, self::nginxConf($o['domain'], self::tlsPort(), $o['cert'], $o['key'], is_file('/proc/net/if_inet6')));
@@ -1325,7 +1325,7 @@ final class LetsEncrypt
         // 1.389.1: is de poort bezet (bv. door een mailserver), dan geen https-blok: anders start nginx niet
         if (!self::portFree(self::tlsPort())) {
             @unlink(self::NGINX_LE);
-            return "Let's Encrypt niet gekoppeld: poort " . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Certificaten (SSL/TLS) → Let\'s Encrypt';
+            return "Let's Encrypt niet gekoppeld: poort " . self::tlsPort() . ' is al in gebruik; kies een andere poort bij Instellingen → Let\'s Encrypt';
         }
         // nginx draait nog niet: alleen het bestand neerzetten (nginx leest het zo meteen zelf)
         file_put_contents(self::NGINX_LE, self::nginxConf($d, self::tlsPort(), $f['cert'], $f['key'], is_file('/proc/net/if_inet6')));
@@ -1349,7 +1349,7 @@ final class LetsEncrypt
             if ($to > 0 && $to - time() < self::RENEW_DAYS * 86400 && (int) ($st['told'] ?? 0) < time() - 7 * 86400) {
                 $st['told'] = time();
                 self::saveState($st);
-                Monitor::notifySystem('🔐 ' . t('Let\'s Encrypt: vernieuwen met de hand'), t('Het certificaat van {d} verloopt op {to}. Klik bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let\'s Encrypt op Nu vernieuwen en zet de code die RzSense toont als TXT-record.', ['d' => $st['domain'], 'to' => date('d-m-Y', $to)]), STATUS_WARN, 'problem');
+                Monitor::notifySystem('🔐 ' . t('Let\'s Encrypt: vernieuwen met de hand'), t('Het certificaat van {d} verloopt op {to}. Klik bij Instellingen → Toegang tot RzSense → Let\'s Encrypt op Nu vernieuwen en zet de code die RzSense toont als TXT-record.', ['d' => $st['domain'], 'to' => date('d-m-Y', $to)]), STATUS_WARN, 'problem');
                 return "Let's Encrypt: met de hand vernieuwen gemeld voor {$st['domain']}";
             }
             return null;

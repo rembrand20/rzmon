@@ -159,6 +159,12 @@ final class Stealth
         $dev = null;
         if (preg_match('/^[0-9a-f]{64}$/', $c)) {
             $dev = q('SELECT d.*, u.username FROM trusted_devices d JOIN users u ON u.id = d.user_id WHERE d.key_hash = ?', [hash('sha256', $c)])->fetch() ?: null;
+            // 1.394.0: met een reserve: het cookie (eenmalig) opnieuw zetten voor het gedeelde domein, zodat de browser het
+            // ook naar de reserve stuurt (bv. rzmon.jouwdomein.nl en rzsense-standby.jouwdomein.nl → jouwdomein.nl)
+            $dom = self::cookieDomain();
+            if ($dev !== null && $dom !== null && ($_COOKIE[self::COOKIE . '_dom'] ?? '') !== $dom && !headers_sent()) {
+                self::cookie($c);
+            }
         }
         // Door een beheerder toegestaan (1.102.0): de wachtende sleutel is nu de apparaatsleutel; zet hem als gewone cookie
         $p = (string) ($_COOKIE[self::PENDING_COOKIE] ?? '');
@@ -282,6 +288,7 @@ final class Stealth
         q('INSERT INTO trusted_devices (user_id, name, key_hash, created_at, created_ip, last_seen, last_ip, last_cc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$user['id'], $name, hash('sha256', $key), now(), mb_substr($ip, 0, 45), now(), mb_substr($ip, 0, 45), IpIntel::lookupCountry($ip)]);
         $id = (int) db()->lastInsertId();
+        self::ownOnReserve(hash('sha256', $key), true);
         // Een vorige sleutel van deze browser vervalt (anders twee regels voor één apparaat)
         if ($old = self::device()) {
             q('DELETE FROM trusted_devices WHERE id = ?', [$old['id']]);
@@ -298,15 +305,66 @@ final class Stealth
 
     public static function cookie(?string $key): void
     {
-        self::setCookie(self::COOKIE, $key);
+        $dom = self::cookieDomain();
+        if ($dom === null) {
+            self::setCookie(self::COOKIE, $key);
+            return;
+        }
+        // 1.394.0: voor het gedeelde domein; de oude cookie van alleen dit adres weg, en onthouden dat het gedaan is
+        self::setCookie(self::COOKIE, null);
+        self::setCookie(self::COOKIE, $key, $dom);
+        self::setCookie(self::COOKIE . '_dom', $key !== null ? $dom : null);
+    }
+
+    /**
+     * 1.394.0: het domein dat de hoofdserver en de reserve delen, voor het apparaat-cookie: het adres zonder het eerste deel
+     * (rzmon.jouwdomein.nl → jouwdomein.nl). Alleen met een gekoppelde reserve, via https en op een naam (geen IP-adres).
+     */
+    public static function cookieDomain(?string $host = null): ?string
+    {
+        try {
+            if (Reserve::role() === '' || !Reserve::paired() || ($host === null && !Https::isHttps())) {
+                return null;
+            }
+        } catch (Throwable) {
+            return null;
+        }
+        return self::parentDomain($host ?? Https::host());
+    }
+
+    /** jouwdomein.nl uit rzmon.jouwdomein.nl; null voor een IP-adres of een naam zonder punt */
+    public static function parentDomain(string $host): ?string
+    {
+        $host = strtolower(trim($host, '.'));
+        if ($host === '' || filter_var($host, FILTER_VALIDATE_IP) || !preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $host)) {
+            return null;
+        }
+        $p = explode('.', $host);
+        return implode('.', count($p) > 2 ? array_slice($p, 1) : $p);
+    }
+
+    /** 1.394.0: op de reserve: apparaten die hier zelf zijn toegestaan (die blijven staan als de kopie van de hoofdserver komt) */
+    private static function ownOnReserve(string $keyHash, bool $add): void
+    {
+        try {
+            if (Reserve::role() !== 'reserve') {
+                return;
+            }
+        } catch (Throwable) {
+            return;
+        }
+        $l = json_decode((string) setting('reserve_own_devices', '[]'), true);
+        $l = is_array($l) ? array_values(array_filter($l, 'is_string')) : [];
+        $l = $add ? array_values(array_unique([...$l, $keyHash])) : array_values(array_diff($l, [$keyHash]));
+        save_setting('reserve_own_devices', (string) json_encode(array_slice($l, -500)));
     }
 
     /** Cookie van een jaar (of weghalen met null), alleen voor RzSense en niet leesbaar voor JavaScript */
-    private static function setCookie(string $name, ?string $key): void
+    private static function setCookie(string $name, ?string $key, ?string $domain = null): void
     {
         $path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
         setcookie($name, $key ?? '', ['expires' => $key !== null ? time() + 365 * 86400 : time() - 3600, 'path' => $path,
-            'httponly' => true, 'secure' => Https::isHttps(), 'samesite' => 'Lax']);
+            'httponly' => true, 'secure' => Https::isHttps(), 'samesite' => 'Lax'] + ($domain !== null ? ['domain' => $domain] : []));
     }
 
     /** Intrekken (en de passkeys van dat apparaat). $userId: alleen als het van die gebruiker is (null = beheerder) */
@@ -320,6 +378,7 @@ final class Stealth
         q('DELETE FROM passkeys WHERE device_id = ?', [$id]);
         ProxyOpen::deviceRevoked($id);   // 1.272.0: ook niet meer langs de reverse proxy
         q('DELETE FROM trusted_devices WHERE id = ?', [$id]);
+        self::ownOnReserve((string) $d['key_hash'], false);
         AgentCommands::audit($by, 'Apparaat ingetrokken', "{$d['username']}: {$d['name']}");
         Monitor::sysInfo('device_trust', null, null, '📵 ' . t('Apparaat ingetrokken: {name}', ['name' => $d['name']]),
             fn() => t('{name} van {user} kan RzSense niet meer van buiten openen (door {by})', ['name' => $d['name'], 'user' => $d['username'], 'by' => $by]));
@@ -535,6 +594,7 @@ final class Stealth
         $name = mb_substr(trim($name), 0, 100) ?: (string) $r['name'];
         q('INSERT INTO trusted_devices (user_id, name, key_hash, created_at, created_ip, last_seen, last_ip, last_cc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$u['id'], $name, $r['key_hash'], now(), $r['last_ip'], $r['last_seen'], $r['last_ip'], $r['last_cc']]);
+        self::ownOnReserve((string) $r['key_hash'], true);
         q("UPDATE device_requests SET status = 'approved', handled_by = ?, handled_at = ? WHERE id = ?", [mb_substr($by, 0, 64), now(), $id]);
         AgentCommands::audit($by, 'Wachtend apparaat toegestaan', "{$u['username']}: $name ({$r['last_ip']})");
         Monitor::sysInfo('device_trust', null, null, '📱 ' . t('Apparaat toegestaan van buiten: {name}', ['name' => $name]),

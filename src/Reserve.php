@@ -13,7 +13,9 @@ declare(strict_types=1);
  *   reserve dus niet te kunnen bereiken.
  * - De hoofdserver maakt elke 15 minuten een kleine kopie (servers, checks, agentsleutels, instellingen, gebruikers;
  *   zonder geschiedenis en logs) en één keer per nacht een volledige kopie (met geschiedenis).
- * - Op de reserve blijven eigen dingen staan: sessies, onthouden apparaten en passkeys (horen bij zijn eigen adres), en
+ * - Op de reserve blijven eigen dingen staan: sessies, onthouden logins en passkeys (horen bij zijn eigen adres), en
+ *   (1.394.0) de toegestane apparaten gaan wél mee: het apparaat-cookie geldt dan voor het domein dat beide delen; wat
+ *   op de reserve zelf is toegestaan blijft daar ook staan;
  *   de instellingen voor zijn eigen adres, proxy, https, toegang, back-ups en updates.
  * - Een reserve in stand-by doet verder niets: geen checks, geen meldingen, geen rapporten.
  * - 1.287.0: overnemen. De hoofdserver geeft zijn agents (1.111.0+) het adres van de reserve. Een agent die de hoofdserver
@@ -80,7 +82,8 @@ final class Reserve
     public const AGENT_MIN = '1.111.0';
 
     /** Tabellen die bij de reserve van hemzelf blijven (nooit overschreven) */
-    public const LOCAL_TABLES = ['certs', 'php_sessions', 'agent_nonces', 'remember_tokens', 'user_sessions', 'trusted_devices', 'passkeys', 'jobs', 'rate_hits',
+    // 1.394.0: trusted_devices gaat wél mee (toegestane apparaten ook op de reserve; het cookie geldt dan voor het gedeelde domein)
+    public const LOCAL_TABLES = ['certs', 'php_sessions', 'agent_nonces', 'remember_tokens', 'user_sessions', 'passkeys', 'jobs', 'rate_hits',
         'security_fails', 'login_log', 'stealth_doors', 'password_resets', 'password_reset_log', 'device_requests', 'notify_queue'];
     /** Bij de kleine kopie (elke 15 minuten) ook niet: geschiedenis, gebeurtenissen en gedownloade lijsten (die komen 's nachts mee) */
     public const SNAP_SKIP = ['alerts', 'status_changes', 'change_log', 'ids_signals', 'ids_evidence', 'app_errors', 'heal_log', 'block_log', 'path_events',
@@ -794,6 +797,7 @@ final class Reserve
         $local = self::localPatterns();
         $like = implode(' OR ', array_fill(0, count($local), 'name LIKE ?'));
         $mine = q("SELECT name, value FROM settings WHERE $like", $local)->fetchAll();
+        $ownDevices = self::ownDevices();   // 1.394.0: apparaten die op de reserve zelf zijn toegestaan
         // admin_url niet laten staan tijdens het terugzetten: zo lezen we hieronder het adres van de hoofdserver
         // (het eigen adres van de reserve zit in $mine en komt daarna terug)
         $r = Backup::restore($zip, $pass !== '' ? $pass : null, false, array_values(array_diff($local, ['admin\_url'])));
@@ -820,7 +824,41 @@ final class Reserve
         }
         save_setting('reserve_primary_admin', $theirs);
         unset($GLOBALS['rz_settings']);
+        self::restoreOwnDevices($ownDevices);
         return null;
+    }
+
+    /**
+     * 1.394.0: de apparaten die op de reserve zelf zijn toegestaan (Stealth houdt hun vingerafdrukken bij in
+     * reserve_own_devices). Die blijven staan als de kopie van de hoofdserver de lijst toegestane apparaten vervangt.
+     * @return list<array<string, mixed>>
+     */
+    private static function ownDevices(): array
+    {
+        $l = json_decode((string) setting('reserve_own_devices', '[]'), true);
+        $l = is_array($l) ? array_values(array_filter($l, static fn($h) => is_string($h) && preg_match('/^[0-9a-f]{64}$/', $h))) : [];
+        if (!$l) {
+            return [];
+        }
+        try {
+            return q('SELECT user_id, name, key_hash, created_at, created_ip, last_seen, last_ip, last_cc FROM trusted_devices WHERE key_hash IN ('
+                . implode(',', array_fill(0, count($l), '?')) . ')', $l)->fetchAll();
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private static function restoreOwnDevices(array $rows): void
+    {
+        foreach ($rows as $r) {
+            try {
+                q('INSERT IGNORE INTO trusted_devices (user_id, name, key_hash, created_at, created_ip, last_seen, last_ip, last_cc) SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM users WHERE id = ?',
+                    [$r['user_id'], $r['name'], $r['key_hash'], $r['created_at'], $r['created_ip'], $r['last_seen'], $r['last_ip'], $r['last_cc'], $r['user_id']]);
+            } catch (Throwable) {
+                // gebruiker bestaat niet meer op de hoofdserver: dan vervalt dit apparaat ook
+            }
+        }
     }
 
     // ------------------------------------------------------------------ voor het scherm

@@ -8,11 +8,23 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.394.0**: **Toegestane apparaten ook op de reserve**: wie van buiten op de hoofdserver mag, mag ook op de reserve; en Https en Let's Encrypt als eigen onderdelen in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
-- **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
+
+## 1.394.0 – 2026-12-04
+### Nieuw
+- **Toegestane apparaten ook op de reserve.** Gebruik je *Onzichtbaar van buiten*, dan mogen de apparaten die van buiten op de hoofdserver mogen, nu ook op de reserve, ook als de hoofdserver plat ligt.
+  - De lijst toegestane apparaten komt met de kopie mee (alleen de vingerafdruk van de sleutel, nooit de sleutel zelf). Een apparaat dat je op de hoofdserver intrekt, verdwijnt ook van de reserve; een apparaat dat je op de reserve zelf toestaat, blijft daar staan.
+  - Met een gekoppelde reserve geldt het apparaat-cookie voor het domein dat beide delen (bv. `rzmon.jouwdomein.nl` en `reserve.jouwdomein.nl` → `jouwdomein.nl`), zodat je browser het ook naar de reserve stuurt. Elk apparaat krijgt dat vanzelf bij het volgende bezoek aan de hoofdserver (via https).
+  - *Onthoud mij* en passkeys gaan niet mee: op de reserve log je in met je wachtwoord en 2FA.
+- **Https en Let's Encrypt als eigen onderdelen in het zijmenu**, onder *Instellingen → Toegang tot RzSense*, naast *Certificaten (SSL/TLS)*. Die tabbladen zijn er niet meer.
+
+### Goed om te weten
+- Het gedeelde cookie werkt alleen als hoofdserver en reserve een naam onder hetzelfde domein hebben (geen IP-adres). Het gaat dan ook naar je andere subdomeinen; wie het daar onderschept, komt alleen langs de apparaat-controle: wachtwoord en 2FA blijven nodig.
+- Werk **eerst de hoofdserver** bij en open die één keer per apparaat (dat zet het nieuwe cookie), daarna de reserve.
 
 ## 1.393.2 – 2026-12-04
 ### Opgelost

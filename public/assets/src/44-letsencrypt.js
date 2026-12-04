@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- Let's Encrypt (1.358.0; via DNS 1.389.0; CNAME en met de hand 1.390.0)
-// Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → Let's Encrypt-certificaat: aanvragen, koppelen, vernieuwen.
+// Instellingen → Toegang tot RzSense → Let's Encrypt: aanvragen, koppelen, vernieuwen.
 // Het werk zelf doet de hulpdienst (als root) of, in de container, RzSense op de achtergrond; hier alleen de knoppen,
 // de voortgang en het stappenplan.
 let leInfo = null;

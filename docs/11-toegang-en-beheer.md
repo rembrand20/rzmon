@@ -184,8 +184,8 @@ dan komt elk verzoek binnen met het IP-adres van de proxy. Vertel RzSense welke 
 
 ## Certificaten (SSL/TLS)
 
-Alles met certificaten staat op één pagina: *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)*, met de
-tabbladen **Overzicht**, **Https** en **Let's Encrypt**.
+Alles met certificaten staat bij *Instellingen → Toegang tot RzSense*, in drie onderdelen van het zijmenu:
+**Certificaten (SSL/TLS)** (het overzicht), **Https** en **Let's Encrypt**.
 
 **Overzicht.** Elk certificaat dat RzSense gebruikt, met waarvoor, tot wanneer het geldig is en hoeveel dagen nog:
 
@@ -246,7 +246,7 @@ Open je RzSense via `http://`, dan kan iemand op je netwerk je wachtwoord en je 
 veranderen (bijvoorbeeld een installatiecommando). Met een **beheeradres** via je reverse proxy gaat de webinterface
 altijd via https. Agents en de REST API merken er niets van: hun berichten zijn al versleuteld of hebben een API-sleutel.
 
-Je vindt alles op *Instellingen → Toegang tot RzSense → Beheer van buiten*. Bovenaan zie je hoe je nu verbonden bent:
+Je vindt alles op *Instellingen → Toegang tot RzSense → Https*. Bovenaan zie je hoe je nu verbonden bent:
 http of https, via je vertrouwde proxy of niet, van binnen of van buiten.
 
 ### Opzetten met SWAG en een DNS-rewrite
@@ -262,8 +262,7 @@ http of https, via je vertrouwde proxy of niet, van binnen of van buiten.
 ### Zonder reverse proxy: Let's Encrypt door RzSense zelf
 
 Heb je geen reverse proxy, dan kan RzSense zelf een gratis certificaat van Let's Encrypt aanvragen, koppelen en
-vernieuwen. Dat staat op *Instellingen → Toegang tot RzSense → Beheer van buiten*, op de kaart
-**🔒 Let's Encrypt-certificaat**. Het werkt bij de gewone installatie (`install-rocky.sh`, Apache) en in de container.
+vernieuwen. Dat staat op *Instellingen → Toegang tot RzSense → Let's Encrypt*. Het werkt bij de gewone installatie (`install-rocky.sh`, Apache) en in de container.
 Heb je wel een reverse proxy (zoals SWAG), laat die het certificaat dan regelen.
 
 **Wat je nodig hebt, en waar je het regelt:**
@@ -958,6 +957,25 @@ weigert dat met *Alleen-lezen: dit is de reserve*, en in *Instellingen* zijn die
 - **storingen bevestigen en onderhoud**, en je eigen sessies, apparaten en passkeys;
 - als de reserve **het werk heeft overgenomen**, ook bedienen: IDS-incidenten afhandelen en IP's blokkeren. Wat je dan
   doet, gaat bij het teruggeven mee naar de hoofdserver.
+
+### Toegestane apparaten op de reserve
+
+Gebruik je *Onzichtbaar van buiten* met toegestane apparaten, dan mogen **dezelfde apparaten ook op de reserve**. De
+lijst toegestane apparaten komt met de kopie mee (alleen de vingerafdruk van de sleutel, nooit de sleutel zelf), en
+een apparaat dat je op de hoofdserver intrekt, verdwijnt ook van de reserve. Een apparaat dat je op de reserve zelf
+toestaat, blijft daar staan.
+
+Daarvoor moet je browser het apparaat-cookie ook naar de reserve sturen. Met een gekoppelde reserve zet RzSense dat
+cookie daarom voor het domein dat beide delen: bij `rzmon.jouwdomein.nl` en `reserve.jouwdomein.nl` is dat
+`jouwdomein.nl`. Een apparaat krijgt dat nieuwe cookie vanzelf bij zijn volgende bezoek aan de hoofdserver (via https);
+daarna komt het ook op de reserve binnen, ook als de hoofdserver plat ligt.
+
+Goed om te weten:
+
+- Dit werkt alleen als beide een naam onder hetzelfde domein hebben, niet met een IP-adres.
+- Het cookie gaat dan ook naar je andere subdomeinen (zoals `ha.jouwdomein.nl`). Wie het daar zou onderscheppen, komt
+  alleen langs de apparaat-controle: wachtwoord en 2FA blijven altijd nodig.
+- *Onthoud mij* en passkeys gaan niet mee: op de reserve log je met je wachtwoord en 2FA in.
 
 ### Wie mag op de reserve inloggen
 
