@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
-- **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
+
+## 1.397.0 – 2026-12-04
+### Nieuw
+- **mDS (de pagina voor je telefoon) in de moderne opmaak.** mDS ziet er nu net zo uit als het dashboard: een kop met de datum en een *live*-chip, vier cijfers in een strook (open problemen, servers online, geblokkeerd vandaag, beschikbaarheid), en kaarten met rijen met een statusvorm en een pijltje: *Nu aandacht nodig* (de snelle knoppen Bevestig, Onderhoud, Stil en Check klein onder elke melding), *Beveiliging* en *Netwerk* met een gekleurde icoontegel en het getal rechts, en *Servers en apparaten* per soort. De bladen van onderaf (server, check) zijn rustiger: geen gloed meer, gewone kopjes en cijfers in de letter van de app. Alles werkt zoals het werkte.
 
 ## 1.396.2 – 2026-12-04
 ### Opgelost

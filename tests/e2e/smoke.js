@@ -126,6 +126,18 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   for (let i = 0; i < 5; i++) { await pg.waitForSelector('#tour:not([hidden]) [data-tour="next"]'); await pg.click('#tour [data-tour="next"]'); }
   if (!(await pg.evaluate(() => document.querySelector('#tour').hidden))) throw new Error('rondleiding gaat niet dicht na de laatste stap');
   console.log('✔ Aan de slag: wizard, verder-knopje, checklist en rondleiding');
+  // 1.397.0: mDS op een telefoon in de moderne opmaak: cijferstrook, kaarten met rijen, en een server aantikken opent het blad
+  const ph = await (await b.newContext({ locale: 'nl-NL', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+    storageState: await pg.context().storageState() })).newPage();
+  ph.on('pageerror', (e) => errs.push('mDS: ' + e.message));
+  await ph.goto(BASE + '/#mds');
+  await ph.waitForSelector('#mds .mds-hd .hd-strip .hd-num', { timeout: 15000 });
+  const mds = await ph.evaluate(() => ({ boxes: document.querySelectorAll('#mds .hd-box').length, wide: document.documentElement.scrollWidth > window.innerWidth + 1 }));
+  if (mds.boxes < 2 || mds.wide) throw new Error('mDS: verwacht kaarten zonder horizontaal scrollen: ' + JSON.stringify(mds));
+  await ph.click('#mds [data-mds="host"]');
+  await ph.waitForSelector('#mds-sheet:not([hidden])', { timeout: 5000 });
+  await ph.close();
+  console.log('✔ mDS (telefoon): moderne opmaak, en een server opent het blad');
   await b.close();
   if (errs.length) { console.log('✘ fouten:\n  ' + errs.join('\n  ')); process.exit(1); }
   console.log('✔ geen fouten in de browser');

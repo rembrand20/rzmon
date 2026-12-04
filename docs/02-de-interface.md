@@ -348,8 +348,10 @@ De **Agent Manager** van een server opent met de knop op zijn kaart.
 ## De pagina Monitoring
 
 **Monitoring** toont al je servers en checks. Bovenaan staan tabbladen: **Checks** (de gewone pagina), **Containers** (zie [Linux-agent](05-linux-agent.md)),
-**Shelly's** en **Beschikbaarheid** (zie hieronder). De netwerkpaden staan bij *Netwerk → Paden*. Op een telefoon is er ook **mDS**: een compact overzicht van al je servers en
-apparaten per soort.
+**Shelly's** en **Beschikbaarheid** (zie hieronder). De netwerkpaden staan bij *Netwerk → Paden*. Op een telefoon is er ook **mDS**: een compact overzicht in dezelfde opmaak als het
+dashboard. Bovenaan staan vier cijfers (open problemen, servers online, geblokkeerd vandaag en beschikbaarheid), daaronder
+kaarten met rijen: *Nu aandacht nodig* (met de snelle knoppen Bevestig, Onderhoud, Stil en Check), *Beveiliging*,
+*Netwerk* en *Servers en apparaten* per soort. Tik op een rij voor de details in een blad van onderaf.
 
 Op het tabblad *Checks*, van boven naar beneden:
 

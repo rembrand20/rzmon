@@ -3377,45 +3377,64 @@ function renderMds() {
   const up = ups.length ? ups.reduce((s, v) => s + v, 0) / ups.length : null;
   const worst = crit ? 2 : open.length ? 1 : 0;
   const user = isAdmin() || isUser();
-  // 1. Het oordeel
-  const hero = `<section class="mds-hero s${worst}">
-    <span class="mds-live"><i></i>${L('live')} · ${mdsTime(Date.now())}</span>
-    <div class="mds-v">${worst ? (worst === 2 ? '🔴' : '🟠') : '✅'} <b>${worst ? (open.length === 1 ? L('1 probleem') : L('{n} problemen', { n: open.length })) : L('Alles in orde')}</b></div>
-    <div class="mds-hs">${crit ? `<span class="crit">${L('{n} kritiek', { n: crit })}</span> · ` : ''}${probs.length > open.length ? `${L('{n} bevestigd', { n: probs.length - open.length })} · ` : ''}${L('{a}/{b} servers', { a: okHosts, b: hosts.length })} · ${L('{a}/{b} checks', { a: okChecks, b: checks.length })}${up !== null ? ` · ${L('24 u')} ${dec(String(Math.round(up * 10) / 10))}%` : ''}</div>
-</section>`;
-  // 2. Nu aandacht nodig
-  const acts = (c) => (user ? `<div class="mds-acts">
-      ${!c.acked_at ? `<button type="button" data-mds="ack" data-id="${c.id}" title="${esc(L('Bevestigen'))}">✔<small>${L('Bevestig')}</small></button>` : ''}
-      <button type="button" data-mds="maint" data-id="${c.id}" title="${esc(L('Onderhoud 1 uur'))}">🔧<small>1 u</small></button>
-      <button type="button" data-mds="quiet" data-id="${c.id}" title="${esc(L('Nu stil, 1 uur'))}">🌙<small>1 u</small></button>
-      <button type="button" data-mds="run" data-id="${c.id}" title="${esc(L('Nu checken'))}">↻<small>${L('Check')}</small></button></div>` : '');
-  const rows = probs.slice(0, mdsAll ? 60 : 5).map(([h, c]) => `<div class="mds-p s${+c.status}${c.acked_at ? ' acked' : ''}">
-      <button type="button" class="mds-pt" data-mds="open" data-id="${c.id}"><i class="mds-dot"></i><span><b>${esc(h.name)} · ${esc(c.name)}${chkMarks(c)}</b><small>${esc(String(c.last_message || '').replace(/\s+/g, ' ').slice(0, 90))}</small></span>
-        <span class="mds-dur">${c.acked_at ? '✔ ' : ''}${c.problem_since ? esc(dur(c.problem_since)) : ''}</span></button>${acts(c)}</div>`).join('');
-  const attn = `<section class="mds-sec"><h3>${L('Nu aandacht nodig')}${probs.length > 5 ? ` <button type="button" class="mds-more" data-mds="all">${mdsAll ? L('minder') + ' ▴' : L('alle {n}', { n: probs.length }) + ' ▾'}</button>` : ''}</h3>
-    ${rows || `<p class="mds-calm">✔ ${L('Niets dat aandacht vraagt')}</p>`}</section>`;
-  // 3. Beveiliging
+  // 1.397.0: de moderne opmaak van het dashboard (cijferstrook, kaarten met een kop en rijen met een status), ook op de telefoon
+  const shape = (st) => hmShape(st === 2 ? 'crit' : st === 1 ? 'warn' : st === 0 ? 'ok' : 'unk');
+  const ic = (sec, d) => `<span class="mds-ic" data-sec="${sec}" aria-hidden="true"><svg viewBox="0 0 24 24">${d}</svg></span>`;
+  const IC = {
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', block: '<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3"/>', bug: '<path d="M9 7.1V6a3 3 0 1 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/>',
+    leak: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', radar: '<path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="12" r="1"/><path d="M12 13v8"/>',
+  };
+  const go = '<span class="hd-go" aria-hidden="true">›</span>';
+  // 1. Kop en de vier cijfers (zoals het dashboard)
+  const head = `<div class="mds-head"><div><h1 class="mds-title">${esc(worst ? (open.length === 1 ? L('1 probleem') : L('{n} problemen', { n: open.length })) : L('Alles in orde'))}</h1>
+      <p class="mds-sub">${esc(new Date().toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }))}</p></div>
+    <span class="mds-live"><i></i>${L('live')} · ${mdsTime(Date.now())}</span></div>`;
   const s = mdsData && mdsData.sec;
-  const tile = (n, lbl, sub, cls, tab) => `<button type="button" class="mds-t ${cls}" data-mds="tab" data-tab="${tab}"><b>${n}</b><span>${lbl}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
-  const sec = s ? `<section class="mds-sec"><h3>${L('Beveiliging')}</h3><div class="mds-tiles">
-      ${tile(s.inc, L('incidenten open'), s.inc_crit ? L('{n} kritiek', { n: s.inc_crit }) : '', s.inc_crit ? 'crit' : s.inc ? 'warn' : 'ok', 'ids')}
-      ${tile(s.blk_today, L('geblokkeerd vandaag'), L('{n} nu actief', { n: s.blk_now }), '', 'ids')}
-      ${tile(s.logins, L('logins vandaag'), s.fails ? L('{n} mislukt', { n: s.fails }) : '', s.fails > 20 ? 'warn' : '', 'ids')}
-      ${s.vulns ? tile(s.vulns.crit, L('kritieke CVE\'s'), s.vulns.kev ? L('{n} actief misbruikt', { n: s.vulns.kev }) : '', s.vulns.kev ? 'crit' : s.vulns.crit ? 'warn' : 'ok', 'vulns') : ''}
-      ${s.leaks !== null && s.leaks !== undefined ? tile(s.leaks, L('datalekken'), '', s.leaks ? 'crit' : 'ok', 'vulns') : ''}</div></section>` : '';
+  const nums = [
+    { tab: 'alerts', lbl: L('Open problemen'), val: hmNum(open.length), sub: crit ? L('{n} kritiek', { n: crit }) : probs.length > open.length ? L('{n} bevestigd', { n: probs.length - open.length }) : L('alles in orde'), st: crit ? 'crit' : open.length ? 'warn' : '' },
+    { tab: 'dashboard', lbl: L('Servers online'), val: hmNum(okHosts), sub: L('van {n}', { n: hosts.length }), st: okHosts < hosts.length ? 'crit' : '' },
+    ...(s ? [{ tab: 'ids', lbl: L('Geblokkeerd vandaag'), val: hmNum(s.blk_today), sub: L('{n} nu geblokkeerd', { n: hmNum(s.blk_now) }), st: '' }] : []),
+    { tab: 'dashboard', lbl: L('Beschikbaarheid'), val: up !== null ? dec(String(Math.round(up * 10) / 10)) + '%' : '–', sub: L('afgelopen {p}', { p: L('24 uur') }), st: '' },
+  ];
+  const strip = `<section class="hd-strip mds-strip" aria-label="${esc(L('Samenvatting'))}">${nums.map((x) => `<button type="button" class="hd-num" data-mds="tab" data-tab="${x.tab}">
+      <span class="hd-lbl">${esc(x.lbl)}</span><b class="hd-val${x.st ? ' ' + x.st : ''}">${x.val}</b><span class="hd-sub">${esc(x.sub)}</span></button>`).join('')}</section>`;
+  // 2. Nu aandacht nodig: rijen met een status; de snelle acties klein eronder
+  const acts = (c) => (user ? `<div class="mds-acts2">
+      ${!c.acked_at ? `<button type="button" class="ack" data-mds="ack" data-id="${c.id}">✔ ${L('Bevestig')}</button>` : ''}
+      <button type="button" data-mds="maint" data-id="${c.id}" title="${esc(L('Onderhoud 1 uur'))}">🔧 1 u</button>
+      <button type="button" data-mds="quiet" data-id="${c.id}" title="${esc(L('Nu stil, 1 uur'))}">🌙 1 u</button>
+      <button type="button" data-mds="run" data-id="${c.id}" title="${esc(L('Nu checken'))}">↻ ${L('Check')}</button></div>` : '');
+  const rows = probs.slice(0, mdsAll ? 60 : 5).map(([h, c]) => `<div class="mds-pr${c.acked_at ? ' acked' : ''}">
+      <button type="button" class="hd-row" data-mds="open" data-id="${c.id}">${shape(+c.status)}<span class="hd-txt"><b>${esc(h.name)} · ${esc(c.name)}${chkMarks(c)}</b>
+        <small>${c.acked_at ? '✔ ' : ''}${c.problem_since ? esc(dur(c.problem_since)) + ' · ' : ''}${esc(String(c.last_message || '').replace(/\s+/g, ' ').slice(0, 90))}</small></span>${go}</button>${acts(c)}</div>`).join('');
+  const attn = `<section class="hd-box" aria-labelledby="mds-h-attn"><div class="hd-head"><h2 id="mds-h-attn">${esc(L('Nu aandacht nodig'))}</h2>${probs.length ? `<span class="hd-count">${probs.length}</span>` : ''}</div>
+    ${rows || `<p class="hd-empty">${hmShape('ok', 12)} ${esc(L('Niets dat aandacht vraagt'))}</p>`}
+    ${probs.length > 5 ? `<button type="button" class="hd-more" data-mds="all">${mdsAll ? esc(L('minder')) + ' ▴' : esc(L('alle {n}', { n: probs.length })) + ' →'}</button>` : ''}</section>`;
+  // 3. Beveiliging als rijen met een icoontegel en het getal rechts
+  const srow = (icon, n, lbl, sub, st, tab) => `<button type="button" class="hd-row mds-kv2" data-mds="tab" data-tab="${tab}">${ic('guard', icon)}<span class="hd-txt"><b>${esc(lbl)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      <b class="mds-n${st ? ' ' + st : ''}">${hmNum(n)}</b>${go}</button>`;
+  const sec = s ? `<section class="hd-box" aria-labelledby="mds-h-sec"><div class="hd-head"><h2 id="mds-h-sec">${esc(L('Beveiliging'))}</h2></div>
+      ${srow(IC.shield, s.inc, L('Incidenten open'), s.inc_crit ? L('{n} kritiek', { n: s.inc_crit }) : '', s.inc_crit ? 'crit' : s.inc ? 'warn' : '', 'ids')}
+      ${srow(IC.block, s.blk_today, L('Geblokkeerd vandaag'), L('{n} nu actief', { n: s.blk_now }), '', 'ids')}
+      ${srow(IC.key, s.logins, L('Logins vandaag'), s.fails ? L('{n} mislukt', { n: s.fails }) : '', s.fails > 20 ? 'warn' : '', 'ids')}
+      ${s.vulns ? srow(IC.bug, s.vulns.crit, L('Kritieke CVE\'s'), s.vulns.kev ? L('{n} actief misbruikt', { n: s.vulns.kev }) : '', s.vulns.kev ? 'crit' : s.vulns.crit ? 'warn' : '', 'vulns') : ''}
+      ${s.leaks !== null && s.leaks !== undefined ? srow(IC.leak, s.leaks, L('Datalekken'), '', s.leaks ? 'crit' : '', 'vulns') : ''}</section>` : '';
   // 4. Netwerk
   const n = mdsData && mdsData.net;
   let net = '';
   if (n && (n.inet || n.wan || n.new !== null || (n.top && n.top.length))) {
+    const nrow = (icon, lbl, right, sub = '', tab = '') => `<${tab ? `button type="button" data-mds="tab" data-tab="${tab}"` : 'div'} class="hd-row mds-kv2">${ic('watch', icon)}<span class="hd-txt"><b>${esc(lbl)}</b>${sub}</span>${right}${tab ? go : ''}</${tab ? 'button' : 'div'}>`;
     const i = n.inet;
-    const inet = i ? `<div class="mds-row"><span>🌍 ${L('Internet')}</span><b class="mono">↓ ${i.down !== null ? npMbit(i.down) : '–'} · ↑ ${i.up !== null ? npMbit(i.up) : '–'}${i.lat !== null ? ` · ${npMs(i.lat)}` : ''}</b></div>` : '';
+    const inet = i ? nrow(IC.globe, L('Internet'), `<b class="mds-n mono">↓ ${i.down !== null ? npMbit(i.down) : '–'} · ↑ ${i.up !== null ? npMbit(i.up) : '–'}</b>`, i.lat !== null ? `<small>${esc(L('responstijd'))} ${npMs(i.lat)}</small>` : '') : '';
     const w = n.wan;
-    const wan = w ? `<div class="mds-row"><span>📊 ${L('Deze maand')}</span><b class="mono">${fmtBytes(w.used)}${w.cap ? ` / ${fmtBytes(w.cap)}` : ''}</b></div>${w.cap ? mdsBar(100 * w.used / w.cap, 'wide') : ''}` : '';
-    const nw = n.new !== null && n.new !== undefined ? `<button type="button" class="mds-row" data-mds="tab" data-tab="net"><span>📡 ${L('Nieuwe apparaten')}</span><b class="${n.new ? 'warn-txt' : ''}">${n.new}</b></button>` : '';
-    const top = n.top && n.top.length ? `<div class="mds-top"><small>${L('Meeste verkeer vandaag')}${n.today ? ` · ${L('totaal {b}', { b: fmtBytes(n.today) })}` : ''}</small>${n.top.map((d, k) => `<div class="mds-row"><span>${k + 1}. ${esc(d.name)}</span><b class="mono">${fmtBytes(d.bytes)}</b></div>`).join('')}</div>` : '';
-    net = `<section class="mds-sec"><h3>${L('Netwerk')}</h3>${inet}${wan}${nw}${top}</section>`;
+    const wan = w ? nrow(IC.chart, L('Deze maand'), `<b class="mds-n mono">${fmtBytes(w.used)}${w.cap ? ` / ${fmtBytes(w.cap)}` : ''}</b>`, w.cap ? mdsBar(100 * w.used / w.cap, 'wide') : '') : '';
+    const nw = n.new !== null && n.new !== undefined ? nrow(IC.radar, L('Nieuwe apparaten'), `<b class="mds-n${n.new ? ' warn' : ''}">${n.new}</b>`, '', 'net') : '';
+    const top = n.top && n.top.length ? `<div class="mds-gh">${esc(L('Meeste verkeer vandaag'))}${n.today ? ` <span>· ${esc(L('totaal {b}', { b: fmtBytes(n.today) }))}</span>` : ''}</div>${n.top.map((d, k) => `<div class="hd-row mds-top2"><span class="mds-rank">${k + 1}</span><span class="hd-txt"><b>${esc(d.name)}</b></span><b class="mds-n mono">${fmtBytes(d.bytes)}</b></div>`).join('')}` : '';
+    net = `<section class="hd-box" aria-labelledby="mds-h-net"><div class="hd-head"><h2 id="mds-h-net">${esc(L('Netwerk'))}</h2></div>${inet}${wan}${nw}${top}</section>`;
   }
-  // 5. Servers en apparaten (1.220.0: per soort, met netwerkverkeer bij servers en de ping bij apparaten zonder CPU/RAM/disk)
+  // 5. Servers en apparaten (per soort, met netwerkverkeer bij servers en de ping bij apparaten zonder CPU/RAM/disk)
   const val = (h, t) => { const v = h.checks.filter((c) => c.type === t && +c.enabled && c.last_value !== null).map((c) => +c.last_value); return v.length ? Math.max(...v) : null; };
   const extra = (mdsData && mdsData.hosts) || {};
   const groups = {};
@@ -3424,7 +3443,7 @@ function renderMds() {
   if (mdsGroup && !groups[mdsGroup]) mdsGroup = '';
   const chips = order.length > 1 ? `<div class="mds-chips" role="group" aria-label="${esc(L('Soort'))}"><button type="button" class="mds-chip${mdsGroup ? '' : ' on'}" data-mds="grp" data-g="">${L('Alle')} <b>${hosts.length}</b></button>${order.map((g) => {
     const bad = groups[g].some((h) => hostStatus(h) === 2);
-    return `<button type="button" class="mds-chip${mdsGroup === g ? ' on' : ''}" data-mds="grp" data-g="${g}">${GROUP_INFO[g][0]} ${esc(GROUP_INFO[g][1]())} <b>${groups[g].length}</b>${bad ? '<i aria-label="' + esc(L('probleem')) + '"></i>' : ''}</button>`;
+    return `<button type="button" class="mds-chip${mdsGroup === g ? ' on' : ''}" data-mds="grp" data-g="${g}">${esc(GROUP_INFO[g][1]())} <b>${groups[g].length}</b>${bad ? '<i aria-label="' + esc(L('probleem')) + '"></i>' : ''}</button>`;
   }).join('')}</div>` : '';
   const row = (h) => {
     const st = hostStatus(h), x = extra[h.id] || {};
@@ -3441,16 +3460,16 @@ function renderMds() {
       const up = stats.uptime && stats.uptime[h.id] ? stats.uptime[h.id].h24 : null;
       right = `<span class="mds-ping${st === 2 ? ' down' : ''}"><em>${st === 2 ? '' : L('bereikbaar')}</em><b>${st === 2 ? esc(L('onbereikbaar')) : up !== null ? pct(up) : '✔'}</b></span>`;
     }
-    return `<button type="button" class="mds-s s${st}" data-mds="host" data-id="${h.id}"><i class="mds-dot"></i><span class="mds-sn"><b>${esc(h.name)}</b>${quiet ? `<small class="warn-txt">${L('agent stil {d}', { d: dur(h.agent_seen) })}</small>` : ''}</span>${right}</button>`;
+    return `<button type="button" class="hd-row mds-s2" data-mds="host" data-id="${h.id}">${shape(st)}<span class="hd-txt"><b>${esc(h.name)}</b>${quiet ? `<small class="warn-txt">${L('agent stil {d}', { d: dur(h.agent_seen) })}</small>` : ''}</span>${right}</button>`;
   };
   const byStatus = (a, b) => STATUS_RANK[hostStatus(b)] - STATUS_RANK[hostStatus(a)] || String(a.name).localeCompare(String(b.name));
   const body = order.filter((g) => !mdsGroup || g === mdsGroup).map((g) => {
     const hs = groups[g].slice().sort(byStatus), bad = hs.filter((h) => hostStatus(h) === 2).length, warn = hs.filter((h) => hostStatus(h) === 1).length;
     const tag = bad ? `<span class="bad">${bad === 1 ? L('1 probleem') : L('{n} problemen', { n: bad })}</span>` : warn ? `<span class="warn">${L('{n} let op', { n: warn })}</span>` : `<span class="ok">✔ ${L('alles in orde')}</span>`;
-    return `${order.length > 1 ? `<div class="mds-gh">${GROUP_INFO[g][0]} ${esc(GROUP_INFO[g][1]())} · ${hs.length} ${tag}</div>` : ''}<div class="mds-srv">${hs.map(row).join('')}</div>`;
+    return `${order.length > 1 ? `<div class="mds-gh">${esc(GROUP_INFO[g][1]())} · ${hs.length} ${tag}</div>` : ''}${hs.map(row).join('')}`;
   }).join('');
-  const servers = `<section class="mds-sec"><h3>${L('Servers en apparaten')}</h3>${chips}${body}</section>`;
-  el.innerHTML = hero + attn + sec + net + servers;
+  const servers = `<section class="hd-box" aria-labelledby="mds-h-srv"><div class="hd-head"><h2 id="mds-h-srv">${esc(L('Servers en apparaten'))}</h2><span class="hd-count">${hosts.length}</span></div>${chips ? `<div class="mds-chipw">${chips}</div>` : ''}${body}</section>`;
+  el.innerHTML = `<div class="hd mds-hd">${head}${strip}${attn}${sec}${net}${servers}</div>`;
   const badge = $('#mds-badge');
   if (badge) { badge.hidden = !open.length; badge.textContent = open.length; badge.classList.toggle('s1', !crit); }
 }
