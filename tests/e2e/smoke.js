@@ -102,6 +102,10 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   const jump = await pg.evaluate(() => ({ y: window.scrollY, hash: location.hash, active: (document.querySelector('#set-navlist .set-nav-subs .active') || {}).dataset?.setGo }));
   if (jump.y <= 0 || jump.hash !== '#settings/sudo' || jump.active !== 'sudo') throw new Error('zijmenu springt niet naar de box Tijdelijk sudo: ' + JSON.stringify(jump));
   console.log('✔ groepspagina in Instellingen (Agents) met boxen en springen naar een onderdeel');
+  // 1.396.2: de hartslag bij "Laden…" (pulse.js) heeft een vaste maat; zonder die CSS groeide het canvas tot een crash
+  const cvw = await pg.evaluate(() => { const c = document.createElement('canvas'); c.className = 'rz-wait-cv'; document.body.append(c); const w = c.getBoundingClientRect().width; c.remove(); return w; });
+  if (cvw !== 96) throw new Error('canvas.rz-wait-cv heeft geen vaste breedte in de CSS (nu ' + cvw + ' px)');
+  console.log('✔ hartslag bij Laden… heeft een vaste maat');
   // 1.323.0: Aan de slag: de wizard (alleen advies), het knopje om verder te gaan, de checklist en de rondleiding
   await pg.evaluate(() => { sessionStorage.removeItem('rzs-wz-later'); wzOpen(1); });
   await pg.waitForSelector('#wz:not([hidden]) .wz-prof', { timeout: 10000 });

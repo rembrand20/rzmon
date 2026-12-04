@@ -4271,6 +4271,13 @@ body.lg .tab-ind { background: linear-gradient(180deg, color-mix(in srgb, var(--
 /* ============================================================== 1.201.0: laadanimaties */
 .rz-boot { position: fixed; inset: 0; z-index: 9000; background: var(--bg); display: grid; transition: opacity .4s ease, visibility .4s; }
 .rz-boot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 1.396.2: terug (in 1.332.2 per ongeluk als dode CSS weggehaald; pulse.js gebruikt ze): de hartslag bij "Laden…" */
+.rz-wait { display: flex; align-items: center; gap: .65rem; }
+.rz-wait-cv { flex: none; width: 96px; height: 26px; }
+.rz-wait-radar { display: inline-flex; }
+.rz-wait-radar .rz-wait-cv { width: 16px; height: 16px; }
+button.rz-wait { display: inline-flex; justify-content: center; }
+body.no-loader .rz-wait-cv { display: none; }
 .rz-boot-t { position: absolute; left: 0; right: 0; bottom: max(36px, env(safe-area-inset-bottom, 0px)); text-align: center; display: grid; gap: 4px; padding-inline: 16px; }
 .rz-boot-t b { font-size: 1.05rem; letter-spacing: .02em; }
 .rz-boot-t span { color: var(--muted); font-size: .85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 1.2em; }

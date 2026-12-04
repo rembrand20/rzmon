@@ -34,7 +34,9 @@
   const fit = (cv) => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = cv.clientWidth, h = cv.clientHeight;
-    if (!w || !h) return null;
+    // 1.396.2: zonder vaste maat in de CSS groeit een canvas met zijn eigen pixels mee (op een iPhone elke frame twee keer
+    // zo groot, tot de browser crasht); zo'n canvas tekenen we niet
+    if (!w || !h || w > 2400 || h > 2400) return null;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

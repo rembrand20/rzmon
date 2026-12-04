@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 - **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 
+## 1.396.2 – 2026-12-04
+### Opgelost
+- **Instellingen liep vast op een telefoon** (Safari: *Er heeft zich herhaaldelijk een probleem voorgedaan*). De hartslag bij *Laden…* tekent op een klein canvas; de opmaak daarvan was in 1.332.2 per ongeluk als ongebruikt weggehaald. Op een scherm met een hoge pixeldichtheid (zoals een iPhone) werd dat canvas daardoor elke frame twee keer zo groot, tot de browser crashte. Dat gebeurde vooral op pagina's waar veel tegelijk laadt, zoals *Instellingen → Systeem*. De opmaak is terug, en een canvas zonder vaste maat wordt niet meer getekend.
+
 ## 1.396.1 – 2026-12-04
 ### Opgelost
 - **Instellingen: hooguit twee boxen naast elkaar.** Ook op een heel breed scherm staan er nooit meer dan twee boxen naast elkaar, en twee boxen op een rij zijn even hoog. Op een smal scherm staat er één. Past de inhoud van een box niet in een halve breedte (een tabel, een lijst of te brede tekst), dan meet RzSense dat en zet hem over de hele breedte. Een box die alleen op zijn rij overblijft, neemt ook de hele breedte.
