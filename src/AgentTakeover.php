@@ -76,6 +76,10 @@ final class AgentTakeover
         if (($host['mode'] ?? 'agent') !== 'agent') {
             return [t('deze server werkt niet met een agent')];
         }
+        // 1.394.1: TrueNAS SCALE nog niet: /usr en /etc komen bij elke TrueNAS-update terug zoals ze waren
+        if (Truenas::is($id)) {
+            $out[] = t('TrueNAS SCALE (de Go-agent wordt hier nog niet ondersteund)');
+        }
         $tick = agent_tick((int) ($host['agent_tick'] ?? 0) ?: null);
         if ($tick < 60) {
             $out[] = t('rapporteert vaker dan elke minuut (elke {n} s)', ['n' => $tick]);

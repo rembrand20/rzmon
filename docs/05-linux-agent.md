@@ -703,6 +703,11 @@ RzSense stapt over op één agent in Go, dezelfde als op Windows: één bestand 
 doet al het werk, de Go-agent meet mee en RzSense vergelijkt de uitkomsten. Was de proef goed, dan kun je de Go-agent
 per server **het werk laten overnemen** (zie [Overnemen](#overnemen-de-go-agent-doet-het-werk)).
 
+**Niet op TrueNAS SCALE.** Daar wordt de Go-agent nog niet ondersteund: TrueNAS zet `/usr` en `/etc` bij elke update
+terug, dus de Go-agent zou daarna weg zijn. Bij een TrueNAS-server staat in de Agent Manager daarom geen commando voor de
+proef, kan hij het werk niet overnemen, en stopt het installatiescript met een duidelijke melding. De bash-agent (op een
+pool) blijft daar alles doen.
+
 ### Wat de proef doet
 
 - Elke minuut meet de Go-agent de hostnaam, de opstarttijd, CPU, geheugen, schijven, de luisterende poorten (poort,

@@ -27765,6 +27765,13 @@ async function amGo(h, body) {
   if (!d.archs.length) {
     html += `<p class="callout small">${esc(L('RzSense heeft de Go-agent voor Linux nog niet. GitHub bouwt en ondertekent hem na een update (workflow "Windows-agent bouwen"); werk RzSense daarna bij.'))}</p>`;
   }
+  // 1.394.1: TrueNAS SCALE nog niet: geen commando om te installeren en niet overnemen (wel weghalen als hij er toch staat)
+  if (isTnHost(h) && !(d.take && d.take.active)) {
+    html += `<p class="callout small">${esc(L('Dit is TrueNAS SCALE: daar wordt de Go-agent nog niet ondersteund. TrueNAS zet /usr en /etc bij elke update terug, dus de Go-agent zou daarna weg zijn. De bash-agent blijft hier alles doen.'))}</p>`;
+    if (s) html += `<p class="small">${esc(L('Er loopt hier toch een proef. Haal hem weg met:'))}</p>${copy(cmd(' -s -- --remove'))}`;
+    box.innerHTML = html;
+    return;
+  }
   const k = d.take;
   html += goTakeHtml(k, s);
   if (k && k.active) {

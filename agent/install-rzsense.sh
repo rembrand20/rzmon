@@ -68,6 +68,16 @@ remove_all() {
     rmdir /etc/rzsense 2>/dev/null || true
 }
 
+# RzSense 1.394.1: TrueNAS SCALE nog niet. /usr en /etc horen daar bij TrueNAS zelf en komen bij elke TrueNAS-update terug
+# zoals ze waren (dan zou de Go-agent verdwijnen), en de bash-agent staat er op een pool, niet in /etc/default.
+is_truenas() { { command -v midclt >/dev/null 2>&1 && [ -d /mnt ]; } || grep -qi truenas /etc/version 2>/dev/null; }
+if [ "$MODE" != remove ] && is_truenas; then
+    printf '✘ %s\n' "Dit is TrueNAS SCALE: daar wordt de Go-agent (rzsense) nog niet ondersteund." >&2
+    info "TrueNAS zet /usr en /etc bij elke update terug, dus de Go-agent zou daarna weg zijn."
+    info "De bash-agent blijft hier gewoon alles doen (hij staat op een pool, bv. /mnt/<pool>/rzmon-agent). Er is niets veranderd."
+    exit 1
+fi
+
 if [ "$MODE" = remove ]; then
     remove_all
     ok "De Go-agent (rzsense) is weggehaald. De bash-agent is niet aangeraakt."

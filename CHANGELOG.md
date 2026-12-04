@@ -14,6 +14,13 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 
+## 1.394.1 – 2026-12-04
+### Opgelost
+- **Go-agent niet meer op TrueNAS SCALE.** Het installatiecommando van de Go-agent (proef) zei op TrueNAS "De bash-agent is hier niet geïnstalleerd", terwijl die er gewoon is (op TrueNAS staat hij op een pool, niet in `/etc/default`). De Go-agent wordt op TrueNAS nog niet ondersteund: TrueNAS zet `/usr` en `/etc` bij elke update terug, dus hij zou daarna weg zijn.
+  - Het installatiescript herkent TrueNAS nu en stopt met een duidelijke melding; er verandert niets aan de server.
+  - In de *Agent Manager* staat bij een TrueNAS-server geen commando meer voor de proef, alleen uitleg (en het commando om een proef weg te halen, als die er toch staat).
+  - *Overnemen* kan op TrueNAS niet: het staat bij wat de Go-agent nog tegenhoudt, ook op *Overzetten naar de Go-agent*.
+
 ## 1.394.0 – 2026-12-04
 ### Nieuw
 - **Toegestane apparaten ook op de Standby.** Gebruik je *Onzichtbaar van buiten*, dan mogen de apparaten die van buiten op de Active mogen, nu ook op de Standby, ook als de Active plat ligt.
