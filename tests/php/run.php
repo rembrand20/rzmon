@@ -6254,6 +6254,37 @@ save_setting('own_cert_next', $ctOldNext);
 array_map('unlink', glob("$ctSsl/*") ?: []);
 @rmdir($ctSsl);
 
+// 1.392.0: servers buiten het lokale netwerk gebruiken het externe adres (Externe URL, anders het beheeradres)
+$apOld = [$GLOBALS['sm_config']['external_url'] ?? null, setting('trusted_networks', ''), $_SERVER['REMOTE_ADDR'] ?? null, setting('reserve_agent_url_ext', ''), setting('reserve_agent_url', '')];
+save_setting('trusted_networks', "192.168.2.0/24\n10.0.0.0/8");
+$GLOBALS['sm_config']['external_url'] = 'https://rz.voorbeeld.nl/';
+$_SERVER['REMOTE_ADDR'] = '192.168.2.50';
+$apIn = AgentPlace::info(['agent_ip' => '192.168.2.9', 'address' => '']);
+$apOut = AgentPlace::info(['agent_ip' => '86.85.1.2', 'address' => '']);
+$apAddr = AgentPlace::info(['agent_ip' => '', 'address' => '8.8.4.4']);
+$apNewIn = AgentPlace::info(null);
+$_SERVER['REMOTE_ADDR'] = '86.85.1.3';
+$apNewOut = AgentPlace::info(null);
+$apAdv = AgentPlace::advise(['agent_ip' => '86.85.1.2', 'agent_url' => 'https://192.168.2.207', 'agent_url_want' => '']);
+$apAdvDone = AgentPlace::advise(['agent_ip' => '86.85.1.2', 'agent_url' => 'https://rz.voorbeeld.nl', 'agent_url_want' => '']);
+$apAdvWant = AgentPlace::advise(['agent_ip' => '86.85.1.2', 'agent_url' => 'https://192.168.2.207', 'agent_url_want' => 'https://RZ.voorbeeld.nl/']);
+$apAdvIn = AgentPlace::advise(['agent_ip' => '10.1.2.3', 'agent_url' => 'https://192.168.2.207', 'agent_url_want' => '']);
+$GLOBALS['sm_config']['external_url'] = '';
+$apNoExt = AgentPlace::info(['agent_ip' => '86.85.1.2', 'address' => '']);
+$apBad = Reserve::setAgentUrl('', 'geen-adres');
+ok($apIn['auto'] === 'internal' && $apIn['why'] === 'host_inside' && $apOut['auto'] === 'external' && $apOut['why'] === 'host'
+    && $apOut['external'] === 'https://rz.voorbeeld.nl' && $apAddr['auto'] === 'external' && $apAddr['ip'] === '8.8.4.4'
+    && $apNewIn['why'] === 'browser_inside' && $apNewOut['auto'] === 'external' && $apNewOut['why'] === 'browser'
+    && AgentPlace::outsideIp('127.0.0.1') === false && AgentPlace::outsideIp('geen-ip') === null
+    && $apAdv === 'https://rz.voorbeeld.nl' && $apAdvDone === null && $apAdvWant === null && $apAdvIn === null
+    && ($apNoExt['why'] === 'no_external' || $apNoExt['external'] === Https::adminUrl()) && is_string($apBad),
+    'intern/extern: een server buiten je netwerk (of nieuw, met RzSense van buiten geopend) krijgt het externe adres; advies alleen als hij het nog niet gebruikt');
+$GLOBALS['sm_config']['external_url'] = $apOld[0];
+save_setting('trusted_networks', $apOld[1]);
+$_SERVER['REMOTE_ADDR'] = $apOld[2];
+save_setting('reserve_agent_url_ext', $apOld[3]);
+save_setting('reserve_agent_url', $apOld[4]);
+
 // 1.391.0: post-quantum: de uitkomst van de dagelijkse test wordt een dag bewaard (geen openssl bij elk overzicht)
 $pqOld = setting('https_pq', '');
 save_setting('https_pq', (string) json_encode(['state' => 'pq', 'fallback' => true, 'port' => 8443, 'at' => time() - 60]));

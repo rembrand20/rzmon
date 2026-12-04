@@ -29,12 +29,15 @@ function goTakeHtml(k, s) {
 }
 
 
+const goSide = {};   // 1.392.0: intern of extern, per server (zolang de pagina open is)
+
 async function amGo(h, body) {
   const box = $('#am-go', body);
   if (!box) return;
   let d;
   try { d = await api('agent_shadow_get', null, { host_id: h.id }); } catch (ex) { box.innerHTML = `<p class="err-txt small">${esc(ex.message)}</p>`; return; }
-  const base = agentBase(h), pin = cmdPin(base, d) ? ` -k --pinnedpubkey 'sha256//${cmdPin(base, d)}'` : '';   // 1.381.3: per adres
+  const side = goSide[h.id] || (d.place && d.place.auto) || 'internal';
+  const base = placeBase(h, d.place, side), pin = cmdPin(base, d) ? ` -k --pinnedpubkey 'sha256//${cmdPin(base, d)}'` : '';   // 1.381.3: per adres
   const cmd = (extra) => `curl -fsSL${pin} '${base}/api.php?action=agent_go_install${dlArg()}' | sudo bash${extra}`;
   const copy = (txt) => `<div class="copy-line"><pre class="code">${esc(txt)}</pre><button type="button" class="btn" data-copy-text="${esc(txt)}">${esc(L('Kopieer'))}</button></div>`;
   const s = d.shadow;
@@ -72,6 +75,7 @@ async function amGo(h, body) {
     if ((s.doctor || []).length) html += `<p class="small warn-txt">${s.doctor.map((f) => `${esc(f.t)}: ${esc(f.d)}${f.fix ? ' → ' + esc(f.fix) : ''}`).join('<br>')}</p>`;
   }
   html += `<details class="go-how" ${s ? '' : 'open'}><summary>${esc(s ? L('Opnieuw installeren, bijwerken of weghalen') : L('De proef starten'))}</summary>
+    ${placeSwitch(d.place, side, h)}
     <p class="small">${L('Voer dit uit op de server. Het zet <code>/usr/local/bin/rzsense</code> neer (alleen als de handtekening van de ontwikkelaar klopt) en de dienst <code>rzsense.service</code>, een daemon die elke minuut een proefronde draait. De bash-agent, zijn instellingen en zijn sleutel blijven zoals ze zijn.')}</p>
     ${copy(cmd(''))}
     <p class="small">${esc(L('Weghalen (de server is daarna precies zoals hij was):'))}</p>
@@ -86,6 +90,7 @@ async function amGo(h, body) {
     if (on && !confirm(L('De Go-agent het werk laten doen op {name}? De bash-agent wordt uitgezet, niet weggehaald. Gaat het mis, dan komt hij vanzelf terug.', { name: h.name }))) return;
     try { await api('agent_go_want', { host_id: h.id, on: on ? 1 : 0 }); toast(on ? L('Gevraagd: de Go-agent neemt het bij de volgende proefronde over') : L('Gevraagd: de bash-agent neemt het werk weer over')); amGo(h, body); } catch (ex) { toast(ex.message, 'err'); }
   }; });
+  $$('[data-place]', box).forEach((pb) => { pb.onclick = () => { goSide[h.id] = pb.dataset.place; amGo(h, body).then(() => { const det = $('.go-how', box); if (det) det.open = true; }); }; });
   const rb = $('[data-go-reset]', box);
   if (rb) rb.onclick = async () => { try { await api('agent_shadow_reset', { host_id: h.id }); amGo(h, body); } catch (ex) { toast(ex.message, 'err'); } };
 }

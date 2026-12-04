@@ -79,6 +79,7 @@ function rsPrimary(d) {
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
       <label class="small rs-after">${L('Overstappen na')}<input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}">${L('mislukte rapporten achter elkaar')}</label>
       <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
+      <label class="small rs-ext">${L('Extern adres (voor agents buiten je lokale netwerk)')}<input id="rs-agent-url-ext" type="url" spellcheck="false" value="${esc(d.agent_url_ext || '')}" placeholder="https://reserve.jouwdomein.nl"></label>
       <br><span class="muted small">${L('Leeg = automatisch: het adres dat de reserve zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
       ${L('{n} agent(s) kennen de reserve', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
@@ -141,7 +142,7 @@ function rsEvents(box, d) {
   };
   const asv = $('#rs-agent-save', box);
   if (asv) asv.onclick = async () => {
-    try { await api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), after: +$('#rs-agent-after', box).value || 3 }); toast(L('Opgeslagen: de agents krijgen het adres bij hun volgende rapport')); } catch (ex) { toast(ex.message, 'err'); }
+    try { await api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), url_ext: ($('#rs-agent-url-ext', box) || { value: '' }).value.trim(), after: +$('#rs-agent-after', box).value || 3 }); toast(L('Opgeslagen: de agents krijgen het adres bij hun volgende rapport')); } catch (ex) { toast(ex.message, 'err'); }
     loadReserveSet();
   };
   const now = $('#rs-now', box);

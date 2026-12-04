@@ -712,6 +712,24 @@ het verkeer via je router naar buiten en weer binnen. Los het op in de DNS van d
 
 Klik daarna op **↺** bij de server en doe de overstap opnieuw.
 
+### Servers buiten je lokale netwerk (intern of extern)
+
+RzSense weet of een server binnen of buiten je netwerk staat: valt het IP-adres waarmee de agent rapporteert niet in
+*Lokale netwerken* (*Instellingen → Toegang tot RzSense → Inloggen*), dan staat hij **buiten**. Zo'n server kan je
+lokale adres (bv. `https://192.168.2.207`) niet bereiken en hoort het **externe adres** te gebruiken: de **Externe URL**
+(*Instellingen → Systeem → Database en server → Server*), en is die leeg, je beheeradres.
+
+- **Installeren:** in de installatievensters (*Koppelcode maken* in de Agent Manager, de proef met de Go-agent en een
+  relay) staat een schakelaar **🏠 Intern / 🌐 Extern**. De commando's gebruiken het adres van de gekozen kant. RzSense
+  kiest zelf: met een bekend IP-adres van de server (waarmee de agent rapporteerde, of het adres dat je bij de server
+  invulde) telt dat; voor een nieuwe server telt waar jij RzSense nu opent. Naast de schakelaar staat waarom, en
+  *zelf gekozen* als je de andere kant koos. Is er geen extern adres, dan zie je een waarschuwing.
+- **Bestaande agents:** staat een server buiten je netwerk en gebruikt hij nog niet het externe adres, dan zie je in de
+  Agent Manager bij *Adres van RzSense* een advies met de knop **🌐 Overzetten naar het externe adres**. De agent test het
+  nieuwe adres eerst; het huidige adres blijft zijn reserve-adres. RzSense zet nooit zelf over.
+- **Reserve-RzSense:** vul bij *Adres voor de agents* ook het **Extern adres (voor agents buiten je lokale netwerk)** in.
+  Agents buiten je netwerk krijgen dan dat adres van de reserve, de andere het gewone.
+
 ### Het certificaat voor de agents
 
 Met **Certificaat bekijken** op dezelfde kaart zie je welk certificaat de agents gebruiken, de vingerafdruk die ze
@@ -957,6 +975,8 @@ enkele beheerder het, dan waarschuwt de kaart *Reserve-RzSense* op de hoofdserve
   leeg, dan kiest RzSense zelf: het adres dat de reserve meldt als agents dat kunnen controleren, en anders https op het
   IP-adres van de reserve met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
   ander. Op de pagina zie je hoeveel agents de reserve al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
+- **Extern adres (voor agents buiten je lokale netwerk):** het adres van de reserve voor agents waarvan het IP-adres
+  niet bij *Lokale netwerken* staat (zie *Servers buiten je lokale netwerk*). Leeg = alle agents krijgen hetzelfde adres.
 - Een agent probeert de reserve alleen als hij de hoofdserver én zijn gewone reserve-adres niet bereikt, en pas na een
   aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
   10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee. Elk rapport probeert eerst weer

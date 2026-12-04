@@ -7136,3 +7136,10 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .ct-foot { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; }
 .ct-kind { margin-bottom: .8rem; }
 .ct-pem textarea, .ct-pem .mono { font-size: .8rem; }
+
+/* 1.392.0: intern of extern adres in de installatievensters, extern adres van de reserve, advies voor servers buiten */
+.place-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .5rem 0; }
+.place-row .place-seg { margin-bottom: 0; }
+.rs-ext { display: block; margin-top: .5rem; }
+.rs-ext input { display: block; width: 100%; max-width: 32rem; margin-top: .2rem; }
+.ext-advice + .btn { margin: .3rem 0 0 .4rem; }

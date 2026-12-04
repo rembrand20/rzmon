@@ -18,6 +18,9 @@ Werkt op Rocky, Alma, RHEL, Fedora, Debian, Ubuntu, Raspberry Pi OS en Proxmox V
 
 1. Voeg in RzSense een server toe met type **Remote met agent**.
 2. Open de pagina *Servers* en klik op de server: dat is de **Agent Manager**. Klik op **🔗 Installeren of koppelen**, kies **🐧 Linux-server** en klik op **🔗 Koppelcode maken**.
+   Staat de server buiten je lokale netwerk (bv. een VPS), kies dan boven het commando **🌐 Extern**: het commando gebruikt dan
+   het externe adres van RzSense. RzSense kiest dit zelf als het het IP-adres van de server kent of als je RzSense van buiten
+   opent (zie [Servers buiten je lokale netwerk](11-toegang-en-beheer.md#servers-buiten-je-lokale-netwerk-intern-of-extern)).
 3. Klik op **Kopieer** bij het commando. Het adres van RzSense, een **koppelcode** (eenmalig, 15 minuten geldig) en de controlegetallen staan er al in:
    ```bash
    curl -fsSL 'http://192.168.1.10/api.php?action=agent_install' -o rzmon-install.sh \

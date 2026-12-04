@@ -216,7 +216,7 @@ async function relayInstall(r, first = '') {
   if (r.pull) return relayInstallPull(r, first);
   let p;
   try { p = await api('agent_pair_code', { id: r.id }); } catch (ex) { toast(ex.message, 'err'); return; }
-  const base = agentBase(null);
+  const base = placeBase(null, p.place, p.place && p.place.auto);   // 1.392.0: buiten je netwerk: het externe adres
   const pin = cmdPin(base, p);   // 1.381.3: per adres
   const env = `MONITOR_URL=${base}\nPAIR_CODE=${p.code}${pin ? `\nPIN=${pin}` : ''}\nRELAY_PORT=${r.port}\nTZ=${Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Amsterdam'}`;
   const raw = 'https://raw.githubusercontent.com/rembrand20/rzmon/main/relay';

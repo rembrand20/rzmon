@@ -931,7 +931,7 @@ final class AgentShadow
             $s['pct'] = $s['rounds'] > 0 ? round($s['rounds_ok'] / $s['rounds'] * 100, 1) : null;
         }
         // De vingerafdruk van het certificaat van RzSense, voor het installatiecommando (zoals bij koppelen)
-        $host = q('SELECT id, pin_mode FROM hosts WHERE id = ?', [$hostId])->fetch() ?: null;
+        $host = q('SELECT id, pin_mode, address, agent_ip FROM hosts WHERE id = ?', [$hostId])->fetch() ?: null;
         $pin = null;
         try {
             $pin = $host && AgentCrypto::pinOn($host) ? AgentCrypto::pin(false, true, $host) : null;
@@ -939,7 +939,7 @@ final class AgentShadow
             $pin = null;
         }
         return ['shadow' => $s, 'archs' => self::available(), 'version' => AGENT_WIN_LATEST, 'pin' => $pin, 'pins' => $host ? AgentCrypto::commandPins($host) : [],
-            'take' => AgentTakeover::check($hostId)];
+            'take' => AgentTakeover::check($hostId), 'place' => AgentPlace::info($host)];   // 1.392.0
     }
 
     /** De proef opnieuw beginnen te tellen (de Go-agent zelf blijft draaien) */

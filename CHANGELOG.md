@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.392.0**: **Servers buiten je netwerk via het externe adres**: met een schakelaar Intern/Extern bij het installeren en een knop voor bestaande agents.
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 - **1.388.0**: **Certificaten (SSL/TLS) op één pagina**: een eigen certificaat toevoegen (PEM of PFX), koppelen aan de beheerpagina of de agents, en verwijderen.
-- **1.387.0**: **Datalekken gratis via XposedOrNot**: e-mailadressen controleren zonder betaalde sleutel van Have I Been Pwned.
+
+## 1.392.0 – 2026-12-04
+### Nieuw
+- **Servers buiten je lokale netwerk gebruiken het externe adres:** staat het IP-adres van een server niet bij *Lokale netwerken*, dan gebruiken de installatiecommando's het **externe adres** van RzSense (de Externe URL, anders het beheeradres) in plaats van het lokale adres.
+- **Schakelaar 🏠 Intern / 🌐 Extern** in *Koppelcode maken* (Agent Manager), de proef met de Go-agent en de relay-installatie. RzSense kiest zelf (op het IP-adres van de server, of voor een nieuwe server: waar jij RzSense opent) en laat zien waarom; je kunt de andere kant kiezen.
+- **Advies met knop voor bestaande agents:** staat een server buiten je netwerk en gebruikt hij nog niet het externe adres, dan zie je in de Agent Manager bij *Adres van RzSense* de knop **Overzetten naar het externe adres**. De agent test het nieuwe adres eerst; het oude blijft het reserve-adres.
+- **Extern adres van de reserve-RzSense:** bij *Adres voor de agents* vul je ook een extern adres in; agents buiten je netwerk krijgen dat adres van de reserve.
 
 ## 1.391.0 – 2026-12-03
 ### Nieuw

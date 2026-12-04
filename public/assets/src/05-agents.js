@@ -452,7 +452,14 @@ function connText(h) {
   return `${via}${h.agent_url ? `<br><span class="muted mono conn-url" title="${esc(L('Adres van RzSense dat de agent gebruikt'))}">${esc(h.agent_url)}</span>${specIcon(h.agent_url, h.agent_url_pin)}` : ''}`
     + (h.agent_url_fb ? `<br><span class="muted conn-url" title="${esc(L('Reserve-adres'))}">↪ ${esc(h.agent_url_fb)}</span>${specIcon(h.agent_url_fb, h.agent_url_fb_pin)}` : '')
     + (h.agent_url_status ? `<br><span class="small ${h.agent_url_status.startsWith('✘') ? 'bad' : h.agent_url_status.startsWith('⏳') ? 'muted' : 'good-txt'}">${esc(h.agent_url_status)}</span>` : '')
-    + rsvText(h);
+    + rsvText(h) + extAdvice(h);
+}
+
+/** 1.392.0: de server staat buiten je lokale netwerk, maar de agent gebruikt nog niet het externe adres */
+function extAdvice(h) {
+  if (!h.ext_advice || !isAdmin()) return '';
+  return `<br><span class="small warn-txt ext-advice">⚠️ ${esc(L('Deze server ({ip}) staat buiten je lokale netwerk, maar gebruikt nog niet het externe adres.', { ip: h.agent_ip || '?' }))}</span>
+    <button type="button" class="btn small-btn" data-ext-advice="${esc(h.ext_advice)}">🌐 ${L('Overzetten naar het externe adres')}</button>`;
 }
 
 /**
@@ -1809,6 +1816,30 @@ function agentBase(h) {
   return only && base.startsWith('http://') ? 'https://' + base.slice(7).replace(/^([^/]+):80(?=\/|$)/, '$1') : base;
 }
 
+/**
+ * 1.392.0: intern of extern. Staat de server buiten je lokale netwerk (of open je RzSense van buiten en is het IP-adres
+ * van de server nog niet bekend), dan gebruiken de installatiecommando's het externe adres (Externe URL, anders het
+ * beheeradres). Met de schakelaar kies je zelf.
+ */
+function placeBase(h, place, side) {
+  return side === 'external' && place && place.external ? place.external : agentBase(h);
+}
+function placeSwitch(place, side, h = null) {
+  if (!place) return '';
+  if (!place.external) {
+    return place.why === 'no_external' ? `<p class="small warn-txt place-row">⚠️ ${L('Deze server staat buiten je lokale netwerk, maar er is geen extern adres. Vul de Externe URL in bij Instellingen → Systeem → Database en server → Server.')}</p>` : '';
+  }
+  const why = {
+    host: L('Deze server ({ip}) staat buiten je lokale netwerk: daarom het externe adres.', { ip: place.ip }),
+    host_inside: L('Deze server ({ip}) staat in je lokale netwerk.', { ip: place.ip }),
+    browser: L('Het IP-adres van de server is nog niet bekend en je opent RzSense van buiten je lokale netwerk: daarom het externe adres.'),
+    browser_inside: L('Het IP-adres van de server is nog niet bekend; je opent RzSense in je lokale netwerk.'),
+  }[place.why] || '';
+  const opts = [['internal', '🏠 ' + L('Intern')], ['external', '🌐 ' + L('Extern')]];
+  return `<div class="place-row"><div class="seg place-seg" role="tablist" aria-label="${esc(L('Adres van RzSense'))}">${opts.map(([k, t]) => `<button type="button" class="seg-btn${k === side ? ' active' : ''}" data-place="${k}" role="tab" aria-selected="${k === side}">${esc(t)}</button>`).join('')}</div>
+    <span class="muted small">${esc(side === 'external' ? place.external : agentBase(h))} · ${esc(why)}${side !== place.auto ? ' · ' + esc(L('zelf gekozen')) : ''}</span></div>`;
+}
+
 function agentInstructions(h, pairNow = false) {
   const base = agentBase(h);
   const scriptUrl = location.origin + location.pathname.replace(/\/[^/]*$/, '') + '/api.php?action=agent_script';
@@ -1970,7 +2001,7 @@ function agentInstructions(h, pairNow = false) {
       <div data-pair-pane="linux">${pairButton()}</div>
       ${xpHtml(L('Daarna: checks toevoegen, bijwerken of verwijderen.'), L('<b>Checks:</b> klik hier op <b>＋</b> en voeg checks toe (CPU, RAM, diskruimte, services). <b>Bijwerken:</b> met de knop hierboven, of <code>sudo rzmon-agent-setup --update</code>. <b>Verwijderen:</b> <code>sudo rzmon-agent-setup --uninstall</code>.'))}
       ${xpHtml(L('Komt er niets binnen? Er is een test die zegt wat er mis is.'), L('Voer op de server <code>sudo rzmon-agent-setup --test</code> uit. Die controleert stap voor stap de planning, het netwerk, het adres, het token en een proefrapport, en zegt wat er mis is.'))}
-      <p class="muted small">⚠️ ${L('De server moet RzSense kunnen bereiken op <code>{url}</code>. Klopt dat adres niet, pas dan de <i>Basis-URL</i> aan in Setup.', { url: esc(base) })}</p>
+      <p class="muted small pair-reach">⚠️ ${L('De server moet RzSense kunnen bereiken op <code>{url}</code>. Klopt dat adres niet, pas dan de <i>Basis-URL</i> aan in Setup.', { url: esc(base) })}</p>
       <details class="small api-docs">
         <summary>${L('Oude manier: met het token (agent ouder dan 1.50.0)')}</summary>
       ${xpHtml(L('Zonder koppelcode werkt het ook, met het token.'), L('Zonder koppelcode stuurt de agent zijn token mee. Een agent van 1.50.0 of nieuwer krijgt bij zijn eerste versleutelde rapport alsnog een eigen sleutel.'))}
@@ -2024,13 +2055,16 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
     const copyLine = (txt) => `<div class="copy-line"><pre class="code">${esc(txt)}</pre><button type="button" class="btn" data-copy-text="${esc(txt)}">${L('Kopieer')}</button></div>`;
     // 1.282.0: verbinden via een relay (netwerk zonder verbinding met RzSense): adres en certificaat van de relay
     const relays = r.relay_host ? [] : (r.relays || []);
+    let side = (r.place && r.place.auto) || 'internal', via = 0;   // 1.392.0: intern of extern
     const fill = (viaId) => {
+      via = viaId;
       const rl = relays.find((x) => x.id === viaId);
-      const b = rl ? rl.url : base;
+      const b = rl ? rl.url : placeBase(h, r.place, side);
       const rr = rl ? { ...r, pin: rl.pin, pins: null } : r;   // 1.381.3: via een relay: het certificaat van die relay
+      $$('.pair-reach code', body).forEach((c) => { c.textContent = b; });   // 1.392.0: het gekozen adres (intern, extern of relay)
       const viaSel = relays.length ? `<label class="small">${L('Verbinden via')} <select data-pair-via>
           <option value="0">${esc(L('rechtstreeks met RzSense'))}</option>${relays.map((x) => `<option value="${x.id}" ${x.id === viaId ? 'selected' : ''}>🛰️ ${esc(x.name)}</option>`).join('')}</select></label>` : '';
-      const head = `<div class="pair-code"><span class="muted small">${L('Koppelcode')}</span> <b class="mono">${esc(r.code)}</b> <span class="pair-status muted small"></span></div>${viaSel}`;
+      const head = `<div class="pair-code"><span class="muted small">${L('Koppelcode')}</span> <b class="mono">${esc(r.code)}</b> <span class="pair-status muted small"></span></div>${viaSel}${rl ? '' : placeSwitch(r.place, side, h)}`;
       const ha = `monitor_url: ${b}\npair_code: ${r.code}${cmdPin(b, rr) ? `\npin: ${cmdPin(b, rr)}` : ''}`;
       $$('[data-pair-pane]', body).forEach((p) => {
         const k = p.dataset.pairPane;
@@ -2046,6 +2080,7 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
             : (cmdPin(b, r) ? ' · 📌 ' + L('alleen het certificaat van deze RzSense') : '')}${!rl && b.startsWith('https') && !String(state.base_url || '').startsWith('https') ? ' · 🔒 ' + L('agents mogen alleen via https: daarom {url}', { url: `<code>${esc(b)}</code>` }) : ''}</p>`;
       });
       $$('[data-pair-via]', body).forEach((s) => { s.onchange = () => fill(+s.value); });
+      $$('[data-pair-pane] [data-place]', body).forEach((pb) => { pb.onclick = () => { side = pb.dataset.place; fill(via); }; });
     };
     fill(relays.some((x) => x.id === r.via_default) ? r.via_default : 0);
     const until = Date.now() + r.minutes * 60000;
@@ -2080,6 +2115,20 @@ sudo bash -c 'set -a; . /etc/default/rzmon-agent; /usr/local/bin/rzmon-agent.sh'
   }, { signal: modalSignal() });   // 1.224.4: weg zodra er een ander venster komt
   const amUrl = $('[data-am-url]', body);
   if (amUrl) amUrl.onclick = () => agentUrlDialog(findHost(h.id));
+  const extBtn = $('[data-ext-advice]', body);
+  if (extBtn) {
+    extBtn.onclick = async () => {   // 1.392.0: het huidige adres blijft als reserve-adres
+      const url = extBtn.dataset.extAdvice;
+      if (!confirm(L('{name} overzetten naar {url}? De agent test het nieuwe adres eerst; het huidige adres blijft het reserve-adres.', { name: h.name, url }))) return;
+      extBtn.disabled = true;
+      try {
+        await api('agent_url_set', { id: h.id, url, fallback: '', keep_fb: true });
+        toast(L('De agent krijgt het nieuwe adres bij zijn volgende rapport'));
+        await refresh();
+        agentInstructions(findHost(h.id));
+      } catch (ex) { extBtn.disabled = false; toast(ex.message, 'err'); }
+    };
+  }
   if (pairNow && isAdmin()) makePair();
   $('#agent-live').onclick = async (e) => {
     if (e.target.closest('[data-agent-https]')) return agentUrlDialog(findHost(h.id));

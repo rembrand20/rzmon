@@ -25,7 +25,7 @@ switch ($action) {
 
     case 'state':
         $hosts = q('SELECT id, name, address, mode, os, parent_id, agent_token, agent_seen, agent_version, agent_update_req, agent_update_status, agent_update_via, agent_tick, realtime, info_agent, enc, enc_seen, watchdog, watchdog_min,
-                    agent_key_seen, agent_key_at, agent_ip_new, pin_mode, ip_lock, agent_https, agent_conn, agent_fb_at, agent_url, agent_url_fb, agent_url_want, agent_url_status, agent_url_at, agent_url_pin, agent_url_fb_pin,
+                    agent_key_seen, agent_key_at, agent_ip, agent_ip_new, pin_mode, ip_lock, agent_https, agent_conn, agent_fb_at, agent_url, agent_url_fb, agent_url_want, agent_url_status, agent_url_at, agent_url_pin, agent_url_fb_pin,
                     enabled, maintenance_until, maintenance_reason, snmp, kind, kind_auto, grp, agent_beats, edr_on, edr_info, iperf_ok, quiet, quiet_until FROM hosts
                     WHERE NOT (relay_on = 1 AND relay_of IS NOT NULL) ORDER BY name')->fetchAll();   // 1.283.0: een losse relay-agent staat bij zijn server
         $checks = q('SELECT c.*, h.maintenance_until AS host_maintenance_until, h.maintenance_reason AS host_maintenance_reason
@@ -53,6 +53,7 @@ switch ($action) {
         $discover = $isAdmin ? Discover::counts() : [];   // 1.95.0: nog niet bewaakt (alleen beheerders voegen checks toe)
         foreach ($hosts as &$h) {
             $h['discover_n'] = $discover[(int) $h['id']] ?? 0;
+            $h['ext_advice'] = $isAdmin && $h['mode'] === 'agent' ? AgentPlace::advise($h) : null;   // 1.392.0: buiten je netwerk, nog niet extern
             $h['quiet_eff'] = Quiet::summary(Quiet::forHost($h));   // 1.189.0
             $h['checks'] = $byHost[$h['id']] ?? [];
             $h['metrics'] = $metrics[$h['id']] ?? [];

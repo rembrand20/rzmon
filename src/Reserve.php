@@ -269,12 +269,16 @@ final class Reserve
      * Op de hoofdserver: het adres van de reserve voor een agent (in het versleutelde antwoord), of null (niets sturen).
      * @return array{url: string, pin: string}|null
      */
-    public static function agentField(?string $agentVersion): ?array
+    public static function agentField(?string $agentVersion, string $agentIp = ''): ?array
     {
         if (!$agentVersion || version_compare($agentVersion, self::AGENT_MIN, '<') || self::role() === 'reserve') {
             return null;
         }
         $url = ReserveCert::agentUrl();   // 1.375.0: zonder proxy de nooddeur van de reserve (gedeeld certificaat)
+        // 1.392.0: een agent buiten je lokale netwerk krijgt het externe adres van de reserve (als dat is ingesteld)
+        if ($url !== '' && $agentIp !== '' && AgentPlace::reserveExternal() !== '' && AgentPlace::outsideIp($agentIp) === true) {
+            $url = AgentPlace::reserveExternal();
+        }
         if (self::role() !== 'primary' || self::key() === '' || $url === '' || !AgentCrypto::validUrl($url)) {
             return ['url' => '', 'pin' => ''];   // geen reserve (meer): de agent haalt het adres weg
         }
@@ -1005,7 +1009,7 @@ final class Reserve
                 'status' => is_array($st) ? ['snap_at' => $ts($st['snap_at'] ?? 0), 'full_at' => $ts($st['full_at'] ?? 0), 'dl' => $st['dl'] ?? null,
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
-                'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''), 'after' => self::agentAfter(),
+                'full_hour' => (int) setting('reserve_full_hour', '3'), 'agent_url' => (string) setting('reserve_agent_url', ''), 'agent_url_ext' => AgentPlace::reserveExternal(), 'after' => self::agentAfter(),
                 'handover' => (string) setting('reserve_handover', ''),
                 'agents' => self::agentCount(), 'hist_in' => array_values(ReserveHistory::inbox()),
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
@@ -1065,11 +1069,21 @@ final class Reserve
         return null;
     }
 
-    public static function setAgentUrl(string $url): ?string
+    public static function setAgentUrl(string $url, ?string $ext = null): ?string
     {
         $url = rtrim(trim($url), '/');
         if ($url !== '' && !AgentCrypto::validUrl($url)) {
             return t('Ongeldig adres');
+        }
+        if ($ext !== null) {   // 1.392.0: het externe adres van de reserve, voor agents buiten je lokale netwerk
+            $ext = rtrim(trim($ext), '/');
+            if ($ext !== '' && !AgentCrypto::validUrl($ext)) {
+                return t('Ongeldig extern adres');
+            }
+            if ($ext !== '' && AgentCrypto::urlTrust($ext, true)['kind'] === 'other') {
+                return t('Op {url} staat een onbekend certificaat (niet van RzSense en niet vertrouwd); de agents zouden het weigeren', ['url' => $ext]);
+            }
+            save_setting('reserve_agent_url_ext', $ext);
         }
         save_setting('reserve_agent_url', $url);
         return null;

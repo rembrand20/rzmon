@@ -496,6 +496,9 @@ final class AgentCrypto
             return [];
         }
         $cand = [rtrim(public_url(), '/'), rtrim((string) config('base_url', ''), '/')];
+        if (($ext = AgentPlace::externalUrl()) !== '') {
+            $cand[] = $ext;   // 1.392.0: het externe adres (voor servers buiten je lokale netwerk)
+        }
         $name = trim(preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?? '', '[]');
         if ($name !== '' && OwnCert::validName($name)) {
             $cand[] = (Https::isHttps() ? 'https' : 'http') . '://' . (string) ($_SERVER['HTTP_HOST'] ?? '');

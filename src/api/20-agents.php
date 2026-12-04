@@ -42,7 +42,8 @@ switch ($action) {
             'agent_tick' => agent_tick(null),
             'hosts' => array_map(static fn($h) => array_diff_key($h, ['agent_beats' => 1]) + ['key_days' => $h['agent_key_at'] ? (int) floor((time() - strtotime($h['agent_key_at'])) / 86400) : null,
                 'contact' => agent_contact($h), 'truenas' => Truenas::is((int) $h['id']),   // 1.174.0: TrueNAS apart tonen
-                'rsv' => AgentData::get((int) $h['id'], 'rsv')],   // 1.372.0: wat de agent van de reserve-RzSense weet
+                'rsv' => AgentData::get((int) $h['id'], 'rsv'),   // 1.372.0: wat de agent van de reserve-RzSense weet
+                'ext_advice' => AgentPlace::advise($h)],   // 1.392.0: buiten je netwerk, maar nog niet op het externe adres
                 q("SELECT id, name, os, agent_version, agent_seen, agent_tick, realtime, agent_beats, agent_ip, enc, enc_seen, agent_key_seen, agent_key_at, agent_ips, agent_ip_new, agent_ip_new_at, pin_mode, ip_lock,
                           agent_https, agent_conn, agent_fb_at, agent_url, agent_url_fb, agent_url_want, agent_url_status, agent_url_at,
                           agent_url_pin, agent_url_fb_pin, (pair_until > NOW()) AS pairing FROM hosts WHERE mode = 'agent' ORDER BY name")->fetchAll()),
@@ -186,7 +187,7 @@ switch ($action) {
         if ($pin === '' && AgentCrypto::pinOn(null)) {
             $pin = AgentCrypto::pin(true, true, null) ?? '';
         }
-        out(['codes' => AgentEnroll::all(), 'pin' => $pin, 'pins' => AgentCrypto::commandPins(null), 'msi' => is_file(SM_ROOT . '/agent-win/dist/rzsense-agent.msi')]);
+        out(['codes' => AgentEnroll::all(), 'pin' => $pin, 'pins' => AgentCrypto::commandPins(null), 'place' => AgentPlace::info(null), 'msi' => is_file(SM_ROOT . '/agent-win/dist/rzsense-agent.msi')]);
 
     case 'agent_enroll_create':
         $r = AgentEnroll::create(input(), (string) $user['username']);
@@ -198,7 +199,7 @@ switch ($action) {
     // Koppelcode voor een server (15 minuten geldig) en wat er nodig is voor het installatiecommando
     case 'agent_pair_code':
         $id = (int) (input()['id'] ?? 0);
-        $ph = q("SELECT name, pin_mode FROM hosts WHERE id = ? AND mode = 'agent'", [$id])->fetch();
+        $ph = q("SELECT name, pin_mode, address, agent_ip FROM hosts WHERE id = ? AND mode = 'agent'", [$id])->fetch();
         if (!$ph) {
             out(['error' => t('Server niet gevonden')], 404);
         }
@@ -229,7 +230,8 @@ switch ($action) {
             'pin' => $pin, 'pins' => AgentCrypto::commandPins($ph), 'minutes' => AgentCrypto::PAIR_MINUTES, 'relays' => $relays, 'via_default' => $viaDefault,
             'relay_host' => (bool) q('SELECT relay_on FROM hosts WHERE id = ?', [$id])->fetchColumn(), 'relay_setup_sha256' => Stealth::relayInstallSha(),
             // 1.381.0: nieuwe Linux-server meteen met de Go-agent (daemon, zelfstandig), als RzSense die al heeft
-            'go_setup_sha256' => AgentShadow::available() ? hash('sha256', Stealth::goInstallScript()) : null]);
+            'go_setup_sha256' => AgentShadow::available() ? hash('sha256', Stealth::goInstallScript()) : null,
+            'place' => AgentPlace::info($ph)]);   // 1.392.0: binnen of buiten je lokale netwerk (intern of extern adres)
 
     // Per server: certificaat vastzetten en vast IP-adres ('' = algemene instelling, on, off).
     // Uitzetten (waar het nu geldt) maakt de verbinding minder veilig: dan om je wachtwoord vragen.
