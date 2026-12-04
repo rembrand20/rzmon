@@ -866,6 +866,10 @@ final class LetsEncrypt
         if (str_contains($o, 'nxdomain') || str_contains($o, 'no valid ip addresses') || str_contains($o, 'dns problem')) {
             return [t('{d} staat niet (goed) in de openbare DNS', ['d' => $domain]), t('Maak bij je domeinprovider een A-record naar je publieke IP-adres. Een nieuw record kan tot een uur duren.')];
         }
+        if ($method === 'http' && str_contains($o, 'error getting validation data')) {
+            // 1.393.1: Let's Encrypt bereikt poort 80, maar daar antwoordt iets anders dan RzSense (bv. een mailserver met webmail)
+            return [t('Poort 80 van {d} komt niet bij RzSense uit', ['d' => $domain]), t('Draait er op dit IP-adres een ander programma op poort 80, zoals een mailserver? Kies dan een manier via DNS (met een CNAME of met de hand): daarvoor is poort 80 niet nodig.')];
+        }
         if (str_contains($o, 'timeout during connect') || str_contains($o, 'connection refused') || str_contains($o, 'likely firewall problem')) {
             return [t('Let\'s Encrypt kan poort 80 van {d} niet bereiken', ['d' => $domain]), t('Zet in je router poort 80 (en 443) door naar RzSense, en open ze in de firewall van de server. Zie het stappenplan hieronder.')];
         }

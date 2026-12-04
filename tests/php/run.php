@@ -4662,6 +4662,12 @@ ok(ReserveGuard::on() && ReserveGuard::allows('ack') && ReserveGuard::allows('ma
     'reserve alleen-lezen: bevestigen, onderhoud en de eigen instellingen mogen; servers, checks en blokkeren niet');
 save_setting('reserve_state', 'active');
 ok(ReserveGuard::allows('ids_block') && ReserveGuard::allows('incident_set') && !ReserveGuard::allows('host_save'), 'reserve alleen-lezen: actief = ook bedienen (IDS), nog steeds niet instellen');
+ok(str_contains(LetsEncrypt::explain('Detail: 185.132.47.47: Fetching http://x/.well-known/acme-challenge/y: Error getting validation data', 'x.nl', 'http')[1], 'via DNS'),
+    'Let\'s Encrypt: poort 80 bij een ander programma (bv. een mailserver) wijst naar een manier via DNS');
+// 1.393.1: elke actie voor Let's Encrypt moet op de reserve kunnen (die vraagt zijn eigen certificaat aan); anders zie je "Alleen-lezen"
+preg_match_all("/case '(le_[a-z_]+)'/", (string) file_get_contents(__DIR__ . '/../../src/api/40-toegang.php'), $rgLe);
+$rgMissing = array_values(array_filter(array_unique($rgLe[1]), static fn($a) => !ReserveGuard::allows($a)));
+ok(count($rgLe[1]) >= 5 && $rgMissing === [], 'reserve alleen-lezen: alle acties voor Let\'s Encrypt mogen op de reserve' . ($rgMissing ? ' (ontbreekt: ' . implode(', ', $rgMissing) . ')' : ''));
 save_setting('reserve_state', '');
 ok(ReserveGuard::settingOk('le_email') && ReserveGuard::settingOk('https_mode') && ReserveGuard::settingOk('admin_url') && !ReserveGuard::settingOk('smtp_host')
     && !ReserveGuard::settingOk('pushover_user') && !ReserveGuard::settingOk('alert_after') && !ReserveGuard::settingOk('adminXurl'), 'reserve alleen-lezen: e-mail en meldkanalen volgen de hoofdserver');

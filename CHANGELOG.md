@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 - **1.389.0**: **Let's Encrypt via DNS**: een geldig certificaat ook als poort 80 al bezet is (bv. door een mailserver), zonder API bij je DNS-provider.
 
+## 1.393.1 – 2026-12-04
+### Opgelost
+- **Let's Encrypt via een CNAME werkte niet op de reserve.** *Aanmelden bij acme-dns* werd daar geweigerd met *"Alleen-lezen: dit is de reserve"*, waardoor de reserve nooit een eigen certificaat via de CNAME kon aanvragen. Aanmelden mag nu op de reserve, net als de rest van Let's Encrypt. Een test controleert voortaan dat elke Let's Encrypt-actie op de reserve mag.
+- **Duidelijkere melding als poort 80 bij een ander programma uitkomt** (zoals een mailserver met webmail): in plaats van de laatste regel van certbot zegt RzSense nu dat je een manier via DNS moet kiezen.
+
 ## 1.393.0 – 2026-12-04
 ### Nieuw
 - **Active node en passive node:** het venster *Adres van RzSense* (Agent Manager, en *Alle agents naar een ander adres*) heeft nu de velden **Active node** (de hoofdserver) en **Passive node** (de reserve-RzSense, voor alle agents). De tweede route naar de hoofdserver (het vroegere reserve-adres) staat onder *Geavanceerd*.
