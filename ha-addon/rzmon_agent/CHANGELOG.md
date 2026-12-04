@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.126.1 – 2026-12-04
+- **RzSense in zijn eigen container wordt nooit gestopt.** Vraagt RzSense om een proces te stoppen dat bij de container van RzSense zelf hoort (een eigen omgeving met daarin de bestanden van RzSense), dan doet de agent dat niet.
+
 ## 1.126.0 – 2026-12-04
 - **Alleen afleveren bij de actieve node.** Heeft de passive node (reserve-RzSense) het werk overgenomen, dan gaan de rapporten en logs daarheen, zonder eerst de hoofdserver te proberen. Zegt de passive node dat hij weer stand-by is, dan gaat de agent terug naar de hoofdserver. Neemt geen van beide aan, dan bewaart de agent zijn metingen. Zo levert hij nooit af bij een node die het werk niet doet. In de Agent Manager zie je welke node actief is.
 - **Post-quantum voorbereid:** naast de handtekening van de ontwikkelaar (ed25519) kan een update een tweede handtekening krijgen met ML-DSA-65. Staat de publieke sleutel in de agent en kent OpenSSL op de server ML-DSA (3.5 of nieuwer), dan moet ook die kloppen. Anders telt alleen ed25519, zoals nu.

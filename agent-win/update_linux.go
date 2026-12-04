@@ -58,7 +58,7 @@ func installNew(body []byte, sig, sha, version, self string) error {
 
 // placeNew: een bestand waarvan de handtekening al klopt: proefdraaien en dan pas op de plaats van het huidige zetten
 func placeNew(body []byte, version, self string) error {
-	tmp := filepath.Join(filepath.Dir(self), ".rzsense-new")
+	tmp := filepath.Join(filepath.Dir(self), "rzsense.new") // 0.45.2: geen verborgen naam (de EDR meldt verborgen programma's)
 	if err := os.WriteFile(tmp, body, 0o755); err != nil {
 		return fmt.Errorf("kan niet schrijven in %s (voer het installatiecommando uit RzSense opnieuw uit): %w", filepath.Dir(self), err)
 	}

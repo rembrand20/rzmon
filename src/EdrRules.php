@@ -73,7 +73,9 @@ final class EdrRules
                 'id' => 'rz-hidden-exec', 'kinds' => ['exec'], 'sev' => 2, 'act' => [], 'tags' => ['T1564.001'],
                 'title' => 'Verborgen programma gestart',
                 'what' => 'Een programma waarvan de naam met een punt begint (verborgen bestand). Gewone software doet dat niet; malware wel, om niet op te vallen.',
-                'sel' => ['s' => [[self::c('Image', 're', ['/\.[^/]+$'])]], 'ok' => [[self::c('Image', 'contains', ['/.cache/', '/.local/', '/.vscode-server/', '/.nvm/', '/.cargo/', '/.rustup/', '/.pyenv/'])]]],
+                'sel' => ['s' => [[self::c('Image', 're', ['/\.[^/]+$'])]], 'ok' => [[self::c('Image', 'contains', ['/.cache/', '/.local/', '/.vscode-server/', '/.nvm/', '/.cargo/', '/.rustup/', '/.pyenv/'])],
+                    // 1.394.2: de Go-agent (tot 0.45.0) test zijn nieuwe versie als /usr/local/bin/.rzsense-new (alleen root kan daar schrijven)
+                    [self::c('Image', 'eq', ['/usr/local/bin/.rzsense-new']), self::c('CommandLine', 'endswith', [' version'])]]],
                 'cond' => ['and' => [['ref' => 's'], ['not' => ['ref' => 'ok']]]],
             ],
             [

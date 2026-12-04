@@ -461,6 +461,7 @@ func procStart(pid string) string {
 func killWanted(tests string) [][]any {
 	dir := idsDir()
 	out := [][]any{}
+	rzRoot := edrSelfFrom(tests, &Config{}).root                                         // 0.45.2: RzSense in zijn eigen container nooit stoppen
 	if b := strings.TrimSpace(readText(filepath.Join(dir, "killed.pending"))); b != "" { // wat de endpoint-bewaking meteen stopte
 		var pend [][]any
 		if json.Unmarshal([]byte("["+strings.TrimSuffix(b, ",")+"]"), &pend) == nil {
@@ -484,7 +485,7 @@ func killWanted(tests string) [][]any {
 		if procStart(f[2]) == f[3] {
 			pid, _ := strconv.Atoi(f[2])
 			switch {
-			case ownUnitRe.MatchString(readText("/proc/" + f[2] + "/cgroup")), pid == os.Getpid(), pid <= 1:
+			case ownUnitRe.MatchString(readText("/proc/" + f[2] + "/cgroup")), pid == os.Getpid(), pid <= 1, rzContainerProc("/proc", f[2], rzRoot):
 				res = "eigen"
 			case syscall.Kill(pid, syscall.SIGKILL) == nil:
 				res = "ok"

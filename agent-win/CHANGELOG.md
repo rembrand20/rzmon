@@ -5,6 +5,10 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.45.2 – 2026-12-04
+- **RzSense in zijn eigen container is geen aanval.** De agent herkent de processen van de RzSense-container (een eigen omgeving met daarin de bestanden van RzSense): die worden gelogd als RzSense zelf, geven geen melding en worden nooit gestopt.
+- **Bijwerken zonder verborgen bestand:** de nieuwe versie wordt eerst getest als `rzsense.new` (was `.rzsense-new`), zodat de EDR geen *Verborgen programma gestart* meer meldt.
+
 ## 0.45.1 – 2026-12-04
 - **Nooit meer over de RzSense-container heen (Linux).** De container van RzSense heet via quadlet ook `rzsense.service`. Stapte de Go-agent over van zijn timer naar de daemon, dan schreef hij `/etc/systemd/system/rzsense.service`; die gaat vóór de dienst van quadlet, dus de container werd gestopt en weggehaald. Is `rzsense.service` van iets anders (een `rzsense.container` van quadlet, of een dienst die niet van de Go-agent is), dan blijft de Go-agent nu op zijn timer, en zeggen `rzsense status` en `rzsense doctor` dat ook.
 

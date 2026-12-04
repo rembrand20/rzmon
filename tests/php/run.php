@@ -5907,6 +5907,12 @@ ok(basename(LetsEncrypt::APACHE_LE) > basename(LetsEncrypt::APACHE_MAIN), 'Apach
 $leN = LetsEncrypt::nginxConf('rz.voorbeeld.nl', 9443, '/c.pem', '/k.pem', false);
 ok(str_contains($leN, 'listen 9443 ssl') && !str_contains($leN, '[::]') && str_contains($leN, 'server_name rz.voorbeeld.nl;') && str_contains($leN, 'ssl_certificate     /c.pem;')
     && str_contains($leN, 'include /tmp/rzsense-site.conf;'), 'nginx (container): https op de eigen poort met het certificaat; IPv6 alleen als de host het heeft');
+// 1.394.2: de update-test van de Go-agent (/usr/local/bin/.rzsense-new version) is geen verborgen programma; iets anders wel
+$rgHid = array_values(array_filter(EdrRules::all(), static fn($r) => $r['id'] === 'rz-hidden-exec'))[0];
+ok(!Sigma::match($rgHid, ['Image' => '/usr/local/bin/.rzsense-new', 'CommandLine' => '/usr/local/bin/.rzsense-new version'])
+    && Sigma::match($rgHid, ['Image' => '/usr/local/bin/.rzsense-new', 'CommandLine' => '/usr/local/bin/.rzsense-new -c x'])
+    && Sigma::match($rgHid, ['Image' => '/tmp/.x', 'CommandLine' => '/tmp/.x version']),
+    'EDR: de update-test van de Go-agent is geen verborgen programma, een ander verborgen programma wel');
 ok(str_contains(LetsEncrypt::explain("Detail: Timeout during connect (likely firewall problem)", 'rz.nl')[0], 'poort 80')
     && str_contains(LetsEncrypt::explain('urn:ietf:params:acme:error:dns :: NXDOMAIN looking up A', 'rz.nl')[0], 'DNS')
     && str_contains(LetsEncrypt::explain('too many certificates already issued', 'rz.nl')[0], 'te veel'), 'fouten van certbot in gewone taal');
@@ -6411,7 +6417,7 @@ ok(str_contains(LetsEncrypt::explain("Hook '--manual-auth-hook' for x ran with e
 save_setting('le_acmedns', (string) $leOldA);
 save_setting('le_acmedns_secret', (string) $leOldS);
 
-section("Let's Encrypt: de hook voor certbot (1.393.2)");
+section("Let's Encrypt: de hook voor certbot (1.394.2)");
 // certbot controleert vooraf of het eerste woord van de hook een programma is, en neemt aanhalingstekens daarbij letterlijk mee
 $lhAuth = LetsEncrypt::hook('auth', 'acmedns');
 $lhFirst = explode(' ', $lhAuth, 2)[0];

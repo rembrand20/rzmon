@@ -54,7 +54,11 @@ pids+=($!)
 le=""
 # 1.389.1: de poort kan op de kaart gekozen zijn; die staat in het nginx-blok
 if [ -f /tmp/rzsense-le.conf ]; then
-    p=$(sed -n 's/^[[:space:]]*listen \([0-9][0-9]*\) .*/\1/p' /tmp/rzsense-le.conf | head -n 1)
+    # 1.394.2: met bash zelf, zonder sed (een programma dat de webgebruiker start, ziet de EDR als mogelijke webshell)
+    p=""
+    while read -r k v _; do
+        if [ "$k" = listen ] && [[ "$v" =~ ^[0-9]+$ ]]; then p=$v; break; fi
+    done </tmp/rzsense-le.conf
     le=", https met certificaat op poort ${p:-$TLS_PORT}"
 fi
 echo "[rzsense] klaar: web op poort $WEB_PORT, nooddeur (https) op poort $DOOR_PORT$le"

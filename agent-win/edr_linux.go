@@ -247,8 +247,31 @@ func (p *auditParser) owner(pc, u, cmd string) string {
 		return "rzmon"
 	case p.user != "" && u == p.user && strings.HasPrefix(pc, "php") && strings.HasPrefix(p.cwd, p.root):
 		return "rzmon"
+	case p.root != "" && (rzContainerProc(p.proc, aNum(p.pid), p.root) || rzContainerProc(p.proc, pp, p.root)):
+		return "rzmon" // 0.45.2: RzSense in zijn eigen container (de gebruiker heeft daar een ander nummer dan hier)
 	}
 	return ""
+}
+
+// rzContainerProc (0.45.2): hoort dit proces bij de container van RzSense zelf? Het draait in een andere omgeving (een
+// eigen root) dan de agent, en daar staat RzSense in de map die RzSense doorgaf (cron/run.php en src/Edr.php). Zo'n
+// proces is nooit een aanval van buiten: geen incident, en nooit stoppen.
+func rzContainerProc(proc, pid, root string) bool {
+	if root == "" || pid == "" || pid == "0" {
+		return false
+	}
+	a, err1 := os.Stat(proc + "/" + pid + "/root/")
+	b, err2 := os.Stat(proc + "/self/root/")
+	if err1 != nil || err2 != nil || os.SameFile(a, b) {
+		return false
+	}
+	base := proc + "/" + pid + "/root" + root
+	for _, f := range []string{"/cron/run.php", "/src/Edr.php"} {
+		if _, err := os.Stat(base + f); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *auditParser) flush() {
@@ -487,6 +510,9 @@ func (s edrSelf) own(pid int, comm, user, ip string) string {
 	if pid > 0 {
 		if ownUnitsRe.MatchString(readText(fmt.Sprintf("/proc/%d/cgroup", pid))) {
 			return "agent"
+		}
+		if rzContainerProc("/proc", strconv.Itoa(pid), s.root) {
+			return "rzmon" // 0.45.2: RzSense in zijn eigen container
 		}
 		if s.root != "" && (user == "root" || user == s.user) && strings.HasPrefix(comm, "php") {
 			cwd, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
@@ -1149,7 +1175,7 @@ func edrYaraUpdate(b64 string) {
 
 // edrKillNow: processen die RzSense meteen wil laten stoppen (antwoord op het rapport). Alleen met de juiste starttijd,
 // nooit iets van RzSense of de agent zelf; de uitkomst gaat mee met het volgende rapport.
-func edrKillNow(pairs [][]int64, conf map[string]string) {
+func edrKillNow(pairs [][]int64, conf map[string]string, rzRoot string) {
 	if conf["IDS_BLOCK"] == "0" || !isRoot() {
 		return
 	}
@@ -1167,7 +1193,7 @@ func edrKillNow(pairs [][]int64, conf map[string]string) {
 		res := "weg"
 		if procStart(pid) == start {
 			switch {
-			case ownUnitRe.MatchString(readText("/proc/" + pid + "/cgroup")), int(p[0]) == os.Getpid():
+			case ownUnitRe.MatchString(readText("/proc/" + pid + "/cgroup")), int(p[0]) == os.Getpid(), rzContainerProc("/proc", pid, rzRoot):
 				res = "eigen"
 			case syscall.Kill(int(p[0]), syscall.SIGKILL) == nil:
 				res = "ok"

@@ -14,6 +14,12 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.391.0**: **Post-quantum https**: de container (Debian 13) kiest X25519MLKEM768 als de browser of agent dat kent, en valt anders terug op de oude verbinding.
 - **1.390.0**: **Let's Encrypt via een CNAME of met de hand**: ook als je DNS-beheer (zoals STRATO) geen NS-record op een subdomein kan.
 
+## 1.394.2 – 2026-12-04
+### Opgelost
+- **Valse meldingen over RzSense zelf op de pagina Aanvallen.** Draait RzSense in een container, dan zag de agent op die server de opstart van RzSense als *Sigma: Webshell Remote Command Execution* (een programma van de webgebruiker), en wilde RzSense dat proces zelfs stoppen. De container start nu zonder zulke hulpprogramma's, en de agent herkent RzSense in zijn eigen container: geen melding, en nooit stoppen.
+- **Geen melding "Verborgen programma gestart · .rzsense-new" meer** als de Go-agent zichzelf bijwerkt. Zijn proefdraai van de nieuwe versie heeft geen verborgen naam meer, en die van oudere Go-agents telt niet als verborgen programma.
+- Nieuwe agent 1.126.1 en Go-agent 0.45.2.
+
 ## 1.394.1 – 2026-12-04
 ### Opgelost
 - **De Go-agent haalde de RzSense-container weg.** Installeerde je de Go-agent (proef) op de server waar RzSense zelf als container draait (bv. je Standby), dan stopte en verdween de container: allebei heten ze `rzsense.service`, en het bestand van de Go-agent in `/etc/systemd/system` ging vóór de container van quadlet. Je gegevens blijven gewoon staan.

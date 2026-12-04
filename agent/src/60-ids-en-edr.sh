@@ -179,6 +179,8 @@ if [ -n "$ids_mode" ]; then
     # Wat de agent meteen na het vorige rapport stopte (endpoint-bewaking, agent 1.63.0)
     [ -s "$i_dir/killed.pending" ] && killed_json=$(cat "$i_dir/killed.pending") && rm -f "$i_dir/killed.pending"
     if [ "$ids_mode" = block ]; then
+        # Agent 1.126.1: de map van RzSense (regel edrself), om RzSense in zijn eigen container te herkennen
+        k_root=$(awk -F'\t' '$1 == "0" && $2 == "edrself" { print $3; exit }' "$t_cache" 2>/dev/null)
         while IFS=$'\t' read -r z t k_pid k_start; do
             [ "$z" = 0 ] && [ "$t" = kill ] && [[ "$k_pid" =~ ^[0-9]+$ ]] && [[ "$k_start" =~ ^[0-9]+$ ]] || continue
             [ -f "$i_dir/killed.$k_pid.$k_start" ] && continue   # al gedaan; de regel kan nog even in de lijst staan
@@ -186,6 +188,9 @@ if [ -n "$ids_mode" ]; then
             if [ "$(awk '{ print $22 }' "/proc/$k_pid/stat" 2>/dev/null)" = "$k_start" ]; then
                 # Nooit iets van RzSense of de agent zelf (agent 1.65.0)
                 if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /rzmon-[^/]*\.service ]]; then k_res=eigen
+                # Agent 1.126.1: ook niet RzSense in zijn eigen container (een andere root, met daarin de bestanden van RzSense)
+                elif [[ "$k_root" == /?* ]] && ! [ "/proc/$k_pid/root/" -ef / ] && [ -f "/proc/$k_pid/root$k_root/cron/run.php" ] \
+                    && [ -f "/proc/$k_pid/root$k_root/src/Edr.php" ]; then k_res=eigen
                 elif kill -KILL "$k_pid" 2>/dev/null; then k_res=ok; else k_res=fout; fi
             fi
             : >"$i_dir/killed.$k_pid.$k_start"

@@ -451,7 +451,7 @@ func afterRun(c *Config, r *runReply) {
 		sentEdr.commit()
 		conf, _ := readShellConf(bashConfPath())
 		edrYaraUpdate(r.EdrYara)
-		edrKillNow(r.EdrKill, conf)
+		edrKillNow(r.EdrKill, conf, edrSelfFrom(readText(filepath.Join(bashCachePath(), "tests.cache")), &Config{}).root)
 	}
 	weblogSent()               // 0.33.0: de nieuwe posities in de logs van webdiensten gelden nu
 	watchEnsure()              // de watcher aan of uit, naar wat RzSense voor deze server wil
