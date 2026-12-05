@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 
+## 1.399.1 – 2026-12-05
+### Opgelost
+- **IDS: *Reverse shell* bij verkeer naar de Standby.** Een bash-proces op de Active dat de nooddeur van de Standby bereikte (bv. `bash → 192.168.2.x:8443`), zag de IDS als reverse shell, en hij wilde het stoppen. Verkeer naar RzSense zelf herkende hij alleen aan de adressen uit de URL's van de Standby, en die kunnen een naam of proxy zijn. Nu telt ook het adres waarmee de Standby zich echt bij de Active meldt.
+- Nieuwe agent 1.126.2 en Go-agent 0.45.4: de daemon van de Go-agent (`rzsense.service`) en de RzSense-container (via quadlet ook `rzsense.service`) tellen voor de IDS als RzSense zelf.
+
 ## 1.399.0 – 2026-12-05
 ### Nieuw
 - **Minder meldingen, zonder dat er iets wegvalt.** Wat hieronder niet meer als melding komt, staat nog steeds op de pagina *Meldingen* of bij *IDS*.

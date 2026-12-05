@@ -187,7 +187,7 @@ if [ -n "$ids_mode" ]; then
             k_res=weg
             if [ "$(awk '{ print $22 }' "/proc/$k_pid/stat" 2>/dev/null)" = "$k_start" ]; then
                 # Nooit iets van RzSense of de agent zelf (agent 1.65.0)
-                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /rzmon-[^/]*\.service ]]; then k_res=eigen
+                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then k_res=eigen
                 # Agent 1.126.1: ook niet RzSense in zijn eigen container (een andere root, met daarin de bestanden van RzSense)
                 elif [[ "$k_root" == /?* ]] && ! [ "/proc/$k_pid/root/" -ef / ] && [ -f "/proc/$k_pid/root$k_root/cron/run.php" ] \
                     && [ -f "/proc/$k_pid/root$k_root/src/Edr.php" ]; then k_res=eigen

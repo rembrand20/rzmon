@@ -87,7 +87,7 @@ var (
 	digitsRe   = regexp.MustCompile(`^[0-9]+$`)
 	numRunRe   = regexp.MustCompile(`[0-9]+`)
 	hexEvenRe  = regexp.MustCompile(`^[0-9A-Fa-f]+$`)
-	ownUnitsRe = regexp.MustCompile(`/(rzmon|rzsense)-[^/]*\.service`)
+	ownUnitsRe = regexp.MustCompile(`/(rzmon|rzsense)(-[^/]*)?\.service`) // 0.45.4: ook rzsense.service, de daemon zelf
 	phpExeRe   = regexp.MustCompile(`/php[0-9.]*$|php-fpm`)
 	susParent  = regexp.MustCompile(`^(nginx|apache2|httpd|lighttpd|caddy|php|uwsgi|gunicorn)`)
 	susExe     = regexp.MustCompile(`^/(tmp|var/tmp|dev/shm|run/shm)/`)

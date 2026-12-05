@@ -6061,6 +6061,16 @@ $oaRu = (string) setting('reserve_url', '');
 save_setting('reserve_url', 'https://198.51.100.77:8443/');
 ok(isset(Edr::rzAddrs()['198.51.100.77']) && !isset(Edr::rzAddrs()['198.51.100.78']), 'EDR: de andere node (reserve) hoort ook bij RzSense, een ander adres niet');
 save_setting('reserve_url', $oaRu);
+// 1.399.1: het adres waarmee de Standby zich meldt (zijn URL kan een naam of proxy zijn)
+[$oaRole, $oaIp] = [(string) setting('reserve_role', ''), (string) setting('reserve_ip', '')];
+save_setting('reserve_role', 'primary');
+save_setting('reserve_ip', '192.0.2.204');
+$oaPeer = isset(Edr::rzAddrs()['192.0.2.204']);
+save_setting('reserve_ip', '127.0.0.1');
+$oaLo = isset(Edr::rzAddrs()['127.0.0.1']) === isset(array_fill_keys(Ids::rzmonIps(), true)['127.0.0.1']);
+save_setting('reserve_role', $oaRole);
+save_setting('reserve_ip', $oaIp);
+ok($oaPeer && $oaLo, 'EDR: het adres waarmee de Standby zich meldt hoort bij RzSense (bv. bash → nooddeur van de Standby)');
 ok(!isset(Edr::rzAddrs()['203.0.113.77']), 'EDR: een vreemd adres niet');
 ok(str_contains(LetsEncrypt::explain("Detail: Timeout during connect (likely firewall problem)", 'rz.nl')[0], 'poort 80')
     && str_contains(LetsEncrypt::explain('urn:ietf:params:acme:error:dns :: NXDOMAIN looking up A', 'rz.nl')[0], 'DNS')

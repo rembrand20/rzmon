@@ -103,6 +103,12 @@ final class Edr
                 }
             }
         }
+        // 1.399.1: ook het adres waarmee de Standby zich echt meldt. De URL van de Standby kan een naam of proxy zijn, terwijl de
+        // agents hem rechtstreeks bereiken (bv. de nooddeur van de container, 192.168.x.x:8443)
+        $peer = strtolower((string) setting('reserve_ip', ''));
+        if (Reserve::role() === 'primary' && filter_var($peer, FILTER_VALIDATE_IP) && !in_array($peer, ['127.0.0.1', '::1'], true)) {
+            $other[$peer] = true;
+        }
         return array_fill_keys(array_map('strtolower', Ids::rzmonIps()), true) + $other;   // plus deze server en het adres van de website
     }
 

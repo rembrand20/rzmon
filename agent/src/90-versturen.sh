@@ -465,7 +465,7 @@ if [ "$rc" -eq 0 ]; then
             k_res=weg
             if [ "$(awk '{ print $22 }' "/proc/$k_pid/stat" 2>/dev/null)" = "$k_start" ]; then
                 # Nooit iets van RzSense of de agent zelf (agent 1.65.0)
-                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /rzmon-[^/]*\.service ]]; then k_res=eigen
+                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then k_res=eigen
                 elif kill -KILL "$k_pid" 2>/dev/null; then k_res=ok; else k_res=fout; fi
             fi
             : >"$t_dir/ids/killed.$k_pid.$k_start"

@@ -58,7 +58,7 @@ edr_audit_awk() {
     function owner(pc, u, cmd,   cg) {
         if (num(ppid) in own) return own[num(ppid)]
         cg = rd("/proc/" num(ppid) "/cgroup") rd("/proc/" num(pid) "/cgroup")
-        if (cg ~ /\/rzmon-[^\/]*\.service/) return "agent"
+        if (cg ~ /\/(rzmon-[^\/]*|rzsense(-[^\/]*)?)\.service/) return "agent"   # ook de Go-daemon (rzsense.service)
         if (uid == "0" && (comm ~ /^rzmon-agent/ || pc ~ /^rzmon-agent/)) return "agent"
         if (uid == "0" && (agentpid(num(ppid)) || agentpid(gpid(num(ppid))))) return "agent"
         if (rzmark != "" && (uid == "0" || u == rzuser) && index(cmd, "rzmon:" rzmark)) return "rzmon"
@@ -208,7 +208,7 @@ edr_npm_norm() {  # Nginx Proxy Manager (stdin) → combined met "site" "dienst"
 edr_own() {
     local cg=""
     [[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -gt 0 ] && cg=$(cat "/proc/$1/cgroup" 2>/dev/null)
-    if [[ "$cg" =~ /rzmon-[^/]*\.service ]]; then echo agent; return 0; fi
+    if [[ "$cg" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then echo agent; return 0; fi   # ook de Go-daemon (rzsense.service)
     if [ -n "${EDR_ROOT-}" ] && [[ "$1" =~ ^[0-9]+$ ]] && { [ "$3" = root ] || [ "$3" = "${EDR_USER-}" ]; } && [[ "$2" == php* ]] \
         && { [[ "$(readlink "/proc/$1/cwd" 2>/dev/null)" == "$EDR_ROOT"* ]] || tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline" | grep -qF -- "$EDR_ROOT/cron/"; }; then
         echo rzmon; return 0

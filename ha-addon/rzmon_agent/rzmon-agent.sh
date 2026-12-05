@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.126.1"
+AGENT_VERSION="1.126.2"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -208,7 +208,7 @@ edr_audit_awk() {
     function owner(pc, u, cmd,   cg) {
         if (num(ppid) in own) return own[num(ppid)]
         cg = rd("/proc/" num(ppid) "/cgroup") rd("/proc/" num(pid) "/cgroup")
-        if (cg ~ /\/rzmon-[^\/]*\.service/) return "agent"
+        if (cg ~ /\/(rzmon-[^\/]*|rzsense(-[^\/]*)?)\.service/) return "agent"   # ook de Go-daemon (rzsense.service)
         if (uid == "0" && (comm ~ /^rzmon-agent/ || pc ~ /^rzmon-agent/)) return "agent"
         if (uid == "0" && (agentpid(num(ppid)) || agentpid(gpid(num(ppid))))) return "agent"
         if (rzmark != "" && (uid == "0" || u == rzuser) && index(cmd, "rzmon:" rzmark)) return "rzmon"
@@ -358,7 +358,7 @@ edr_npm_norm() {  # Nginx Proxy Manager (stdin) → combined met "site" "dienst"
 edr_own() {
     local cg=""
     [[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -gt 0 ] && cg=$(cat "/proc/$1/cgroup" 2>/dev/null)
-    if [[ "$cg" =~ /rzmon-[^/]*\.service ]]; then echo agent; return 0; fi
+    if [[ "$cg" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then echo agent; return 0; fi   # ook de Go-daemon (rzsense.service)
     if [ -n "${EDR_ROOT-}" ] && [[ "$1" =~ ^[0-9]+$ ]] && { [ "$3" = root ] || [ "$3" = "${EDR_USER-}" ]; } && [[ "$2" == php* ]] \
         && { [[ "$(readlink "/proc/$1/cwd" 2>/dev/null)" == "$EDR_ROOT"* ]] || tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline" | grep -qF -- "$EDR_ROOT/cron/"; }; then
         echo rzmon; return 0
@@ -2843,7 +2843,7 @@ if [ -n "$ids_mode" ]; then
             k_res=weg
             if [ "$(awk '{ print $22 }' "/proc/$k_pid/stat" 2>/dev/null)" = "$k_start" ]; then
                 # Nooit iets van RzSense of de agent zelf (agent 1.65.0)
-                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /rzmon-[^/]*\.service ]]; then k_res=eigen
+                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then k_res=eigen
                 # Agent 1.126.1: ook niet RzSense in zijn eigen container (een andere root, met daarin de bestanden van RzSense)
                 elif [[ "$k_root" == /?* ]] && ! [ "/proc/$k_pid/root/" -ef / ] && [ -f "/proc/$k_pid/root$k_root/cron/run.php" ] \
                     && [ -f "/proc/$k_pid/root$k_root/src/Edr.php" ]; then k_res=eigen
@@ -7303,7 +7303,7 @@ if [ "$rc" -eq 0 ]; then
             k_res=weg
             if [ "$(awk '{ print $22 }' "/proc/$k_pid/stat" 2>/dev/null)" = "$k_start" ]; then
                 # Nooit iets van RzSense of de agent zelf (agent 1.65.0)
-                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /rzmon-[^/]*\.service ]]; then k_res=eigen
+                if [[ "$(cat "/proc/$k_pid/cgroup" 2>/dev/null)" =~ /(rzmon-[^/]*|rzsense(-[^/]*)?)\.service ]]; then k_res=eigen
                 elif kill -KILL "$k_pid" 2>/dev/null; then k_res=ok; else k_res=fout; fi
             fi
             : >"$t_dir/ids/killed.$k_pid.$k_start"
