@@ -51,6 +51,32 @@ func unitHardened(s string, podman bool) (string, bool) {
 	return strings.Join(lines, "\n"), true
 }
 
+// unitPve: op een Proxmox-host (0.45.3) moet /run beschrijfbaar zijn. pvesm zet daar een slot
+// (/run/pve-storage-lvm-status.lock, en LVM in /run/lock/lvm); met ProtectSystem=strict lukt dat niet en meldt Proxmox
+// local-lvm als "niet actief", wat in RzSense een storing gaf die er niet was. ok = er verandert iets.
+func unitPve(s string, pve bool) (string, bool) {
+	if !pve || !strings.Contains(s, "Description=RzSense Go-agent") || !strings.Contains(s, "\nProtectSystem=strict\n") {
+		return s, false
+	}
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if !strings.HasPrefix(l, "ReadWritePaths=") {
+			continue
+		}
+		for _, f := range strings.Fields(strings.TrimPrefix(l, "ReadWritePaths=")) {
+			if strings.TrimPrefix(f, "-") == "/run" {
+				return s, false
+			}
+		}
+		lines[i] = l + " /run"
+		return strings.Join(lines, "\n"), true
+	}
+	return s, false
+}
+
+// isPve: draait dit op een Proxmox-host?
+func isPve() bool { return haveCmd("pvesh") || haveCmd("pvesm") }
+
 // refreshUnit: de diensten goed zetten als dat nodig is (de proefdienst en de daemon). changed = er is iets aangepast.
 func refreshUnit() (changed bool, err error) {
 	for _, p := range []string{unitPath(), daemonUnitPath()} {
@@ -73,7 +99,8 @@ func refreshUnitAt(p string) (changed bool, err error) {
 	}
 	s, ok := unitHardened(string(b), haveCmd("podman"))
 	s, ok2 := unitNotify(s) // 0.40.0: de daemon met de systemd-watchdog
-	if !ok && !ok2 {
+	s, ok3 := unitPve(s, isPve())
+	if !ok && !ok2 && !ok3 {
 		return false, nil
 	}
 	tmp := filepath.Join(filepath.Dir(p), "."+filepath.Base(p)+".new")
@@ -105,6 +132,9 @@ func unitRefreshAuto() {
 			if _, ok := unitNotify(string(b)); ok {
 				need = true
 			}
+			if _, ok := unitPve(string(b), isPve()); ok {
+				need = true
+			}
 		}
 	}
 	if !need {
@@ -134,7 +164,7 @@ func cmdUnitRefresh() int {
 		return 1
 	}
 	if changed {
-		writeState("unit.last", stamp+" ✔ de dienst heeft nu de afscherming voor podman (zoals de bash-agent)")
+		writeState("unit.last", stamp+" ✔ de dienst heeft nu de juiste afscherming (podman of Proxmox)")
 	}
 	// 0.39.0: van de timer naar de daemon
 	moved, err := toDaemon()
@@ -168,7 +198,7 @@ func fetchSigned(c *Config) ([]byte, string, error) {
 
 // signedVersion: welke versie meldt het (al gecontroleerde) bestand? Even naast het huidige gezet en gestart.
 func signedVersion(body []byte, dir string) (string, error) {
-	tmp := filepath.Join(dir, ".rzsense-check")
+	tmp := filepath.Join(dir, "rzsense.check") // 0.45.3: geen verborgen naam (de EDR meldt verborgen programma's)
 	if err := os.WriteFile(tmp, body, 0o755); err != nil {
 		return "", fmt.Errorf("kan niet schrijven in %s: %w", dir, err)
 	}

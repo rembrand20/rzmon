@@ -629,7 +629,7 @@ final class Checks
         }
         $c = json_decode($raw, true) ?: [];
         if (($check['metric'] ?? '') === '' || $check['metric'] === null) {
-            return self::containerCombined($check, $c, $name);
+            return self::containerCombined($check, $c, $name, $host);
         }
         $state = (string) ($c['state'] ?? 'unknown');
         $running = $state === 'running';
@@ -671,9 +671,11 @@ final class Checks
             if (!isset($c['cpu'])) {
                 return self::result(STATUS_UNKNOWN, null, t('Geen CPU-gegevens voor {name} (rootless zonder cgroups v2?)', ['name' => $name]));
             }
-            $pct = round((float) $c['cpu'], 1);
-            return self::result(self::threshold($pct, $check), $pct, sprintf(t('%s: CPU %.1f%% (100%% = één core)%s'), $name, $pct,
-                isset($c['pids']) ? ' · ' . t('{n} processen', ['n' => $c['pids']]) : ''));
+            [$pct, $cores] = self::containerCpu((float) $c['cpu'], $host);
+            return self::result(self::threshold($pct, $check), $pct, $cores > 1
+                ? t('{name}: CPU {pct}% van de machine ({raw}% van één core, {n} cores)', ['name' => $name, 'pct' => I18n::dec((string) $pct), 'raw' => I18n::dec((string) round((float) $c['cpu'], 1)), 'n' => $cores])
+                    . (isset($c['pids']) ? ' · ' . t('{n} processen', ['n' => $c['pids']]) : '')
+                : sprintf(t('%s: CPU %.1f%% (100%% = één core)%s'), $name, $pct, isset($c['pids']) ? ' · ' . t('{n} processen', ['n' => $c['pids']]) : ''));
         }
         if (empty($c['mem_limit']) || !isset($c['mem'])) {
             return self::result(STATUS_UNKNOWN, null, t('Geen geheugengegevens voor {name} (rootless zonder cgroups v2?)', ['name' => $name]));
@@ -722,7 +724,20 @@ final class Checks
      * De slechtste uitkomst telt; wat over een drempel gaat staat vooraan in het bericht.
      * vals = de gemeten waarden (voor de grafiek met een lijn per meting).
      */
-    private static function containerCombined(array $check, array $c, string $name): array
+    /**
+     * 1.398.0: CPU van een container als deel van de hele machine. Podman meldt 100% per core: 110% op een machine met
+     * 4 cores is ruim een kwart, geen overbelasting. [procent van de machine, aantal cores (0 = onbekend)]
+     * @param array<string, mixed> $host
+     * @return array{0: float, 1: int}
+     */
+    public static function containerCpu(float $raw, array $host): array
+    {
+        $cores = empty($host['id']) ? 0 : (int) ((json_decode((string) self::agentMetric($host, 'cpu'), true) ?: [])['cores'] ?? 0);
+        return [round($cores > 1 ? $raw / $cores : $raw, 1), $cores];
+    }
+
+    /** @param array<string, mixed> $host */
+    private static function containerCombined(array $check, array $c, string $name, array $host = []): array
     {
         $res = (json_decode((string) ($check['options'] ?? ''), true) ?: [])['res'] ?? [];
         $state = (string) ($c['state'] ?? 'unknown');
@@ -746,7 +761,7 @@ final class Checks
         $memPct = $running && isset($c['mem']) && !empty($c['mem_limit']) ? round((float) $c['mem'] / (float) $c['mem_limit'] * 100, 1) : null;
         $diskBytes = (float) ($c['size_rw'] ?? 0) + (float) ($c['volumes'] ?? 0);
         $values = [
-            'cpu' => $running && isset($c['cpu']) ? round((float) $c['cpu'], 1) : null,
+            'cpu' => $running && isset($c['cpu']) ? self::containerCpu((float) $c['cpu'], $host)[0] : null,   // 1.398.0: van de hele machine
             'mem' => $memPct,
             'disk' => round($diskBytes / 1e6, 1),
         ];
@@ -1197,6 +1212,11 @@ final class Checks
             return self::result(STATUS_UNKNOWN, null, $v !== '' && version_compare($v, '1.20.0', '>=')
                 ? t('Agent heeft service {name} nog niet gemeld (gebeurt binnen ~2 minuten na het toevoegen)', ['name' => $check['target']])
                 : t('Agent meldt service {name} niet: werk de agent bij (⬆), dan bewaakt hij de services die je hier kiest', ['name' => $check['target']]));
+        }
+        // 1.398.0: heeft de Go-agent het werk overgenomen, dan staan de diensten van de bash-agent met opzet uit
+        if ($state !== 'active' && ($host['os'] ?? '') === AgentTakeover::OS
+            && preg_match('/^rzmon-(watch|agent|agent-guard)(\.service|\.timer)?$/', (string) $check['target'])) {
+            return self::result(STATUS_OK, 1, t('{name} is niet meer nodig: de Go-agent (rzsense) doet dit werk', ['name' => $check['target']]));
         }
         $base = self::serviceResult($check['target'], $state);
         $opt = json_decode((string) ($check['options'] ?? ''), true) ?: [];

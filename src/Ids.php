@@ -571,6 +571,13 @@ final class Ids
                 }
             }
         }
+        // 1.398.0: de agent werkt zichzelf bij met een bestand van deze RzSense: dat is RzSense zelf, geen inbraak
+        foreach ($events as $root => $list) {
+            $events[$root] = array_values(array_filter($list, fn($ev) => !self::ownAgentFile($ev)));
+            if (!$events[$root]) {
+                unset($events[$root]);
+            }
+        }
         if (!$events) {
             return;
         }
@@ -600,6 +607,41 @@ final class Ids
                 }
             }
         }
+    }
+
+    /**
+     * 1.398.0: een wijziging door een agent-update van RzSense zelf? Alleen de bestanden van de agent in /usr/local/bin,
+     * en alleen als de nieuwe inhoud precies een bestand is dat deze RzSense uitlevert (de Go-agent, zijn handtekening,
+     * of de bash-agent). Een ander bestand onder die naam blijft gewoon een melding. Weghalen van de tijdelijke map van
+     * de installatie (rzsense-install.*, vroeger .rzsense-new.*) en van rzsense.new mag altijd.
+     * @param array<string, mixed> $ev
+     */
+    public static function ownAgentFile(array $ev): bool
+    {
+        $p = (string) ($ev['x']['path'] ?? '');
+        $tmp = (bool) preg_match('#^/usr/local/bin/(\.rzsense-new\.[A-Za-z0-9]+|rzsense-install\.[A-Za-z0-9]+)/rzsense(\.sig(\.pq)?)?$#', $p);
+        if (!$tmp && !preg_match('#^/usr/local/bin/(rzsense(\.new|\.check)?|\.rzsense-(new|check)|rzmon-agent\.sh)$#', $p)) {
+            return false;
+        }
+        if (($ev['op'] ?? '') === '-') {
+            return $tmp || in_array(basename($p), ['rzsense.new', 'rzsense.check', '.rzsense-new', '.rzsense-check'], true);
+        }
+        return isset(self::ownAgentHashes()[strtolower((string) ($ev['x']['hash'] ?? ''))]);
+    }
+
+    /** @return array<string, true> SHA-256 van de bestanden die RzSense als agent uitlevert */
+    private static function ownAgentHashes(): array
+    {
+        static $h = null;
+        if ($h === null) {
+            $h = [];
+            foreach (array_merge(glob(SM_ROOT . '/agent-win/dist/rzsense-linux-*') ?: [], [SM_ROOT . '/agent/rzmon-agent.sh']) as $f) {
+                if (is_file($f) && filesize($f) < 64 * 1024 * 1024 && ($s = hash_file('sha256', $f))) {
+                    $h[$s] = true;
+                }
+            }
+        }
+        return $h;
     }
 
     /** Ernst van een wijziging: die van het pad, of critical als er SUID/SGID bij kwam. */

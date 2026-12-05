@@ -408,6 +408,9 @@ hash. Eén keer per dag alles opnieuw hashen, zodat ook een bestand met een teru
 - **✔ Wijziging goedkeuren** (of **✔ Alles goedkeuren**): de nieuwe stand is de norm.
 - **🚫 Niet meer bewaken**: dit bestand (of bij een bundel dat pad) voortaan overslaan.
 - Bij een nieuw pad wordt eerst alles stil vastgelegd. Pakketupdates worden hier niet overgeslagen.
+- Een update van de agent zelf geeft geen melding: is het nieuwe bestand in */usr/local/bin* precies een bestand dat deze
+  RzSense uitlevert (de Go-agent, zijn handtekening of de bash-agent), dan is dat RzSense zelf. Een ander bestand onder
+  die naam blijft een melding.
 - Mislukt een rapport, dan komt de wijziging bij het volgende rapport alsnog binnen.
 - Werkt op Linux-servers en TrueNAS SCALE, niet in de Home Assistant-add-on.
 
@@ -510,7 +513,9 @@ Op de server zelf zet `EDR=0` in `/etc/default/rzmon-agent` het altijd uit.
   door en hooguit 200 per minuut.
 - De sensoren draaien in de realtime-watcher (`rzmon-watch`), dus alleen met systemd. Niet in de Home Assistant-add-on en
   niet op TrueNAS SCALE; op Alpine zonder systemd alleen bij de gewone runs.
-- Een webapplicatie die zelf `exec()` gebruikt, kan de regel *webshell* raken. Klik dan *Dit is normaal*.
+- Een webapplicatie die zelf `exec()` gebruikt, kan de regel *webshell* raken. Klik dan *Dit is normaal*. Een dienst die
+  systemd zelf start (zoals *spiceproxy* en *pveproxy* van Proxmox, die als www-data draaien) is nooit een webshell.
+- Een verbinding naar RzSense zelf (ook naar de Standby en het reserve-adres) is RzSense, geen verdacht verkeer.
 - Gebeurtenissen worden 3 dagen bewaard, wat een server normaal doet 60 dagen, en de meldingen voor ketens en MITRE 90
   dagen.
 

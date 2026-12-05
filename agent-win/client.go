@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -119,6 +120,20 @@ func call(base, pin, method, action string, body []byte, hdr map[string]string, 
 	return &resp{Code: r.StatusCode, Body: b, Date: r.Header.Get("Date")}, nil
 }
 
+// serverDown (0.45.3): RzSense zelf is (even) weg: 502-504, een time-out of de verbinding geweigerd. Dan helpt
+// teruggaan naar de bash-agent niets (die praat met dezelfde server). Een fout in TLS, DNS of de sandbox van de
+// Go-agent zelf telt hier niet: daar kan de bash-agent het wel.
+func serverDown(r *resp, err error) bool {
+	if err == nil {
+		return r != nil && (r.Code == 502 || r.Code == 503 || r.Code == 504)
+	}
+	var ne net.Error
+	return (errors.As(err, &ne) && ne.Timeout()) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET)
+}
+
+// lastServerDown: het laatste versleutelde verzoek mislukte omdat RzSense zelf weg was (zie serverDown)
+var lastServerDown bool
+
 // unreachable: geen verbinding of de proxy ervoor geeft 502-504: dan het reserve-adres proberen (zoals de Linux-agent)
 func unreachable(r *resp, err error) bool {
 	if err != nil {
@@ -143,6 +158,7 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 			h[k] = v
 		}
 		r, err := call(base, pin, "POST", action, env, h, timeout)
+		lastServerDown = serverDown(r, err)
 		if unreachable(r, err) {
 			if err == nil {
 				err = fmt.Errorf("HTTP %d", r.Code)
@@ -157,6 +173,7 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 		return out, r.Code, err, false
 	}
 	lastVia = ""
+	lastServerDown = false
 	// 0.45.0 (RzSense 1.393.0): de actieve node volgen. Heeft de reserve-RzSense het werk overgenomen (hij nam een rapport
 	// aan), dan gaat alles daarheen, zonder eerst de hoofdserver te proberen. Zegt de reserve dat hij weer stand-by is (503)
 	// of is hij weg, dan terug naar de hoofdserver; neemt die het nog niet aan, dan blijven de metingen bewaard.

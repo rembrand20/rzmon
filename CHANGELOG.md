@@ -8,11 +8,28 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
 - **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
-- **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
+
+## 1.398.0 – 2026-12-05
+### Nieuw
+- **Minder ruis in de meldingen.** Na een analyse van een dag aan meldingen geven deze dingen geen valse melding meer:
+  - **De IDS herkent RzSense zelf.** Een agent-update met een bestand dat deze RzSense uitlevert (de Go-agent, zijn handtekening of de bash-agent) is geen inbraak in */usr/local/bin*. Een ander bestand onder die naam blijft een melding. Een verbinding naar RzSense zelf (ook naar de Standby en het reserve-adres) is geen verdacht netwerkverkeer.
+  - **Diensten die systemd start zijn geen webshell.** Op Proxmox draaien *spiceproxy* en *pveproxy* als www-data. Dat gaf *Webshell* in de EDR; nu niet meer.
+  - **Na het overnemen door de Go-agent** geeft een service-check op *rzmon-watch*, *rzmon-agent* of *rzmon-agent-guard* geen storing meer: de Go-agent doet dat werk en die diensten staan bewust uit.
+  - **Logregels:**
+    - dezelfde regel uit twee bronnen (journal én */var/log/messages*) telt één keer;
+    - *Dienst crasht* telt geen losse opdrachten van systemd-run mee (*run-u123.service*, bijvoorbeeld de controle op een herstart);
+    - *Geen treffers* krijgt een speling van een kwart van het venster (10 tot 60 minuten), zodat een cron die elk uur draait niet precies op de rand een melding geeft.
+  - **Afwijkingen:**
+    - geen *Ongebruikelijk hoog: 0* meer als het normaal precies 0 is en de waarde afgerond ook 0;
+    - geen afwijkingen op ja/nee-checks (alleen 0 en 1, zoals *Herstart nodig*).
+  - **RAM met een slimme drempel** waarschuwt pas vanaf 80% en is pas vanaf 90% critical, ook als het hoger is dan normaal. 68% RAM is geen probleem.
+  - **CPU van een container** telt nu als deel van de hele machine: 110% (ruim één core) op een server met 4 cores is 27,6%, geen critical.
+- Nieuwe Go-agent 0.45.3.
 
 ## 1.397.1 – 2026-12-05
 ### Opgelost

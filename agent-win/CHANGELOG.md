@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.45.3 – 2026-12-05
+- **Proxmox: de opslag werkt weer met de Go-agent.** Op een Proxmox-server mag de dienst van de Go-agent nu ook in `/run` schrijven. Daar zet Proxmox het slot voor LVM; zonder dat gaf de check *Proxmox storage* een storing (*lock … read-only file system*). Een bestaande dienst wordt vanzelf goed gezet.
+- **Niet meer elk uur heen en weer naar de bash-agent.** Is RzSense zelf even niet bereikbaar (503, 502/504, time-out of verbinding geweigerd), dan valt de Go-agent niet meer na 5 rapporten terug op de bash-agent, want die kan er dan ook niet bij. Zo ging het 's nachts: overnemen, vijf keer mislukt, terug, een uur later weer overnemen. De Go-agent blijft het werk doen en bewaart zijn metingen. Pas na 6 uur zonder RzSense valt hij toch terug. Een fout van de Go-agent zelf (bijvoorbeeld TLS) geeft zoals altijd na 5 keer de terugval.
+- **Bijwerken zonder verborgen bestand:** de versietest heet nu `rzsense.check` (was `.rzsense-check`), zodat de EDR geen *Verborgen programma gestart* meer meldt.
+
 ## 0.45.2 – 2026-12-04
 - **RzSense in zijn eigen container is geen aanval.** De agent herkent de processen van de RzSense-container (een eigen omgeving met daarin de bestanden van RzSense): die worden gelogd als RzSense zelf, geven geen melding en worden nooit gestopt.
 - **Bijwerken zonder verborgen bestand:** de nieuwe versie wordt eerst getest als `rzsense.new` (was `.rzsense-new`), zodat de EDR geen *Verborgen programma gestart* meer meldt.

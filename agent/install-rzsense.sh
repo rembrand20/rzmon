@@ -150,7 +150,7 @@ sig_check() {  # sig_check <bestand> <handtekening (base64)>: 0 = klopt, 1 = klo
     [ "$rc" = 0 ] && return 0 || return 1
 }
 
-work=$(mktemp -d /usr/local/bin/.rzsense-new.XXXXXX) || die "Kan niet schrijven in /usr/local/bin."
+work=$(mktemp -d /usr/local/bin/rzsense-install.XXXXXX)   # geen verborgen naam: de IDS meldt verborgen bestanden || die "Kan niet schrijven in /usr/local/bin."
 trap 'rm -rf "$work"' EXIT
 kq=""; [ -n "$DL_KEY" ] && kq="&k=$DL_KEY"
 curl -fsSL ${tls[@]+"${tls[@]}"} --connect-timeout 10 --max-time 120 "$URL/api.php?action=agent_go_bin&arch=$ARCH$kq" -o "$work/rzsense" \
@@ -192,10 +192,12 @@ ProtectSystem=full
 ProtectHome=no
 ReadWritePaths=/usr/local/bin -/etc/containers"
     else
+        # Op Proxmox moet /run beschrijfbaar zijn: pvesm zet daar een slot, anders lijkt local-lvm niet actief
+        run_rw=""; command -v pvesm >/dev/null 2>&1 && run_rw=" /run"
         hardening="NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=$DATA /usr/local/bin $KDIR -/var/cache/rzmon-agent"
+ReadWritePaths=$DATA /usr/local/bin $KDIR -/var/cache/rzmon-agent$run_rw"
     fi
     cat >"$UNIT.service" <<EOF
 [Unit]

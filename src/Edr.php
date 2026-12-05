@@ -80,6 +80,32 @@ final class Edr
         return $tok !== '' && hash_equals($tok, $m[2]);
     }
 
+    /**
+     * 1.398.0: de adressen van RzSense zelf: de eigen netwerkkaarten van deze server, het adres van de website, de
+     * nooddeur en de andere node (Standby). Een verbinding daarheen is RzSense, geen aanval.
+     * @return array<string, true>
+     */
+    public static function rzAddrs(): array
+    {
+        // de andere node: alleen opnieuw opzoeken als de instellingen veranderen (DNS kost tijd)
+        static $other = [], $key = null;
+        $urls = array_map(static fn($k) => (string) setting($k, ''), ['reserve_url', 'reserve_primary_url', 'reserve_agent_url', 'reserve_agent_url_ext']);
+        if ($key !== implode("\n", $urls)) {
+            $key = implode("\n", $urls);
+            $other = [];
+            foreach ($urls as $u) {
+                $h = trim((string) (parse_url($u, PHP_URL_HOST) ?: ''), '[]');
+                if ($h === '') {
+                    continue;
+                }
+                foreach (filter_var($h, FILTER_VALIDATE_IP) ? [$h] : (preg_match('/^[a-z0-9.-]+$/i', $h) ? (@gethostbynamel($h) ?: []) : []) as $ip) {
+                    $other[strtolower($ip)] = true;
+                }
+            }
+        }
+        return array_fill_keys(array_map('strtolower', Ids::rzmonIps()), true) + $other;   // plus deze server en het adres van de website
+    }
+
     public static function isSelfCmd(string $cmd): bool
     {
         $m = self::selfMark();
@@ -179,6 +205,10 @@ final class Edr
                 }
                 if ($kind === 'exec' && empty($ev['own']) && self::isSelfCmd((string) ($ev['cmd'] ?? ''))) {
                     $ev['own'] = 'rzmon';   // 1.132.0: ook als de agent het (nog) niet herkende
+                }
+                // 1.398.0: een verbinding naar RzSense zelf (de agent kent alleen zijn eigen adres, niet de nooddeur of de reserve)
+                if ($kind === 'net' && empty($ev['own']) && ($ev['dir'] ?? '') === 'out' && isset(self::rzAddrs()[strtolower((string) ($ev['rip'] ?? ''))])) {
+                    $ev['own'] = 'net';
                 }
                 if (isset($ev['cmd']) && ($m = self::selfMark()) !== '') {
                     $ev['cmd'] = str_replace("rzmon:$m", 'rzmon:•', (string) $ev['cmd']);   // het kenmerk niet bewaren of tonen

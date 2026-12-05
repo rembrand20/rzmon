@@ -853,6 +853,12 @@ $put = static function (string $m, $v) use ($ha): void {
 $put('smart', [['dev' => '/dev/nvme0', 'model' => 'SSD', 'passed' => true, 'temp' => 41, 'wear' => 83, 'media_err' => 0],
     ['dev' => '/dev/sda', 'model' => 'HDD', 'passed' => true, 'temp' => 36, 'realloc' => 8, 'pending' => 2], ['dev' => '/dev/sdb', 'passed' => false, 'temp' => 70]]);
 $ck = static fn(string $type, string $target, $w, $c) => ['id' => 0, 'type' => $type, 'target' => $target, 'warn_threshold' => $w, 'crit_threshold' => $c, 'options' => null];
+// 1.398.0: na de overname door de Go-agent staat rzmon-watch met opzet uit: geen storing; op een bash-agent wel
+q("INSERT INTO agent_data (host_id, metric, value, updated_at) VALUES (?, 'service:rzmon-watch', 'inactive', NOW()) ON DUPLICATE KEY UPDATE value = 'inactive', updated_at = NOW()", [$ha]);
+$rwGo = Checks::run($ck('service', 'rzmon-watch', null, null), ['os' => AgentTakeover::OS] + $xh);
+$rwBash = Checks::run($ck('service', 'rzmon-watch', null, null), ['os' => 'linux'] + $xh);
+ok((int) $rwGo['status'] === STATUS_OK && str_contains((string) $rwGo['message'], 'Go-agent') && (int) $rwBash['status'] === STATUS_CRIT,
+    'service-check: rzmon-watch is na de overname door de Go-agent geen storing, met de bash-agent wel');
 $r1 = Checks::run($ck('smart', '/dev/nvme0', 55, 65), $xh);
 $r2 = Checks::run($ck('smart', '/dev/sda', 55, 65), $xh);
 $r3 = Checks::run($ck('smart', '', 55, 65), $xh);
@@ -1579,6 +1585,13 @@ ok($cs('running') === 'running' && $cs('running', 0, 'unhealthy') === 'failed' &
     && $rSick['status'] === STATUS_CRIT && $rOk['status'] === STATUS_OK && ($rOk['cstate'] ?? '') === 'running'
     && $ovH && count($ovH['containers']) === 1 && $ovH['containers'][0]['state'] === 'running' && $ovH['containers'][0]['mem_pct'] === 20.0,
     'containers: Running/Failed/Stopped/Paused, netjes gestopt = WARNING, foutcode of ongezond = CRITICAL; overzicht met geheugen in procenten');
+// 1.398.0: CPU van een container als deel van de hele machine (podman: 100% = één core)
+$tnSt->execute([$tnH, 'cpu', json_encode(['pct' => 30.0, 'load' => [1, 1, 1], 'cores' => 4]), now()]);
+$ctCpu = $ctRun(['state' => 'running', 'started' => time() - 3600, 'cpu' => 110.5, 'mem' => 1e8, 'mem_limit' => 5e8]);
+$ctCpuC = Checks::run(['metric' => 'cpu', 'warn_threshold' => 80, 'crit_threshold' => 95] + $ctC, $tnHost);
+ok(Checks::containerCpu(110.5, $tnHost) === [27.6, 4] && Checks::containerCpu(50.0, []) === [50.0, 0]
+    && $ctCpuC['status'] === STATUS_OK && (float) $ctCpuC['value'] === 27.6 && str_contains($ctCpuC['message'], '4 cores') && $ctCpu['status'] === STATUS_OK,
+    'container: 110% CPU op een machine met 4 cores is 27,6% van de machine, geen critical');
 q("INSERT INTO checks (host_id, type, target, name, interval_sec, status, status_since, status_streak) VALUES (?, 'container', 'web', 'web', 60, 2, NOW() - INTERVAL 10 MINUTE, 3)", [$tnH]);
 $ctId = (int) db()->lastInsertId();
 q("INSERT INTO status_changes (check_id, from_status, to_status, message, created_at) VALUES (?, 0, 2, 'x', NOW() - INTERVAL 2 DAY), (?, 2, 0, 'y', NOW() - INTERVAL 2 DAY + INTERVAL 30 MINUTE), (?, 0, 2, 'z', NOW() - INTERVAL 10 MINUTE)", [$ctId, $ctId, $ctId]);
@@ -2478,7 +2491,25 @@ ok(count($lwN) === 1 && (int) $lwN[0]['status'] === STATUS_WARN, 'geen treffers 
 $lwFeed(1, 'ci-lw5', 'INFO backup completed ok');
 $lwN = q('SELECT * FROM alerts WHERE log_watch LIKE ? ORDER BY id', [$lwNone . ':%'])->fetchAll();
 ok(count($lwN) === 2 && (int) $lwN[1]['status'] === STATUS_OK, 'er is weer een treffer: hersteld');
+// 1.398.0: speling bij "geen treffers", tijdelijke units van systemd-run, en dezelfde regel twee keer telt één keer
+ok(LogWatch::noneGrace(60) === 900 && LogWatch::noneGrace(10) === 600 && LogWatch::noneGrace(1440) === 3600, 'geen treffers: speling van een kwart venster, 10 tot 60 minuten');
+ok(LogWatch::transientUnit("systemd[1]: run-u80784.service: Failed with result 'exit-code'.") && LogWatch::transientUnit('run-r3f2a1b.scope: Failed with result')
+    && !LogWatch::transientUnit("systemd[1]: nginx.service: Failed with result 'exit-code'.") && !LogWatch::transientUnit('rerun-backup.service failed'),
+    'een tijdelijke unit van systemd-run is geen dienst die crasht');
+$lwCr = LogWatch::save(null, ['name' => 'ci-crash', 'q' => '"failed with result" server:ci-a', 'mode' => 'many', 'win' => 15, 'threshold' => 2, 'severity' => STATUS_WARN], 'ci');
+$lwFeed(3, 'ci-lw7', "systemd[1]: run-u80784.service: Failed with result 'exit-code'.");
+ok(!q('SELECT COUNT(*) FROM alerts WHERE log_watch LIKE ?', [$lwCr . ':%'])->fetchColumn(), 'crashes van tijdelijke units: geen melding');
+$lwDup = time();
+LogStore::ingest(['id' => $ha, 'name' => 'ci-a'], "rzlogs1\tci-lw8\t$lwDup\t0\t+0000\n"
+    . "L\t$lsA\t$lwDup\t" . gmdate('Y-m-d H:i:s', $lwDup) . " systemd[1]: ci-dup.service: Failed with result 'exit-code'.\n"
+    . "L\t$lsA\t$lwDup\t" . gmdate('Y-m-d H:i:s', $lwDup) . " systemd[1]: ci-dup.service: Failed with result 'exit-code'.\n");
+ok(!q('SELECT COUNT(*) FROM alerts WHERE log_watch LIKE ?', [$lwCr . ':%'])->fetchColumn(), 'dezelfde regel twee keer (journal én messages): telt één keer, onder de drempel');
+LogWatch::delete($lwCr);
 $lwAll = LogWatch::all();
+// 1.398.0: afwijkingen: niet "hoog: 0", niet op een ja/nee-check; wel een echte sprong
+ok(Smart::anomDir(0.004, 0.0, 0.0, 0.0) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0, true) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0) === null
+    && Smart::anomDir(812.0, 20.0, 4.0, 60.0) === 'up' && Smart::anomDir(5.0, 0.0, 0.0, 0.0) === 'up' && Smart::anomDir(1.0, 50.0, 30.0, 70.0) === 'down' && Smart::anomDir(55.0, 50.0, 30.0, 70.0) === null,
+    'afwijking: geen "hoog: 0" en niets op een ja/nee-check; een echte sprong omhoog of omlaag wel');
 ok(count($lwAll) === 2 && array_sum(array_column($lwAll, 'hours')[array_search('ci-ssh', array_column($lwAll, 'name'), true)]) >= 17, 'overzicht: treffers per uur voor het grafiekje');
 LogWatch::setEnabled($lwId, false);
 $lwFeed(20, 'ci-lw6');
@@ -5927,6 +5958,31 @@ ok(!Sigma::match($rgHid, ['Image' => '/usr/local/bin/.rzsense-new', 'CommandLine
     && Sigma::match($rgHid, ['Image' => '/usr/local/bin/.rzsense-new', 'CommandLine' => '/usr/local/bin/.rzsense-new -c x'])
     && Sigma::match($rgHid, ['Image' => '/tmp/.x', 'CommandLine' => '/tmp/.x version']),
     'EDR: de update-test van de Go-agent is geen verborgen programma, een ander verborgen programma wel');
+// 1.398.0: een dienst die systemd start (spiceproxy van Proxmox: perl als www-data) is geen webshell; php-fpm → sh wel
+$rgWs = array_values(array_filter(EdrRules::all(), static fn($r) => $r['id'] === 'rz-webshell'))[0];
+ok(!Sigma::match($rgWs, ['Image' => '/usr/bin/perl', 'CommandLine' => '/usr/bin/perl -T /usr/bin/spiceproxy start', 'ParentImage' => '/usr/lib/systemd/systemd', 'User' => 'www-data'])
+    && !Sigma::match($rgWs, ['Image' => '/usr/bin/perl', 'CommandLine' => '/usr/bin/perl -T /usr/bin/pveproxy start', 'ParentImage' => '', 'User' => 'www-data'])
+    && Sigma::match($rgWs, ['Image' => '/usr/bin/dash', 'CommandLine' => 'sh -c id', 'ParentImage' => '/usr/sbin/php-fpm8.2', 'User' => 'www-data'])
+    && Sigma::match($rgWs, ['Image' => '/usr/bin/perl', 'CommandLine' => 'perl -e x', 'ParentImage' => '/usr/sbin/nginx', 'User' => 'www-data']),
+    'EDR: spiceproxy/pveproxy van systemd is geen webshell, een shell onder php-fpm of nginx wel');
+ok(!Sigma::match($rgHid, ['Image' => '/usr/local/bin/.rzsense-check', 'CommandLine' => '/usr/local/bin/.rzsense-check version']), 'EDR: ook de versietest bij met de hand bijwerken is geen verborgen programma');
+// 1.398.0: bestandsbewaking: een agent-update met een bestand van deze RzSense is RzSense zelf; een vreemd bestand niet
+$oaSh = hash_file('sha256', SM_ROOT . '/agent/rzmon-agent.sh');
+ok(Ids::ownAgentFile(['op' => '~', 'x' => ['path' => '/usr/local/bin/rzmon-agent.sh', 'hash' => $oaSh]])
+    && !Ids::ownAgentFile(['op' => '~', 'x' => ['path' => '/usr/local/bin/rzmon-agent.sh', 'hash' => str_repeat('a', 64)]])
+    && !Ids::ownAgentFile(['op' => '~', 'x' => ['path' => '/etc/passwd', 'hash' => $oaSh]])
+    && Ids::ownAgentFile(['op' => '-', 'x' => ['path' => '/usr/local/bin/.rzsense-new.Ez20eS/rzsense.sig']])
+    && Ids::ownAgentFile(['op' => '-', 'x' => ['path' => '/usr/local/bin/rzsense-install.Ab12Cd/rzsense']])
+    && !Ids::ownAgentFile(['op' => '-', 'x' => ['path' => '/usr/local/bin/rzsense']]),
+    'IDS: agent-update met een bestand van RzSense zelf geeft geen melding; een ander bestand of weghalen van de agent wel');
+// 1.398.0: een verbinding naar een eigen adres van RzSense is RzSense zelf
+$oaIps = Ids::rzmonIps();
+ok($oaIps === [] || isset(Edr::rzAddrs()[strtolower($oaIps[0])]), 'EDR: de eigen adressen van RzSense horen bij RzSense zelf');
+$oaRu = (string) setting('reserve_url', '');
+save_setting('reserve_url', 'https://198.51.100.77:8443/');
+ok(isset(Edr::rzAddrs()['198.51.100.77']) && !isset(Edr::rzAddrs()['198.51.100.78']), 'EDR: de andere node (reserve) hoort ook bij RzSense, een ander adres niet');
+save_setting('reserve_url', $oaRu);
+ok(!isset(Edr::rzAddrs()['203.0.113.77']), 'EDR: een vreemd adres niet');
 ok(str_contains(LetsEncrypt::explain("Detail: Timeout during connect (likely firewall problem)", 'rz.nl')[0], 'poort 80')
     && str_contains(LetsEncrypt::explain('urn:ietf:params:acme:error:dns :: NXDOMAIN looking up A', 'rz.nl')[0], 'DNS')
     && str_contains(LetsEncrypt::explain('too many certificates already issued', 'rz.nl')[0], 'te veel'), 'fouten van certbot in gewone taal');

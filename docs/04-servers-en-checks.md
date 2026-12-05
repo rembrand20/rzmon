@@ -627,7 +627,7 @@ De standaard voor nieuwe checks en de gevoeligheid (*rustig*, *normaal* of *sche
   verpest. Tot er **7 dagen** gegevens zijn, gelden de vaste drempels (*🧠 leert nog 3/7 dagen*).
 - **Elke nacht** vanaf 4:00 rekent RzSense alles opnieuw door. Een drempel verschuift hooguit 10 % per nacht. Een merkbare
   aanpassing staat in het Logboek en is daar terug te draaien.
-- **Ondergrenzen:** een warning komt nooit onder een zinnige grens (CPU en RAM 50 %, ping 20 ms, HTTP 300 ms …). Een server
+- **Ondergrenzen:** een warning komt nooit onder een zinnige grens (CPU 50 %, RAM 80 % met critical vanaf 90 %, ping 20 ms, HTTP 300 ms …). Een server
   die normaal op 3 % CPU draait, krijgt dus geen warning bij 15 %.
 - **Sluipende stijging:** stijgt de normaalwaarde in twee weken flink (een geheugenlek, groeiende belasting), dan krijg je
   een ℹ️-melding en schuiven de drempels zolang niet mee omhoog.
@@ -753,6 +753,8 @@ Ook op dit tabblad zet je deze onderdelen apart aan of uit:
 - **Afwijkingen zonder drempels:** checks met een getal maar zonder drempels (SNMP-verkeer, clients, eigen OID's, aantal
   processen, logregels) leren ook wat normaal is. Wijkt de waarde 3 metingen achter elkaar flink af, dan krijg je een
   ℹ️-melding, bv. *Ongebruikelijk hoog: 812 Mbit/s · normaal op dit uur 4–60*. Hooguit eens per 6 uur per check.
+  Een ja/nee-check (alleen 0 en 1, zoals *Herstart nodig*) doet niet mee, en is het normaal precies 0, dan moet de waarde
+  minstens 1 zijn: een verschil dat wegvalt in de afronding is geen afwijking.
 - **Disk groeit hard:** groeit een disk in een uur 5 procentpunt of meer, dan krijg je een ℹ️-melding, ook ver onder de
   drempel. Hooguit eens per 6 uur per disk.
 - **Oorzaak erbij:** bij de eerste melding van een storing kijkt RzSense wat er in de 20 minuten ervoor op die server

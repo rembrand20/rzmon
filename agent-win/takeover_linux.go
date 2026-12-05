@@ -36,6 +36,9 @@ const (
 	bashGuard  = "rzmon-agent-guard.timer"
 	fallbackOK = "/etc/systemd/system/rzsense-fallback.timer"
 	maxFails   = 5
+	// 0.45.3: is RzSense zelf weg (503, time-out), dan pas na 6 uur terug naar de bash-agent: die kan er dan ook niet bij,
+	// en elk uur heen en weer (overnemen, 5 keer mislukt, terug, een uur later weer overnemen) geeft alleen ruis
+	maxDownFails = 360
 )
 
 func modeActive() bool { return standalone() || readState("mode") == "active" } // 0.43.0: zelfstandig doet hij altijd het werk
@@ -87,6 +90,7 @@ func backToBash(reason string, hold bool) {
 	}
 	writeState("mode", "shadow")
 	dropState("fails")
+	dropState("fails.down")
 	if hold {
 		writeState("takeover.hold", fmt.Sprint(time.Now().Unix())) // een uur niet opnieuw overnemen (geen heen en weer)
 	} else {
@@ -416,6 +420,7 @@ func afterRun(c *Config, r *runReply) {
 	writeState("gz", fmt.Sprint(r.Gz))
 	writeState("last_ok", fmt.Sprint(time.Now().Unix()))
 	dropState("fails")
+	dropState("fails.down")
 	// 0.22.0: de waakhond en een aangekondigde update van RzSense (rz_hold)
 	watchdogGapSent()
 	holdID, holdMax := "", 0
@@ -557,6 +562,17 @@ func cmdRun(quiet bool) int {
 		watchdogStep(false, cutRunes(oneLine(err.Error()), 120), nil, hold, false)
 		if hold != nil {
 			fmt.Fprintln(os.Stderr, "RzSense wordt bijgewerkt; de Go-agent wacht tot", time.Unix(hold.until, 0).Format("15:04"))
+			return 1
+		}
+		if lastServerDown {
+			nd := atoiDef(readState("fails.down"), 0) + 1
+			writeState("fails.down", fmt.Sprint(nd))
+			fmt.Fprintln(os.Stderr, "✘", err, "(RzSense is niet bereikbaar; de Go-agent blijft het werk doen)")
+			if nd < maxDownFails {
+				writeState("last_ok", fmt.Sprint(time.Now().Unix())) // het bewakertje: de Go-agent leeft, alleen RzSense is weg
+				return 1
+			}
+			backToBash(fmt.Sprintf("RzSense %d rapporten achter elkaar niet bereikbaar: %s", nd, err.Error()), true)
 			return 1
 		}
 		n := atoiDef(readState("fails"), 0) + 1

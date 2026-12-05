@@ -199,6 +199,8 @@ final class LogWatch
             $perMin = [];
             $sample = [];
             $last = 0;
+            $seenLine = [];   // 1.398.0: dezelfde regel uit twee bronnen (journal én /var/log/messages) telt één keer
+            $crashQ = stripos((string) $a['w']['q'], 'failed with result') !== false;
             foreach ($byDay as $bySrc) {
                 foreach ($bySrc as $sid => $rows) {
                     if ($a['sources'] && !in_array((int) $sid, $a['sources'], true)) {
@@ -208,6 +210,16 @@ final class LogWatch
                         if (!LogStore::levelOk($a['p']['level'], $lvl) || !LogStore::lineMatch($msg, $a['p'])) {
                             continue;
                         }
+                        // 1.398.0: een tijdelijke unit van systemd-run (run-u123.service) is een losse opdracht, geen dienst die
+                        // crasht. De agent start zo zijn eigen controles (needs-restarting -r geeft 1 als er een herstart nodig is).
+                        if ($crashQ && self::transientUnit((string) $msg)) {
+                            continue;
+                        }
+                        $dk = $ts . '|' . mb_substr(trim((string) $msg), -160);
+                        if (isset($seenLine[$dk])) {
+                            continue;
+                        }
+                        $seenLine[$dk] = true;
                         $last = max($last, min($ts, $now));
                         if ($ts < $now - self::MAX_AGE || $ts > $now + 300) {
                             continue;   // laat binnengekomen (agent was offline): niet alsnog melden
@@ -356,7 +368,7 @@ final class LogWatch
                     continue;
                 }
                 $since = max(strtotime((string) $w['created_at']), strtotime((string) ($s['since'] ?? $w['created_at'])), $s['last_hit'] ? strtotime((string) $s['last_hit']) : 0);
-                if ($since > $now - (int) $w['win'] * 60) {
+                if ($since > $now - (int) $w['win'] * 60 - self::noneGrace((int) $w['win'])) {
                     continue;
                 }
                 if ($s['last_sent'] !== null && strtotime((string) $s['last_sent']) > $now - (int) $w['rest'] * 60) {
@@ -365,6 +377,21 @@ final class LogWatch
                 self::fire($w, $key, 0, [], $s['last_hit'] !== null ? (string) $s['last_hit'] : null);
             }
         }
+    }
+
+    /**
+     * 1.398.0: speling bij "geen treffers": iets wat elk uur draait (cron om :01) komt nooit precies binnen een venster van
+     * een uur. Een kwart van het venster, minstens 10 en hooguit 60 minuten (in seconden).
+     */
+    public static function noneGrace(int $winMin): int
+    {
+        return 60 * min(60, max(10, intdiv($winMin, 4)));
+    }
+
+    /** 1.398.0: een regel van een tijdelijke unit van systemd-run (run-u123.service), geen echte dienst */
+    public static function transientUnit(string $msg): bool
+    {
+        return (bool) preg_match('/\brun-[ru]?[0-9a-f]+\.(service|scope)\b/', $msg);
     }
 
     /** Oude tellingen weg (ouder dan het grootste venster plus wat speling) */

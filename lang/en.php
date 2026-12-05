@@ -12936,4 +12936,6 @@ return [
     'Logins vandaag' => 'Logins today',
     'Kritieke CVE\'s' => 'Critical CVEs',
     'responstijd' => 'response time',
+    '{name}: CPU {pct}% van de machine ({raw}% van één core, {n} cores)' => '{name}: CPU {pct}% of the machine ({raw}% of one core, {n} cores)',
+    '{name} is niet meer nodig: de Go-agent (rzsense) doet dit werk' => '{name} is no longer needed: the Go agent (rzsense) does this work',
 ];

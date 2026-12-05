@@ -42,9 +42,10 @@ final class Smart
         'tcp' => ['mul', 50, 500, 2.0, 3.0, 3000],
         'http' => ['mul', 300, 1500, 2.0, 2.5, 10000],
         'cpu' => ['add', 50, 80, 10, 10, null],
-        'ram' => ['add', 50, 80, 10, 10, 98],
+        // 1.398.0: RAM pas vanaf 80% / 90%: 68% is geen probleem, ook al is het hoger dan normaal (Linux gebruikt vrij geheugen als cache)
+        'ram' => ['add', 80, 90, 10, 10, 98],
         'snmp:cpu' => ['add', 50, 80, 10, 10, null],
-        'snmp:mem' => ['add', 50, 80, 10, 10, 98],
+        'snmp:mem' => ['add', 80, 90, 10, 10, 98],
         'snmp:if' => ['add', 40, 70, 15, 15, 98],
         'snmp:load' => ['mul', 1, 2, 1.5, 1.5, null],
         'snmp:temp' => ['add', 50, 65, 8, 10, 85],
@@ -56,7 +57,7 @@ final class Smart
         'snmp:unifi_quality' => ['add', 10, 20, 5, 10, null],
         // 1.156.0: containers (één meting), DNS, NTP (afwijking van de klok) en MySQL/MariaDB (verbindingstijd)
         'container:cpu' => ['add', 50, 80, 15, 15, null],
-        'container:mem' => ['add', 60, 85, 10, 10, 98],
+        'container:mem' => ['add', 80, 90, 10, 10, 98],
         'dns' => ['mul', 100, 500, 2.0, 3.0, 3000],
         'ntp' => ['mul', 50, 200, 2.0, 3.0, 1000],
         'mysql' => ['mul', 100, 500, 2.0, 3.0, 5000],
@@ -174,6 +175,10 @@ final class Smart
         }
         $h = self::how();
         [$w, $c] = [(float) $m['w'][$h], (float) $m['c'][$h]];
+        // 1.398.0: nooit onder de ondergrens, ook niet met een model dat nog met een lagere ondergrens geleerd is
+        $spec = self::SPEC[(string) self::key($row)];
+        $w = max($w, (float) $spec[1]);
+        $c = max($c, $w, (float) $spec[2]);
         if ($mode === 'guard' && is_numeric($row['guard_threshold'] ?? null)) {
             $c = min($c, (float) $row['guard_threshold']);
             $w = min($w, $c);
@@ -280,7 +285,8 @@ final class Smart
             return null;
         }
         $g = self::stats($all);
-        $m = ['v' => 1, 'anom' => 1, 'days' => count($days), 'n' => count($all), 'm' => [], 'lo' => [], 'hi' => [], 'at' => now()];
+        $m = ['v' => 1, 'anom' => 1, 'days' => count($days), 'n' => count($all), 'm' => [], 'lo' => [], 'hi' => [], 'at' => now(),
+            'bin' => !array_filter($all, static fn($x) => $x != 0.0 && $x != 1.0) ? 1 : 0];   // 1.398.0: alleen 0 en 1: een ja/nee-check
         for ($h = 0; $h < 168; $h++) {
             $v = $byHow[$h];
             if (count($v) < 20) {
@@ -313,8 +319,7 @@ final class Smart
         $h = self::how();
         $v = (float) $res['value'];
         [$med, $lo, $hi] = [(float) $m['m'][$h], (float) $m['lo'][$h], (float) $m['hi'][$h]];
-        $spread = max($hi - $lo, abs($med) * 0.1, 1e-6);
-        $dir = $v > $hi + 3 * $spread ? 'up' : ($med >= 5 && $v < $med * 0.2 ? 'down' : null);
+        $dir = self::anomDir($v, $med, $lo, $hi, !empty($m['bin']));
         $streak = (int) ($row['anom_streak'] ?? 0);
         if ($dir === null) {
             if ($streak) {
@@ -331,6 +336,23 @@ final class Smart
         Monitor::sysInfo('anomaly', (int) ($row['hid'] ?? $row['host_id']), (string) ($row['host_name'] ?? ''), '📈 ' . ($row['host_name'] ?? '') . ' – ' . $row['name'],
             fn() => ($dir === 'up' ? t('Ongebruikelijk hoog: {v}', ['v' => self::fmt($v)]) : t('Ongebruikelijk laag: {v}', ['v' => self::fmt($v)]))
                 . ' · ' . t('normaal op dit uur {lo}–{hi}', ['lo' => self::fmt($lo), 'hi' => self::fmt($hi)]));
+    }
+
+    /**
+     * Richting van een afwijking ('up', 'down' of null). 1.398.0: geen afwijking bij een ja/nee-check (alleen 0 en 1,
+     * bv. "Herstart nodig"), en niet als het verschil wegvalt in de afronding ("hoog: 0 · normaal 0–0"): bij een normaal
+     * van bijna 0 moet de waarde minstens 1 zijn.
+     */
+    public static function anomDir(float $v, float $med, float $lo, float $hi, bool $bin = false): ?string
+    {
+        if ($bin || (in_array($v, [0.0, 1.0], true) && $lo >= 0.0 && $hi <= 1.0)) {
+            return null;
+        }
+        $spread = max($hi - $lo, abs($med) * 0.1, abs($hi) * 0.1, 1e-6);
+        if ($v > $hi + 3 * $spread && self::fmt($v) !== self::fmt($hi) && ($v >= 1.0 || max(abs($med), abs($hi)) >= 0.01)) {
+            return 'up';
+        }
+        return $med >= 5 && $v < $med * 0.2 ? 'down' : null;
     }
 
     /** Percentiel van een gesorteerde lijst (lineair tussen twee waarden) */

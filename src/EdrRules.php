@@ -38,8 +38,11 @@ final class EdrRules
                 'title' => 'Webserver start een shell of netwerkprogramma',
                 'what' => 'Een webserver (nginx, PHP, Java …) hoort geen shell, curl of netcat te starten. Meestal is via een lek in een website een opdracht uitgevoerd (webshell).',
                 'sel' => ['s' => [[self::c('ParentImage', 'glob', $globs(self::WEB)), self::c('Image', 'glob', $globs(self::SHELLS))]],
-                    'u' => [[self::c('User', 'eq', ['www-data', 'apache', 'nginx', 'http', 'wwwrun', 'lighttpd']), self::c('Image', 'glob', $globs(self::SHELLS))]]],
-                'cond' => ['or' => [['ref' => 's'], ['ref' => 'u']]],
+                    'u' => [[self::c('User', 'eq', ['www-data', 'apache', 'nginx', 'http', 'wwwrun', 'lighttpd']), self::c('Image', 'glob', $globs(self::SHELLS))]],
+                    // 1.398.0: een dienst die systemd zelf start, is geen webshell (Proxmox: spiceproxy en pveproxy zijn perl als www-data)
+                    'svc' => [[self::c('ParentImage', 'glob', ['*/systemd', '/init', '*/sbin/init'])],
+                        [self::c('CommandLine', 're', ['^/usr/bin/perl\s+-T\s+/usr/bin/(spiceproxy|pveproxy|pvedaemon|pmgproxy|proxmox-backup-proxy)\b'])]]],
+                'cond' => ['and' => [['or' => [['ref' => 's'], ['ref' => 'u']]], ['not' => ['ref' => 'svc']]]],
             ],
             [
                 'id' => 'rz-revshell', 'kinds' => ['exec'], 'sev' => 2, 'act' => ['kill', 'isolate'], 'tags' => ['T1059.004', 'T1571'],
@@ -75,7 +78,7 @@ final class EdrRules
                 'what' => 'Een programma waarvan de naam met een punt begint (verborgen bestand). Gewone software doet dat niet; malware wel, om niet op te vallen.',
                 'sel' => ['s' => [[self::c('Image', 're', ['/\.[^/]+$'])]], 'ok' => [[self::c('Image', 'contains', ['/.cache/', '/.local/', '/.vscode-server/', '/.nvm/', '/.cargo/', '/.rustup/', '/.pyenv/'])],
                     // 1.394.2: de Go-agent (tot 0.45.0) test zijn nieuwe versie als /usr/local/bin/.rzsense-new (alleen root kan daar schrijven)
-                    [self::c('Image', 'eq', ['/usr/local/bin/.rzsense-new']), self::c('CommandLine', 'endswith', [' version'])]]],
+                    [self::c('Image', 'eq', ['/usr/local/bin/.rzsense-new', '/usr/local/bin/.rzsense-check']), self::c('CommandLine', 'endswith', [' version'])]]],
                 'cond' => ['and' => [['ref' => 's'], ['not' => ['ref' => 'ok']]]],
             ],
             [

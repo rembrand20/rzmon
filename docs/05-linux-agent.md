@@ -415,7 +415,7 @@ Staat Podman of Docker op de server, dan meldt de agent vanzelf alle containers.
 | | Wat de agent meldt |
 |---|---|
 | Algemeen | versie, aantal containers en pods, ruimte van images, containers en volumes, en wat je kunt opruimen |
-| Per container | status en exitcode, healthcheck, automatische herstarts, image en pod, CPU (100% = één core), geheugen en limiet, netwerk- en disk-I/O, schijf (schrijflaag plus volumes) |
+| Per container | status en exitcode, healthcheck, automatische herstarts, image en pod, CPU (in het overzicht 100% = één core; de check rekent met de hele machine: 110% op 4 cores is 27,6%), geheugen en limiet, netwerk- en disk-I/O, schijf (schrijflaag plus volumes) |
 | Per pod | status en aantal containers (compose-projecten van Docker verschijnen als pods) |
 
 **Bewaken:** klap de server open en klik op **📦 Containers**. Klik bij een container op **＋ Bewaken**; de status wordt altijd bewaakt, en je vinkt CPU, RAM en/of disk aan met eigen drempels. Bovenaan staan ook **＋ Podman-check** (algemene status) en **＋ Alle containers bewaken**. Per container krijg je één rij en één melding. Alle containers van alle servers samen zie je op *Monitoring → Containers*.
@@ -511,7 +511,8 @@ In die mappen leest de agent alleen bestanden die op een log lijken (`.log`, `.o
 
 **Vaste zoekacties** geven een melding:
 - Klik op **🔔 Bewaren als melding**, of op het tabblad **🔔 Vaste zoekacties** op **＋ Nieuwe zoekactie**, of kies uit de **📚 Bibliotheek** met kant-en-klare zoekacties (inloggen, systeem, webserver, database, mail, Axigen, beveiliging en *moet juist wél gebeuren*).
-- **Melden als:** *te veel treffers* (bijvoorbeeld `"failed password"` 10 keer in 5 minuten) of *geen treffers* (handig voor `"backup completed"`).
+- **Melden als:** *te veel treffers* (bijvoorbeeld `"failed password"` 10 keer in 5 minuten) of *geen treffers* (handig voor `"backup completed"`). Bij *geen treffers* krijgt het venster een speling van een kwart (10 tot 60 minuten): een cron die elk uur draait, geeft dan geen melding als hij net na de rand van het uur komt.
+- Dezelfde regel die uit twee bronnen komt (journal én */var/log/messages*), telt één keer. Een zoekactie op *failed with result* (zoals *Dienst crasht*) telt geen losse opdrachten van systemd-run mee (*run-u123.service*).
 - Per server apart of alle servers samen, met ernst, rustperiode en herstelmelding.
 - De **proef** laat vooraf zien hoe vaak de zoekactie de afgelopen 24 uur had gemeld.
 - Hooguit 50 vaste zoekacties. Een zoekactie die te zwaar is, zet RzSense uit (met een melding).
@@ -961,7 +962,9 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 - vanzelf, als je later iets aanzet wat de Go-agent nog niet kan (RzSense meldt welk onderdeel);
 - vanzelf, als het rapporteren 5 keer achter elkaar mislukt, of als er 10 minuten geen rapport aankwam (het bewakertje,
   ook als de Go-agent zelf niet meer start). De Go-agent probeert het dan na een uur opnieuw; de reden staat in het blok
-  en in `rzsense status`;
+  en in `rzsense status`. Is RzSense zelf even niet bereikbaar (503, 502/504, time-out of verbinding geweigerd), dan
+  blijft de Go-agent het werk doen en bewaart hij zijn metingen: de bash-agent kan er dan ook niet bij. Pas na 6 uur
+  zonder RzSense valt hij toch terug;
 - op de server zelf met `sudo rzsense back`. Zet het overnemen dan ook in RzSense uit, anders neemt de Go-agent het na
   een uur weer over.
 
