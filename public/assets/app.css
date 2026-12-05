@@ -7220,6 +7220,12 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .set-tile em { font-style: normal; font-size: .8rem; font-weight: 600; margin-top: auto; }
 .set-tile em.bad { color: var(--crit); }
 .set-tile em.warn { color: var(--warn); }
+/* 1.405.0: de stand per onderdeel op de tegel */
+.set-tile-s { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; font-weight: 600; color: var(--text); line-height: 1.35; }
+.set-tile-s.off { color: var(--muted); font-weight: 500; }
+.set-tile-on { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.set-tile-on.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
+.set-tile.is-off .set-tile-d { opacity: .8; }
 /* Vorige en volgende onderaan */
 .set-pn { display: flex; justify-content: space-between; gap: 1rem; margin: 1.75rem 0 .5rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .set-pn > span { flex: 1; }
@@ -7353,6 +7359,10 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .rs-log li.bad .r { color: var(--crit); }
 .rs-log li.ag .r { color: var(--warn); }
 .rs-log li.ev { font-weight: 600; }
+.rs-log > ol { max-height: none; overflow: visible; }
+.rs-log-more { margin-top: .3rem; }
+.rs-log-more summary { color: var(--muted); padding: 4px; }
+.rs-log-more[open] summary { color: var(--primary); }
 @media (max-width: 720px) {
   .rs-mon { grid-template-columns: minmax(0, 1fr); }
   .rs-ring { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: 14px; }

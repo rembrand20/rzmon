@@ -58,12 +58,12 @@ async function loadReserveSet() {
         const n = await api('reserve_overview');
         const now = $('#reserve-body .rs-beat');
         if (!now || !n.beat) return;
-        const how = !!$('.rs-how[open]', now), log = !!$('.rs-log[open]', now), ls = ($('.rs-log ol', now) || {}).scrollTop || 0;
+        const how = !!$('.rs-how[open]', now), log = !!$('.rs-log[open]', now), more = !!$('.rs-log-more[open]', now), ls = ($('.rs-log-more ol', now) || {}).scrollTop || 0;
         now.outerHTML = rsBeat(n);
         const nb = $('#reserve-body .rs-beat');
         $('.rs-how', nb).open = how;
         $('.rs-log', nb).open = log;
-        if ($('.rs-log ol', nb)) $('.rs-log ol', nb).scrollTop = ls;
+        if ($('.rs-log-more', nb)) { $('.rs-log-more', nb).open = more; $('.rs-log-more ol', nb).scrollTop = ls; }
         const fresh = (n.beat.last_at || '') !== rsBeatSeen;
         rsBeatSeen = n.beat.last_at || '';
         rsBeatMount(n, fresh);
@@ -157,7 +157,10 @@ function rsBeatLog(d) {
   ev(st.warn_sent, '⚠️ ' + L('Melding: Active reageert niet'));
   rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
   if (!rows.length) return `<p class="muted">${L('Nog niets in het laatste uur.')}</p>`;
-  return `<ol>${rows.map((r) => `<li class="${r.cls}"><time>${esc(String(r.at).slice(11, 16))}</time><span>${esc(r.who)}</span><span class="r">${esc(r.res)}</span></li>`).join('')}</ol>`;
+  const li = (r) => `<li class="${r.cls}"><time>${esc(String(r.at).slice(11, 16))}</time><span>${esc(r.who)}</span><span class="r">${esc(r.res)}</span></li>`;
+  // 1.405.0: de laatste 4 open, de rest van het uur ingeklapt
+  const rest = rows.slice(4);
+  return `<ol>${rows.slice(0, 4).map(li).join('')}</ol>${rest.length ? `<details class="rs-log-more"><summary>${L('Nog {n} van het laatste uur', { n: rest.length })}</summary><ol>${rest.map(li).join('')}</ol></details>` : ''}`;
 }
 
 // De hartmonitor en de ring leven in de pagina: de lijn tekent zich naar de breedte, de ring telt per seconde af.

@@ -1010,8 +1010,8 @@ zie je zijn eigen pogingen, op de Active wat er binnenkomt.
   ontvangen), grijs = geen gegevens. Wijs een blokje aan voor de details. Daaronder het aantal minuten met antwoord, de
   gemiddelde en traagste responstijd, en wanneer hij het laatst gemist werd en waarom.
 - **Gesprekslog (laatste 60 minuten):** elke vraag met het antwoord (*Standby → Active: ben je er? ✔ ja · 42 ms* of
-  *✕ geen antwoord*), de agents die aanklopten, de waarschuwing en de overname. Het log staat open; klap het in als je
-  het niet nodig hebt.
+  *✕ geen antwoord*), de agents die aanklopten, de waarschuwing en de overname. De laatste 4 regels staan open; de rest
+  van het uur klap je uit met *Nog … van het laatste uur*. Het hele log klap je in als je het niet nodig hebt.
 - **De stappen naar overnemen** (op de Standby): *Active bereikbaar?*, *Lang genoeg onbereikbaar?* (met een balk tot de
   overnametijd), *Bereikt een agent de Active ook niet?* en *Overnemen*. Na een overname zie je hoe lang de Active al aan
   één stuk antwoordt, tot het teruggeven.

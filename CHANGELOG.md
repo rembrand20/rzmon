@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
 - **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
 - **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
 - **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
 - **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
-- **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
+
+## 1.405.0 – 2026-12-05
+### Nieuw
+- **Tegels met de stand van elk onderdeel.** In het overzicht van een groep in de Instellingen (bijvoorbeeld *Instellingen → Meldingen*) staat op elke tegel nu in één regel hoe het onderdeel ervoor staat: "3 kanalen aan", "automatisch · laatste 2 uur geleden", "8 IP-adressen geblokkeerd", "1 gebruiker · 1 met 2FA", "Standby meldde zich 1 min geleden" enzovoort. Een groen bolletje betekent aan, een leeg bolletje uit; een onderdeel dat uit staat is wat grijzer. De oranje en rode punten die aandacht vragen staan er nog steeds onder.
+- **Gesprekslog van de hartslag korter.** Op *Instellingen → Systeem → Standby-RzSense* staan in het gesprekslog nu alleen de laatste 4 regels open; de rest van het laatste uur zit ingeklapt onder *Nog … van het laatste uur*. Wat je open- of dichtklapt blijft zo als de kaart zich elke 20 seconden bijwerkt.
 
 ## 1.404.0 – 2026-12-05
 ### Nieuw

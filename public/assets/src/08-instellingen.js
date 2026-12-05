@@ -937,6 +937,7 @@ let setHealthAt = 0;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
 let setHealthItems = {};   // 1.133.0: onderdeel → de oranje/rode punten (blok "Aandacht nodig" bovenaan de pagina)
+let setTiles = {}, setTilesAt = 0;   // 1.405.0: onderdeel → { t, on, at }: de stand op de tegels van het groepsoverzicht
 
 function setFind(id) {
   for (const [g, icon, label, subs] of SET_NAV) for (const s of subs) if (s[0] === id) return { g, icon, group: label, sub: s };
@@ -1059,6 +1060,7 @@ function showSettingsGroup(grp) {
   $('#set-crumb').textContent = L('Instellingen');
   $('#set-grpov').hidden = false;
   renderSetGroup(g);
+  loadSetTiles();
   renderSetAttn();
   renderSetPn(null);
   renderSettingsNav();
@@ -1149,15 +1151,23 @@ function renderSetPn(f) {
 
 /** Het overzicht van een groep: per onderdeel een tegel met wat het doet en of er iets aandacht vraagt */
 function renderSetGroup(g) {
-  const grp = SET_NAV.find((x) => x[0] === g);
-  const box = $('#set-grpov');
-  if (!grp || !box) return;
+  const grp = SET_NAV.find((x) => x[0] === g); const box = $('#set-grpov'); if (!grp || !box) return;
   const subs = grp[3];
   box.innerHTML = `<div class="set-tiles">${subs.map(([k, l, , desc]) => {
-    const st = setHealth[k], why = setHealthWhy[k] || [];
+    const st = setHealth[k], why = setHealthWhy[k] || [], ti = setTiles[k];
     const txt = st === 'bad' || st === 'warn' ? (why.length === 1 ? String(why[0]) : L('{n} punten vragen aandacht', { n: why.length || 1 })) : '';
-    return `<button type="button" class="set-tile" data-set-go="${k}"><b>${dotFor(st, why)}<span>${esc(l)}</span></b>${desc ? `<span class="set-tile-d">${esc(desc)}</span>` : ''}${txt ? `<em class="${esc(st)}">${esc(txt)}</em>` : ''}</button>`;
+    // 1.405.0: de stand van het onderdeel ("3 kanalen aan", "laatste back-up 2 uur geleden"), met aan/uit als bolletje
+    const stat = ti ? `<span class="set-tile-s${ti.on === false ? ' off' : ''}">${ti.on === true || ti.on === false ? `<i class="set-tile-on${ti.on ? ' on' : ''}" aria-hidden="true"></i>` : ''}${esc(String(ti.t).replace('{ago}', ti.at ? ago(ti.at) : ''))}</span>` : '';
+    return `<button type="button" class="set-tile${ti && ti.on === false ? ' is-off' : ''}" data-set-go="${k}"><b>${dotFor(st, why)}<span>${esc(l)}</span></b>${stat}${desc ? `<span class="set-tile-d">${esc(desc)}</span>` : ''}${txt ? `<em class="${esc(st)}">${esc(txt)}</em>` : ''}</button>`;
   }).join('')}</div>`;
+}
+
+// 1.405.0: de stand per onderdeel ophalen (hooguit eens per halve minuut) en de tegels opnieuw tekenen
+async function loadSetTiles() {
+  if (!isAdmin() || Date.now() - setTilesAt < 30000) return;
+  setTilesAt = Date.now();
+  try { setTiles = (await api('settings_tiles')).tiles || {}; } catch { setTilesAt = 0; return; }
+  if (setGrpView) renderSetGroup(setGrpView);
 }
 
 /** Wat een onderdeel bij het openen laadt (1.396.0: losgemaakt, zodat een groepspagina het voor elk onderdeel doet) */

@@ -15654,6 +15654,7 @@ let setHealthAt = 0;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
 let setHealthItems = {};   // 1.133.0: onderdeel → de oranje/rode punten (blok "Aandacht nodig" bovenaan de pagina)
+let setTiles = {}, setTilesAt = 0;   // 1.405.0: onderdeel → { t, on, at }: de stand op de tegels van het groepsoverzicht
 
 function setFind(id) {
   for (const [g, icon, label, subs] of SET_NAV) for (const s of subs) if (s[0] === id) return { g, icon, group: label, sub: s };
@@ -15776,6 +15777,7 @@ function showSettingsGroup(grp) {
   $('#set-crumb').textContent = L('Instellingen');
   $('#set-grpov').hidden = false;
   renderSetGroup(g);
+  loadSetTiles();
   renderSetAttn();
   renderSetPn(null);
   renderSettingsNav();
@@ -15866,15 +15868,23 @@ function renderSetPn(f) {
 
 /** Het overzicht van een groep: per onderdeel een tegel met wat het doet en of er iets aandacht vraagt */
 function renderSetGroup(g) {
-  const grp = SET_NAV.find((x) => x[0] === g);
-  const box = $('#set-grpov');
-  if (!grp || !box) return;
+  const grp = SET_NAV.find((x) => x[0] === g); const box = $('#set-grpov'); if (!grp || !box) return;
   const subs = grp[3];
   box.innerHTML = `<div class="set-tiles">${subs.map(([k, l, , desc]) => {
-    const st = setHealth[k], why = setHealthWhy[k] || [];
+    const st = setHealth[k], why = setHealthWhy[k] || [], ti = setTiles[k];
     const txt = st === 'bad' || st === 'warn' ? (why.length === 1 ? String(why[0]) : L('{n} punten vragen aandacht', { n: why.length || 1 })) : '';
-    return `<button type="button" class="set-tile" data-set-go="${k}"><b>${dotFor(st, why)}<span>${esc(l)}</span></b>${desc ? `<span class="set-tile-d">${esc(desc)}</span>` : ''}${txt ? `<em class="${esc(st)}">${esc(txt)}</em>` : ''}</button>`;
+    // 1.405.0: de stand van het onderdeel ("3 kanalen aan", "laatste back-up 2 uur geleden"), met aan/uit als bolletje
+    const stat = ti ? `<span class="set-tile-s${ti.on === false ? ' off' : ''}">${ti.on === true || ti.on === false ? `<i class="set-tile-on${ti.on ? ' on' : ''}" aria-hidden="true"></i>` : ''}${esc(String(ti.t).replace('{ago}', ti.at ? ago(ti.at) : ''))}</span>` : '';
+    return `<button type="button" class="set-tile${ti && ti.on === false ? ' is-off' : ''}" data-set-go="${k}"><b>${dotFor(st, why)}<span>${esc(l)}</span></b>${stat}${desc ? `<span class="set-tile-d">${esc(desc)}</span>` : ''}${txt ? `<em class="${esc(st)}">${esc(txt)}</em>` : ''}</button>`;
   }).join('')}</div>`;
+}
+
+// 1.405.0: de stand per onderdeel ophalen (hooguit eens per halve minuut) en de tegels opnieuw tekenen
+async function loadSetTiles() {
+  if (!isAdmin() || Date.now() - setTilesAt < 30000) return;
+  setTilesAt = Date.now();
+  try { setTiles = (await api('settings_tiles')).tiles || {}; } catch { setTilesAt = 0; return; }
+  if (setGrpView) renderSetGroup(setGrpView);
 }
 
 /** Wat een onderdeel bij het openen laadt (1.396.0: losgemaakt, zodat een groepspagina het voor elk onderdeel doet) */
@@ -26196,12 +26206,12 @@ async function loadReserveSet() {
         const n = await api('reserve_overview');
         const now = $('#reserve-body .rs-beat');
         if (!now || !n.beat) return;
-        const how = !!$('.rs-how[open]', now), log = !!$('.rs-log[open]', now), ls = ($('.rs-log ol', now) || {}).scrollTop || 0;
+        const how = !!$('.rs-how[open]', now), log = !!$('.rs-log[open]', now), more = !!$('.rs-log-more[open]', now), ls = ($('.rs-log-more ol', now) || {}).scrollTop || 0;
         now.outerHTML = rsBeat(n);
         const nb = $('#reserve-body .rs-beat');
         $('.rs-how', nb).open = how;
         $('.rs-log', nb).open = log;
-        if ($('.rs-log ol', nb)) $('.rs-log ol', nb).scrollTop = ls;
+        if ($('.rs-log-more', nb)) { $('.rs-log-more', nb).open = more; $('.rs-log-more ol', nb).scrollTop = ls; }
         const fresh = (n.beat.last_at || '') !== rsBeatSeen;
         rsBeatSeen = n.beat.last_at || '';
         rsBeatMount(n, fresh);
@@ -26295,7 +26305,10 @@ function rsBeatLog(d) {
   ev(st.warn_sent, '⚠️ ' + L('Melding: Active reageert niet'));
   rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
   if (!rows.length) return `<p class="muted">${L('Nog niets in het laatste uur.')}</p>`;
-  return `<ol>${rows.map((r) => `<li class="${r.cls}"><time>${esc(String(r.at).slice(11, 16))}</time><span>${esc(r.who)}</span><span class="r">${esc(r.res)}</span></li>`).join('')}</ol>`;
+  const li = (r) => `<li class="${r.cls}"><time>${esc(String(r.at).slice(11, 16))}</time><span>${esc(r.who)}</span><span class="r">${esc(r.res)}</span></li>`;
+  // 1.405.0: de laatste 4 open, de rest van het uur ingeklapt
+  const rest = rows.slice(4);
+  return `<ol>${rows.slice(0, 4).map(li).join('')}</ol>${rest.length ? `<details class="rs-log-more"><summary>${L('Nog {n} van het laatste uur', { n: rest.length })}</summary><ol>${rest.map(li).join('')}</ol></details>` : ''}`;
 }
 
 // De hartmonitor en de ring leven in de pagina: de lijn tekent zich naar de breedte, de ring telt per seconde af.

@@ -33,6 +33,9 @@ switch ($action) {
     case 'settings_health':
         out(['items' => SetHealth::items()]);
 
+    case 'settings_tiles':   // 1.405.0: de stand per onderdeel op de tegels van het groepsoverzicht
+        out(['tiles' => SetTiles::all()]);
+
     case 'security':
         $key = AgentCrypto::key();
         $until = (int) setting('enc_key_old_until', '0');

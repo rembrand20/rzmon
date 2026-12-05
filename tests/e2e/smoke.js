@@ -97,6 +97,10 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   await pg.waitForTimeout(1200);
   const grp = await pg.evaluate(() => ({ view: document.querySelector('#tab-settings').classList.contains('set-grpview'), tiles: document.querySelectorAll('#set-grpov .set-tile').length, hash: location.hash }));
   if (!grp.view || grp.tiles < 2 || grp.hash !== '#settings/grp-agents') throw new Error('Instellingen → Agents (de groepsnaam) toont geen overzicht met tegels: ' + JSON.stringify(grp));
+  // 1.405.0: de tegels krijgen de stand van het onderdeel (na het ophalen van settings_tiles)
+  await pg.waitForFunction(() => document.querySelectorAll('#set-grpov .set-tile-s').length >= 2, null, { timeout: 8000 }).catch(() => {});
+  const stand = await pg.evaluate(() => [...document.querySelectorAll('#set-grpov .set-tile-s')].map((e) => e.textContent.trim()));
+  if (stand.length < 2 || stand.some((t) => !t || t.includes('{'))) throw new Error('Tegels zonder stand per onderdeel: ' + JSON.stringify(stand));
   await pg.click('#set-grpov .set-tile[data-set-go="sudo"]');
   await pg.waitForTimeout(1200);
   const sub = await pg.evaluate(() => ({ hash: location.hash, view: document.querySelector('#tab-settings').classList.contains('set-grpview'), shown: [...document.querySelectorAll('#tab-settings [data-sk]')].filter((c) => c.offsetParent).map((c) => c.dataset.sk), pn: !document.querySelector('#set-pn').hidden }));

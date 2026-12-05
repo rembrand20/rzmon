@@ -6719,5 +6719,22 @@ ok(AgentConf::view($acId)['local'] === ['DOCKER'], 'wat op de server zelf staat 
 q('DELETE FROM agent_data WHERE host_id = ?', [$acId]);
 q('DELETE FROM hosts WHERE id = ?', [$acId]);
 
+// 1.405.0: de stand per onderdeel op de tegels van het groepsoverzicht
+$stOld = [setting('pushover_enabled', '0'), setting('pushover_user', ''), setting('ntfy_enabled', '0'), setting('email_enabled', '0'), setting('ha_webhook_enabled', '0'), setting('webpush_enabled', '0')];
+foreach (['ntfy_enabled', 'email_enabled', 'ha_webhook_enabled', 'webpush_enabled'] as $k) {
+    save_setting($k, '0');
+}
+save_setting('pushover_enabled', '1');
+save_setting('pushover_user', 'ci-test');
+$stT = SetTiles::all();
+ok(($stT['channels'] ?? null) === ['t' => '1 kanaal aan', 'on' => true] && isset($stT['backup']['t'], $stT['users']['t'], $stT['update']['t'])
+    && !array_filter($stT, static fn($v) => !is_string($v['t']) || $v['t'] === '' || !array_key_exists('on', $v)),
+    'tegels: per onderdeel een korte stand (tekst en aan/uit), kanalen geteld');
+save_setting('pushover_enabled', '0');
+ok((SetTiles::all()['channels']['on'] ?? null) === false, 'tegels: geen kanaal aan = uit');
+foreach (['pushover_enabled', 'pushover_user', 'ntfy_enabled', 'email_enabled', 'ha_webhook_enabled', 'webpush_enabled'] as $i => $k) {
+    save_setting($k, (string) $stOld[$i]);
+}
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

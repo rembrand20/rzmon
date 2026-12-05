@@ -87,8 +87,10 @@ en het deel dat je leest licht op. Onderaan gaan **← Vorige** en **Volgende �
 dezelfde groep.
 
 Klik in het menu op de naam van een groep (bijvoorbeeld **Monitoring**) voor een overzicht van die groep: een tegel per
-onderdeel, met wat het doet. Vraagt er iets aandacht, dan staat dat met een bolletje op de tegel. Klik op een tegel om
-het onderdeel te openen.
+onderdeel, met wat het doet. Onder de naam staat in één regel hoe het onderdeel ervoor staat, bijvoorbeeld *3 kanalen
+aan*, *automatisch · laatste 2 uur geleden* of *8 IP-adressen geblokkeerd*. Een groen bolletje voor die regel betekent
+dat het onderdeel aan staat, een leeg bolletje dat het uit staat. Vraagt er iets aandacht, dan staat dat met een oranje of
+rood bolletje achter de naam, met de reden onderaan de tegel. Klik op een tegel om het onderdeel te openen.
 
 Wat je verandert, wordt meteen opgeslagen. Bovenaan, naast het kruimelpad, zie je of het gelukt is.
 
