@@ -120,7 +120,7 @@ func refreshUnitAt(p string) (changed bool, err error) {
 // unitRefreshAuto: in een ronde: alleen als er iets te doen is, en alleen als bijwerken vanuit RzSense aan staat.
 // Afgeschermd (/etc alleen-lezen) via een tijdelijke systemd-eenheid.
 func unitRefreshAuto() {
-	if conf, _ := readShellConf(bashConfPath()); conf["REMOTE_UPDATE"] == "0" {
+	if conf, _ := agentConf(); conf["REMOTE_UPDATE"] == "0" {
 		return
 	}
 	need := daemonWanted() && underSystemd() // 0.39.0: van de timer naar de daemon

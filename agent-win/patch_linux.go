@@ -295,7 +295,7 @@ func startUpgrade(o pkgOrder) {
 	if !pkgIDRe.MatchString(o.ID) {
 		return
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

@@ -186,7 +186,7 @@ func collectCertsNow(sources []string) []map[string]any {
 
 // collectCertsLinux: de certificaten uit de lijst, hooguit eens per CERT_INTERVAL opnieuw (in de eigen map van de Go-agent)
 func collectCertsLinux() []map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

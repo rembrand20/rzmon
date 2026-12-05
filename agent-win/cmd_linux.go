@@ -156,7 +156,7 @@ func collectCmdLinux() map[string]any {
 	if len(checks) == 0 {
 		return nil
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	dir := cmdDir()
 	_ = os.MkdirAll(dir, 0o700)
 	res := map[string]any{}
@@ -253,7 +253,7 @@ func cmdRunOne(id string) int {
 	if !modeActive() {
 		return 1
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	for _, c := range parseCmdChecks(readText(filepath.Join(bashCachePath(), "tests.cache"))) {
 		if c.id != id || c.cmd == "" {
 			continue

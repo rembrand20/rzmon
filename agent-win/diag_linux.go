@@ -145,7 +145,7 @@ const connectHint, updateHint = "sudo rzsense connect", "sudo rzsense update --c
 
 // keyFile: het bestand met de eigen sleutel (zoals loadBashConfig het vindt)
 func keyFile() string {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	for _, d := range bashKeyDirs(conf) {
 		for _, n := range []string{"agent.key", "key"} {
 			p := filepath.Join(d, n)

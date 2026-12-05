@@ -71,7 +71,10 @@ final class AgentAudit
         return in_array($key, self::off($hostId), true);
     }
 
-    /** "IDS_BLOCK=0 (IDS blokkeren en processen stoppen), …" in de taal van de gebruiker @param list<string> $keys */
+    /**
+     * "IDS_BLOCK=0 (IDS blokkeren en processen stoppen), …" in de taal van de gebruiker
+     * @param list<string> $keys
+     */
     public static function offText(array $keys): string
     {
         return implode(', ', array_map(static fn($k) => self::OFF[$k][0] . ' (' . t(self::OFF[$k][1]) . ')', array_filter($keys, static fn($k) => isset(self::OFF[$k]))));
@@ -193,6 +196,8 @@ final class AgentAudit
                 'sched' => preg_replace('/[^a-z]/', '', (string) ($c['sched'] ?? '')),
                 'off' => array_values(array_unique(array_filter(array_map('strval', array_slice((array) ($c['off'] ?? []), 0, 30)), static fn($k) => isset(self::OFF[$k])))),
                 'go' => (int) !empty($in['go']),
+                // 1.401.0: welke instellingen uit RzSense op de server zelf staan (die winnen)
+                'set' => array_values(array_unique(array_filter(array_map('strval', array_slice((array) ($c['set'] ?? []), 0, 30)), static fn($k) => isset(AgentConf::KEYS[$k])))),
             ];
             self::$off[$hid] = $cfg['off'];
             $st->execute([$hid, 'cfg', json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now]);

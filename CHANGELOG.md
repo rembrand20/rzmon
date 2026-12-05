@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
 - **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
 - **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
 - **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
 - **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
-- **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
+
+## 1.401.0 – 2026-12-05
+### Nieuw
+- **Instellingen van de agent per server in RzSense.** In de Agent Manager staat nu **⚙️ Instellingen voor deze server**. Daar stel je in welke certificaten de agent uitleest (en waar hij ze zoekt, en hoe vaak), of hij Podman en Docker bekijkt (en voor welke gebruikers), de diepere service-controle, en uit welk logbestand hij logins leest. Je hoeft daarvoor niet meer op de server in te loggen.
+  - **De grenzen blijven op de server.** `IDS_BLOCK`, `COMMANDS`, `HEAL`, `LOG_DIRS_MAX`, `REMOTE_UPDATE` en dergelijke kun je hier niet instellen. Zo kan niemand ze via RzSense ruimer zetten.
+  - **Op de server wint.** Staat een regel in het instellingenbestand op de server, dan geldt die. RzSense laat dat zien met 🔒.
+  - **Veilig.** De waarden gaan alleen versleuteld naar de agent, en de agent controleert ze zelf nog eens.
+  - Dit werkt met de Go-agent op Linux. De bash-agent (TrueNAS, Home Assistant) gebruikt alleen zijn eigen instellingenbestand.
+- Nieuwe Go-agent 0.47.0 (nodig voor de instellingen vanuit RzSense).
 
 ## 1.400.0 – 2026-12-05
 ### Nieuw

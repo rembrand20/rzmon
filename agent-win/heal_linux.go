@@ -86,7 +86,7 @@ func runHealLinux() {
 	if !strings.Contains(tests, "\theal\t") {
 		return
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -215,7 +215,7 @@ func healReport() (results []json.RawMessage, cmds []string) {
 			results = append(results, json.RawMessage(l))
 		}
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -260,7 +260,7 @@ func runHealCommands(orders [][]any) {
 	if len(orders) == 0 {
 		return
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

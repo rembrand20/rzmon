@@ -834,7 +834,7 @@ type idsRun struct {
 // (isoleren en accounts vergrendelen staan daar los van).
 func collectIdsLinux(c *Config) idsRun {
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	r := idsRun{commit: func() {}}
 	mode := idsMode(tests)
 	var fw fwResult
@@ -911,7 +911,7 @@ func collectIdsLinux(c *Config) idsRun {
 // idsDryRun: voor de proef: wat de Go-agent zou zetten (firewall en isoleren). Er wordt niets uitgevoerd.
 func idsDryRun(obs map[string]any, c *Config) {
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	obs["fw"] = fwDryRun(tests, c, conf)
 	if iso := isoDryRun(tests, c); iso != nil {
 		obs["iso"] = iso

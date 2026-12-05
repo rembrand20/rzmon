@@ -73,7 +73,7 @@ func readShellConf(path string) (map[string]string, error) {
 
 // loadBashConfig: adres, reserve-adres, vingerafdrukken en de eigen sleutel van de bash-agent. Alleen lezen.
 func loadBashConfig() (*Config, error) {
-	conf, err := readShellConf(bashConfPath())
+	conf, err := agentConf()
 	if err != nil {
 		return nil, fmt.Errorf("instellingen van de agent niet te lezen (%s): %w", bashConfPath(), err)
 	}
@@ -315,7 +315,7 @@ func coreCollect(wait time.Duration) map[string]any {
 
 // bashReserve: het adres van de reserve-RzSense dat de bash-agent van RzSense kreeg ("adres controle"); alleen lezen (0.38.0)
 func bashReserve() string {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	for _, d := range bashKeyDirs(conf) {
 		if s := strings.TrimSpace(readText(filepath.Join(d, "reserve"))); s != "" {
 			return s

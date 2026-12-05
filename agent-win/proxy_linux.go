@@ -652,7 +652,7 @@ func (g *proxyGuard) run() map[string]any {
 
 // collectProxyLinux: het onderdeel "proxy" van het rapport (alleen als root en met de rol reverse proxy in RzSense)
 func collectProxyLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || conf["PROXY_GUARD"] == "0" || !hasLinePrefix(tests, "0\tproxy\t") {
 		return nil
@@ -667,7 +667,7 @@ func collectProxyLinux() map[string]any {
 // proxyObserve: voor de proef: welke proxy en welke sites de Go-agent ziet, en welk beleid hij zou schrijven (de
 // vingerafdruk van de twee bestanden). Hij schrijft niets, test niets en herlaadt niets.
 func proxyObserve() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || conf["PROXY_GUARD"] == "0" || !hasLinePrefix(tests, "0\tproxy\t") {
 		return nil

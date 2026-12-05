@@ -129,7 +129,7 @@ func cliLinux(args []string) bool {
 		}
 		os.Exit(cmdRunOne(os.Args[2]))
 	case "log-test": // voor de tests: log-allowed <pad…> | check | scan | browse | ship
-		conf, _ := readShellConf(bashConfPath())
+		conf, _ := agentConf()
 		if conf == nil {
 			conf = map[string]string{}
 		}
@@ -246,7 +246,7 @@ func cliLinux(args []string) bool {
 			os.Exit(2)
 		}
 		tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-		conf, _ := readShellConf(bashConfPath())
+		conf, _ := agentConf()
 		var v any
 		switch os.Args[2] {
 		case "fw":
@@ -736,7 +736,7 @@ func cmdShadow(quiet bool) int {
 		core["apps_obs"] = map[string]any{"n": len(appsRunning())}
 	}
 	// 0.30.0: staan de endpoint-sensoren aan, dan de stand van de sensoren op deze server (de Go-agent verandert hier niets)
-	if conf, _ := readShellConf(bashConfPath()); edrWanted(readText(filepath.Join(bashCachePath(), "tests.cache")), conf) {
+	if conf, _ := agentConf(); edrWanted(readText(filepath.Join(bashCachePath(), "tests.cache")), conf) {
 		core["edr_obs"] = edrInfo(conf, false)
 	}
 	if paths, _ := collectPathLinux(false); paths != nil { // 0.17.0: pad-checks (zonder iperf3)

@@ -455,7 +455,7 @@ func afterRun(c *Config, r *runReply) {
 	}
 	if sentEdr.commit != nil && sentEdr.json != nil { // de verstuurde gebeurtenissen uit de wachtrij
 		sentEdr.commit()
-		conf, _ := readShellConf(bashConfPath())
+		conf, _ := agentConf()
 		edrYaraUpdate(r.EdrYara)
 		edrKillNow(r.EdrKill, conf, edrSelfFrom(readText(filepath.Join(bashCachePath(), "tests.cache")), &Config{}).root)
 	}

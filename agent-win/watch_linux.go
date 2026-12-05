@@ -227,7 +227,7 @@ func cmdWatch() int {
 	}
 	for {
 		tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-		conf, _ := readShellConf(bashConfPath())
+		conf, _ := agentConf()
 		rtOn := conf["REALTIME"] != "0" && hasLinePrefix(tests, "0\trealtime\t1")
 		edrOn := isRoot() && edrWanted(tests, conf)
 		if !modeActive() || (!rtOn && !edrOn) {
@@ -403,7 +403,7 @@ func watchEnsure() {
 		return
 	}
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	want := modeActive() && ((conf["REALTIME"] != "0" && hasLinePrefix(tests, "0\trealtime\t1")) || (isRoot() && edrWanted(tests, conf)))
 	active, _ := systemctlActive(watchUnit)
 	switch {

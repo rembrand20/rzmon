@@ -373,7 +373,7 @@ func olderThan(file string, d time.Duration) bool {
 
 // collectRansomLinux: het onderdeel "ransom" van het rapport (alleen als root; RANSOM=0 zet het op deze server uit)
 func collectRansomLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if !isRoot() || conf["RANSOM"] == "0" {
 		return nil
 	}
@@ -555,7 +555,7 @@ func collectRansomLinux() map[string]any {
 // ransomObserve: voor de proef: welke mappen bewaakt zouden worden en welke er te kiezen zijn. De Go-agent plaatst in
 // de proef geen lokaasbestanden en houdt geen eigen stand bij.
 func ransomObserve() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	cfg := rsParse(tests)
 	if !isRoot() || conf["RANSOM"] == "0" || !cfg.on {

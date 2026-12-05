@@ -110,7 +110,7 @@ func rzsenseSelf() {
 }
 
 func selfUpdateOff() bool {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if v, ok := conf["RZSENSE_SELFUPDATE"]; ok && v == "0" {
 		return true
 	}

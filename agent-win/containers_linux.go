@@ -566,7 +566,7 @@ func podmanJSON(a, b, raw []string, vsize map[string]float64) map[string]any {
 // collectContainersLinux: het onderdeel "podman" (nil zonder podman en docker) en wat deze ronde niet antwoordde.
 // between: wat er tussen de twee metingen gebeurt (de rest van de ronde); zonder: 2 seconden wachten.
 func collectContainersLinux(between func()) (podman map[string]any, busy string) {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -616,7 +616,7 @@ var sentHbFiles []string // de heartbeats die met dit rapport meegingen
 // collectHeartbeatsLinux: de regels die rzmon-hb in de wachtrij zette: oudste eerst, hooguit 100, alleen in precies de
 // vorm die rzmon-hb schrijft (iedereen mag in de map schrijven). Een ongeldig bestand gaat weg.
 func collectHeartbeatsLinux() []json.RawMessage {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

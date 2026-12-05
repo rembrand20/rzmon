@@ -156,7 +156,7 @@ func avStamp(file string) {
 
 // collectAvLinux: het onderdeel "av" van het rapport
 func collectAvLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || conf["PROXY_GUARD"] == "0" || !hasLinePrefix(tests, "0\tav\t") {
 		return nil

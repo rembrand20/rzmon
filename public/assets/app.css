@@ -7251,3 +7251,10 @@ body.no-anim .rs-flow::after { animation: none; left: 30%; }
 .mds-big { border: 0; background: var(--card-2); border-radius: 14px; font-weight: 600; }
 .mds-big.pri { background: var(--primary); color: #fff; }
 .mds-link { font-weight: 600; }
+
+/* 1.401.0: Agent Manager → ⚙️ Instellingen voor deze server */
+.agent-conf:empty { display: none; }
+.agent-conf .ac-grid { display: grid; gap: 8px; margin: 8px 0; }
+.agent-conf .ac-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; align-items: center; font-size: .9em; }
+.agent-conf .ac-row input, .agent-conf .ac-row select { width: 100%; min-width: 0; }
+@media (max-width: 640px) { .agent-conf .ac-row { grid-template-columns: 1fr; gap: 4px; } }

@@ -6667,5 +6667,24 @@ ok($offOut['k'] === 'notified' && str_contains($offOut['text'], 'IDS_BLOCK=0'), 
 q('DELETE FROM agent_data WHERE host_id = ?', [$offId]);
 q('DELETE FROM hosts WHERE id = ?', [$offId]);
 
+section('Instellingen van de agent vanuit RzSense (1.401.0)');
+ok(AgentConf::clean('CERTS', ' /etc/ssl/a.pem   example.org:443 ') === '/etc/ssl/a.pem example.org:443', 'CERTS: bestanden en host:poort, spaties opgeruimd');
+ok(AgentConf::clean('CERTS', 'example.org:99999') === null && AgentConf::clean('CERT_DIRS', '/opt/../etc') === null, 'ongeldige poort of .. in een pad: geweigerd');
+ok(AgentConf::clean('AUTH_LOGS', '/etc/shadow') === null && AgentConf::clean('AUTH_LOGS', '/var/log/secure') === '/var/log/secure', 'AUTH_LOGS alleen onder /var/log');
+ok(AgentConf::clean('IDS_BLOCK', '1') === null && AgentConf::clean('LOG_DIRS_MAX', '/') === null && AgentConf::clean('COMMANDS', 'root') === null, 'de grenzen kunnen niet vanuit RzSense');
+ok(AgentConf::clean('CERT_INTERVAL', '60') === null && AgentConf::clean('CERT_INTERVAL', '900') === '900', 'CERT_INTERVAL tussen 5 minuten en een dag');
+ok(AgentConf::clean('PODMAN_USERS', 'none') === 'none' && AgentConf::clean('PODMAN_USERS', 'root; rm') === null, 'PODMAN_USERS: none, auto of namen');
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-conf', '10.0.0.89', 'agent')");
+$acId = (int) q("SELECT id FROM hosts WHERE name = 'ci-conf'")->fetchColumn();
+ok(is_string(AgentConf::save($acId, ['DOCKER' => 'misschien'])), 'opslaan met een ongeldige waarde: foutmelding');
+ok(AgentConf::save($acId, ['DOCKER' => '0', 'CERTS' => '', 'IDS_BLOCK' => '1']) === ['DOCKER' => '0'], 'opslaan: leeg = weg, onbekende sleutels genegeerd');
+ok(AgentConf::agentLines($acId, false) === [] && AgentConf::agentLines($acId, true) === ["0\tconf\tDOCKER\t0"], 'alleen in een versleuteld antwoord naar de agent');
+ok(str_contains(agent_tests_text($acId, true), "0\tconf\tDOCKER\t0") && !str_contains(agent_tests_text($acId, false), "\tconf\t"), 'in de lijst voor de agent, alleen versleuteld');
+$acSt = db()->prepare('REPLACE INTO agent_data (host_id, metric, value, updated_at) VALUES (?, ?, ?, ?)');
+AgentAudit::fromAgent(q('SELECT * FROM hosts WHERE id = ?', [$acId])->fetch(), ['go' => 1, 'cfg' => ['conf' => '/etc/rzsense/agent.conf', 'perm' => '600', 'set' => ['DOCKER', 'HEAL', 'x']]], $acSt, now(), null);
+ok(AgentConf::view($acId)['local'] === ['DOCKER'], 'wat op de server zelf staat (wint), alleen bekende sleutels');
+q('DELETE FROM agent_data WHERE host_id = ?', [$acId]);
+q('DELETE FROM hosts WHERE id = ?', [$acId]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

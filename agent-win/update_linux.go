@@ -80,7 +80,7 @@ func selfUpdateLinux(c *Config, version, sha string) {
 	}
 	stamp := time.Now().Format("2006-01-02 15:04:05")
 	fail := func(why string) { writeState("update.last", stamp+" ✘ bijwerken naar "+version+" mislukt: "+why) }
-	if conf, _ := readShellConf(bashConfPath()); conf["REMOTE_UPDATE"] == "0" {
+	if conf, _ := agentConf(); conf["REMOTE_UPDATE"] == "0" {
 		fail("bijwerken vanuit RzSense staat uit (REMOTE_UPDATE=0); voer het installatiecommando zelf uit")
 		return
 	}

@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.47.0 – 2026-12-05
+- **Linux: instellingen vanuit RzSense.** Certificaten (`CERTS`, `CERT_DIRS`, `CERT_INTERVAL`), containers (`PODMAN`, `DOCKER`, `PODMAN_USERS`), `SERVICE_DEEP` en het logbestand voor logins (`AUTH_LOGS`, `AUTH_SOURCE`) kun je nu per server instellen in de Agent Manager. De agent krijgt ze alleen versleuteld en controleert ze zelf nog eens: paden zonder `..`, `AUTH_LOGS` alleen onder `/var/log`. Staat een regel in het instellingenbestand op de server, dan wint die. De grenzen (`IDS_BLOCK`, `COMMANDS`, `HEAL`, `LOG_DIRS_MAX` …) komen nooit uit RzSense.
+
 ## 0.46.0 – 2026-12-05
 - **Linux: de agent geeft door wat je op de server zelf uitzet** (`IDS_BLOCK=0`, `HEAL=0`, `COMMANDS=0` …), net als de bash-agent 1.127.0. Ook het instellingenbestand en de rechten daarvan gaan mee, zodat de verbindingscontrole in RzSense werkt. 
 

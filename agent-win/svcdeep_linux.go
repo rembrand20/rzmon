@@ -509,7 +509,7 @@ func svcDetailOne(name string, listen []listenEntry, manual []string, now time.T
 // collectSvcDetailLinux: per dienst de details (SERVICE_DEEP=0 zet het uit, zoals bij de bash-agent)
 func collectSvcDetailLinux() map[string]any {
 	out := map[string]any{}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

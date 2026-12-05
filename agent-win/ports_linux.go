@@ -317,7 +317,7 @@ func serviceStatesLinux(names []string) map[string]string {
 }
 
 func collectServicesLinux() map[string]string {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

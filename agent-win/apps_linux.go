@@ -149,7 +149,7 @@ func protectedComm(comm string) bool {
 
 // collectAppsLinux: de onderdelen "apps" en "ioc" van het rapport (alleen als root)
 func collectAppsLinux() (apps map[string]any, ioc map[string]any) {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || tests == "" {
 		return nil, nil
@@ -429,7 +429,7 @@ func sudoDir() string {
 // configuratie nog eens (klopt die niet, dan meteen weg). Een systemd-timer haalt het op tijd weg, ook als de agent er
 // niet meer is. Alleen de eigen rzsense-jit-bestanden worden ooit aangeraakt; nooit voor root. SUDO_JIT=0 zet het uit.
 func collectSudoLinux() []map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	dir := sudoDir()
 	if st, err := os.Stat(dir); !isRoot() || conf["SUDO_JIT"] == "0" || err != nil || !st.IsDir() || !haveCmd("visudo") {
 		return nil

@@ -1875,6 +1875,7 @@ function agentInstructions(h, pairNow = false) {
       <div class="am-hero-bar"><div class="am-chips">${amChips(h)}</div>
         ${isAdmin() ? `<div class="am-hero-btns"><button type="button" class="btn" data-am-test>🧪 ${L('Test')}</button><button type="button" class="btn primary" data-am-rec>＋ ${L('Aanbevolen checks')}</button></div>` : ''}</div>
       <div class="agent-live" id="agent-live"><span class="muted">${L('Status ophalen…')}</span></div>
+      <div class="agent-conf" id="agent-conf"></div>
       <div class="cmd-host-row contact-row">📡 ${L('Contact:')} <div>${contactHtml(h, 'full')}</div></div>
       </section>
       <div class="pg-tools" data-pgtools="am"></div>
@@ -2774,6 +2775,9 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         ${s.failures.map((f) => `<div class="small"><code>${esc(f.ip)}</code> · ${ago(f.created_at)}${+f.n > 1 ? ` (${f.n}×)` : ''} · ${esc(f.reason)}</div>`).join('')}</div>`;
     }
     if (gen === agentPollGen) withMorph(() => { box.innerHTML = html; });   // 1.109.0: wat je openklapte blijft open
+    // 1.401.0: instellingen voor deze server (Go-agent op Linux); één keer tekenen, zodat wat je typt blijft staan
+    const acBox = $('#agent-conf');
+    if (gen === agentPollGen && acBox && !acBox.dataset.done && s.conf && s.os === 'linux-go' && isAdmin()) agentConfRender(hostId, s.conf);
   } catch (ex) {
     if (gen === agentPollGen) box.innerHTML = `<span class="muted small">${esc(ex.message)}</span>`;
   }

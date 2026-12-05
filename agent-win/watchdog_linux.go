@@ -206,7 +206,7 @@ func holdAfter(c *Config, ok bool, id string, max int) (cur *rzHold, released bo
 // watchdogStep: na elke ronde. ok: het rapport kwam aan; errTxt: waarom niet; cronAge: hoe lang de checks in RzSense al
 // niet draaiden (nil = niet meegegeven); hold: een aangekondigde update van RzSense.
 func watchdogStep(ok bool, errTxt string, cronAge *int, hold *rzHold, released bool) {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

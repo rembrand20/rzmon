@@ -234,7 +234,7 @@ func findCerts(dirs []string) []map[string]any {
 // collectCertFoundLinux: het onderdeel "cert_found": één keer per dag opnieuw gezocht, of meteen als RzSense erom
 // vraagt ("certscan") of de mappen veranderen ("certdirs")
 func collectCertFoundLinux() any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	dirs := defaultCertDirs
 	if v, set := conf["CERT_DIRS"]; set {
@@ -479,7 +479,7 @@ var (
 // poort), nooit een commando; het doel wordt hier opnieuw streng gecontroleerd. COMMANDS=0 blokkeert het altijd.
 // Elke aanvraag één keer; per onderdeel hooguit 20 seconden en 6 kB uitvoer.
 func collectDiagLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf["COMMANDS"] == "0" {
 		return nil
 	}

@@ -306,7 +306,7 @@ func authNewLines(conf map[string]string, now int64) (lines, state string) {
 
 // collectAuthLinux: het onderdeel "auth" van het rapport, of nil als RzSense er niet om vraagt of het hier uit staat
 func collectAuthLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

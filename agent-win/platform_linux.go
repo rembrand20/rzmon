@@ -150,7 +150,7 @@ func pvesh(timeout time.Duration, args ...string) json.RawMessage {
 
 // collectPveLinux: het onderdeel "pve" van het rapport, of nil als dit geen Proxmox-host is
 func collectPveLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf["PVE"] == "0" || !haveCmd("pvesh") || !isRoot() {
 		return nil
 	}
@@ -242,7 +242,7 @@ func midclt(timeout time.Duration, args ...string) json.RawMessage {
 
 // collectTruenasLinux: het onderdeel "truenas" van het rapport, of nil als dit geen TrueNAS is
 func collectTruenasLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf["TRUENAS"] == "0" || !haveCmd("midclt") || !isRoot() {
 		return nil
 	}

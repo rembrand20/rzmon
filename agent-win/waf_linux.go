@@ -213,7 +213,7 @@ func tail2(out string) string { return tailJoin(out, 2, 200) }
 
 // collectWafLinux: het onderdeel "waf" van het rapport
 func collectWafLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || conf["PROXY_GUARD"] == "0" || !hasLinePrefix(tests, "0\twaf\t") {
 		return nil

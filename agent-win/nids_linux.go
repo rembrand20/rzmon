@@ -85,7 +85,7 @@ func stoppedText(c *ctrHelper) string {
 
 // collectNidsLinux: het onderdeel "nids" van het rapport
 func collectNidsLinux() map[string]any {
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	if !isRoot() || conf["PROXY_GUARD"] == "0" || !hasLinePrefix(tests, "0\tnids\t") {
 		return nil

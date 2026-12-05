@@ -1074,7 +1074,7 @@ func eveNew(conf map[string]string) (state, alerts string, commit func()) {
 // en de stand. Uit (in RzSense of met EDR=0): regels weg en de wachtrij leeg.
 func collectEdrLinux() edrRun {
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	dir := edrDir()
 	spool, sending := filepath.Join(dir, "edr.spool"), filepath.Join(dir, "edr.sending")
 	if !edrWanted(tests, conf) {
@@ -1281,7 +1281,7 @@ func edrParseCLI(kind string) int {
 			fmt.Printf("%s|%s|%s|%s\n", name, img, act, cmd)
 		}
 	case "info": // de stand van de sensoren zoals in de proef (zonder iets te veranderen)
-		conf, _ := readShellConf(bashConfPath())
+		conf, _ := agentConf()
 		b, _ := json.Marshal(edrInfo(conf, false))
 		fmt.Println(string(b))
 	default:

@@ -612,7 +612,8 @@ switch ($action) {
                  'tools' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'tools'", [$id])->fetchColumn(), true)],
              'watchdog' => ['on' => (bool) $h['watchdog'], 'min' => (int) ($h['watchdog_min'] ?: 5), 'enc' => (bool) $h['enc_seen'],
                  'pushover' => Push::names() !== '', 'push' => Push::names()],
-             'heal_cmds' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'heal_cmds'", [$id])->fetchColumn(), true) ?: []]
+             'heal_cmds' => json_decode((string) q("SELECT value FROM agent_data WHERE host_id = ? AND metric = 'heal_cmds'", [$id])->fetchColumn(), true) ?: [],
+             'conf' => AgentConf::view($id)]
              + agent_daemon_status($id, $h) + agent_go_status($id));
 
     case 'path_info':
@@ -729,6 +730,18 @@ switch ($action) {
         out(['ok' => true]);
 
     // 1.251.0: extra logmappen per server, en een map doorbladeren (agent 1.96.0)
+    case 'agent_conf_save':
+        // 1.401.0: instellingen van de agent voor deze server (alleen gewone instellingen; de grenzen blijven op de server)
+        $in = input();
+        $hid = (int) ($in['host_id'] ?? 0);
+        $r = AgentConf::save($hid, is_array($in['conf'] ?? null) ? $in['conf'] : []);
+        if (is_string($r)) {
+            out(['error' => $r], 422);
+        }
+        AgentCommands::audit((string) $user['username'], 'Instellingen van de agent gewijzigd', (string) (q('SELECT name FROM hosts WHERE id = ?', [$hid])->fetchColumn() ?: $hid) . ': '
+            . ($r ? implode(' ', array_map(static fn($k, $v) => "$k=\"$v\"", array_keys($r), $r)) : '–'));
+        out(['ok' => true, 'conf' => AgentConf::view($hid)]);
+
     case 'log_dirs_save':
         $in = input();
         $hid = (int) ($in['host_id'] ?? 0);

@@ -324,7 +324,7 @@ func collectLogChecksLinux() map[string]any {
 	if !regexp.MustCompile(`(?m)^[0-9]*\tlog\t`).MatchString(tests) {
 		return nil
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -457,7 +457,7 @@ func shipLogsLinux(c *Config) {
 	}
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
 	t := parseTests(tests)
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -734,7 +734,7 @@ func readable(p string) bool { return unix.Access(p, unix.R_OK) == nil }
 // of meteen als RzSense erom vraagt. nil = niets nieuws te melden.
 func logScanLinux(force bool) map[string]any {
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}
@@ -851,7 +851,7 @@ func logScanLinux(force bool) map[string]any {
 // Alleen binnen LOG_DIRS of LOG_DIRS_MAX, alleen namen, groottes en tijden, geen verborgen namen. nil = niets gevraagd.
 func logBrowseLinux() map[string]any {
 	tests := readText(filepath.Join(bashCachePath(), "tests.cache"))
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	if conf == nil {
 		conf = map[string]string{}
 	}

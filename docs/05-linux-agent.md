@@ -159,6 +159,22 @@ Per agent staat in de Agent Manager een lijst met ✅ of ⚠️; op de pagina *S
 
 Meer over sleutels en blokkades staat in [Toegang en beheer](11-toegang-en-beheer.md).
 
+## Instellingen voor deze server (vanuit RzSense)
+
+Met de Go-agent stel je een deel van de instellingen per server in RzSense in: **Agent Manager → ⚙️ Instellingen voor deze server**. Dat zijn:
+
+- **Certificaten**: welke bestanden of `host:poort` de agent uitleest (`CERTS`), in welke mappen hij zoekt (`CERT_DIRS`) en hoe vaak (`CERT_INTERVAL`);
+- **Containers**: Podman en Docker aan of uit, en welke gebruikers rootless containers hebben (`PODMAN_USERS`: `auto`, `none` of namen);
+- **Diepere service-controle** aan of uit (`SERVICE_DEEP`);
+- **Logins**: het logbestand (`AUTH_LOGS`, alleen onder `/var/log`), en of de agent altijd dat bestand leest in plaats van de journal (`AUTH_SOURCE`).
+
+Leeg betekent: de standaard van de agent.
+
+- **De grenzen kun je hier niet instellen.** Alles in de tabel hieronder dat iets uitzet of inperkt (`IDS_BLOCK`, `COMMANDS`, `HEAL`, `LOG_DIRS_MAX`, `REMOTE_UPDATE` …) blijft op de server. Zo kan niemand die via RzSense ruimer zetten.
+- **Op de server wint.** Staat dezelfde regel in het instellingenbestand op de server, dan geldt die. In RzSense staat er dan 🔒 *staat op de server zelf (wint)*.
+- **Veilig.** De waarden gaan alleen versleuteld naar de agent, en de agent controleert ze zelf nog eens.
+- **De bash-agent** (TrueNAS, Home Assistant) gebruikt alleen zijn eigen instellingenbestand.
+
 ## Instellingen op de server
 
 Bijna alles stel je in RzSense in. In `/etc/default/rzmon-agent` (op TrueNAS: `agent.conf` op de pool) kun je per server iets uitzetten of inperken. Wat hier staat, wint van RzSense, en blijft staan bij bijwerken.

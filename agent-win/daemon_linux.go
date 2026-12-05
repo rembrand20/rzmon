@@ -363,7 +363,7 @@ func roundsAsProcess() bool {
 	if os.Getenv("RZSENSE_ROUNDS") == "process" {
 		return true
 	}
-	conf, _ := readShellConf(bashConfPath())
+	conf, _ := agentConf()
 	return conf["RZSENSE_ROUNDS"] == "process"
 }
 
