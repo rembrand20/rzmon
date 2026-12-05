@@ -2007,12 +2007,11 @@ function crumbs() {
   if (tab === 'settings') {
     const f = setFind(setSection);
     const g = f && SET_NAV.find((x) => x[2] === f.group);
-    if (f) {
-      if (g && g[3][0][0] !== f.sub[0]) parts.push({ l: f.group, go: 'settings/' + g[3][0][0] });
+    if (f && setGrpView) parts.push({ l: f.group, go: null });   // 1.402.0: het overzicht van een groep
+    else if (f) {
+      if (g && g[3].length > 1) parts.push({ l: f.group, go: 'settings/grp-' + g[0] });   // 1.402.0: naar het groepsoverzicht
       else if (f.group !== f.sub[1]) parts.push({ l: f.group, go: null });   // 1.330.0: Status en functies is groep én onderdeel: één keer
-      parts.push({ l: f.sub[1], go: 'settings/' + f.sub[0] });
-      const tabs = f.sub[4];
-      if (tabs) { const tb = tabs.find((x) => x[0] === setTab[setSection]) || tabs[0]; parts.push({ l: tb[1], go: null }); }
+      parts.push({ l: f.sub[1], go: null });
     }
   }
   // Filters die aan staan, met ✕ om ze weg te halen
@@ -15652,8 +15651,6 @@ const SET_TAB_OF = { features: 'functies', ids_rules: 'regels', smart: 'drempels
 let setTab = {};   // per onderdeel met tabbladen: het gekozen tabblad
 let setSection = (() => { try { const v = localStorage.getItem('rzmon-set-section') || 'overview'; return ['agents', 'nis2', 'nis2set', 'allchecks', 'ids_hunt'].includes(v) ? 'overview' : v; } catch (e) { return 'overview'; } })();   // 1.277.2: onderdelen die nu eigen pagina's zijn
 let setHealthAt = 0;
-let setGrpSubs = null;   // 1.396.0: de onderdelen van de groepspagina die open is (null = één onderdeel)
-let setGrpSpy = null;
 let setHealth = {};   // onderdeel → slechtste status uit "Hoe staat het ervoor?" (voor de bolletjes in de zijbalk)
 let setHealthWhy = {};   // 1.131.2: onderdeel → de punten zelf (tekst bij het bolletje)
 let setHealthItems = {};   // 1.133.0: onderdeel → de oranje/rode punten (blok "Aandacht nodig" bovenaan de pagina)
@@ -15675,34 +15672,42 @@ function showSettingsSection(id, focusEl) {
     return;
   }
   if (id === 'whitelist') { showTab('ids/blk'); setTimeout(() => { const c = $('#wl-card'); if (c) c.scrollIntoView({ behavior: 'smooth' }); }, 300); return; }   // 1.236.0: whitelist bij de blokkades
-  if (SET_TAB_OF[id]) setTab[SET_ALIAS[id]] = SET_TAB_OF[id];
-  // Gevonden via zoeken in een kaart op een ander tabblad: dat tabblad kiezen
+  // 1.402.0: de groepsnaam in het zijmenu: een overzicht met een tegel per onderdeel (een groep met één onderdeel: dat onderdeel)
+  if (String(id).startsWith('grp-')) {
+    const grp = SET_NAV.find((x) => x[0] === String(id).slice(4));
+    if (grp && grp[3].length > 1) return showSettingsGroup(grp);
+    id = grp ? grp[3][0][0] : 'overview';
+  }
+  setGrpView = null;
+  $('#set-grpov').hidden = true;
+  $('#tab-settings').classList.remove('set-grpview');
+  // Een oud adres van een tabblad (bv. #settings/escalate): naar dat deel van het onderdeel springen
+  let jump = SET_TAB_OF[id] || null;
+  // Gevonden via zoeken in een kaart: naar het deel waar die kaart in staat
   const fk = focusEl && focusEl.closest('[data-sk]') && focusEl.closest('[data-sk]').dataset.sk;
   const f = setFind(SET_ALIAS[id] || id) || setFind('overview');
   setSection = f.sub[0];
   try { localStorage.setItem('rzmon-set-section', setSection); } catch (e) {}
-  // 1.396.0: een groep met meer onderdelen (Monitoring, Agents …) is één pagina met alle kaarten als boxen naast elkaar
-  const gsubs = (SET_NAV.find((x) => x[0] === f.g) || [0, 0, 0, [f.sub]])[3];
-  setGrpSubs = gsubs.length > 1 ? gsubs.map((x) => x[0]) : null;
-  // 1.120.0: tabbladen binnen een onderdeel (bv. Advies: drempels, voorstellen, opschonen); niet op een groepspagina
-  const tabs = setGrpSubs ? null : f.sub[4] || null;
-  if (tabs && fk) { const t = tabs.find((x) => x[2].includes(fk)); if (t) setTab[setSection] = t[0]; }
-  const tab = tabs ? (tabs.find((x) => x[0] === setTab[setSection]) || tabs[0]) : null;
-  $('#set-tabs').hidden = !tabs;
-  $('#set-tabs').innerHTML = tabs ? tabs.map(([k, l]) => `<button type="button" class="seg-btn ${k === tab[0] ? 'active' : ''}" data-set-tab="${k}" role="tab">${esc(l)}</button>`).join('') : '';
-  const cards = setGrpSubs ? gsubs.flatMap((x) => x[2]) : tab ? tab[2] : f.sub[2];
+  // 1.402.0: een onderdeel met delen (vroeger tabbladen) toont alle delen onder elkaar, met kopjes en springknoppen
+  const parts = f.sub[4] || null;
+  setParts = parts;
+  if (parts && fk) { const t = parts.find((x) => x[2].includes(fk)); if (t) jump = t[0]; }
+  if (!parts || !parts.some((x) => x[0] === jump)) jump = null;
+  $('#set-tabs').hidden = !parts;
+  $('#set-tabs').innerHTML = parts ? parts.map(([k, l]) => `<button type="button" class="seg-btn ${k === (jump || parts[0][0]) ? 'active' : ''}" data-set-jump="${k}">${esc(l)}</button>`).join('') : '';
+  const cards = f.sub[2];
   $$('#tab-settings [data-sk]').forEach((c) => c.classList.toggle('set-off', !cards.includes(c.dataset.sk)));
   if (pgEdit === 'set') pgEdit = null;
   pgApply('set');   // 1.160.0: indeling van dit onderdeel (lay-out CC)
   pgTools('set');
-  setGrpLayout(setGrpSubs ? gsubs : null);
+  setPartsLayout(parts);
   // De knop "Instellingen opslaan" alleen bij onderdelen uit dat formulier
   const inForm = cards.some((k) => { const c = $(`#tab-settings [data-sk="${k}"]`); return c && c.closest('#settings-form') && !c.hasAttribute('data-nodirty'); });
   $('#settings-form').classList.toggle('set-noform', !inForm);
   // 1.382.0: de titel met de icoontegel van de groep, in de kleur van het deel van het menu
   $('#set-title').dataset.sec = SET_SEC_OF[f.g] || 'start';
-  const lead = setGrpSubs ? gsubs.map((x) => x[1]).join(' · ') : f.sub[3] || '';
-  $('#set-title').innerHTML = `<span class="set-nav-ic">${f.icon}</span><span>${esc(setGrpSubs ? f.group : f.sub[1])}</span>`;
+  const lead = f.sub[3] || '';
+  $('#set-title').innerHTML = `<span class="set-nav-ic">${f.icon}</span><span>${esc(f.sub[1])}</span>`;
   $('#set-lead').textContent = (!isAdmin() ? '👁 ' + L('Alleen bekijken') + ' · ' : '') + lead;
   if (!isAdmin()) {
     $('#settings-form').classList.add('set-noform');
@@ -15726,8 +15731,6 @@ function showSettingsSection(id, focusEl) {
   crumbs();   // 1.199.0
   // Eén kaart op de pagina: zijn titel is gelijk aan de paginatitel, dus weg (tenzij er knoppen in staan)
   const shown = $$('#tab-settings [data-sk]').filter((c) => !c.classList.contains('set-off'));
-  // 1.384.0: een blok met maar één zichtbare kaart: die kaart over de hele breedte (op een breed scherm bleef de rechterhelft leeg)
-  $$('#tab-settings .settings-grid').forEach((g) => g.classList.toggle('set-solo', shown.filter((c) => g.contains(c)).length <= 1));
   $$('#tab-settings [data-sk] > h2, #tab-settings [data-sk] > .cs2-h h2').forEach((h) => h.classList.toggle('set-dup', shown.length === 1 && shown[0] === h.closest('[data-sk]') && !h.querySelector('button, input, a')));
   renderSettingsNav();
   // 1.189.1: in de zijbalk het gekozen onderdeel in beeld houden
@@ -15736,10 +15739,10 @@ function showSettingsSection(id, focusEl) {
   $('#set-mselect').innerHTML = SET_NAV.map(([g, icon, label, all]) => [g, icon, label, all]).filter((x) => x[3].length).map(([g, icon, label, subs]) => `<optgroup label="${esc(label)}">${subs.map(([k, l]) => `<option value="${k}" ${k === setSection ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('');
   history.replaceState(null, '', '#settings/' + setSection);
   renderSetAttn();
-  cs2Apply(setGrpSubs ? setGrpSubs.find((k) => CS2_SECS.includes(k)) || setSection : setSection);   // 1.312.0: de schone stijl
+  renderSetPn(f);   // 1.402.0: vorige en volgende onderdeel
+  cs2Apply(setSection);   // 1.312.0: de schone stijl
   if (setSection === 'overview' || Date.now() - setHealthAt > 60000) loadSettingsHealth();
-  // 1.396.0: op een groepspagina laden alle onderdelen van de groep
-  (setGrpSubs ? SET_NAV.find((x) => x[0] === f.g)[3] : [[setSection, '', cards]]).forEach(([k, , cs]) => setLoadSub(k, setGrpSubs ? cs : cards));
+  setLoadSub(setSection, cards);
   if (focusEl) {
     // Gevonden via zoeken: ingeklapte "Geavanceerd" openen, ernaartoe en even laten oplichten
     for (let d = focusEl.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
@@ -15749,109 +15752,129 @@ function showSettingsSection(id, focusEl) {
     focusEl.classList.add('set-hit');
     const ctl = focusEl.matches('input, select, textarea') ? focusEl : focusEl.querySelector('input:not([type=hidden]), select, textarea');
     if (ctl) ctl.focus({ preventScroll: true });
-  } else if (setGrpSubs && setSection !== setGrpSubs[0]) setGrpGo(setSection);   // 1.396.0: naar de box van dit onderdeel
+  } else if (jump && jump !== parts[0][0]) setPartGo(jump);   // 1.402.0: naar het kopje van dat deel
   else window.scrollTo(0, 0);
   refreshClamps();
 }
 
-// ---------------------------------------------------------------- 1.396.0: groepspagina's met boxen
-// Een groep met meer onderdelen toont alle kaarten op één pagina, naast elkaar in afgeronde boxen, in de volgorde van het
-// menu. Heeft een onderdeel meer dan één kaart, dan staat er een kopje boven. Het zijmenu springt naar de box en volgt mee
-// bij het scrollen. Er verhuizen geen elementen: de kaarten krijgen alleen een volgorde (CSS order), dus opslaan blijft gelijk.
-function setGrpLayout(gsubs) {
+/** 1.402.0: het overzicht van een groep (de groepsnaam in het zijmenu) */
+function showSettingsGroup(grp) {
+  const [g, icon, label, subs] = grp;
+  setGrpView = g;
+  setParts = null;
+  $('#tab-settings').classList.add('set-grpview');
+  setSection = subs[0][0];   // het zijmenu, de kruimels en de lay-out verwachten een onderdeel
+  $$('#tab-settings [data-sk]').forEach((c) => c.classList.add('set-off'));
+  setPartsLayout(null);
+  pgTools('set');
+  $('#set-tabs').hidden = true;
+  $('#set-tabs').innerHTML = '';
+  $('#settings-form').classList.add('set-noform');
+  $('#set-title').dataset.sec = SET_SEC_OF[g] || 'start';
+  $('#set-title').innerHTML = `<span class="set-nav-ic">${icon}</span><span>${esc(label)}</span>`;
+  $('#set-lead').textContent = L('{n} onderdelen. Kies er een om in te stellen.', { n: subs.length });
+  $('#set-crumb').textContent = L('Instellingen');
+  $('#set-grpov').hidden = false;
+  renderSetGroup(g);
+  renderSetAttn();
+  renderSetPn(null);
+  renderSettingsNav();
+  setPickerSet(setFind(subs[0][0]));
+  crumbs();
+  history.replaceState(null, '', '#settings/grp-' + g);
+  if (Date.now() - setHealthAt > 60000) loadSettingsHealth();
+  window.scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- 1.402.0: één onderdeel per pagina, één box per regel
+// Elk onderdeel heeft weer een eigen pagina (1.396.0 zette een hele groep op één pagina). De kaarten staan onder elkaar,
+// elk over de volle breedte. Een onderdeel met delen (vroeger tabbladen, bv. Kanalen: Kanalen en Escalatie) toont alle
+// delen onder elkaar, elk met een kopje; bovenaan staan springknoppen die blijven staan. Er verhuizen geen elementen: de
+// kaarten krijgen alleen een volgorde (CSS order), dus opslaan blijft gelijk. De groepsnaam in het zijmenu opent een
+// overzicht met een tegel per onderdeel.
+let setParts = null;   // de delen van het onderdeel dat open is: [[sleutel, naam, kaarten], …] (null = geen delen)
+let setGrpView = null;   // de groep waarvan het overzicht open is (null = een onderdeel)
+let setPartSpy = null;
+let setPartJump = 0;
+function setPartsLayout(parts) {
   const tab = $('#tab-settings'), box = $('#set-cards');
   if (!tab || !box) return;
-  tab.classList.toggle('set-grp', !!gsubs);
-  $$('.set-subh', box).forEach((x) => x.remove());
-  $$('[data-sk]', box).forEach((c) => { c.style.removeProperty('--so'); delete c.dataset.grpk; c.classList.remove('set-wide', 'set-lone'); });
-  if (setGrpSpy) { setGrpSpy.disconnect(); setGrpSpy = null; }
-  if (setGrpRO) { setGrpRO.disconnect(); setGrpRO = null; }
-  if (!gsubs) return;
+  tab.classList.toggle('set-grp', !!parts);
+  $$('.set-subh', tab).forEach((x) => x.remove());
+  $$('[data-sk]', box).forEach((c) => { c.style.removeProperty('--so'); delete c.dataset.grpk; });
+  if (setPartSpy) { setPartSpy.disconnect(); setPartSpy = null; }
+  if (!parts) return;
   const anchors = [];
-  gsubs.forEach(([k, l, cards, desc], i) => {
-    const vis = cards.map((sk) => $(`[data-sk="${sk}"]`, box)).filter((c) => c && !c.hidden && !c.classList.contains('set-off'));
+  parts.forEach(([k, l, cards], i) => {
+    const vis = cards.map((sk) => $(`[data-sk="${sk}"]`, tab)).filter((c) => c && !c.hidden && !c.classList.contains('set-off'));
+    if (!vis.length) return;
     vis.forEach((c, j) => c.style.setProperty('--so', String(i * 100 + j + 1)));
-    let a = vis[0];
-    if (vis.length > 1) {
-      a = document.createElement('div');
-      a.className = 'set-subh';
-      a.style.setProperty('--so', String(i * 100));
-      a.innerHTML = `<h2>${esc(l)}</h2>${desc ? `<p class="muted small">${esc(desc)}</p>` : ''}`;
-      box.append(a);
-    }
-    if (a) { a.dataset.grpk = k; anchors.push(a); }
+    const a = document.createElement('div');
+    a.className = 'set-subh';
+    a.style.setProperty('--so', String(i * 100));
+    a.innerHTML = `<h2>${esc(l)}</h2>`;
+    a.dataset.grpk = k;
+    if (box.contains(vis[0])) box.append(a);
+    else vis[0].before(a);   // Status en functies: die kaarten staan boven #set-cards, al in de goede volgorde
+    anchors.push(a);
   });
-  // Het onderdeel dat bovenaan in beeld is, licht op in het zijmenu
+  // Het deel dat bovenaan in beeld is, licht op bij de springknoppen
   if ('IntersectionObserver' in window) {
-    setGrpSpy = new IntersectionObserver((ents) => {
+    setPartSpy = new IntersectionObserver((ents) => {
       const e = ents.filter((x) => x.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top)[0];
-      if (e && !setGrpJump) setGrpMark(e.target.dataset.grpk);
-    }, { rootMargin: '-15% 0px -70% 0px' });
-    anchors.forEach((a) => setGrpSpy.observe(a));
+      if (e && !setPartJump) setPartMark(e.target.dataset.grpk);
+    }, { rootMargin: '-20% 0px -65% 0px' });
+    anchors.forEach((a) => setPartSpy.observe(a));
   }
-  // 1.396.1: opnieuw passen als een box van grootte verandert (inhoud geladen, venster breder of smaller)
-  setGrpFit();
-  [300, 1200, 3000].forEach((ms) => setTimeout(setGrpFit, ms));   // inhoud die later binnenkomt (tabellen, lijsten)
-  if ('ResizeObserver' in window) {
-    let t = 0;
-    setGrpRO = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(setGrpFit, 150); });
-    setGrpRO.observe(box);
-    $$('[data-sk]', box).filter((c) => c.style.getPropertyValue('--so')).forEach((c) => setGrpRO.observe(c));
+  // Helemaal bovenaan: het eerste deel
+  if (!setPartsLayout.top) {
+    setPartsLayout.top = true;
+    window.addEventListener('scroll', () => { if (setParts && !setPartJump && window.scrollY < 40 && !$('#tab-settings').hidden) setPartMark(setParts[0][0]); }, { passive: true });
   }
 }
 
-let setGrpRO = null;
-/**
- * 1.396.1: hooguit twee boxen naast elkaar. Een box waarvan de inhoud niet in een halve breedte past (een tabel, een lijst,
- * of iets dat horizontaal zou moeten scrollen) gaat over de hele breedte, en blijft dat tot je de pagina opnieuw opent.
- * Een box die daarna alleen op zijn rij staat, neemt ook de hele breedte.
- */
-function setGrpFit() {
-  const box = $('#set-cards');
-  if (!box || !setGrpSubs || $('#tab-settings').hidden) return;
-  const so = (el) => +el.style.getPropertyValue('--so');
-  const items = [...$$('[data-sk]', box).filter((c) => c.style.getPropertyValue('--so') && !c.hidden && !c.classList.contains('set-off')), ...$$('.set-subh', box)]
-    .sort((a, b) => so(a) - so(b));
-  const two = getComputedStyle(box).gridTemplateColumns.trim().split(/\s+/).length > 1;
-  if (two) items.forEach((c) => { if (!c.classList.contains('set-subh') && !c.classList.contains('set-wide') && !c.classList.contains('set-lone') && setGrpTooWide(c)) c.classList.add('set-wide'); });
-  const full = (c) => !c || c.classList.contains('set-subh') || c.classList.contains('set-wide');
-  let left = true;
-  items.forEach((c, i) => {
-    if (full(c)) { left = true; return; }
-    const lone = left && full(items[i + 1]);
-    c.classList.toggle('set-lone', lone);
-    left = lone ? true : !left;
-  });
-}
-
-/** Past de inhoud van deze box niet in zijn breedte? */
-function setGrpTooWide(c) {
-  if (c.querySelector('table, .al-list')) return true;
-  if (c.scrollWidth > c.clientWidth + 2) return true;
-  return $$('*', c).some((el) => el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && /auto|scroll/.test(getComputedStyle(el).overflowX));
-}
-
-let setGrpJump = 0;
-/** Naar de box van een onderdeel op de groepspagina */
-function setGrpGo(k, smooth) {
-  const a = $(`#set-cards [data-grpk="${k}"]`);
-  setGrpMark(k);
+/** Naar het kopje van een deel */
+function setPartGo(k, smooth) {
+  const a = $(`#tab-settings .set-subh[data-grpk="${k}"]`);
+  setPartMark(k);
   if (!a) return;
-  clearTimeout(setGrpJump);
-  setGrpJump = setTimeout(() => { setGrpJump = 0; }, 900);
+  clearTimeout(setPartJump);
+  setPartJump = setTimeout(() => { setPartJump = 0; }, 900);
   const behavior = smooth && afMotion(null) ? 'smooth' : 'auto';
-  if (setGrpSubs && k === setGrpSubs[0]) window.scrollTo({ top: 0, behavior });
+  if (setParts && k === setParts[0][0]) window.scrollTo({ top: 0, behavior });
   else a.scrollIntoView({ behavior, block: 'start' });
 }
 
-/** Het onderdeel actief maken in het zijmenu (zonder de pagina opnieuw op te bouwen) */
-function setGrpMark(k) {
-  if (!k || !setGrpSubs || !setGrpSubs.includes(k)) return;
-  setSection = k;
-  try { localStorage.setItem('rzmon-set-section', k); } catch (e) {}
-  if (location.hash.startsWith('#settings')) history.replaceState(null, '', '#settings/' + k);
-  $$('.set-nav-subs [data-set-go]').forEach((b) => b.classList.toggle('active', b.dataset.setGo === k));
-  if ($('#set-mselect')) $('#set-mselect').value = k;
+/** De springknop van een deel actief maken */
+function setPartMark(k) {
+  if (!k) return;
+  setTab[setSection] = k;
+  $$('#set-tabs [data-set-jump]').forEach((b) => b.classList.toggle('active', b.dataset.setJump === k));
+}
+
+/** Onderaan: het vorige en het volgende onderdeel van de groep */
+function renderSetPn(f) {
+  const box = $('#set-pn');
+  if (!box) return;
+  const subs = f ? (SET_NAV.find((x) => x[0] === f.g) || [0, 0, 0, []])[3] : [];
+  const i = f ? subs.findIndex((x) => x[0] === f.sub[0]) : -1;
+  box.hidden = subs.length < 2 || i < 0;
+  if (box.hidden) { box.innerHTML = ''; return; }
+  const btn = (x, dir) => `<button type="button" class="set-pn-b ${dir}" data-set-go="${x[0]}"><small>${dir === 'prev' ? '← ' + esc(L('Vorige')) : esc(L('Volgende')) + ' →'}</small><b>${esc(x[1])}</b></button>`;
+  box.innerHTML = (i > 0 ? btn(subs[i - 1], 'prev') : '<span></span>') + (i < subs.length - 1 ? btn(subs[i + 1], 'next') : '');
+}
+
+/** Het overzicht van een groep: per onderdeel een tegel met wat het doet en of er iets aandacht vraagt */
+function renderSetGroup(g) {
+  const grp = SET_NAV.find((x) => x[0] === g);
+  const box = $('#set-grpov');
+  if (!grp || !box) return;
+  const subs = grp[3];
+  box.innerHTML = `<div class="set-tiles">${subs.map(([k, l, , desc]) => {
+    const st = setHealth[k], why = setHealthWhy[k] || [];
+    const txt = st === 'bad' || st === 'warn' ? (why.length === 1 ? String(why[0]) : L('{n} punten vragen aandacht', { n: why.length || 1 })) : '';
+    return `<button type="button" class="set-tile" data-set-go="${k}"><b>${dotFor(st, why)}<span>${esc(l)}</span></b>${desc ? `<span class="set-tile-d">${esc(desc)}</span>` : ''}${txt ? `<em class="${esc(st)}">${esc(txt)}</em>` : ''}</button>`;
+  }).join('')}</div>`;
 }
 
 /** Wat een onderdeel bij het openen laadt (1.396.0: losgemaakt, zodat een groepspagina het voor elk onderdeel doet) */
@@ -15883,7 +15906,7 @@ function setLoadSub(sec, cards) {
   if (sec === 'ids_dns') loadDnsbl();
   if (sec === 'prot') loadProt();   // 1.276.0: van de IDS-pagina naar de portal
   if (sec === 'ids_edr' && cards.includes('ids_rules')) { loadEdrRules(); }   // 1.162.0
-  if (sec === 'db' || (sec === 'perf' && !setGrpSubs)) loadSyscheck();   // 1.151.0: systeemcheck, cron, database, prestaties
+  if (sec === 'db' || sec === 'perf') loadSyscheck();   // 1.151.0: systeemcheck, cron, database, prestaties
   if (sec === 'db') loadSetupInfo();
 }
 
@@ -15891,7 +15914,7 @@ function setLoadSub(sec, cards) {
 function renderSetAttn() {
   const box = $('#set-attn');
   if (!box) return;
-  const items = setSection === 'overview' ? [] : (setGrpSubs || [setSection]).flatMap((k) => setHealthItems[k] || []);   // 1.396.0: op een groepspagina van alle onderdelen
+  const items = setSection === 'overview' || setGrpView ? [] : (setHealthItems[setSection] || []);   // 1.402.0: het groepsoverzicht toont het op de tegels
   renderCardDots(items);
   box.hidden = !items.length;
   if (!items.length) { box.innerHTML = ''; return; }
@@ -15991,9 +16014,9 @@ function renderSettingsNav() {
     sec = s0;
     const one = subs.length === 1;
     return `${secHead}<div class="set-nav-group ${g === f.g ? 'open' : ''}" data-sec="${s0}">
-      <button type="button" data-set-go="${subs[0][0]}" class="set-nav-head ${g === f.g ? 'cur' : ''}" ${g === f.g ? 'aria-current="true"' : ''}><span class="set-nav-ic">${icon}</span><span class="set-nav-l">${esc(label)}</span>${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}${
+      <button type="button" data-set-go="${one ? subs[0][0] : 'grp-' + g}" class="set-nav-head ${g === f.g ? 'cur' : ''}" ${g === f.g ? 'aria-current="true"' : ''}><span class="set-nav-ic">${icon}</span><span class="set-nav-l">${esc(label)}</span>${subs.length === 1 || g !== f.g ? dotFor(worst, why) : ''}${
         one ? '' : chev}</button>
-      <div class="set-nav-subs">${subs.length > 1 ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}</div></div>`;
+      <div class="set-nav-subs">${subs.length > 1 ? subs.map(([k, l]) => `<button type="button" data-set-go="${k}" class="${k === setSection && !setGrpView ? 'active' : ''}">${esc(l)}${dotFor(setHealth[k], setHealthWhy[k])}</button>`).join('') : ''}</div></div>`;
   }).join('');
 }
 
@@ -16133,6 +16156,7 @@ async function loadSettingsHealth() {
     }
   }
   renderSetAttn();
+  if (setGrpView) renderSetGroup(setGrpView);   // 1.402.0: de bolletjes op de tegels
   // 1.323.0: bovenaan Aan de slag (zolang niet alles klaar is); die punten staan dan niet nog eens in de lijst eronder
   const ob = obP ? await obP : null;
   if (ob) { obData = ob; obHealth = items.slice(); }
@@ -16339,9 +16363,6 @@ function initSettingsNav() {
     const hit = b.dataset.hit != null ? $('#set-side')._hits[+b.dataset.hit] : null;
     if (hit) $('#set-search').value = '';
     if ($('#set-side').classList.contains('sheet')) { setSheet(false); $('#set-search').value = ''; }
-    // 1.396.0: een onderdeel op de groepspagina die al open is: alleen naar zijn box
-    const to = SET_ALIAS[b.dataset.setGo] || b.dataset.setGo;
-    if (!hit && setGrpSubs && setGrpSubs.includes(to) && !$('#tab-settings').hidden) { setGrpGo(to, true); return; }
     showSettingsSection(b.dataset.setGo, hit?.el);
     if (!$('#set-side').classList.contains('sheet') && matchMedia('(max-width: 820px)').matches) window.scrollTo({ top: 0 });
   });
@@ -16353,11 +16374,14 @@ function initSettingsNav() {
     const b = e.target.closest('[data-set-go]');
     if (b) showSettingsSection(b.dataset.setGo);
   });
+  // 1.402.0: de tegels van een groepsoverzicht en vorige/volgende onderaan
+  ['#set-grpov', '#set-pn'].forEach((sel) => $(sel)?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set-go]');
+    if (b) showSettingsSection(b.dataset.setGo);
+  }));
   $('#set-tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-set-tab]');
-    if (!b) return;
-    setTab[setSection] = b.dataset.setTab;
-    showSettingsSection(setSection);
+    const b = e.target.closest('[data-set-jump]');   // 1.402.0: springknoppen naar een deel van het onderdeel
+    if (b) setPartGo(b.dataset.setJump, true);
   });
   const search = $('#set-search');
   search.addEventListener('input', renderSettingsNav);

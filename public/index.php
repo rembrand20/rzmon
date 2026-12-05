@@ -846,7 +846,8 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       <h1 class="set-title" id="set-title"></h1>
       <p class="set-lead" id="set-lead"></p>
       <div class="set-attn" id="set-attn" hidden></div>
-      <div class="seg set-tabs" id="set-tabs" role="tablist" hidden></div>
+      <div class="seg set-tabs set-jump" id="set-tabs" role="navigation" aria-label="<?= th('Spring naar') ?>" hidden></div>
+      <div class="set-grpov" id="set-grpov" hidden></div>
       <div class="pg-tools" data-pgtools="set"></div>
       <div data-sk="overview" class="card set-overview" id="set-overview"></div>
       <div data-sk="features" class="card" id="features-card" data-nodirty>
@@ -858,7 +859,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <span class="muted small"><?= th('Klik op een onderdeel om het te openen of te sluiten.') ?></span>
         <button type="button" class="btn" id="set-toggle-all"><?= th('⊞ Alles openen') ?></button>
       </div>
-      <div id="set-cards"><!-- 1.396.0: alle kaarten; op een groepspagina één raster met boxen -->
+      <div id="set-cards"><!-- 1.402.0: de kaarten van één onderdeel, één box per regel; delen met een kopje -->
       <form id="settings-form" class="settings-grid" data-pgrid="set">
 
         <div data-sk="pushover" class="card">
@@ -2247,6 +2248,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
 
       </div>
       </div>
+      <nav id="set-pn" class="set-pn" aria-label="<?= th('Vorige en volgende') ?>" hidden></nav><!-- 1.402.0 -->
       </div>
       </div>
     </section>

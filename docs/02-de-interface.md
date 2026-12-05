@@ -80,6 +80,18 @@ instellingen, met bovenaan **← Terug naar RzSense** en een zoekveld. Het menu 
 bent heeft een gekleurde streep. Op een telefoon staat bovenaan een knop met de groep en het onderdeel waar je bent: tik
 erop en het hele menu opent als paneel. Met het vergrootglas ernaast zoek je meteen een instelling.
 
+Elk onderdeel heeft een eigen pagina. De kaarten staan onder elkaar, elk over de hele breedte, en de pagina gaat mee
+met de breedte van het venster. Heeft een onderdeel meer delen (zoals *Kanalen* met *Escalatie*), dan staan alle delen
+onder elkaar, elk met een kopje. Bovenaan staan knoppen om naar een deel te springen; die blijven staan als je scrolt,
+en het deel dat je leest licht op. Onderaan gaan **← Vorige** en **Volgende →** naar het onderdeel ervoor en erna in
+dezelfde groep.
+
+Klik in het menu op de naam van een groep (bijvoorbeeld **Monitoring**) voor een overzicht van die groep: een tegel per
+onderdeel, met wat het doet. Vraagt er iets aandacht, dan staat dat met een bolletje op de tegel. Klik op een tegel om
+het onderdeel te openen.
+
+Wat je verandert, wordt meteen opgeslagen. Bovenaan, naast het kruimelpad, zie je of het gelukt is.
+
 | Deel | Groep | Onderdelen |
 |---|---|---|
 | Algemeen | **Status en functies** | wat aandacht nodig heeft, en alle functies |
@@ -268,8 +280,9 @@ Kwetsbaarheden, Netwerk, Analyse, de Instellingen, Mijn account en de Agent Mana
 - verberg je met 👁 wat je niet nodig hebt;
 - zet **↺ Standaard** alles terug.
 
-Dit wordt per pagina onthouden, voor je account. In de Instellingen heeft elk onderdeel een eigen indeling. Op een
-telefoon staan de kaarten onder elkaar, in jouw volgorde.
+Dit wordt per pagina onthouden, voor je account. In de Instellingen heeft elk onderdeel een eigen indeling; daar staat
+elke kaart altijd over de hele breedte, dus kies je alleen de volgorde en wat je ziet. Op een telefoon staan de kaarten
+onder elkaar, in jouw volgorde.
 
 ## Het kruimelpad en het detailpaneel
 

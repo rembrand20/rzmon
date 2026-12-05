@@ -12979,4 +12979,8 @@ return [
     '<b>Wat kan hier:</b> certificaten, containers, diepere service-controle en logins. <b>Wat niet:</b> de grenzen, zoals <code>IDS_BLOCK</code>, <code>COMMANDS</code>, <code>HEAL</code> en <code>LOG_DIRS_MAX</code>. Die blijven op de server, zodat niemand ze via RzSense ruimer kan zetten. <b>Op de server wint:</b> staat een regel in het instellingenbestand op de server, dan geldt die. <b>Veilig:</b> de waarden gaan alleen versleuteld naar de agent, die ze zelf nog eens controleert. Leeg = de standaard van de agent.' => '<b>What you can set here:</b> certificates, containers, deeper service check and logins. <b>What not:</b> the limits, such as <code>IDS_BLOCK</code>, <code>COMMANDS</code>, <code>HEAL</code> and <code>LOG_DIRS_MAX</code>. They stay on the server, so nobody can loosen them through RzSense. <b>The server wins:</b> if a line is in the settings file on the server, that one applies. <b>Safe:</b> the values only go to the agent encrypted, and the agent checks them again itself. Empty = the agent\'s default.',
     'De agent gebruikt het bij zijn volgende rapport.' => 'The agent uses it with its next report.',
     'Opgeslagen; de agent gebruikt het bij zijn volgende rapport' => 'Saved; the agent uses it with its next report',
+    'Spring naar' => 'Jump to',
+    'Vorige en volgende' => 'Previous and next',
+    '{n} onderdelen. Kies er een om in te stellen.' => '{n} sections. Pick one to configure.',
+    '{n} punten vragen aandacht' => '{n} items need attention',
 ];

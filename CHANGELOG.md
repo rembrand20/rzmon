@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
 - **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
 - **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
 - **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
 - **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
-- **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
+
+## 1.402.0 – 2026-12-05
+### Nieuw
+- **De beheerportal (Instellingen) is opnieuw ingedeeld.** Elk onderdeel heeft weer een eigen pagina.
+  - **Eén box per regel.** Elke kaart staat over de hele breedte, onder elkaar, en de pagina gaat mee met de breedte van het venster. Velden worden daarbij niet onleesbaar breed.
+  - **Geen tabbladen meer.** Een onderdeel met meer delen (zoals *Kanalen* en *Escalatie*, of *Status* en *Functies*) toont alle delen onder elkaar, elk met een kopje. Bovenaan staan knoppen om naar een deel te springen. Ze blijven staan als je scrolt en laten zien welk deel je leest.
+  - **Overzicht per groep.** Klik in het menu op de naam van een groep (bijvoorbeeld *Monitoring*) en je ziet een tegel per onderdeel, met wat het doet en of er iets aandacht vraagt.
+  - **Vorige en volgende.** Onderaan elke pagina ga je naar het onderdeel ervoor of erna in dezelfde groep.
+  - Oude adressen en bladwijzers (ook van een vroeger tabblad, zoals `#settings/escalate`) springen naar het goede deel.
 
 ## 1.401.0 – 2026-12-05
 ### Nieuw

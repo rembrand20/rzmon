@@ -695,12 +695,11 @@ function crumbs() {
   if (tab === 'settings') {
     const f = setFind(setSection);
     const g = f && SET_NAV.find((x) => x[2] === f.group);
-    if (f) {
-      if (g && g[3][0][0] !== f.sub[0]) parts.push({ l: f.group, go: 'settings/' + g[3][0][0] });
+    if (f && setGrpView) parts.push({ l: f.group, go: null });   // 1.402.0: het overzicht van een groep
+    else if (f) {
+      if (g && g[3].length > 1) parts.push({ l: f.group, go: 'settings/grp-' + g[0] });   // 1.402.0: naar het groepsoverzicht
       else if (f.group !== f.sub[1]) parts.push({ l: f.group, go: null });   // 1.330.0: Status en functies is groep én onderdeel: één keer
-      parts.push({ l: f.sub[1], go: 'settings/' + f.sub[0] });
-      const tabs = f.sub[4];
-      if (tabs) { const tb = tabs.find((x) => x[0] === setTab[setSection]) || tabs[0]; parts.push({ l: tb[1], go: null }); }
+      parts.push({ l: f.sub[1], go: null });
     }
   }
   // Filters die aan staan, met ✕ om ze weg te halen
