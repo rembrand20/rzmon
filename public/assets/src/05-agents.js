@@ -979,6 +979,7 @@ function lwEdit(w) {
         <div class="lw-hist" id="lw-ph" role="img" aria-label="${esc(L('Treffers per 5 minuten, met de drempel'))}"></div>
         <div class="lp-ax" id="lw-pax"></div>
         <div class="lw-times" id="lw-times"></div>
+        <p class="lw-digest small" id="lw-digest" hidden></p>
         <p class="muted small">${L('Zo zie je vóór het bewaren of de drempel te gevoelig is. Oranje: een tijdvak waarin de drempel gehaald werd; door de rustperiode worden vensters dicht bij elkaar één melding.')}</p></div></div>`,
     buttons: [{ label: L('Annuleren'), cls: '', onClick: () => $('#modal').close() }, { label: v.id ? L('Opslaan') : L('Bewaren'), cls: 'primary', submit: true }],
     onSubmit: async (d) => {
@@ -1035,7 +1036,15 @@ async function lwTest(v) {
   $('#lw-pn').textContent = dec(r.count);
   $('#lw-pt').textContent = (r.mode === 'none'
     ? (r.count ? L('keer een melding nu (geen treffer in het venster)') : L('keer: er is een treffer binnen het venster')) + (r.last ? ' · ' + L('laatste treffer {t}', { t: new Date(r.last * 1000).toLocaleString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : ' · ' + L('nog geen treffer gezien'))
-    : L('keer een melding')) + (byHost && r.mode !== 'none' ? ` (${byHost})` : '') + (r.partial ? ' · ' + L('onvolledig: te veel logs') : '');
+    : L('keer een melding')) + (byHost && r.mode !== 'none' ? ` (${byHost})` : '') + (r.partial ? ' · ' + L('onvolledig: te veel logs') : '')
+    // 1.399.2: zoals de echte telling: wat niet meetelde, de speling bij "geen treffers", en internetruis
+    + (r.grace ? ' · ' + L('met {m} min speling', { m: dec(r.grace) }) : '')
+    + (r.skipped && (r.skipped.dup + r.skipped.transient) ? ' · ' + L('{n} regels niet meegeteld (dubbel, of een losse opdracht van systemd-run)', { n: dec(r.skipped.dup + r.skipped.transient) }) : '');
+  const dg = $('#lw-digest');
+  if (dg) {
+    dg.hidden = !r.digest;
+    dg.textContent = r.digest ? '🌅 ' + L('Internetruis: deze meldingen gaan niet naar je telefoon, maar staan op de pagina Meldingen en geteld in de ochtendsamenvatting.') : '';
+  }
   $('#lw-ms').textContent = L('{ms} ms', { ms: dec(r.ms) });
   const m = Math.max(1, ...r.hist, r.mode === 'many' ? r.threshold : 0);
   const thr = r.mode === 'many' ? r.threshold : null;

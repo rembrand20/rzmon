@@ -578,8 +578,24 @@ final class LogWatch
         $from = $now - 86400;
         $per = [];   // sleutel → minuut → aantal
         $last = [];  // sleutel → laatste treffer
+        // 1.399.2: dezelfde filters als de echte telling (onIngest): een tijdelijke unit van systemd-run telt niet als crash,
+        // en dezelfde regel uit twee bronnen (journal én /var/log/messages) telt één keer
+        $crashQ = stripos($r['q'], 'failed with result') !== false;
+        $seen = [];
+        $skip = ['transient' => 0, 'dup' => 0];
         $res = LogStore::scan($p, $from - ($r['mode'] === 'none' ? 0 : $r['win'] * 60), $now, $hosts, $sources, 5.0,
-            function (int $ts, int $hostId) use (&$per, &$last, $r) {
+            function (int $ts, int $hostId, int $sid = 0, mixed $lvl = null, mixed $msg = '') use (&$per, &$last, &$seen, &$skip, $r, $crashQ) {
+                $msg = (string) $msg;
+                if ($crashQ && self::transientUnit($msg)) {
+                    $skip['transient']++;
+                    return;
+                }
+                $dk = $hostId . '|' . $ts . '|' . mb_substr(trim($msg), -160);
+                if (isset($seen[$dk])) {
+                    $skip['dup']++;
+                    return;
+                }
+                $seen[$dk] = true;
                 $k = $r['per_host'] ? $hostId : 0;
                 $m = intdiv($ts, 60);
                 $per[$k][$m] = ($per[$k][$m] ?? 0) + 1;
@@ -640,7 +656,7 @@ final class LogWatch
                 (!$hosts || in_array((int) $s['host_id'], $hosts, true)) && (!$sources || in_array((int) $s['id'], $sources, true)))))) : [0];
             foreach ($keys as $k) {
                 $lh = $last[$k] ?? null;
-                if ($lh === null || $lh < $now - $r['win'] * 60) {
+                if ($lh === null || $lh < $now - $r['win'] * 60 - self::noneGrace($r['win'])) {   // 1.399.2: met de speling, zoals echt
                     $fires[] = ['ts' => $now, 'host' => $k ? ($names[$k] ?? '?') : null, 'n' => 0, 'last' => $lh];
                 }
             }
@@ -651,6 +667,8 @@ final class LogWatch
             $byHost[$f['host'] ?? ''] = ($byHost[$f['host'] ?? ''] ?? 0) + 1;
         }
         return ['fires' => $fires, 'count' => count($fires), 'by_host' => $byHost, 'hist' => $hist, 'max_win' => $maxWin, 'bucket' => $bucket, 'start' => $start,
-            'threshold' => $r['threshold'], 'mode' => $r['mode'], 'last' => $last ? max($last) : null, 'partial' => $res['partial'], 'ms' => $res['ms']];
+            'threshold' => $r['threshold'], 'mode' => $r['mode'], 'last' => $last ? max($last) : null, 'partial' => $res['partial'], 'ms' => $res['ms'],
+            // 1.399.2: wat niet meetelde, en of het internetruis is (dan alleen in de ochtendsamenvatting, niet als melding)
+            'skipped' => $skip, 'digest' => self::digest($r), 'grace' => $r['mode'] === 'none' ? intdiv(self::noneGrace($r['win']), 60) : 0];
     }
 }

@@ -12941,4 +12941,7 @@ return [
     'Internetruis (tegengehouden, niet als melding verstuurd): {l}.' => 'Internet noise (blocked, not sent as a notification): {l}.',
     'updatevenster: de agent werd net bijgewerkt' => 'update window: the agent was just updated',
     '{title} staat te flappen: {n}× van status gewisseld in {window} min (nu {status}). Je hoort pas weer iets als hij {stable} min stabiel is (een eerste critical komt wel meteen).' => '{title} is flapping: changed status {n}× in {window} min (now {status}). You will hear again once it has been stable for {stable} min (a first critical still comes through right away).',
+    'met {m} min speling' => 'with {m} min grace',
+    '{n} regels niet meegeteld (dubbel, of een losse opdracht van systemd-run)' => '{n} lines not counted (duplicate, or a one-off systemd-run command)',
+    'Internetruis: deze meldingen gaan niet naar je telefoon, maar staan op de pagina Meldingen en geteld in de ochtendsamenvatting.' => 'Internet noise: these notifications are not sent to your phone, but appear on the Notifications page and are counted in the morning summary.',
 ];

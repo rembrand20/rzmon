@@ -4832,6 +4832,8 @@ body.no-anim .al2-badge .al2-shape { animation: none !important; }
 .lw-thr { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--crit); pointer-events: none; }
 .lw-thr span { position: absolute; right: 0; top: -1.05rem; font-size: .68rem; color: var(--crit); font-family: ui-monospace, monospace; background: var(--card); padding: 0 .2rem; }
 .lw-times { display: flex; flex-wrap: wrap; gap: .3rem; }
+/* 1.399.2: internetruis: alleen in de ochtendsamenvatting */
+.lw-digest { margin: .4rem 0 0; padding: .35rem .6rem; border-radius: 8px; background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .lw-tm { font-family: ui-monospace, monospace; font-size: .72rem; padding: .02rem .45rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
 .al2-lw { display: grid; }
 .al2-lwl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .1rem .6rem; padding: .35rem .6rem; border-bottom: 1px solid var(--border); }

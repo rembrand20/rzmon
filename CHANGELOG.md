@@ -14,6 +14,15 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 
+## 1.399.2 – 2026-12-05
+### Opgelost
+- **De proef van een vaste zoekactie telt nu zoals de echte melding** (*Logs → Vaste zoekacties*):
+  - bij *geen treffers* met dezelfde speling (een kwart van het venster);
+  - dubbele regels (journal én */var/log/messages*) en losse opdrachten van systemd-run (*run-u123.service*) tellen niet mee, en de proef zegt hoeveel dat er waren;
+  - is de zoekactie internetruis, dan staat erbij dat die meldingen niet naar je telefoon gaan, maar op de pagina *Meldingen* en in de ochtendsamenvatting.
+
+  Eerder kon de proef meldingen laten zien die er echt niet kwamen.
+
 ## 1.399.1 – 2026-12-05
 ### Opgelost
 - **IDS: *Reverse shell* bij verkeer naar de Standby.** Een bash-proces op de Active dat de nooddeur van de Standby bereikte (bv. `bash → 192.168.2.x:8443`), zag de IDS als reverse shell, en hij wilde het stoppen. Verkeer naar RzSense zelf herkende hij alleen aan de adressen uit de URL's van de Standby, en die kunnen een naam of proxy zijn. Nu telt ook het adres waarmee de Standby zich echt bij de Active meldt.

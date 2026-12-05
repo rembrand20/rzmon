@@ -2476,6 +2476,12 @@ ok(is_string(LogWatch::clean(['name' => 'x', 'q' => 'server:ci-a'])) && is_strin
 $lwIn = ['name' => 'ci-ssh', 'q' => '"failed password" server:ci-a', 'mode' => 'many', 'threshold' => 5, 'win' => 5, 'per_host' => 1, 'severity' => STATUS_CRIT, 'rest' => 30, 'recover' => 1];
 $lwSim = LogWatch::simulate($lwIn);
 ok(!isset($lwSim['error']) && $lwSim['count'] >= 1 && count($lwSim['hist']) > 200, 'proef op 24 uur: de 10 mislukte logins van zojuist hadden een melding gegeven');
+// 1.399.2: de proef telt zoals de echte telling: speling bij "geen treffers", wat niet meetelde, en internetruis
+$lwSimW = LogWatch::simulate(['severity' => STATUS_WARN] + $lwIn);
+$lwSimN = LogWatch::simulate(['name' => 'ci-n', 'q' => '"backup completed" server:ci-a', 'mode' => 'none', 'win' => 60, 'severity' => STATUS_WARN]);
+ok($lwSim['digest'] === false && $lwSimW['digest'] === true && $lwSimW['count'] === $lwSim['count'] && $lwSim['skipped'] === ['transient' => 0, 'dup' => 0]
+    && $lwSimN['grace'] === 15 && $lwSim['grace'] === 0,
+    'proef: internetruis (niet bij critical) gemeld, niets overgeslagen, "geen treffers" met 15 min speling bij een uur');
 $lwId = LogWatch::save(null, $lwIn, 'ci');
 $lwNone = LogWatch::save(null, ['name' => 'ci-backup', 'q' => '"backup completed" server:ci-a', 'mode' => 'none', 'win' => 60, 'severity' => STATUS_WARN], 'ci');
 ok(is_int($lwId) && is_int($lwNone), 'zoekacties bewaard');
@@ -2531,6 +2537,9 @@ LogStore::ingest(['id' => $ha, 'name' => 'ci-a'], "rzlogs1\tci-lw8\t$lwDup\t0\t+
     . "L\t$lsA\t$lwDup\t" . gmdate('Y-m-d H:i:s', $lwDup) . " systemd[1]: ci-dup.service: Failed with result 'exit-code'.\n"
     . "L\t$lsA\t$lwDup\t" . gmdate('Y-m-d H:i:s', $lwDup) . " systemd[1]: ci-dup.service: Failed with result 'exit-code'.\n");
 ok(!q('SELECT COUNT(*) FROM alerts WHERE log_watch LIKE ?', [$lwCr . ':%'])->fetchColumn(), 'dezelfde regel twee keer (journal én messages): telt één keer, onder de drempel');
+// 1.399.2: de proef telt net zo: de tijdelijke units en de dubbele regel tellen niet mee, dus geen melding
+$lwCrSim = LogWatch::simulate(['name' => 'ci-crash', 'q' => '"failed with result" server:ci-a', 'mode' => 'many', 'win' => 15, 'threshold' => 2, 'severity' => STATUS_WARN]);
+ok($lwCrSim['count'] === 0 && $lwCrSim['skipped']['transient'] >= 3 && $lwCrSim['skipped']['dup'] >= 1, 'proef: tijdelijke units en dubbele regels tellen niet mee, net als echt');
 LogWatch::delete($lwCr);
 $lwAll = LogWatch::all();
 // 1.399.0: IDS: de regel zonder het proces; het opstartscript van de RzSense-container is RzSense zelf (niet als root)

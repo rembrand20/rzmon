@@ -514,7 +514,10 @@ In die mappen leest de agent alleen bestanden die op een log lijken (`.log`, `.o
 - **Melden als:** *te veel treffers* (bijvoorbeeld `"failed password"` 10 keer in 5 minuten) of *geen treffers* (handig voor `"backup completed"`). Bij *geen treffers* krijgt het venster een speling van een kwart (10 tot 60 minuten): een cron die elk uur draait, geeft dan geen melding als hij net na de rand van het uur komt.
 - Dezelfde regel die uit twee bronnen komt (journal én */var/log/messages*), telt één keer. Een zoekactie op *failed with result* (zoals *Dienst crasht*) telt geen losse opdrachten van systemd-run mee (*run-u123.service*).
 - Per server apart of alle servers samen, met ernst, rustperiode en herstelmelding.
-- De **proef** laat vooraf zien hoe vaak de zoekactie de afgelopen 24 uur had gemeld.
+- De **proef** laat vooraf zien hoe vaak de zoekactie de afgelopen 24 uur had gemeld. Hij telt precies zoals de echte melding:
+  - met de speling bij *geen treffers*;
+  - zonder dubbele regels en losse opdrachten van systemd-run (hoeveel dat er waren, staat erbij);
+  - is het internetruis (wachtwoorden raden, onbekende gebruikers, fail2ban), dan zegt hij dat die meldingen niet naar je telefoon gaan, maar alleen in de [ochtendsamenvatting](03-meldingen.md#ochtendsamenvatting) komen.
 - Hooguit 50 vaste zoekacties. Een zoekactie die te zwaar is, zet RzSense uit (met een melding).
 
 ### Commando-checks
