@@ -2123,6 +2123,7 @@ async function refresh(live = false, what = null) {
     renderStandby();   // 1.370.0
     // 1.201.0: het openingsscherm: je eigen servers lichten op in hun statuskleur, daarna verdwijnt het
     if (window.RzPulse) RzPulse.ready(state.hosts.filter((h) => +h.enabled).map((h) => ({ name: h.name, st: hostStatus(h) })));
+    else if ($('#rz-boot')) $('#rz-boot').remove();   // 1.398.1: pulse.js niet geladen: het openingsscherm toch weg
     liveToasts(prev);
     // Live: de meldingen en de IDS-pagina alleen als daar iets veranderde (anders na hooguit 5 minuten)
     const stale = (k) => !what || what[k] || Date.now() - (liveLoaded[k] || 0) > 300000;
@@ -2149,7 +2150,7 @@ async function refresh(live = false, what = null) {
     // 1.325.1: niet opnieuw openen als je hem op de achtergrond zette; wel stil doorvolgen
     if (state.update_running && !$('#modal').open && !updBg) { showUpdateDialog({ state: 'queued', step: 'queued', message: '' }, ''); pollUpdate(); }
   } catch (ex) {
-    if (window.RzPulse) RzPulse.hide();
+    if (window.RzPulse) RzPulse.hide(); else if ($('#rz-boot')) $('#rz-boot').remove();
     toast(ex.message, 'err');
   }
   // Beschikbaarheid en minigrafieken apart: mag iets langer duren; live hooguit eens per 30 s

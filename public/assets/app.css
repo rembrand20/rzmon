@@ -4247,6 +4247,9 @@ body.no-loader .rz-wait-cv { display: none; }
 .rz-boot-t b { font-size: 1.05rem; letter-spacing: .02em; }
 .rz-boot-t span { color: var(--muted); font-size: .85rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 1.2em; }
 .rz-boot.out { opacity: 0; visibility: hidden; }
+/* 1.398.1: vangnet zonder JavaScript: laadt een script niet, dan verdwijnt het openingsscherm na 20 seconden toch */
+.rz-boot { animation: rz-boot-gone .4s ease 20s forwards; }
+@keyframes rz-boot-gone { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 body.lg .rz-boot { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 body.no-loader .rz-boot { display: none; }
 

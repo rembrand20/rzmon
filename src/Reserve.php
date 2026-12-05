@@ -45,7 +45,10 @@ final class Reserve
     /** Zo vaak achter elkaar moet de hoofdserver weer antwoorden voor de reserve teruggeeft (1 per minuut; 1.393.0: 10) */
     private const BACK_AFTER = 10;
     /** 1.393.0: zo lang geldt "de reserve is actief" op de hoofdserver na het laatste contact (daarna neemt hij weer aan) */
-    private const PEER_ACTIVE_TTL = 180;
+    // 1.398.1: 15 minuten (was 3). Zei de Standby "ik ben actief", dan blijft de Active weigeren tot de Standby zegt dat hij
+    // weer stand-by is. Alleen als de Standby een kwartier niets van zich laat horen (weg?), neemt de Active het weer aan.
+    // Met 3 minuten namen 's nachts beide nodes om de beurt rapporten aan (de Standby meldde zich maar eens per 11 minuten).
+    private const PEER_ACTIVE_TTL = 900;
 
     /** 1.393.0: na hoeveel seconden zonder hoofdserver de reserve overneemt (1-30 minuten, standaard 5) */
     public static function takeoverAfter(): int
@@ -234,8 +237,18 @@ final class Reserve
         exit;
     }
 
+    /**
+     * 1.398.1: mag de Standby het werk teruggeven? Als de Active al BACK_AFTER minuten aan één stuk antwoordt (sinds de
+     * eerste keer contact na de laatste fout), met minstens twee keer contact.
+     */
+    public static function backDue(int $since, int $contacts, int $now): bool
+    {
+        return $contacts >= 2 && $now - $since >= self::BACK_AFTER * 60;
+    }
+
     private static function activate(string $downSince): void
     {
+        save_setting('reserve_back_since', '');
         save_setting('reserve_state', 'active');
         save_setting('reserve_active_since', now());
         save_setting('reserve_active_down', $downSince);
@@ -269,6 +282,7 @@ final class Reserve
         $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], self::key(), 20);
         if (!$r['ok']) {
             save_setting('reserve_back_ok', '0');
+            save_setting('reserve_back_since', '');
             save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
             return false;
         }
@@ -277,11 +291,19 @@ final class Reserve
         self::takeTakeoverMin(is_array($hm) ? $hm : []);
         if (is_array($hm) && !empty($hm['handover'])) {   // 1.373.0: overgedragen: actief blijven tot "Teruggeven"
             save_setting('reserve_back_ok', '0');
+            save_setting('reserve_back_since', '');
             return false;
         }
         $n = (int) setting('reserve_back_ok', '0') + 1;
         save_setting('reserve_back_ok', (string) $n);
-        if ($n < self::BACK_AFTER) {
+        // 1.398.1: BACK_AFTER minuten aan één stuk bereikbaar (in tijd, niet in aantal keren contact: kwam de Standby maar
+        // eens per 11 minuten aan het contact toe, dan duurde teruggeven bijna twee uur)
+        $since = strtotime((string) setting('reserve_back_since', '')) ?: 0;
+        if ($since === 0) {
+            save_setting('reserve_back_since', now());
+            return false;
+        }
+        if (!self::backDue($since, $n, time())) {
             return false;
         }
         self::deactivate($base);
@@ -311,6 +333,7 @@ final class Reserve
         save_setting('reserve_state', '');
         save_setting('reserve_active_since', '');
         save_setting('reserve_back_ok', '0');
+        save_setting('reserve_back_since', '');
         save_setting('reserve_primary_down_since', '');
         save_setting('reserve_error', '');
         // 1.381.2: de reserve is nu al weer passief, maar deze ene melding (het teruggeven zelf) moet nog weg

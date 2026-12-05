@@ -1017,7 +1017,10 @@ enkele beheerder het, dan waarschuwt de kaart *Standby-RzSense* op de Active.
   overgenomen* en bovenaan staat een oranje balk.
 - Een actieve Standby verandert niets aan de agents: geen nieuwe sleutels, adressen of updates.
 - Bereikt de Standby de Active **tien minuten achter elkaar**, dan gaat hij terug naar stand-by (*Active is
-  terug*), laat dat meteen aan de Active weten en stuurt de agents terug.
+  terug*), laat dat meteen aan de Active weten en stuurt de agents terug. Een actieve Standby probeert de Active elke
+  minuut, ook als zijn checks langer duren.
+- Zolang de Standby het werk doet, **neemt de Active geen rapporten aan**. Pas als de Standby zegt dat hij weer stand-by
+  is, of een kwartier niets van zich laat horen, doet de Active het werk weer.
 - **In de zijbalk** (op een telefoon in de bovenbalk) staan twee logootjes met hun naam: groen met een **A** is
   **Active**, de server die het werk doet; paars met een **S** is **Standby**. De namen volgen het werk: neemt de
   Standby het over, dan heet die server vanaf dat moment Active en de andere Standby. Welke server het is, zie je aan

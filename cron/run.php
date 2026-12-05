@@ -22,6 +22,27 @@ if (!is_configured()) {
     exit("RzSense is nog niet ingesteld (open setup.php in je browser)\n");
 }
 
+// 1.398.1: een Standby die het werk deed: elke minuut contact met de Active, met een eigen slot, vóór de checks. Duurt een
+// ronde met checks langer dan een minuut (checks naar een netwerk dat de Standby niet bereikt, lopen in time-outs), dan
+// kwam dit contact eerder maar eens per 11 minuten, en duurde teruggeven bijna twee uur.
+try {
+    if (Reserve::active()) {
+        $uidR = function_exists('posix_geteuid') ? posix_geteuid() : get_current_user();
+        $lockR = @fopen(sys_get_temp_dir() . "/rzmon-$uidR-active.lock", 'c');
+        if ($lockR !== false && flock($lockR, LOCK_EX | LOCK_NB)) {
+            I18n::set(I18n::notifyLang());
+            if (Reserve::activeCron()) {
+                echo date('c') . " Reserve: hoofdserver is terug, weer stand-by\n";
+                save_setting('cron_last_run', now());
+                exit(0);
+            }
+            flock($lockR, LOCK_UN);
+        }
+    }
+} catch (Throwable $e) {
+    cron_err('Reserve', $e);
+}
+
 // Voorkom overlappende runs. Lockbestand per gebruiker: een handmatige run als root
 // mag de cron van de webserver-gebruiker niet blokkeren (root-eigen lockbestand).
 $uid = function_exists('posix_geteuid') ? posix_geteuid() : get_current_user();
@@ -71,16 +92,7 @@ if (Reserve::handedOver()) {
     exit(0);
 }
 
-// 1.287.0: een reserve die het werk overnam: eerst contact met de hoofdserver. Is die terug, dan nu stoppen
-try {
-    if (Reserve::activeCron()) {
-        echo date('c') . " Reserve: hoofdserver is terug, weer stand-by\n";
-        save_setting('cron_last_run', now());
-        exit(0);
-    }
-} catch (Throwable $e) {
-    cron_err('Reserve', $e);
-}
+// 1.287.0: een reserve die het werk overnam: het contact met de hoofdserver staat nu bovenaan (1.398.1, eigen slot)
 
 // 1.292.0: relays waar RzSense ophaalt (DMZ): een eigen proces dat bijna een minuut loopt (elke 15 s per relay, instelbaar)
 try {

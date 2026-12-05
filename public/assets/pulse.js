@@ -35,8 +35,10 @@
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = cv.clientWidth, h = cv.clientHeight;
     // 1.396.2: zonder vaste maat in de CSS groeit een canvas met zijn eigen pixels mee (op een iPhone elke frame twee keer
-    // zo groot, tot de browser crasht); zo'n canvas tekenen we niet
-    if (!w || !h || w > 2400 || h > 2400) return null;
+    // zo groot, tot de browser crasht); zo'n canvas tekenen we niet. 1.398.1: de grens is het venster (minstens 2400), niet
+    // vast 2400: op een groot scherm of uitgezoomd is het openingsscherm zelf al breder
+    const max = Math.max(2400, window.innerWidth || 0, window.innerHeight || 0) + 2;
+    if (!w || !h || w > max || h > max) return null;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -60,8 +62,13 @@
   let readyAt = 0, total = 0, done = false, packets = [], pings = [];
   const label = (k, d) => ((window.I18N && window.I18N[k]) || k).replace(/\{(\w+)\}/g, (m, x) => (d && d[x] !== undefined ? d[x] : m));
   function bootFrame(now) {
+    // 1.398.1: de noodrem staat vóór het tekenen. Kon het canvas niet getekend worden, dan bleef het scherm anders staan
+    if (!readyAt && now - t0 > 15000) { hideBoot(); return; }
     const f = fit(bootCv);
-    if (!f) return;
+    if (!f) {
+      if (readyAt) hideBoot();   // de status is binnen: zonder animatie meteen weg
+      return;
+    }
     const [ctx, w, h] = f, C = palette();
     const t = (now - t0) / 1000;
     const cx = w / 2, cy = h * 0.44, R = Math.min(w * 0.34, h * 0.3, 260);

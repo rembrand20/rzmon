@@ -6368,11 +6368,16 @@ save_setting('reserve_status', (string) json_encode(['state' => 'active']));
 save_setting('reserve_seen', now());
 $anOn = Reserve::peerActive() && Reserve::passive();
 save_setting('reserve_seen', date('Y-m-d H:i:s', time() - 600));
+$anStill = Reserve::peerActive();   // 1.398.1: na 10 minuten zonder contact nog steeds weigeren
+save_setting('reserve_seen', date('Y-m-d H:i:s', time() - 1200));
 $anStale = Reserve::peerActive();
 save_setting('reserve_seen', now());
 save_setting('reserve_status', (string) json_encode(['state' => 'standby']));
 $anStandby = Reserve::peerActive() || Reserve::passive();
-ok($anOn && !$anStale && !$anStandby, 'actieve node: de hoofdserver neemt niets aan zolang de reserve actief is; na 3 minuten zonder contact of als hij stand-by is weer wel');
+ok($anOn && $anStill && !$anStale && !$anStandby, 'actieve node: de hoofdserver neemt niets aan zolang de reserve actief is; pas na 15 minuten zonder contact of als hij stand-by is weer wel');
+$anT = time();
+ok(!Reserve::backDue($anT - 300, 6, $anT) && !Reserve::backDue($anT - 700, 1, $anT) && Reserve::backDue($anT - 600, 2, $anT) && Reserve::backDue($anT - 660, 11, $anT),
+    'Standby: teruggeven na 10 minuten aan één stuk bereikbaar (in tijd, niet in aantal keren contact), met minstens twee keer contact');
 save_setting('reserve_takeover_min', '');
 $anDef = Reserve::takeoverAfter();
 $anBad = Reserve::setTakeoverMin(0);

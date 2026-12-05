@@ -14,6 +14,14 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 
+## 1.398.1 – 2026-12-05
+### Opgelost
+- **De webinterface bleef hangen op *Verbinden met RzSense*** op een groot scherm of met Chrome uitgezoomd. Sinds 1.396.2 tekende het openingsscherm niet als het venster breder of hoger was dan 2400 pixels, en dan werkte ook de noodrem (na 15 seconden toch verdwijnen) niet. De grens volgt nu het venster, de noodrem werkt altijd, en het scherm verdwijnt ook als het script van de animatie niet laadt (na 20 seconden, zonder JavaScript).
+- **Standby en Active namen 's nachts om de beurt rapporten aan.** Nam de Standby het werk over, dan weigerde de Active maar 3 minuten na elk contact met de Standby rapporten. Een actieve Standby kwam maar eens per ongeveer 11 minuten aan dat contact toe (zijn ronde met checks duurt langer als hij je netwerk niet bereikt). Daardoor namen beide nodes om de beurt rapporten aan, en duurde teruggeven bijna twee uur na een storing van een paar minuten. Nu:
+  - weigert de Active rapporten zolang de Standby actief is, tot die zegt dat hij weer stand-by is (of een kwartier niets van zich laat horen);
+  - heeft een actieve Standby elke minuut contact met de Active, met een eigen ronde die niet op de checks wacht;
+  - gaat het werk terug als de Active 10 minuten aan één stuk bereikbaar is (in tijd, niet in aantal keren contact).
+
 ## 1.398.0 – 2026-12-05
 ### Nieuw
 - **Minder ruis in de meldingen.** Na een analyse van een dag aan meldingen geven deze dingen geen valse melding meer:
