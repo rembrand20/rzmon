@@ -8,11 +8,23 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
 - **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
 - **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
 - **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
 - **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
-- **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
+
+## 1.403.0 – 2026-12-05
+### Nieuw
+- **💓 De hartslag tussen Active en Standby is te zien.** Op *Instellingen → Systeem → Standby-RzSense* staat op beide servers een kaart met de hartslag van het laatste uur (per minuut) en de laatste 24 uur (per kwartier), met de responstijd en waarom een poging mislukte.
+  - **Waar de beslissing staat.** Op de Standby zie je de stappen naar overnemen: is de Active bereikbaar, hoe lang al niet (met een balk tot de overnametijd), en bereikt een agent de Active ook niet. Na een overname zie je hoe lang de Active al weer antwoordt.
+  - **Agents die aanklopten.** De Standby laat zien welke agents de Active niet bereikten en bij hem aanklopten.
+  - **Vroege waarschuwing.** Antwoordt de Active 2 minuten niet, dan krijg je meteen een melding en kleurt de chip bovenaan oranje, ook als er (nog) niets wordt overgenomen. Antwoordt hij weer, dan krijg je ook een bericht.
+- Bij het externe adres van de Standby zegt RzSense het als dat hetzelfde is als het gewone adres (dan doet het niets extra).
+
+### Opgelost
+- **De Standby meldt zich nu echt elke minuut.** Het contact zat in dezelfde ronde als het ophalen van kopieën en kwam daardoor 's nachts soms maar eens per 11 minuten. Nu heeft de hartslag een eigen ronde, met een korte time-out.
+- De uitleg op een actieve Standby zei dat hij na *twee* minuten teruggeeft; dat is tien minuten.
 
 ## 1.402.0 – 2026-12-05
 ### Nieuw

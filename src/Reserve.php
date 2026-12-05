@@ -43,7 +43,7 @@ final class Reserve
     /** Zo lang moet de hoofdserver standaard onbereikbaar zijn voor de reserve overneemt (1.393.0: zelf in te stellen) */
     public const TAKEOVER_AFTER = 300;
     /** Zo vaak achter elkaar moet de hoofdserver weer antwoorden voor de reserve teruggeeft (1 per minuut; 1.393.0: 10) */
-    private const BACK_AFTER = 10;
+    public const BACK_AFTER = 10;
     /** 1.393.0: zo lang geldt "de reserve is actief" op de hoofdserver na het laatste contact (daarna neemt hij weer aan) */
     // 1.398.1: 15 minuten (was 3). Zei de Standby "ik ben actief", dan blijft de Active weigeren tot de Standby zegt dat hij
     // weer stand-by is. Alleen als de Standby een kwartier niets van zich laat horen (weg?), neemt de Active het weer aan.
@@ -87,7 +87,7 @@ final class Reserve
     /** Tabellen die bij de reserve van hemzelf blijven (nooit overschreven) */
     // 1.394.0: trusted_devices gaat wél mee (toegestane apparaten ook op de reserve; het cookie geldt dan voor het gedeelde domein)
     public const LOCAL_TABLES = ['certs', 'php_sessions', 'agent_nonces', 'remember_tokens', 'user_sessions', 'passkeys', 'jobs', 'rate_hits',
-        'security_fails', 'login_log', 'stealth_doors', 'password_resets', 'password_reset_log', 'device_requests', 'notify_queue'];
+        'security_fails', 'login_log', 'stealth_doors', 'password_resets', 'password_reset_log', 'device_requests', 'notify_queue', 'reserve_beats'];   // 1.403.0: hartslag
     /** Bij de kleine kopie (elke 15 minuten) ook niet: geschiedenis, gebeurtenissen en gedownloade lijsten (die komen 's nachts mee) */
     public const SNAP_SKIP = ['alerts', 'status_changes', 'change_log', 'ids_signals', 'ids_evidence', 'app_errors', 'heal_log', 'block_log', 'path_events',
         'path_runs', 'log_batches', 'log_daily', 'net_presence', 'net_counters', 'net_traffic_day', 'net_wan_day', 'proxy_traffic', 'proxy_uniq', 'waf_events',
@@ -214,10 +214,14 @@ final class Reserve
     }
 
     /** Op de reserve, na een geldig aangemeld rapport van een agent: overnemen, of 503 (de hoofdserver is er nog) */
-    public static function agentArrived(bool $encrypted): void
+    /** @param array<string, mixed> $host */
+    public static function agentArrived(bool $encrypted, array $host = []): void
     {
         if (self::role() !== 'reserve' || self::active()) {
             return;
+        }
+        if ($encrypted) {   // 1.403.0: deze agent bereikte de Active niet (het tweede signaal om over te nemen)
+            ReserveBeat::log('agent', false, 0, (string) ($host['name'] ?? ('#' . ($host['id'] ?? '?'))));
         }
         $down = (string) setting('reserve_primary_down_since', '');
         if ($encrypted && self::key() !== '' && (int) setting('reserve_snap_at', '0') > 0 && $down !== '' && strtotime($down) <= time() - self::takeoverAfter()) {
@@ -253,6 +257,7 @@ final class Reserve
         save_setting('reserve_active_since', now());
         save_setting('reserve_active_down', $downSince);
         save_setting('reserve_back_ok', '0');
+        save_setting('reserve_warn_sent', '');   // 1.403.0: geen "Active reageert weer" na het teruggeven (dat zegt "Active is terug")
         save_setting('reserve_notify', 'takeover');   // de melding gaat in de cron (niet dit rapport laten wachten)
     }
 
@@ -279,7 +284,9 @@ final class Reserve
                 t('De Active {url} is sinds {t} niet bereikbaar. De agents rapporteren nu aan de Standby; checks en meldingen lopen hier door.',
                     ['url' => $base, 't' => $since !== '' ? date('d-m-Y H:i', (int) strtotime($since)) : '?']), STATUS_CRIT, 'system'));
         }
+        $t0 = microtime(true);
         $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], self::key(), 20);
+        ReserveBeat::log('out', $r['ok'], (int) round((microtime(true) - $t0) * 1000), $r['ok'] ? '' : (string) $r['error']);   // 1.403.0
         if (!$r['ok']) {
             save_setting('reserve_back_ok', '0');
             save_setting('reserve_back_since', '');
@@ -463,6 +470,11 @@ final class Reserve
         $in = is_array($in) ? $in : [];
         if ($op === 'hello') {
             save_setting('reserve_seen', now());
+            ReserveBeat::log('in', true);   // 1.403.0
+            if (!empty($in['beat'])) {   // 1.403.0: alleen de hartslag: kort antwoord, de rest gaat met het gewone contact
+                return self::seal((string) json_encode(['version' => RZMON_VERSION, 'time' => time(), 'handover' => self::handedOver(),
+                    'takeover_min' => (int) (self::takeoverAfter() / 60)]), $key);
+            }
             save_setting('reserve_version', mb_substr((string) ($in['version'] ?? ''), 0, 20));
             save_setting('reserve_url', mb_substr((string) ($in['url'] ?? ''), 0, 300));
             save_setting('reserve_status', mb_substr((string) json_encode($in['status'] ?? null), 0, 2000));
@@ -697,6 +709,32 @@ final class Reserve
     }
 
     /** Op de reserve, elke minuut: contact met de hoofdserver, en kopieën ophalen en terugzetten */
+    /**
+     * 1.403.0: de hartslag van een Standby in stand-by: elke minuut, met een eigen slot vóór de gewone ronde (die kan
+     * minutenlang kopieën ophalen, en dan kwam het contact maar eens per 11 minuten). Kort: een time-out van 10 seconden.
+     */
+    public static function standbyBeat(): void
+    {
+        if (!self::standby()) {
+            return;
+        }
+        $base = (string) setting('reserve_primary_url', '');
+        $t0 = microtime(true);
+        $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus(), 'beat' => 1], self::key(), 10);
+        ReserveBeat::log('out', $r['ok'], (int) round((microtime(true) - $t0) * 1000), $r['ok'] ? '' : (string) $r['error']);
+        if (!$r['ok']) {
+            $down = (string) setting('reserve_primary_down_since', '') ?: now();
+            save_setting('reserve_primary_down_since', $down);
+            save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
+            ReserveBeat::missed($base, $down, (string) $r['error']);
+            return;
+        }
+        save_setting('reserve_primary_seen', now());
+        save_setting('reserve_primary_down_since', '');
+        self::takeTakeoverMin(json_decode((string) $r['body'], true) ?: []);
+        ReserveBeat::answered($base);
+    }
+
     public static function reserveCron(): ?string
     {
         if (!self::standby()) {
@@ -927,7 +965,12 @@ final class Reserve
                 $level = 'bad';
                 $why[] = $snap > 0 ? t('geen kopie sinds {t}', ['t' => date('d-m H:i', $snap)]) : t('nog geen kopie');
             }
-            if ($seen < time() - 600) {
+            // 1.403.0: de Standby meldt zich elke minuut. Op de Standby: na WARN_AFTER minuten zonder antwoord al "let op".
+            $down = $role === 'reserve' ? (int) strtotime((string) setting('reserve_primary_down_since', '')) : 0;
+            if ($down > 0 && $down <= time() - ReserveBeat::WARN_AFTER * 60) {
+                $level = $level === 'bad' ? 'bad' : 'warn';
+                $why[] = t('Active reageert niet sinds {t}', ['t' => date('H:i', $down)]);
+            } elseif ($seen < time() - ($role === 'primary' ? 300 : 600)) {
                 $level = $level === 'bad' ? 'bad' : 'warn';
                 $why[] = $role === 'primary' ? t('geen contact met de Standby sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?'])
                     : t('geen contact met de Active sinds {t}', ['t' => $seen > 0 ? date('d-m H:i', $seen) : '?']);
@@ -1115,6 +1158,9 @@ final class Reserve
     {
         $role = self::role();
         $o = ['role' => $role, 'paired' => self::key() !== '', 'version' => RZMON_VERSION, 'url' => public_url(), 'chunk_mb' => self::CHUNK >> 20];
+        if (self::key() !== '' && in_array($role, ['primary', 'reserve'], true)) {
+            $o['beat'] = ReserveBeat::view($role);   // 1.403.0: de hartslag
+        }
         $ts = static fn($t) => (int) $t > 0 ? date('Y-m-d H:i:s', (int) $t) : '';   // tijden in de tijd van de server, zoals overal
         if ($role === 'primary') {
             $st = json_decode((string) setting('reserve_status', ''), true);

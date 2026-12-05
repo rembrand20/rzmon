@@ -2064,3 +2064,15 @@ CREATE TABLE IF NOT EXISTS certs (
     created_at  DATETIME     NOT NULL,
     created_by  VARCHAR(64)  NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 1.403.0: de hartslag tussen Active en Standby (25 uur). side: out = dit contact naar de andere, in = ontvangen,
+-- agent = een agent klopte aan bij de Standby (hij bereikte de Active niet). Per server, gaat niet mee met de kopie.
+CREATE TABLE IF NOT EXISTS reserve_beats (
+    id    BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    at    DATETIME     NOT NULL,
+    side  VARCHAR(8)   NOT NULL,
+    ok    TINYINT(1)   NOT NULL DEFAULT 0,
+    ms    INT UNSIGNED NOT NULL DEFAULT 0,
+    note  VARCHAR(120) NOT NULL DEFAULT '',
+    INDEX idx_reserve_beats (side, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -273,7 +273,7 @@ if ($action === 'agent_shadow') {
 if ($action === 'agent') {
     $host = agent_host();
     $encrypted = agent_body($host);
-    Reserve::agentArrived($encrypted);   // 1.287.0: op een reserve: overnemen, of 503
+    Reserve::agentArrived($encrypted, $host);   // 1.287.0: op een reserve: overnemen, of 503 (1.403.0: met de naam voor de hartslag)
     $in = input();
     if (!$in) {
         // Agent 1.20.0–1.20.3 zette servicenamen als systemd-fsck@dev-disk-by\x2duuid… ongewijzigd in de JSON.

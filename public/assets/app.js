@@ -26185,6 +26185,77 @@ async function loadReserveSet() {
   try { d = await api('reserve_overview'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   box.innerHTML = d.role === 'primary' ? rsPrimary(d) : d.role === 'reserve' ? rsReserve(d) : rsNone(d);
   rsEvents(box, d);
+  // 1.403.0: de hartslag en de stappen elke 30 seconden bijwerken zolang je kijkt (alleen dat stuk: wat je invult blijft staan)
+  if (!loadReserveSet.poll && d.beat) {
+    loadReserveSet.poll = setInterval(async () => {
+      const cur = $('#reserve-body .rs-beat');
+      if (!cur || !cur.offsetParent || document.hidden) return;
+      try {
+        const n = await api('reserve_overview');
+        const open = !!$('#reserve-body .rs-how[open]');
+        const now = $('#reserve-body .rs-beat');
+        if (now && n.beat) { now.outerHTML = rsBeat(n); if (open) $('#reserve-body .rs-how').open = true; }
+      } catch (ex) { /* volgende keer weer */ }
+    }, 30000);
+  }
+}
+
+// ---------------------------------------------------------------- 1.403.0: de hartslag tussen Active en Standby
+const rsMinTxt = (s) => (s >= 60 ? (s % 60 ? L('{m} min {s} s', { m: Math.floor(s / 60), s: s % 60 }) : L('{n} min', { n: s / 60 })) : L('{s} s', { s }));
+/** De stappen naar overnemen (en terug), op de Standby */
+function rsBeatSteps(st) {
+  if (!st) return '';
+  const step = (cls, title, txt) => `<li class="${cls}"><b>${title}</b><span>${txt}</span></li>`;
+  let html;
+  if (st.active) {
+    const back = Math.min(st.back_s, st.back_need_s);
+    html = step('done', L('Overgenomen'), esc(L('sinds {t}', { t: fmtDateTime(st.active_since) })))
+      + step(st.back_s > 0 ? 'cur' : 'wait', L('Active weer bereikbaar'), st.back_s > 0
+        ? `${esc(L('{a} van {b} aan één stuk', { a: rsMinTxt(back), b: rsMinTxt(st.back_need_s) }))}<i class="rs-prog"><i style="width:${Math.round((100 * back) / st.back_need_s)}%"></i></i>`
+        : esc(L('nog niet: de Standby probeert het elke minuut')))
+      + step('wait', L('Teruggeven'), esc(L('vanzelf, met de geschiedenis van deze periode')));
+    return `<ol class="rs-steps">${html}</ol>`;
+  }
+  const down = st.down_s > 0, long = down && st.down_s >= st.need_s, knock = !!st.knock;
+  html = step(down ? 'bad' : 'done', L('Active bereikbaar?'), down ? esc(L('nee, sinds {t}', { t: fmtDateTime(st.down_since) })) : esc(L('ja')))
+    + step(!down ? 'wait' : long ? 'done' : 'cur', L('Lang genoeg onbereikbaar?'), !down ? esc(L('nodig: {n} minuten aan één stuk', { n: Math.round(st.need_s / 60) }))
+      : `${esc(L('{a} van {b}', { a: rsMinTxt(Math.min(st.down_s, st.need_s)), b: rsMinTxt(st.need_s) }))}<i class="rs-prog"><i style="width:${Math.min(100, Math.round((100 * st.down_s) / st.need_s))}%"></i></i>`)
+    + step(!down ? 'wait' : knock ? 'done' : 'cur', L('Bereikt een agent de Active ook niet?'), knock
+      ? esc(L('ja: {n} rapport(en) hier, laatste {t}', { n: st.knock.n, t: fmtDateTime(st.knock.last) }))
+      : esc(L('nodig: één agent die de Active {n} keer achter elkaar mist en dan hier rapporteert', { n: st.after })))
+    + step(!st.copy ? 'bad' : 'wait', L('Overnemen'), !st.copy ? esc(L('kan nog niet: er is nog geen kopie van de Active')) : esc(L('zodra alle stappen hierboven ✔ zijn')));
+  return `<ol class="rs-steps">${html}</ol>`;
+}
+
+function rsBeat(d) {
+  const b = d.beat;
+  if (!b) return '';
+  const prim = d.role === 'primary';
+  const word = { ok: L('antwoord'), fail: L('geen antwoord'), miss: L('niets ontvangen'), none: L('geen gegevens') };
+  const hour = b.hour.map((x) => `<i class="rs-b ${x.s}" title="${esc(`${x.t} · ${word[x.s]}${x.s === 'ok' && x.ms ? ` · ${x.ms} ms` : ''}${x.e ? ` · ${x.e}` : ''}`)}"></i>`).join('');
+  const quarters = b.quarters.map((x) => `<i class="rs-b ${x.s}" title="${esc(`${x.t} · ${x.s === 'none' ? word.none : L('{a} van {n} minuten antwoord', { a: x.ok, n: x.ok + x.bad })}${x.max ? ` · ${L('traagste {n} ms', { n: x.max })}` : ''}`)}"></i>`).join('');
+  const total = b.ok + b.fail + b.miss;
+  const last = b.last_ok ? `✔ ${esc(L('laatste antwoord {t}', { t: ago(b.last_ok.at) }))}${b.last_ok.ms ? ` · ${b.last_ok.ms} ms` : ''}` : `<span class="muted">${L('nog geen hartslag')}</span>`;
+  const sum = total ? L('{a} van {n} minuten antwoord', { a: b.ok, n: total }) + (b.avg ? ' · ' + L('gemiddeld {a} ms, 95% onder {p} ms, traagste {m} ms', { a: b.avg, p: b.p95, m: b.max }) : '') : '';
+  const fail = b.last_fail ? ` · <span class="warn-txt">${esc(L('laatst gemist {t}: {e}', { t: fmtDateTime(b.last_fail.at), e: b.last_fail.note || L('geen antwoord') }))}</span>` : '';
+  const agents = !prim && (b.agents || []).length ? `<div class="rs-knock"><b>${L('Agents die hier aanklopten (24 uur)')}</b>
+      <span class="muted small">${L('Ze bereikten de Active niet en stuurden hun rapport naar de Standby. Staat de hartslag toen op groen, dan zit het probleem tussen die agent en de Active.')}</span>
+      <ul>${b.agents.map((a) => `<li><b>${esc(a.name)}</b> <span class="muted">${esc(L('{n}×, laatst {t}', { n: a.n, t: fmtDateTime(a.last) }))}</span></li>`).join('')}</ul></div>` : '';
+  return `<div class="rs-beat">
+    <div class="rs-beat-h"><b>💓 ${L('Hartslag')}</b><span class="small">${prim ? esc(L('De Standby meldt zich elke minuut bij deze server.')) : esc(L('Deze Standby vraagt de Active elke minuut of hij er nog is.'))} ${last}</span></div>
+    <div class="rs-beat-lbl small muted">${L('Laatste uur, per minuut')}</div>
+    <div class="rs-strip rs-strip-h" role="img" aria-label="${esc(L('Hartslag laatste uur') + ': ' + sum)}">${hour}</div>
+    <div class="rs-axis small muted"><span>${L('1 uur geleden')}</span><span>${L('nu')}</span></div>
+    <div class="rs-beat-lbl small muted">${L('Laatste 24 uur, per kwartier')}</div>
+    <div class="rs-strip rs-strip-d" role="img" aria-label="${esc(L('Hartslag laatste 24 uur') + ': ' + sum)}">${quarters}</div>
+    <div class="rs-axis small muted"><span>${L('24 uur geleden')}</span><span>${L('12 uur geleden')}</span><span>${L('nu')}</span></div>
+    <p class="rs-legend small muted"><span><i class="rs-b ok"></i>${L('antwoord')}</span><span><i class="rs-b warn"></i>${L('soms gemist')}</span><span><i class="rs-b bad"></i>${prim ? L('niets ontvangen') : L('geen antwoord')}</span><span><i class="rs-b none"></i>${L('geen gegevens')}</span></p>
+    ${sum ? `<p class="small">${esc(sum)}${fail}</p>` : ''}
+    ${prim ? '' : rsBeatSteps(b.steps)}${agents}
+    <details class="rs-how small"><summary>${L('Hoe beslist de Standby om over te nemen?')}</summary>
+      <p>${L('Er moeten <b>twee dingen tegelijk</b> waar zijn: de Standby bereikt de Active een tijd niet (de overnametijd), én een agent bereikt de Active ook niet en stuurt zijn rapport naar de Standby. Valt alleen de verbinding tussen de twee RzSense-servers weg, dan blijft de Active dus de Active: zo worden ze nooit allebei actief.')}</p>
+      <p>${L('Mist de hartslag {n} minuten, dan krijg je meteen een melding en kleurt de chip bovenaan oranje, ook als er (nog) niets wordt overgenomen. Na een overname geeft de Standby het werk terug zodra de Active tien minuten aan één stuk antwoordt.', { n: 2 })}</p></details>
+  </div>`;
 }
 
 /** Nog niet gekoppeld: een code maken (hoofdserver) of koppelen als reserve */
@@ -26212,6 +26283,7 @@ function rsPrimary(d) {
     ${d.follow ? rsRow(L('Bijwerken'), d.follow.on ? `🔁 ${esc(L('volgt deze server, {w}', { w: [L('meteen'), L('na 30 minuten'), L('na 2 uur'), L('na 1 dag')][[0, 30, 120, 1440].indexOf(d.follow.min)] || '' }))}${d.follow.text ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''}`
       : esc(L('uit: werk de Standby zelf bij (Instellingen → Systeem → Bijwerken)'))) : ''}
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
+    ${rsBeat(d)}
     ${rsCertPrimary(d.cert)}
     ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}">
       <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
@@ -26219,6 +26291,7 @@ function rsPrimary(d) {
       <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
       <label class="small rs-after">${L('Overnemen na')}<input id="rs-takeover-min" type="number" min="1" max="30" value="${esc(String(d.takeover_min || 5))}">${L('minuten zonder Active')}</label>
       <label class="small rs-ext">${L('Extern adres (voor agents buiten je lokale netwerk)')}<input id="rs-agent-url-ext" type="url" spellcheck="false" value="${esc(d.agent_url_ext || '')}" placeholder="https://reserve.jouwdomein.nl"></label>
+      ${d.agent_url_ext && d.agent_url_ext.replace(/\/+$/, '') === String(d.agent_url || (d.cert && d.cert.agent_url) || '').replace(/\/+$/, '') ? `<span class="small warn-txt">ℹ️ ${L('Het externe adres is hetzelfde als het adres hierboven, dus het doet niets extra. Laat het leeg, of zet hierboven het lokale adres van de Standby (bv. https://192.168.1.11:9444): dan vinden de agents in je netwerk de Standby ook als internet of de DNS van buiten weg is.')}</span><br>` : ''}
       <br><span class="muted small">${L('Leeg = automatisch: het adres dat de Standby zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
       ${L('{n} agent(s) kennen de Standby', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
@@ -26236,11 +26309,12 @@ function rsPrimary(d) {
 
 function rsReserve(d) {
   const dl = d.dl && d.dl.size ? `${d.dl.kind === 'full' ? L('volledige kopie') : L('kleine kopie')}: ${Math.floor((d.dl.off / d.dl.size) * 100)}% (${esc(fmtBytes(d.dl.off))} / ${esc(fmtBytes(d.dl.size))})` : '';
-  return `${d.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('Deze Standby doet nu het werk van de Active (sinds {t}).', { t: esc(fmtDateTime(d.active_since)) })}</b> ${L('Checks en meldingen lopen hier. Is de Active twee minuten achter elkaar bereikbaar, dan geeft de Standby het terug.')}</p>` : ''}
+  return `${d.state === 'active' ? `<p class="warn-txt"><b>🛟 ${L('Deze Standby doet nu het werk van de Active (sinds {t}).', { t: esc(fmtDateTime(d.active_since)) })}</b> ${L('Checks en meldingen lopen hier. Is de Active tien minuten aan één stuk bereikbaar, dan geeft de Standby het terug.')}</p>` : ''}
     ${rsRow(L('Active'), `<b>${esc(d.primary_url)}</b> · RzSense ${esc(d.primary_version || '?')}`)}
     ${rsRow(L('Bijwerken'), esc({ git: L('zelf, via de hulpdienst (git)'), agent: L('via de agent op deze server (container)'), manual: L('met de hand (geen hulpdienst of agent gevonden)') }[d.update_how] || '?')
       + (d.follow ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''))}
     ${rsRow(L('Laatste contact'), `${d.down_since ? '⚠ ' : '✔ '}${rsWhen(d.primary_seen)}${d.down_since ? ` · <span class="warn-txt">${L('onbereikbaar sinds {t}', { t: esc(fmtDateTime(d.down_since)) })}</span>` : ''}`)}
+    ${rsBeat(d)}
     ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}

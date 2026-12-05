@@ -992,12 +992,37 @@ enkele beheerder het, dan waarschuwt de kaart *Standby-RzSense* op de Active.
 
 ### Overnemen en teruggeven
 
+#### De hartslag
+
+Op de pagina *Instellingen → Systeem → Standby-RzSense* staat op beide servers de kaart **💓 Hartslag**. De Standby
+vraagt de Active **elke minuut** of hij er nog is, los van het ophalen van kopieën (dat kan minuten duren). Op de Standby
+zie je zijn eigen pogingen, op de Active wat er binnenkomt.
+
+- **Laatste uur, per minuut** en **laatste 24 uur, per kwartier**: groen = antwoord, oranje = soms gemist, rood = geen
+  antwoord (op de Active: niets ontvangen), grijs = geen gegevens. Wijs een blokje aan voor de tijd, de responstijd of
+  de fout. Daaronder het aantal minuten met antwoord, de gemiddelde en traagste responstijd, en wanneer hij het laatst
+  gemist werd en waarom.
+- **De stappen naar overnemen** (op de Standby): *Active bereikbaar?*, *Lang genoeg onbereikbaar?* (met een balk tot de
+  overnametijd), *Bereikt een agent de Active ook niet?* en *Overnemen*. Na een overname zie je hoe lang de Active al aan
+  één stuk antwoordt, tot het teruggeven.
+- **Agents die hier aanklopten**: agents die de Active niet bereikten en hun rapport naar de Standby stuurden. Was de
+  hartslag toen groen, dan zit het probleem tussen die agent en de Active, niet bij de Active zelf.
+- **Vroege waarschuwing:** antwoordt de Active **2 minuten** niet, dan krijg je meteen *Active reageert niet* en kleurt
+  de chip bovenaan oranje, ook als er (nog) niets wordt overgenomen. Antwoordt hij weer, dan krijg je *Active reageert
+  weer*. De Active waarschuwt als de Standby zich 5 minuten niet meldt.
+- De kaart werkt zichzelf elke 30 seconden bij. De hartslag wordt 25 uur bewaard, op elke server apart.
+
+
 - **Adres voor de agents:** de Active geeft zijn agents het adres van de Standby versleuteld mee. Laat je het veld
   leeg, dan kiest RzSense zelf: het adres dat de Standby meldt als agents dat kunnen controleren, en anders https op het
   IP-adres van de Standby met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
   ander. Op de pagina zie je hoeveel agents de Standby al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
 - **Extern adres (voor agents buiten je lokale netwerk):** het adres van de Standby voor agents waarvan het IP-adres
   niet bij *Lokale netwerken* staat (zie *Servers buiten je lokale netwerk*). Leeg = alle agents krijgen hetzelfde adres.
+  Is het hetzelfde als *Adres voor de agents*, dan doet het niets extra; RzSense zegt dat dan. Tip: zet bij *Adres voor
+  de agents* het lokale adres van de Standby (bijvoorbeeld `https://192.168.1.11:9444`) en hier het adres van buiten.
+  Dan vinden de agents in je netwerk de Standby ook als internet of de DNS van buiten weg is, en juist dan heb je hem
+  nodig.
 - Een agent probeert de Standby alleen als hij de Active én zijn tweede route niet bereikt, en pas na een
   aantal **mislukte rapporten achter elkaar** (bij *Adres voor de agents*: *Overstappen na … mislukte rapporten*, 1 tot
   10, standaard 3). Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.

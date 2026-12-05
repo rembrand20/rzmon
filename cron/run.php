@@ -43,6 +43,22 @@ try {
     cron_err('Reserve', $e);
 }
 
+// 1.403.0: de hartslag van een Standby in stand-by: elke minuut, met een eigen slot, vóór de gewone ronde (die kan minuten
+// duren door het ophalen van kopieën).
+try {
+    if (Reserve::standby()) {
+        $uidB = function_exists('posix_geteuid') ? posix_geteuid() : get_current_user();
+        $lockB = @fopen(sys_get_temp_dir() . "/rzmon-$uidB-beat.lock", 'c');
+        if ($lockB !== false && flock($lockB, LOCK_EX | LOCK_NB)) {
+            I18n::set(I18n::notifyLang());
+            Reserve::standbyBeat();
+            flock($lockB, LOCK_UN);
+        }
+    }
+} catch (Throwable $e) {
+    cron_err('Reserve', $e);
+}
+
 // Voorkom overlappende runs. Lockbestand per gebruiker: een handmatige run als root
 // mag de cron van de webserver-gebruiker niet blokkeren (root-eigen lockbestand).
 $uid = function_exists('posix_geteuid') ? posix_geteuid() : get_current_user();

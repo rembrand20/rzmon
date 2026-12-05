@@ -4761,6 +4761,33 @@ ok(Reserve::summary()['level'] === 'warn', 'reserve: 20 minuten geen contact = l
 save_setting('reserve_role', 'reserve');
 save_setting('reserve_primary_url', 'http://127.0.0.1:1');
 ok(Reserve::agentField('1.111.0') === null && Reserve::standby() && !Reserve::active(), 'reserve: een reserve geeft zelf geen reserve-adres; stand-by');
+// 1.403.0: de hartslag
+$rbNow = intdiv(time(), 60) * 60 + 30;
+$rbRows = [['at' => date('Y-m-d H:i:s', $rbNow - 180), 'ok' => 1, 'ms' => 40, 'note' => ''], ['at' => date('Y-m-d H:i:s', $rbNow - 120), 'ok' => 0, 'ms' => 0, 'note' => 'time-out'],
+    ['at' => date('Y-m-d H:i:s', $rbNow - 60), 'ok' => 1, 'ms' => 80, 'note' => '']];
+$rbB = ReserveBeat::buckets($rbRows, $rbNow);
+ok(count($rbB['hour']) === 60 && count($rbB['quarters']) === 96 && $rbB['ok'] === 2 && $rbB['fail'] === 1 && $rbB['hour'][56]['s'] === 'ok'
+    && $rbB['hour'][57]['s'] === 'fail' && $rbB['hour'][59]['s'] === 'none' && $rbB['hour'][0]['s'] === 'none' && $rbB['max'] === 80 && $rbB['last_fail']['note'] === 'time-out',
+    'hartslag: per minuut antwoord, mislukt of nog niets; 96 kwartieren; de minuut van nu telt nog niet als gemist');
+$rbAl = (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn();
+save_setting('reserve_warn_sent', '');
+ReserveBeat::missed('https://active.test', date('Y-m-d H:i:s', time() - 60), 'time-out');
+$rbA1 = (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn();
+save_setting('reserve_primary_down_since', date('Y-m-d H:i:s', time() - 150));
+ReserveBeat::missed('https://active.test', (string) setting('reserve_primary_down_since'), 'time-out');
+ReserveBeat::missed('https://active.test', (string) setting('reserve_primary_down_since'), 'time-out');
+$rbSum = Reserve::summary();
+ok($rbA1 === $rbAl && (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn() === $rbAl + 1 && setting('reserve_warn_sent') !== ''
+    && in_array($rbSum['level'], ['warn', 'bad'], true) && str_contains(implode(' ', $rbSum['why']), 'Active reageert niet'),
+    'hartslag: na 2 minuten één vroege waarschuwing (niet na 1 minuut, niet twee keer), en de chip op let op');
+if (!in_array($rbSum['level'], ['warn', 'bad'], true) || !str_contains(implode(' ', $rbSum['why']), 'Active reageert niet')) {
+    echo '    ' . json_encode([$rbA1 - $rbAl, (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn() - $rbAl, setting('reserve_warn_sent'), $rbSum['level'], $rbSum['why']]) . "\n";
+}
+ReserveBeat::answered('https://active.test');
+ok((int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn() === $rbAl + 2 && setting('reserve_warn_sent') === '',
+    'hartslag: "Active reageert weer" als er gewaarschuwd was');
+save_setting('reserve_primary_down_since', '');
+$rbK = (int) q("SELECT COUNT(*) FROM reserve_beats WHERE side = 'agent'")->fetchColumn();
 // 1.373.0: "Nu overnemen" op de reserve, met de hoofdserver weg: meteen, zonder 5 minuten te wachten
 ok(Reserve::takeNow() === null && Reserve::active() && setting('reserve_notify') === 'handover' && Reserve::giveBack() !== null && Reserve::active(),
     'reserve: nu overnemen als de hoofdserver weg is; teruggeven kan pas als hij er weer is');
@@ -4768,8 +4795,9 @@ save_setting('reserve_state', '');
 save_setting('reserve_notify', '');
 save_setting('reserve_snap_at', (string) time());
 save_setting('reserve_primary_down_since', date('Y-m-d H:i:s', time() - Reserve::TAKEOVER_AFTER - 30));
-Reserve::agentArrived(true);
+Reserve::agentArrived(true, ['id' => 7, 'name' => 'web01']);
 ok(Reserve::active() && !Reserve::standby() && setting('reserve_notify') === 'takeover', 'reserve: hoofdserver 5 minuten weg + versleuteld rapport = overnemen');
+ok((int) q("SELECT COUNT(*) FROM reserve_beats WHERE side = 'agent' AND note = 'web01'")->fetchColumn() === $rbK + 1, 'hartslag: de agent die aanklopte staat erbij (het tweede signaal)');
 ok(agent_enc_fields(['id' => 1, 'agent_key' => str_repeat('a', 64), 'enc' => 'on'], AGENT_LATEST) === [] && agent_update_instruction(1, '1.0.0', ['update' => ['via' => 'systemd']]) === null,
     'reserve: actief = geen nieuwe sleutels, vingerafdrukken of updates naar de agents');
 $rsAl = (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn();
