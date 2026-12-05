@@ -411,9 +411,12 @@ standaard aan; de getallen pas je aan onder de tabel, en per check in de eigen m
 
 - Een check **flapt** bij **4 statuswisselingen binnen 30 minuten**. Je krijgt dan één melding:
   *"🔀 FLAPPEND: … staat te flappen (5× gewisseld in 30 min)"*.
-- Zolang hij flapt, komt er **per status hooguit één melding**: de eerste warning, critical, onbekend en het eerste
-  herstel. Verdere wisselingen en herinneringen worden niet gemeld.
-- Is de status **15 minuten** niet veranderd, dan krijg je één melding *"STABIEL: …"* en werkt alles weer normaal.
+- Zolang hij flapt, krijg je **geen losse meldingen** per wisseling of herinnering. Alleen de **eerste critical** komt
+  meteen door: die mag niet wachten.
+- Is de status **15 minuten** niet veranderd, dan krijg je één melding *"STABIEL: …"* met de status waarop hij uitkomt,
+  en werkt alles weer normaal. Een flap-periode geeft dus hooguit twee berichten: begin en einde.
+- Begint hij **binnen een uur** na *STABIEL* weer te flappen, dan hoort dat bij dezelfde periode: geen nieuwe
+  *FLAPPEND*. Komt hij dan niet op OK uit, dan krijg je wel een melding zodra hij stabiel is.
 - Ook hier geldt *melden na … mislukte checks*: haalt de check dat aantal niet, dan flapt hij **stil**.
 - Bij de check staat **🔀 flapt** zolang hij flapt, en daarna nog 24 uur een vaag **🔀 flapte (5×)**. Zo zie je achteraf
   welke check onrustig was.
@@ -570,6 +573,21 @@ krijg je alsnog een melding. Info-meldingen gaan tijdens onderhoud niet naar bui
 Hoe je onderhoud plant en hoe afhankelijkheden tussen servers meldingen onderdrukken, staat in
 [Servers en checks](04-servers-en-checks.md).
 
+### Updatevenster
+
+Werkt een agent zichzelf bij, dan is hij even stil, veranderen zijn bestanden en herstart zijn dienst. Daarover krijg je
+geen losse meldingen. Het venster gaat vanzelf open zodra RzSense de agent een nieuwe versie geeft, en sluit 10 minuten
+nadat de agent met de nieuwe versie terug is (hooguit 30 minuten vanaf het begin).
+
+- **Checks van die server** wachten, behalve *onbereikbaar* (ping, TCP en HTTP critical): dat doet een agent-update niet.
+- **IDS:** wat over de agent zelf gaat (zijn bestanden, het nieuwe programma, een keten daarvan) staat bij *IDS*, maar
+  komt niet als melding.
+- **Logregels** over RzSense of de agent op die server komen op de pagina *Meldingen*, met de reden *updatevenster*.
+- **RzSense zelf bijgewerkt:** 10 minuten lang wachten alleen meldingen *onbekend* (de agents konden even niet
+  rapporteren).
+
+Net als bij onderhoud is uitstellen geen weggooien: is er na het venster nog iets mis, dan krijg je de melding alsnog.
+
 ## IDS-pushmeldingen en de dagsamenvatting
 
 Het IDS (inbraakdetectie) ziet veel aanvallen van buiten die al vanzelf tegengehouden worden. Je wilt niet dat elke
@@ -589,6 +607,8 @@ wel gebeurt.
 - IDS-pushmeldingen gaan alleen via push, niet via e-mail of de Home Assistant-webhook. Ze gaan ook door stille uren
   heen.
 - Een warning-incident geeft geen push; het staat alleen op de pagina IDS.
+- Eén actie op een server start vaak meerdere processen (bijvoorbeeld *openssl*, *grep* en *timeout*). Dezelfde regel op
+  dezelfde server binnen 10 minuten geeft daarom **één** push; de andere processen staan bij IDS.
 
 **Dagelijkse samenvatting (stil, zonder geluid)** (standaard aan, om 20:00): één keer per dag een stille push met de
 aanvallen van de afgelopen 24 uur, hoeveel daarvan tegengehouden zijn, de meest geziene aanvallen en hoeveel andere
@@ -713,6 +733,13 @@ belangrijkste eerst.
 - **Stille uren:** valt het tijdstip in je stille uren, dan wacht de melding tot die voorbij zijn. Op het dashboard
   staat de samenvatting er wel meteen.
 - **Zonder AI:** de tekst komt rechtstreeks uit je eigen gegevens. Er gaat niets naar een AI-dienst en het kost niets.
+- **Internetruis:** logmeldingen over pogingen van buiten die al tegengehouden worden, komen niet als losse melding. Het
+  gaat om wachtwoorden raden, onbekende gebruikers bij SSH of mail, en bans van fail2ban. Ze staan op de pagina
+  *Meldingen* met de reden *internetruis*. De samenvatting telt ze per zoekactie, bijvoorbeeld *Internetruis
+  (tegengehouden, niet als melding verstuurd): Axigen wachtwoord 14×, SSH onbekende gebruiker 6×.*
+  - Een zoekactie op critical, met *sudo*, of op *geen treffers* telt nooit als ruis.
+  - Lukt een login na veel mislukte pogingen, dan meldt de IDS dat gewoon.
+  - Uitzetten: *Instellingen → Status en functies → Functies → Internetruis in de ochtendsamenvatting*.
 
 ## Rapporten en overzichten
 

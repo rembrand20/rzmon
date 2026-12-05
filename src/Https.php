@@ -191,7 +191,8 @@ final class Https
      */
     private static function tlsGroup(int $port, string $group): ?string
     {
-        $cmd = ['timeout', '6', 'openssl', 's_client', '-connect', "127.0.0.1:$port", '-tls1_3', '-groups', $group, '-brief'];
+        // 1.399.0: via rz_sh, zodat de IDS op deze server het als RzSense zelf herkent (geen "webshell" meer)
+        $cmd = ['/bin/sh', '-c', rz_sh('exec timeout 6 openssl s_client -connect ' . escapeshellarg("127.0.0.1:$port") . ' -tls1_3 -groups ' . escapeshellarg($group) . ' -brief')];
         $p = @proc_open($cmd, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
         if (!is_resource($p)) {
             return null;

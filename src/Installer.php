@@ -77,6 +77,9 @@ final class Installer
         try {
             self::runSchema();
             self::infoUpdated($current);
+            if ($current !== false) {
+                AgentUpdateWindow::start(0);   // 1.399.0: RzSense zelf bijgewerkt: 10 minuten geen "onbekend" van agents die even niet konden rapporteren
+            }
             return null;
         } catch (Throwable $e) {
             return t('Database bijwerken naar {v} mislukt', ['v' => RZMON_VERSION]) . ': ' . $e->getMessage();

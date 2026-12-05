@@ -411,6 +411,8 @@ hash. Eén keer per dag alles opnieuw hashen, zodat ook een bestand met een teru
 - Een update van de agent zelf geeft geen melding: is het nieuwe bestand in */usr/local/bin* precies een bestand dat deze
   RzSense uitlevert (de Go-agent, zijn handtekening of de bash-agent), dan is dat RzSense zelf. Een ander bestand onder
   die naam blijft een melding.
+- Draait RzSense (bv. de Standby) als container op een server met een agent, dan zijn de opdrachten van het opstartscript
+  van die container (*openssl*, *grep*, *sed* …, niet als root) RzSense zelf: geen webshell, en nooit gestopt.
 - Mislukt een rapport, dan komt de wijziging bij het volgende rapport alsnog binnen.
 - Werkt op Linux-servers en TrueNAS SCALE, niet in de Home Assistant-add-on.
 

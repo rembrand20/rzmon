@@ -1629,6 +1629,11 @@ ok((int) $trH[$trA]['rx'] === 5800 && (int) $trH[$trA]['tx'] === 2200 && (int) $
     && $trN === 2 && $trEv[0]['kind'] === 'traffic' && (int) $trEv[0]['device_id'] === $trA && json_decode($trEv[0]['detail'], true)['dir'] === 'up'
     && $trEv[1]['kind'] === 'traffic_night' && (int) $trEv[1]['device_id'] === $trB && NetTraffic::human(1500000) === '1,5 MB',
     'verkeer: verschil per uur en dag, teller terug telt vanaf nul, onmogelijke sprong genegeerd, ongewoon veel upload en verkeer \'s nachts');
+// 1.399.0: loopt de dagtelling nog eens (bv. bij de wissel naar de Standby), dan geen tweede voorval
+$trN2 = NetTraffic::daily($yday);
+ok($trN2 === 0 && (int) q('SELECT COUNT(*) FROM net_events WHERE device_id IN (?, ?)', [$trA, $trB])->fetchColumn() === 2
+    && NetTraffic::eventKnown($trA, 'traffic', $yday, 'up') && !NetTraffic::eventKnown($trA, 'traffic', $yday, 'down'),
+    'verkeer: dagtelling twee keer geeft hetzelfde voorval maar één keer');
 // 1.187.0: check Verkeer, internetlijn per maand met datalimiet (som van de apparaten zonder gateway), rapport
 NetTraffic::$fetch = fn() => [];
 q('INSERT INTO net_counters (device_id, rx, tx, rate_rx, rate_tx, at) VALUES (?, 0, 0, 2500000, 500000, ?) ON DUPLICATE KEY UPDATE rate_rx = 2500000, rate_tx = 500000, at = VALUES(at)', [$trA, time()]);
@@ -1718,6 +1723,22 @@ ok($mFl['flapping_since'] !== null && $mFl['flap_last_start'] !== null && (int) 
     && (int) q('SELECT COUNT(*) FROM notify_queue WHERE check_id = ?', [$qC])->fetchColumn() === 0,
     'flappen: begin en aantal wisselingen bewaard; altijd stil: niets verstuurd en niets bewaard voor na de stille uren');
 q('DELETE FROM notify_queue WHERE check_id = ?', [$qC]);
+// 1.399.0: één bericht per flap-periode: FLAPPEND, daarna stil (alleen een eerste CRITICAL), tot STABIEL
+q('UPDATE hosts SET quiet = NULL WHERE id = ?', [$qH]);
+q('UPDATE checks SET quiet = NULL, flapping_since = NULL, flap_notified = NULL, flap_ended_at = NULL, notified_status = 0, notified_at = NULL, status = 0, notify_fails = 1, acked_at = NULL WHERE id = ?', [$qC]);
+Quiet::reset();
+q('DELETE FROM results WHERE check_id = ?', [$qC]);
+foreach ([1, 0, 1, 0, 1, 0, 1, 0, 1, 0] as $st) {
+    $mProc->invoke(null, q($mSel . ' WHERE c.id = ?', [$qC])->fetch(), ['status' => $st, 'value' => null, 'message' => 'test']);
+}
+$fpEv = q('SELECT event FROM notify_queue WHERE check_id = ? ORDER BY id', [$qC])->fetchAll(PDO::FETCH_COLUMN);
+$mProc->invoke(null, q($mSel . ' WHERE c.id = ?', [$qC])->fetch(), ['status' => 2, 'value' => null, 'message' => 'test']);
+$mProc->invoke(null, q($mSel . ' WHERE c.id = ?', [$qC])->fetch(), ['status' => 0, 'value' => null, 'message' => 'test']);
+$mProc->invoke(null, q($mSel . ' WHERE c.id = ?', [$qC])->fetch(), ['status' => 2, 'value' => null, 'message' => 'test']);
+$fpEv2 = q('SELECT event FROM notify_queue WHERE check_id = ? ORDER BY id', [$qC])->fetchAll(PDO::FETCH_COLUMN);
+ok($fpEv === ['flap'] && $fpEv2 === ['flap', 'problem'] && Monitor::flapRecent(date('Y-m-d H:i:s', time() - 600), time()) && !Monitor::flapRecent(date('Y-m-d H:i:s', time() - 4000), time()) && !Monitor::flapRecent(null, time()),
+    'flappen: één bericht (FLAPPEND), dan stil; alleen de eerste CRITICAL komt nog door; opnieuw flappen binnen een uur is dezelfde periode');
+q('DELETE FROM notify_queue WHERE check_id = ?', [$qC]);
 // 1.278.1: isoleren gaat altijd via alle kanalen, ook tijdens stille uren; een gewone systeemmelding wacht
 Quiet::reset();
 Monitor::sysInfo('sec', $qH, 'Q-host', 'T-gewoon', fn() => 'gewoon');
@@ -1727,6 +1748,12 @@ $isoForced = (string) q("SELECT message FROM alerts WHERE title = 'T-iso' ORDER 
 ok(NotifyRules::quietUntil(NotifyRules::quietGlobal()) !== null && str_contains($isoPlain, t('stille uren')) && $isoForced !== '' && !str_contains($isoForced, t('stille uren')),
     'isoleren: altijd via alle kanalen, ook tijdens stille uren (een gewone systeemmelding wacht)');
 q("DELETE FROM alerts WHERE title IN ('T-gewoon', 'T-iso')");
+// 1.399.0: dezelfde login uit twee rapporten in dezelfde seconde: één keer op de pagina Meldingen
+Monitor::sysInfo('sec', $qH, 'Q-host', 'T-login', fn() => 'van 10.0.0.9');
+Monitor::sysInfo('sec', $qH, 'Q-host', 'T-login', fn() => 'van 10.0.0.9');
+Monitor::sysInfo('sec', $qH, 'Q-host', 'T-login', fn() => 'van 10.0.0.10');
+ok((int) q("SELECT COUNT(*) FROM alerts WHERE title = 'T-login'")->fetchColumn() === 2, 'info-melding: precies dezelfde binnen een minuut niet nog eens (een andere tekst wel)');
+q("DELETE FROM alerts WHERE title = 'T-login'");
 q('DELETE FROM checks WHERE id = ?', [$qC]);
 q('DELETE FROM hosts WHERE id = ?', [$qH]);
 Quiet::setGroup('kind:camera', null);
@@ -2506,6 +2533,58 @@ LogStore::ingest(['id' => $ha, 'name' => 'ci-a'], "rzlogs1\tci-lw8\t$lwDup\t0\t+
 ok(!q('SELECT COUNT(*) FROM alerts WHERE log_watch LIKE ?', [$lwCr . ':%'])->fetchColumn(), 'dezelfde regel twee keer (journal én messages): telt één keer, onder de drempel');
 LogWatch::delete($lwCr);
 $lwAll = LogWatch::all();
+// 1.399.0: IDS: de regel zonder het proces; het opstartscript van de RzSense-container is RzSense zelf (niet als root)
+ok(IdsPush::ruleBase('Sigma: Webshell Remote Command Execution · openssl') === 'Sigma: Webshell Remote Command Execution' && IdsPush::ruleBase('Nieuw bestand: /x') === 'Nieuw bestand: /x'
+    && Edr::isContainerStart(['pc' => 'rzsense-entrypo', 'uid' => '33', 'u' => 'www-data']) && !Edr::isContainerStart(['pc' => 'rzsense-entrypo', 'uid' => '0', 'u' => 'root'])
+    && !Edr::isContainerStart(['pc' => 'php-fpm', 'uid' => '33', 'u' => 'www-data']),
+    'IDS: regel zonder proces (één push per regel per server), opstartscript van de RzSense-container herkend, niet als root');
+q("INSERT INTO hosts (name, address) VALUES ('ci-idspush', '10.0.99.1')");
+$ipHid = (int) db()->lastInsertId();
+$ipIds = [];
+foreach (['openssl', 'grep'] as $ipP) {
+    q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, detail) VALUES (?, 2, 'edr', ?, ?, '')", [$ipHid, "ci-$ipP", "Sigma: CI-regel · $ipP"]);
+    $ipIds[] = (int) db()->lastInsertId();
+}
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, detail) VALUES (?, 2, 'edr', 'ci-ander', 'Sigma: CI-andere · sh', '')", [$ipHid]);
+$ipIds[] = (int) db()->lastInsertId();
+$ipPush = array_map([IdsPush::class, 'now'], $ipIds);
+ok($ipPush === [true, false, true], 'IDS: dezelfde regel op dezelfde server binnen 10 minuten één push, een andere regel wel');
+// 1.399.0: updatevenster: 10 minuten na de update, hooguit 30 minuten vanaf het begin; uitstellen, niet weggooien
+save_setting('agent_update_window', '');
+$uwT = time();
+AgentUpdateWindow::start(999002, AgentUpdateWindow::AFTER, $uwT);
+$uwOpen = AgentUpdateWindow::open(999002, false, $uwT + 300) && !AgentUpdateWindow::open(999002, false, $uwT + 700) && !AgentUpdateWindow::open(999003, true, $uwT + 300);
+AgentUpdateWindow::start(999002, AgentUpdateWindow::AFTER, $uwT + 1500);   // nog steeds bezig: verlengd, maar niet verder dan 30 minuten
+$uwCap = AgentUpdateWindow::open(999002, false, $uwT + 1700) && !AgentUpdateWindow::open(999002, false, $uwT + 1801);
+save_setting('agent_update_window', '');
+AgentUpdateWindow::start(999002);
+AgentUpdateWindow::start(0);
+$uwHold = AgentUpdateWindow::hold(['hid' => 999002, 'type' => 'agent'], STATUS_CRIT) && !AgentUpdateWindow::hold(['hid' => 999002, 'type' => 'ping'], STATUS_CRIT)
+    && AgentUpdateWindow::hold(['hid' => 999003, 'type' => 'agent'], STATUS_UNKNOWN) && !AgentUpdateWindow::hold(['hid' => 999003, 'type' => 'agent'], STATUS_WARN);
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, detail) VALUES (?, 2, 'fim', 'ci-upd', 'Bestand gewijzigd: /usr/local/bin/rzsense', '')", [$ipHid]);
+$uwI1 = (int) db()->lastInsertId();
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, detail) VALUES (?, 2, 'fim', 'ci-upd2', 'Bestand gewijzigd: /etc/passwd', '')", [$ipHid]);
+$uwI2 = (int) db()->lastInsertId();
+AgentUpdateWindow::start($ipHid);
+$uwIds = [IdsPush::now($uwI1), IdsPush::now($uwI2)];
+save_setting('agent_update_window', '');
+ok($uwOpen && $uwCap && $uwHold && $uwIds === [false, true] && AgentUpdateWindow::aboutAgent('rzmon-agent.service') && !AgentUpdateWindow::aboutAgent('nginx.service'),
+    'updatevenster: open tot 10 min na de update (hooguit 30 min), checks uitgesteld behalve onbereikbaar, na een RzSense-update alleen "onbekend", IDS alleen over de agent zelf');
+q('DELETE FROM hosts WHERE id = ?', [$ipHid]);
+// 1.399.0: internetruis: alleen op de pagina en in de ochtendsamenvatting, niet verstuurd
+ok(LogWatch::isNoise(['q' => '"failed password" server:ci-a', 'severity' => STATUS_WARN, 'mode' => 'many']) && LogWatch::isNoise(['q' => '/\] Ban / bron:fail2ban', 'severity' => STATUS_OK, 'mode' => 'many'])
+    && LogWatch::isNoise(['q' => '"invalid user" bron:auth', 'severity' => STATUS_WARN, 'mode' => 'many'])
+    && !LogWatch::isNoise(['q' => '"failed password" server:ci-a', 'severity' => STATUS_CRIT, 'mode' => 'many']) && !LogWatch::isNoise(['q' => '/sudo.*authentication failure/', 'severity' => STATUS_WARN, 'mode' => 'many'])
+    && !LogWatch::isNoise(['q' => '"backup completed"', 'severity' => STATUS_WARN, 'mode' => 'none']) && !LogWatch::isNoise(['q' => '/out of memory/', 'severity' => STATUS_WARN, 'mode' => 'many']),
+    'internetruis herkend: wachtwoorden raden, onbekende gebruikers, fail2ban; niet critical, sudo of "geen treffers"');
+$nzId = LogWatch::save(null, ['name' => 'ci-raden', 'q' => '"failed password" server:ci-a', 'mode' => 'many', 'win' => 5, 'threshold' => 2, 'severity' => STATUS_WARN], 'ci');
+$lwFeed(3, 'ci-lw9');
+$nzA = q('SELECT * FROM alerts WHERE log_watch LIKE ? ORDER BY id', [$nzId . ':%'])->fetchAll();
+$nzC = LogWatch::digestCounts();
+$nzBrief = implode(' ', array_column(Brief::facts(), 't'));
+ok(count($nzA) === 1 && !(int) $nzA[0]['sent_ok'] && str_contains($nzA[0]['message'], t('internetruis, staat in de ochtendsamenvatting')) && ($nzC['ci-raden'] ?? 0) === 1 && str_contains($nzBrief, 'ci-raden 1×'),
+    'internetruis: wel op de pagina, niet verstuurd, en geteld in de ochtendsamenvatting');
+LogWatch::delete($nzId);
 // 1.398.0: afwijkingen: niet "hoog: 0", niet op een ja/nee-check; wel een echte sprong
 ok(Smart::anomDir(0.004, 0.0, 0.0, 0.0) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0, true) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0) === null
     && Smart::anomDir(812.0, 20.0, 4.0, 60.0) === 'up' && Smart::anomDir(5.0, 0.0, 0.0, 0.0) === 'up' && Smart::anomDir(1.0, 50.0, 30.0, 70.0) === 'down' && Smart::anomDir(55.0, 50.0, 30.0, 70.0) === null,

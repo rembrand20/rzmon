@@ -91,6 +91,7 @@ en een knop naar de plek waar je hem instelt.
 | 🔔 Meldingen | **Info-meldingen** | Gebeurtenissen die geen storing zijn: herstart, ingelogd, bijgewerkt … | 1.52.0 |
 | 🔔 Meldingen | **Meldingenpagina per storing** | Een storing en zijn herstel op één regel met de duur, Nu open bovenaan, kleur en golf zoals op Monitoring, en een zijpaneel met grafiek en acties. | 1.207.0 |
 | 🔔 Meldingen | **Oorzaak erbij** | Bij een melding wat er net daarvoor gebeurde. | 1.108.0 |
+| 🔔 Meldingen | **Internetruis in de ochtendsamenvatting** | Wachtwoorden raden, scans en fail2ban-bans van buiten alleen in de ochtendsamenvatting, niet als melding. | 1.399.0 |
 | 🔧 Storingen en onderhoud | **Storingen bevestigen** | In het dashboard, via een link of in de Pushover-app. | 1.3.0 |
 | 🔧 Storingen en onderhoud | **Onderhoudsmodus** | Voor alles, per server of per check, ook met vaste vensters. | 1.2.0 |
 | 🔧 Storingen en onderhoud | **Automatisch onderhoud** | Na herhaalde meldingen, tot het opgelost is. | 1.13.0 |

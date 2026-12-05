@@ -754,6 +754,7 @@ if ($action === 'agent') {
     AgentTakeover::noteSwitch($host, $os, $agentVersion);   // 1.344.0: de Go-agent nam over, of de bash-agent is terug
     if ($agentVersion !== null && $host['agent_version'] !== null && $agentVersion !== $host['agent_version'] && ($host['os'] === $os || ($host['os'] !== AgentTakeover::OS && $os !== AgentTakeover::OS))) {
         $from = (string) $host['agent_version'];
+        AgentUpdateWindow::start((int) $host['id']);   // 1.399.0: nog 10 minuten geen meldingen over wat de update zelf deed
         Monitor::infoHost($host, fn() => t('Agent bijgewerkt van {from} naar {to}', ['from' => $from, 'to' => $agentVersion]));
     }
     $resp = ['ok' => true, 'host' => $host['name'], 'rzmon_version' => RZMON_VERSION, 'gz' => AgentCrypto::canUnzip() ? 1 : 0, 'received' => [
@@ -847,6 +848,10 @@ if ($action === 'agent') {
         $resp += AgentTakeover::fromAgent($host, $in);   // 1.344.0: terug naar de bash-agent, of zichzelf bijwerken
     } elseif ($u = agent_update_instruction($host['id'], $agentVersion, $in)) {
         $resp['update'] = $u;
+        AgentUpdateWindow::start((int) $host['id']);   // 1.399.0: de agent werkt zichzelf zo bij
+    }
+    if (!empty($resp['go_update'])) {
+        AgentUpdateWindow::startOnce((int) $host['id'], (string) ($resp['go_update']['version'] ?? ''));   // 1.399.0: de Go-agent werkt zichzelf zo bij
     }
     // Kwetsbaarheden: softwarelijst opslaan, uitkomst van "bijwerken", en eventueel een nieuwe opdracht
     try {

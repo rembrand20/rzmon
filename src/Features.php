@@ -34,7 +34,7 @@ final class Features
      * 1.226.0: functies die je in het overzicht met één schakelaar aan en uit zet (gewone aan/uit-instellingen, 1 of 0).
      * Wat meer vraagt (een sleutel, je wachtwoord, een keuze) zet je aan op zijn eigen pagina.
      */
-    public const TOGGLE = ['edr_on', 'ti_on', 'dns_on', 'suricata_on', 'logs_on', 'cve_buzz_on', 'anomaly_on', 'context_on', 'esc_on', 'perf_on',
+    public const TOGGLE = ['edr_on', 'ti_on', 'dns_on', 'suricata_on', 'logs_on', 'cve_buzz_on', 'anomaly_on', 'context_on', 'esc_on', 'perf_on', 'noise_digest',
         'smart_auto', 'net_traffic', 'ids_block_shared', 'ids_geo', 'ids_blocklists', 'mailsec_on', 'eol_on', 'ransom_on', 'appctl_on', 'ioc_on', 'patch_on', 'sudo_on', 'dnsbl_on', 'dns_nrd', 'nis2_on', 'proxy_on', 'waf_on', 'proxy_ai_on', 'av_on', 'nids_on'];
 
     public const LIST = [
@@ -126,6 +126,7 @@ final class Features
         ['notify', ['Info-meldingen', 'Info notifications'], ['Gebeurtenissen die geen storing zijn: herstart, ingelogd, bijgewerkt …', 'Events that are not an outage: restart, logged in, updated …'], '1.52.0', '', 'sysinfo'],
         ['notify', ['Meldingenpagina per storing', 'Alerts page per outage'], ['Een storing en zijn herstel op één regel met de duur, Nu open bovenaan, kleur en golf zoals op Monitoring, en een zijpaneel met grafiek en acties.', 'An outage and its recovery on one line with the duration, Open now at the top, colour and wave as on Monitoring, and a side panel with chart and actions.'], '1.207.0', '', '#alerts'],
         ['notify', ['Oorzaak erbij', 'Cause included'], ['Bij een melding wat er net daarvoor gebeurde.', 'What happened just before, with a notification.'], '1.108.0', 'context_on', 'rules'],
+        ['notify', ['Internetruis in de ochtendsamenvatting', 'Internet noise in the morning summary'], ['Wachtwoorden raden, scans en fail2ban-bans van buiten alleen in de ochtendsamenvatting, niet als melding.', 'Password guessing, scans and fail2ban bans from outside only in the morning summary, not as a notification.'], '1.399.0', 'noise_digest', 'rules'],
 
         // Storingen en onderhoud
         ['outage', ['Storingen bevestigen', 'Acknowledge outages'], ['In het dashboard, via een link of in de Pushover-app.', 'In the dashboard, through a link or in the Pushover app.'], '1.3.0', '', '#dashboard'],

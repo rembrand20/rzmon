@@ -8,11 +8,30 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
 - **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
 - **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
 - **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
-- **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
+
+## 1.399.0 – 2026-12-05
+### Nieuw
+- **Minder meldingen, zonder dat er iets wegvalt.** Wat hieronder niet meer als melding komt, staat nog steeds op de pagina *Meldingen* of bij *IDS*.
+  - **Eén bericht per flap-periode.** Een check die flapt, gaf vier berichten: *FLAPPEND*, *HERSTELD*, *CRITICAL* en *STABIEL*. Nu komen alleen *FLAPPEND* en *STABIEL* (met de status waarop hij uitkomt). De eerste *CRITICAL* tijdens het flappen komt wel meteen door. Begint hij binnen een uur weer te flappen, dan hoort dat bij dezelfde periode.
+  - **Internetruis alleen in de ochtendsamenvatting.** Logmeldingen over pogingen van buiten die al tegengehouden worden (wachtwoorden raden, onbekende gebruikers bij SSH of mail, bans van fail2ban) komen niet meer als melding. De ochtendsamenvatting telt ze per zoekactie. Een geslaagde login na veel mislukte pogingen meldt de IDS gewoon. Critical-zoekacties, *sudo* en *geen treffers* tellen nooit als ruis. Uit te zetten met *Instellingen → Functies: Internetruis in de ochtendsamenvatting*.
+  - **Updatevenster.** Tijdens het bijwerken van een agent en 10 minuten daarna (hooguit 30 minuten) wachten meldingen van die server. Het gaat dan om:
+    - de checks (behalve *onbereikbaar*);
+    - IDS-meldingen over de agent zelf (zijn bestanden, het nieuwe programma, een keten daarvan);
+    - logregels over RzSense of de agent.
+
+    Na een update van RzSense zelf wachten 10 minuten lang alleen meldingen *onbekend*. Uitstellen is niet weggooien: is er na het venster nog iets mis, dan komt de melding alsnog.
+
+### Opgelost
+- **Dubbele meldingen**:
+  - dezelfde login (SSH of RDP) uit twee rapporten in dezelfde seconde staat er nog maar één keer;
+  - één actie die meerdere processen start (openssl, grep, timeout …) geeft één IDS-melding per regel en server per 10 minuten, niet één per proces;
+  - *Ongewoon veel verkeer* kwam drie keer als de dagtelling opnieuw liep (bijvoorbeeld bij de wissel naar de Standby).
+- **De IDS zag het opstarten van de RzSense-container als webshell** en wilde het stoppen. Dat gebeurt op een server met een agent waar de Standby als container draait. De opdrachten van het opstartscript (niet als root) en de TLS-test van RzSense herkent hij nu als RzSense zelf.
 
 ## 1.398.1 – 2026-12-05
 ### Opgelost

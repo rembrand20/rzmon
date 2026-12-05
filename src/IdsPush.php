@@ -41,9 +41,17 @@ final class IdsPush
         if (!$i) {
             return true;
         }
+        // 1.399.0: updatevenster: wat de agent-update zelf doet (zijn bestanden, het nieuwe programma, een keten daarvan)
+        // staat bij IDS, maar komt niet als melding
+        if (AgentUpdateWindow::open((int) $i['host_id'], false) && !in_array((string) $i['type'], self::NET_TYPES, true)
+            && ((string) $i['type'] === 'chain' || AgentUpdateWindow::aboutAgent($i['title'] . ' ' . $i['detail']))) {
+            return false;
+        }
         $mode = self::mode();
         if ($mode === 'all' || !in_array((string) $i['type'], self::NET_TYPES, true)) {
-            return true;   // iets op een server zelf: altijd
+            // iets op een server zelf: altijd. 1.399.0: maar dezelfde regel op dezelfde server kort na elkaar één keer (één
+            // actie start vaak meerdere processen: openssl, grep, timeout … gaven elk een eigen melding)
+            return Once::claimFor('ids_push_rule', $i['host_id'] . '|' . $i['type'] . '|' . self::ruleBase((string) $i['title']), self::BUNDLE);
         }
         if ($mode === 'digest' || !self::needsAction($i)) {
             return false;
@@ -51,6 +59,13 @@ final class IdsPush
         // Dezelfde aanvaller kort na elkaar: één push (de rest staat bij IDS en in de samenvatting)
         $ip = (string) ($i['ip'] ?? '');
         return $ip === '' || Once::claimFor('ids_push_ip', $ip, self::BUNDLE);
+    }
+
+    /** 1.399.0: de regel uit de titel, zonder het proces erachter ("Sigma: Webshell … · openssl" → "Sigma: Webshell …") */
+    public static function ruleBase(string $title): string
+    {
+        $p = mb_strpos($title, ' · ');
+        return $p === false ? $title : mb_substr($title, 0, $p);
     }
 
     /** Moet je iets doen? Niet afgehandeld, misschien gelukt, of het lek zit in je eigen software */

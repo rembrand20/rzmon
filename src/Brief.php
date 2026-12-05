@@ -127,6 +127,18 @@ final class Brief
         });
 
         $try(static function () use ($add): void {
+            // 1.399.0: internetruis die niet als melding verstuurd is (wachtwoorden raden, scans, fail2ban)
+            $c = LogWatch::digestCounts();
+            if ($c) {
+                $parts = [];
+                foreach (array_slice($c, 0, 4, true) as $name => $n) {
+                    $parts[] = $name . ' ' . $n . '×';
+                }
+                $add('noise_net', t('Internetruis (tegengehouden, niet als melding verstuurd): {l}.', ['l' => implode(', ', $parts)]), 'logs', 25);
+            }
+        });
+
+        $try(static function () use ($add): void {
             // 1.383.0: ruiscontrole: wat er deze week gedempt en aangepast is
             $w = Noise::week();
             if ($w['damped'] > 0 || $w['changes'] > 0) {

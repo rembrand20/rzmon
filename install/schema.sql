@@ -939,6 +939,7 @@ CREATE TABLE IF NOT EXISTS maint_windows (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT IGNORE INTO settings (name, value) VALUES ('esc_on', '0'), ('esc_warn_min', '30'), ('esc_crit_min', '15'), ('esc_crit_prio', '2'), ('esc_quiet', '1');
 INSERT IGNORE INTO settings (name, value) VALUES ('smart_interval', '0'), ('smart_fast', '20'), ('smart_slow', '2');
+INSERT IGNORE INTO settings (name, value) VALUES ('noise_digest', '1');
 INSERT IGNORE INTO settings (name, value) VALUES ('anomaly_on', '1'), ('disk_jump_on', '1'), ('disk_jump_pct', '5'), ('context_on', '1'), ('hb_learn', '1');
 
 -- 1.110.0: endpoint-bewaking. Alle gebeurtenissen van de sensoren (Live, 3 dagen); rule/sev als een regel raak was

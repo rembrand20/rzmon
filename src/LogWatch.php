@@ -394,6 +394,46 @@ final class LogWatch
         return (bool) preg_match('/\brun-[ru]?[0-9a-f]+\.(service|scope)\b/', $msg);
     }
 
+    /**
+     * 1.399.0: internetruis: pogingen van buiten die al tegengehouden worden (wachtwoorden raden, onbekende gebruikers,
+     * fail2ban-bans). Herkend aan de zoekopdracht; critical en "geen treffers" tellen nooit als ruis, en sudo ook niet
+     * (dat is iemand op de server zelf).
+     * @param array<string, mixed> $w
+     */
+    public static function isNoise(array $w): bool
+    {
+        $q = (string) ($w['q'] ?? '');
+        return (int) ($w['severity'] ?? STATUS_WARN) !== STATUS_CRIT && ($w['mode'] ?? 'many') !== 'none' && stripos($q, 'sudo') === false
+            && (bool) preg_match('/failed password|invalid user|auth(entication)?[ _-]?(failed|error|failure)|login failed|invalid (password|credentials)|\bban\b|fail2ban/i', $q);
+    }
+
+    /**
+     * Gaat deze zoekactie alleen naar de ochtendsamenvatting? (Instellingen → Meldingen: Internetruis alleen in de
+     * ochtendsamenvatting, standaard aan.) Een geslaagde login na veel mislukte pogingen meldt de IDS los daarvan wel.
+     * @param array<string, mixed> $w
+     */
+    public static function digest(array $w): bool
+    {
+        return setting('noise_digest', '1') === '1' && self::isNoise($w);
+    }
+
+    /**
+     * Voor de ochtendsamenvatting: de internetruis van de afgelopen 24 uur, per zoekactie het aantal keren.
+     * @return array<string, int>
+     */
+    public static function digestCounts(): array
+    {
+        $out = [];
+        foreach (q("SELECT detail FROM alerts WHERE kind = 'logs' AND status <> ? AND created_at >= NOW() - INTERVAL 24 HOUR AND detail LIKE ?", [STATUS_OK, '%"digest":1%'])->fetchAll(PDO::FETCH_COLUMN) as $d) {
+            $name = (string) ((json_decode((string) $d, true) ?: [])['name'] ?? '');
+            if ($name !== '') {
+                $out[$name] = ($out[$name] ?? 0) + 1;
+            }
+        }
+        arsort($out);
+        return $out;
+    }
+
     /** Oude tellingen weg (ouder dan het grootste venster plus wat speling) */
     public static function purge(): void
     {
@@ -452,7 +492,11 @@ final class LogWatch
             }
             $detail = ['watch' => (int) $w['id'], 'name' => $w['name'], 'q' => $w['q'], 'mode' => $w['mode'], 'n' => $n, 'thr' => (int) $w['threshold'],
                 'win' => (int) $w['win'], 'host_id' => $key, 'lines' => $lines, 'top_ip' => $ip, 'top_n' => $ipN];
-            $alertId = self::send($sev, $title, $message, $key ?: null, "{$w['id']}:$key", $detail, $ip, $host, 'problem');
+            $digest = self::digest($w);
+            if ($digest) {
+                $detail['digest'] = 1;
+            }
+            $alertId = self::send($sev, $title, $message, $key ?: null, "{$w['id']}:$key", $detail, $ip, $host, 'problem', $digest);
             if ($sev === STATUS_OK) {
                 q('UPDATE log_watch_state SET last_sent = NOW() WHERE watch_id = ? AND host_id = ?', [$w['id'], $key]);
             } else {
@@ -475,7 +519,9 @@ final class LogWatch
             $message = $w['mode'] === 'none' ? t('Er is weer een treffer voor {q}.', ['q' => $w['q']])
                 : t('Weer onder de drempel ({thr} in {win}). Hoogste aantal: {peak}. Duurde {d} min.', ['thr' => $w['threshold'], 'win' => self::winText((int) $w['win']),
                     'peak' => (int) $s['peak'], 'd' => (int) round($dur / 60)]);
-            self::send(STATUS_OK, $title, $message, $key ?: null, "{$w['id']}:$key", ['watch' => (int) $w['id'], 'name' => $w['name'], 'q' => $w['q'], 'host_id' => $key, 'recovery' => true], null, $host, 'recovery');
+            $digest = self::digest($w);
+            self::send(STATUS_OK, $title, $message, $key ?: null, "{$w['id']}:$key", ['watch' => (int) $w['id'], 'name' => $w['name'], 'q' => $w['q'], 'host_id' => $key, 'recovery' => true]
+                + ($digest ? ['digest' => 1] : []), null, $host, 'recovery', $digest);
         });
     }
 
@@ -483,12 +529,19 @@ final class LogWatch
      * Via de gewone kanalen (Pushover, e-mail, Home Assistant). Stille uren (van de server, of de algemene) houden hem
      * tegen, behalve critical als het profiel dat doorlaat; hij komt dan wel op de pagina Meldingen.
      */
-    private static function send(int $status, string $title, string $message, ?int $hostId, string $key, array $detail, ?string $ip, string $hostName, string $event): int
+    private static function send(int $status, string $title, string $message, ?int $hostId, string $key, array $detail, ?string $ip, string $hostName, string $event, bool $digest = false): int
     {
         $h = $hostId ? q('SELECT * FROM hosts WHERE id = ?', [$hostId])->fetch() : null;
         $quiet = $h ? Quiet::forHost($h) : Quiet::global();
         $hold = Quiet::until($quiet) !== null && !($status === STATUS_CRIT && !empty($quiet['crit']));
         $errors = $hold ? [t('stille uren')] : [];
+        if ($digest) {   // 1.399.0: internetruis: alleen op de pagina en in de ochtendsamenvatting
+            $hold = true;
+            $errors = [t('internetruis, staat in de ochtendsamenvatting')];
+        } elseif ($status !== STATUS_OK && AgentUpdateWindow::open($hostId, false) && AgentUpdateWindow::aboutAgent($title . ' ' . $message)) {
+            $hold = true;   // 1.399.0: de agent of RzSense werd net bijgewerkt (herstart van de dienst)
+            $errors = [t('updatevenster: de agent werd net bijgewerkt')];
+        }
         [$pushover, $email, $webhook, $chat] = [false, null, null, null];
         if (!$hold) {   // 1.235.0: via Notify (alle kanalen; webhook met het filter "alleen critical")
             $n = Notify::send($title, $message, ['prio' => $event === 'recovery' ? 0 : ($status === STATUS_CRIT ? min(1, (int) setting('pushover_priority_crit', 1)) : ($status === STATUS_WARN ? 0 : -1)),

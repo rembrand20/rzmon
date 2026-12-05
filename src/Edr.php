@@ -106,6 +106,19 @@ final class Edr
         return array_fill_keys(array_map('strtolower', Ids::rzmonIps()), true) + $other;   // plus deze server en het adres van de website
     }
 
+    /**
+     * 1.399.0: een opdracht van het opstartscript van de RzSense-container (rzsense-entrypoint: openssl, grep, sed, php
+     * init.php …). Draait de Standby als container op een server met een agent, dan zag de IDS dat als webshell en wilde
+     * hij het stoppen. Herkend aan de naam van de ouder (de kernel bewaart er 15 tekens van) en een gebruiker die niet root
+     * is: de container draait als www-data. Een root-proces met die naam blijft gewoon verdacht.
+     * @param array<string, mixed> $ev
+     */
+    public static function isContainerStart(array $ev): bool
+    {
+        $uid = (string) ($ev['uid'] ?? '');
+        return in_array((string) ($ev['pc'] ?? ''), ['rzsense-entrypo', 'rzsense-entrypoint'], true) && $uid !== '' && $uid !== '0' && ($ev['u'] ?? '') !== 'root';
+    }
+
     public static function isSelfCmd(string $cmd): bool
     {
         $m = self::selfMark();
@@ -203,7 +216,7 @@ final class Edr
                 if ($agentSelf) {
                     $ev['own'] = 'agent';
                 }
-                if ($kind === 'exec' && empty($ev['own']) && self::isSelfCmd((string) ($ev['cmd'] ?? ''))) {
+                if ($kind === 'exec' && empty($ev['own']) && (self::isSelfCmd((string) ($ev['cmd'] ?? '')) || self::isContainerStart($ev))) {
                     $ev['own'] = 'rzmon';   // 1.132.0: ook als de agent het (nog) niet herkende
                 }
                 // 1.398.0: een verbinding naar RzSense zelf (de agent kent alleen zijn eigen adres, niet de nooddeur of de reserve)

@@ -580,27 +580,33 @@ final class Monitor
         } elseif ($flapEvent === 'start' && !$countOk) {
             // flapt, maar nog te kort mis: stil bijhouden; de melding komt pas als het aantal gehaald is
             $flapSent = [];
+        } elseif ($flapEvent === 'start' && self::flapRecent($check['flap_ended_at'] ?? null, time())) {
+            // 1.399.0: binnen een uur na de vorige flap-periode weer aan het flappen: dezelfde periode, geen nieuwe melding.
+            // Eindigt hij niet op OK, dan komt er wel een melding als hij stabiel is.
+            $flapSent = [];
         } elseif ($flapEvent === 'start') {
             if (!$acked) {
                 self::enqueue($check, $status, 'flap', $notified, '🔀 ' . t('FLAPPEND') . ": $title",
-                    t('{title} staat te flappen: {n}× van status gewisseld in {window} min (nu {status}). Per status komt er nog hooguit één melding, tot hij {stable} min stabiel is.',
+                    t('{title} staat te flappen: {n}× van status gewisseld in {window} min (nu {status}). Je hoort pas weer iets als hij {stable} min stabiel is (een eerste critical komt wel meteen).',
                         ['title' => $title, 'n' => $flapChanges, 'window' => $flap['window'], 'status' => STATUS_LABELS[$status], 'stable' => $flap['stable']]) . "\n$message", $prioOf($status), $res['value']);
             }
             $notified = $status;
             $notifiedAt = now();
         } elseif ($flapping) {
-            // Per status (warning, critical, onbekend, hersteld) hooguit één melding zolang hij flapt
+            // 1.399.0: één bericht per flap-periode. Zolang hij flapt geen melding per status meer (dat gaf er vier:
+            // FLAPPEND, HERSTELD, CRITICAL, STABIEL); alleen de eerste CRITICAL komt nog door, die mag niet wachten.
+            // Waar hij op uitkomt, staat in de melding STABIEL.
             $r = $cfg['rules'][NotifyRules::KEYS[$status]];
             $on = $r['mode'] !== 'never' && ($status !== STATUS_UNKNOWN || ($s['notify_unknown'] ?? '1') === '1');
-            if ($status !== $notified && !in_array($status, $flapSent, true) && $countOk) {
+            // (andere statussen: stil; de status staat op de pagina, de melding volgt als hij stabiel is)
+            if ($status === STATUS_CRIT && $notified !== STATUS_CRIT && !in_array(STATUS_CRIT, $flapSent, true) && $countOk) {
                 if ($on && !$acked) {
-                    self::enqueue($check, $status, $status === STATUS_OK ? 'recovery' : 'problem', $notified,
-                        $status === STATUS_OK ? '✅ ' . t('HERSTELD') . ": $title" : sprintf('%s %s: %s', $iconOf[$status], STATUS_LABELS[$status], $title),
-                        $message . ' (' . t('flapt: verdere wisselingen worden niet gemeld') . ')', $prioOf($status), $res['value']);
-                    $notified = $status;
+                    self::enqueue($check, STATUS_CRIT, 'problem', $notified, sprintf('%s %s: %s', $iconOf[STATUS_CRIT], STATUS_LABELS[STATUS_CRIT], $title),
+                        $message . ' (' . t('flapt: verdere wisselingen worden niet gemeld') . ')', $prioOf(STATUS_CRIT), $res['value']);
+                    $notified = STATUS_CRIT;
                     $notifiedAt = now();
                 }
-                $flapSent[] = $status;
+                $flapSent[] = STATUS_CRIT;
             }
         } elseif ($flapEvent === 'stable') {
             // Stil geflapt (niets gemeld) en nu stabiel OK: dan ook geen "stabiel"-melding
@@ -647,6 +653,10 @@ final class Monitor
             if ($due && !$isRepeat && Heal::hold($check)) {
                 $due = false;
             }
+            // 1.399.0: updatevenster: uitstellen (niet weggooien); is het daarna nog mis, dan komt de melding alsnog
+            if ($due && !$isRepeat && AgentUpdateWindow::hold($check, $status)) {
+                $due = false;
+            }
             if ($due) {
                 $isWarnish = $status !== STATUS_CRIT;
                 $icon = [STATUS_WARN => '🟠', STATUS_CRIT => '🔴', STATUS_UNKNOWN => '⚪'][$status];
@@ -691,6 +701,13 @@ final class Monitor
             $notified, $notifiedAt, $flapping ? ($check['flapping_since'] ?: now()) : null, $flapping ? implode(',', array_unique($flapSent)) : null,
             $flapEvent === 'stable' ? date('Y-m-d H:i:s', time() - $age) : $check['flap_ended_at'], $flapStart, $flapCount === null ? null : min(65535, (int) $flapCount), $check['id'],
         ]);
+    }
+
+    /** 1.399.0: eindigde de vorige flap-periode minder dan een uur geleden? Dan hoort nieuw flappen bij dezelfde periode */
+    public static function flapRecent(?string $endedAt, int $now): bool
+    {
+        $t = $endedAt ? strtotime($endedAt) : false;
+        return $t !== false && $t > $now - 3600 && $t <= $now;
     }
 
     /**
@@ -1115,6 +1132,11 @@ final class Monitor
     private static function sendInfo(?array $check, ?int $hostId, string $title, string $message, bool $on, array $channels, ?string $hold, ?string $hostName = null,
         bool $always = false, ?string $ip = null, ?array $detail = null, int $prio = -1): void
     {
+        // 1.399.0: precies dezelfde melding kwam binnen een minuut al (bv. dezelfde login uit twee rapporten van de agent):
+        // niet nog eens, ook niet op de pagina Meldingen
+        if (!$always && self::infoJustNow($hostId, $check['id'] ?? null, $title, $message)) {
+            return;
+        }
         $errors = [];
         [$pushover, $email, $webhook, $chat] = [null, null, null, null];
         if (!$on) {
@@ -1137,6 +1159,14 @@ final class Monitor
             $pushover ? 1 : 0, Notify::flag($webhook), Notify::flag($email), Notify::flag($chat), 'info',
             Notify::ip($ip), $detail !== null ? json_encode($detail, JSON_UNESCAPED_UNICODE) : null,
         ]);
+    }
+
+    /** 1.399.0: staat precies deze info-melding (zelfde server, check, titel en tekst) er de laatste minuut al? */
+    public static function infoJustNow(?int $hostId, mixed $checkId, string $title, string $message): bool
+    {
+        $msg = mb_substr($message, 0, 1000);
+        return (bool) q("SELECT 1 FROM alerts WHERE kind = 'info' AND created_at >= NOW() - INTERVAL 60 SECOND AND title = ? AND host_id <=> ? AND check_id <=> ?
+            AND LEFT(message, CHAR_LENGTH(?)) = ? LIMIT 1", [mb_substr($title, 0, 250), $hostId, $checkId !== null ? (int) $checkId : null, $msg, $msg])->fetchColumn();
     }
 
     public static function webhookPayload(array $check, array $res, int $status, string $title, string $message, string $event, int $previous): array

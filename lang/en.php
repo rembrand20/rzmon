@@ -575,7 +575,6 @@ return [
     'STABIEL' => 'STABLE',
     'ONDERHOUD' => 'MAINTENANCE',
     'BEVESTIGD' => 'ACKNOWLEDGED',
-    '{title} staat te flappen: {n}× van status gewisseld in {window} min (nu {status}). Per status komt er nog hooguit één melding, tot hij {stable} min stabiel is.' => '{title} is flapping: changed status {n}× in {window} min (now {status}). At most one more alert per status until it has been stable for {stable} min.',
     'flapt: verdere wisselingen worden niet gemeld' => 'flapping: further changes are not alerted',
     '{title} flapt niet meer: al {min} min {status}.' => '{title} is no longer flapping: {status} for {min} min.',
     'Automatisch onderhoud beëindigd.' => 'Automatic maintenance ended.',
@@ -12938,4 +12937,8 @@ return [
     'responstijd' => 'response time',
     '{name}: CPU {pct}% van de machine ({raw}% van één core, {n} cores)' => '{name}: CPU {pct}% of the machine ({raw}% of one core, {n} cores)',
     '{name} is niet meer nodig: de Go-agent (rzsense) doet dit werk' => '{name} is no longer needed: the Go agent (rzsense) does this work',
+    'internetruis, staat in de ochtendsamenvatting' => 'internet noise, listed in the morning summary',
+    'Internetruis (tegengehouden, niet als melding verstuurd): {l}.' => 'Internet noise (blocked, not sent as a notification): {l}.',
+    'updatevenster: de agent werd net bijgewerkt' => 'update window: the agent was just updated',
+    '{title} staat te flappen: {n}× van status gewisseld in {window} min (nu {status}). Je hoort pas weer iets als hij {stable} min stabiel is (een eerste critical komt wel meteen).' => '{title} is flapping: changed status {n}× in {window} min (now {status}). You will hear again once it has been stable for {stable} min (a first critical still comes through right away).',
 ];

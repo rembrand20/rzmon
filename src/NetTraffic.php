@@ -63,8 +63,9 @@ final class NetTraffic
         if (($st['daily'] ?? '') !== date('Y-m-d') && (int) date('G') >= 1) {
             $st['daily'] = date('Y-m-d');
             save_setting('net_traffic_state', json_encode($st));
+            $before = (int) q('SELECT COALESCE(MAX(id), 0) FROM net_events')->fetchColumn();
             $n = self::daily();
-            self::notifyDaily($st['daily']);
+            self::notifyDaily($st['daily'], $before);
             self::purge();
             if ($n) {
                 $msg[] = "Verkeer: $n ongewoon";
@@ -286,7 +287,7 @@ final class NetTraffic
                 foreach (['tx' => 'up', 'rx' => 'down'] as $col => $dir) {
                     $med = self::median(array_map('intval', array_column($hist, $col)));
                     $v = (int) $r[$col];
-                    if ($v >= self::SPIKE_MIN && $v >= max(1, $med) * self::SPIKE_FACTOR) {
+                    if ($v >= self::SPIKE_MIN && $v >= max(1, $med) * self::SPIKE_FACTOR && !self::eventKnown($id, 'traffic', $day, $dir)) {
                         NetDiscover::event($id, 'traffic', ['dir' => $dir, 'bytes' => $v, 'normal' => $med, 'day' => $day]);
                         $n++;
                     }
@@ -299,7 +300,7 @@ final class NetTraffic
                     [$id, $day . ' 00:00:00', $day . ' 00:00:00'])->fetchAll();
                 $quiet = count($nights) < 3 ? false : self::median(array_map('intval', array_column($nights, 'b'))) < self::NIGHT_MIN / 10;
                 $daysKnown = (int) q('SELECT COUNT(*) FROM net_traffic_day WHERE device_id = ? AND day < ?', [$id, $day])->fetchColumn();
-                if ($daysKnown >= 7 && ($quiet || count($nights) === 0)) {
+                if ($daysKnown >= 7 && ($quiet || count($nights) === 0) && !self::eventKnown($id, 'traffic_night', $day, null)) {
                     NetDiscover::event($id, 'traffic_night', ['bytes' => $night, 'day' => $day]);
                     $n++;
                 }
@@ -308,11 +309,25 @@ final class NetTraffic
         return $n;
     }
 
-    /** 1.187.0: de gebeurtenissen van vannacht ook als ℹ️-melding (Systeemmeldingen → Ongewoon netwerkverkeer) */
-    private static function notifyDaily(string $today): void
+    /** 1.399.0: staat dit voorval (apparaat, soort, dag en richting) er al? */
+    public static function eventKnown(int $deviceId, string $kind, string $day, ?string $dir): bool
     {
-        $rows = q("SELECT e.kind, e.detail, d.id FROM net_events e JOIN net_devices d ON d.id = e.device_id WHERE e.kind IN ('traffic', 'traffic_night') AND e.created_at >= ?",
-            [$today . ' 00:00:00'])->fetchAll();
+        $like = '%"day":"' . $day . '"%';
+        $rows = q('SELECT detail FROM net_events WHERE device_id = ? AND kind = ? AND detail LIKE ?', [$deviceId, $kind, $like])->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($rows as $d) {
+            $x = json_decode((string) $d, true) ?: [];
+            if (($x['day'] ?? '') === $day && ($dir === null || ($x['dir'] ?? '') === $dir)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 1.187.0: de gebeurtenissen van vannacht ook als ℹ️-melding (Systeemmeldingen → Ongewoon netwerkverkeer). 1.399.0: alleen nieuwe */
+    private static function notifyDaily(string $today, int $afterId = 0): void
+    {
+        $rows = q("SELECT e.kind, e.detail, d.id FROM net_events e JOIN net_devices d ON d.id = e.device_id WHERE e.kind IN ('traffic', 'traffic_night') AND e.created_at >= ? AND e.id > ?",
+            [$today . ' 00:00:00', $afterId])->fetchAll();
         $label = [];
         foreach (NetScan::list() as $x) {
             $label[(int) $x['id']] = (string) $x['label'];

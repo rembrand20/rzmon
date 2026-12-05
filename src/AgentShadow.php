@@ -73,6 +73,9 @@ final class AgentShadow
         $update = self::updateFor((string) ($in['arch'] ?? ''), (string) ($in['agent_version'] ?? ''));
         // 1.344.0: overnemen, als de gebruiker dat voor deze server vroeg en het veilig kan (eerst bijwerken)
         $take = $update === null && AgentTakeover::shouldTake($id);
+        if ($update !== null) {
+            AgentUpdateWindow::startOnce($id, (string) $update['version']);   // 1.399.0: de Go-agent in de proef werkt zichzelf zo bij
+        }
         return ['ok' => true, 'same' => $same, 'n' => count($items), 'update' => $update, 'takeover' => $take,
             'diffs' => array_values(array_map(static fn($i) => ['k' => $i['k'], 'bash' => $i['bash'], 'go' => $i['go']], array_filter($items, static fn($i) => !$i['ok'])))];
     }
