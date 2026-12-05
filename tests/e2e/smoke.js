@@ -92,16 +92,20 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   await pg.waitForTimeout(500);
   if (await pg.evaluate(() => document.querySelector('#tab-settings').hidden || document.querySelector('#actlog-card').hidden || location.hash !== '#settings/actlog')) throw new Error('het adres #logboek opent het Logboek in Instellingen niet');   // 1.395.0
   console.log('✔ linkjes naar een andere pagina werken overal (ook op Reverse proxy en via het adres)');
-  // 1.396.0: een groep in Instellingen is één pagina met boxen; het zijmenu springt naar de box van een onderdeel
-  await pg.evaluate(() => showTab('settings/agentdef'));
+  // 1.402.0: elk onderdeel een eigen pagina; de groepsnaam opent een overzicht met tegels; delen met springknoppen
+  await pg.evaluate(() => showTab('settings/grp-agents'));
   await pg.waitForTimeout(1200);
-  const grp = await pg.evaluate(() => ({ on: document.querySelector('#tab-settings').classList.contains('set-grp'), title: document.querySelector('#set-title').textContent.trim(), sudo: !!document.querySelector('#set-cards [data-grpk="sudo"]') }));
-  if (!grp.on || !grp.sudo) throw new Error('Instellingen → Agents is geen groepspagina met alle onderdelen: ' + JSON.stringify(grp));
-  await pg.click('#set-navlist .set-nav-subs [data-set-go="sudo"]');
+  const grp = await pg.evaluate(() => ({ view: document.querySelector('#tab-settings').classList.contains('set-grpview'), tiles: document.querySelectorAll('#set-grpov .set-tile').length, hash: location.hash }));
+  if (!grp.view || grp.tiles < 2 || grp.hash !== '#settings/grp-agents') throw new Error('Instellingen → Agents (de groepsnaam) toont geen overzicht met tegels: ' + JSON.stringify(grp));
+  await pg.click('#set-grpov .set-tile[data-set-go="sudo"]');
   await pg.waitForTimeout(1200);
-  const jump = await pg.evaluate(() => ({ y: window.scrollY, hash: location.hash, active: (document.querySelector('#set-navlist .set-nav-subs .active') || {}).dataset?.setGo }));
-  if (jump.y <= 0 || jump.hash !== '#settings/sudo' || jump.active !== 'sudo') throw new Error('zijmenu springt niet naar de box Tijdelijk sudo: ' + JSON.stringify(jump));
-  console.log('✔ groepspagina in Instellingen (Agents) met boxen en springen naar een onderdeel');
+  const sub = await pg.evaluate(() => ({ hash: location.hash, view: document.querySelector('#tab-settings').classList.contains('set-grpview'), shown: [...document.querySelectorAll('#tab-settings [data-sk]')].filter((c) => c.offsetParent).map((c) => c.dataset.sk), pn: !document.querySelector('#set-pn').hidden }));
+  if (sub.hash !== '#settings/sudo' || sub.view || !sub.shown.length || !sub.pn) throw new Error('een tegel opent het onderdeel niet op een eigen pagina (met vorige/volgende): ' + JSON.stringify(sub));
+  await pg.evaluate(() => showTab('settings/escalate'));
+  await pg.waitForTimeout(1500);
+  const jump = await pg.evaluate(() => ({ y: window.scrollY, hash: location.hash, act: (document.querySelector('#set-tabs .active') || {}).dataset?.setJump, heads: document.querySelectorAll('#tab-settings .set-subh').length }));
+  if (jump.y <= 0 || jump.hash !== '#settings/channels' || jump.heads < 2 || !jump.act) throw new Error('een oud tabblad-adres springt niet naar zijn deel: ' + JSON.stringify(jump));
+  console.log('✔ Instellingen: groepsoverzicht met tegels, een pagina per onderdeel, springen naar een deel');
   // 1.396.2: de hartslag bij "Laden…" (pulse.js) heeft een vaste maat; zonder die CSS groeide het canvas tot een crash
   const cvw = await pg.evaluate(() => { const c = document.createElement('canvas'); c.className = 'rz-wait-cv'; document.body.append(c); const w = c.getBoundingClientRect().width; c.remove(); return w; });
   if (cvw !== 96) throw new Error('canvas.rz-wait-cv heeft geen vaste breedte in de CSS (nu ' + cvw + ' px)');
