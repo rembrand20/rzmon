@@ -7300,7 +7300,6 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .rs-beat-h b { font-size: 1rem; }
 .rs-beat-lbl { margin: .55rem 0 .25rem; }
 .rs-strip { display: grid; gap: 2px; }
-.rs-strip-h { grid-template-columns: repeat(60, minmax(0, 1fr)); height: 22px; }
 .rs-strip-d { grid-template-columns: repeat(96, minmax(0, 1fr)); height: 28px; }
 .rs-b { display: block; min-width: 0; border-radius: 2px; background: var(--border); }
 .rs-b.ok { background: var(--ok); }
@@ -7328,9 +7327,43 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .rs-how { margin-top: .6rem; }
 .rs-how summary { cursor: pointer; color: var(--primary); }
 .rs-how p { margin: .4rem 0 0; }
+/* 1.404.0: de hartmonitor (een piek per minuut) en de ring (tot de volgende controle, overname of teruggeven) */
+.rs-beat { --rs-grid: color-mix(in srgb, var(--border) 75%, transparent); }
+.rs-heart { display: inline-block; color: var(--crit); }
+.rs-heart.beat { animation: rs-beat .6s ease-out; }
+@keyframes rs-beat { 25% { transform: scale(1.35); } 45% { transform: scale(.95); } 65% { transform: scale(1.15); } }
+.rs-mon { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; margin-top: .4rem; }
+.rs-ecgbox, .rs-ring { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 8px; }
+.rs-ecgh { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; }
+.rs-ecgh b { color: var(--text); font-variant-numeric: tabular-nums; }
+.rs-ecg { position: relative; height: 170px; margin-top: 4px; }
+.rs-ecg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rs-ring { display: grid; justify-items: center; align-content: center; gap: 4px; text-align: center; padding: 12px; }
+.rs-ring svg { width: 118px; height: 118px; color: var(--text); }
+.rs-ring-big { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.rs-ring-cap, .rs-ring-sub { max-width: 24ch; }
+.rs-arc { transition: stroke-dashoffset .9s linear, stroke .4s; }
+.rs-log { margin-top: .8rem; border-top: 1px solid var(--border); padding-top: .6rem; }
+.rs-log summary { cursor: pointer; color: var(--primary); }
+.rs-log ol { list-style: none; margin: .5rem 0 0; padding: 0; max-height: 300px; overflow: auto; }
+.rs-log li { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 10px; padding: 5px 4px; border-bottom: 1px solid var(--rs-grid); align-items: baseline; }
+.rs-log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.rs-log .r { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-log li.ok .r { color: var(--ok); }
+.rs-log li.bad .r { color: var(--crit); }
+.rs-log li.ag .r { color: var(--warn); }
+.rs-log li.ev { font-weight: 600; }
+@media (max-width: 720px) {
+  .rs-mon { grid-template-columns: minmax(0, 1fr); }
+  .rs-ring { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; column-gap: 14px; }
+  .rs-ring svg { width: 88px; height: 88px; grid-row: span 3; }
+}
+@media (prefers-reduced-motion: reduce) { .rs-heart.beat, .rs-arc { animation: none; transition: none; } }
 @media (max-width: 600px) {
+  .rs-ecg { height: 140px; }
+  .rs-log li { grid-template-columns: 2.8rem minmax(0, 1fr); }
+  .rs-log li .r { grid-column: 2; }
   .rs-strip-d { gap: 1px; }
-  .rs-strip-h { gap: 1px; }
   .rs-steps li { grid-template-columns: 1.7rem minmax(0, 1fr); }
   .rs-steps li > span { grid-column: 2; }
 }

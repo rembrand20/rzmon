@@ -998,10 +998,20 @@ Op de pagina *Instellingen → Systeem → Standby-RzSense* staat op beide serve
 vraagt de Active **elke minuut** of hij er nog is, los van het ophalen van kopieën (dat kan minuten duren). Op de Standby
 zie je zijn eigen pogingen, op de Active wat er binnenkomt.
 
-- **Laatste uur, per minuut** en **laatste 24 uur, per kwartier**: groen = antwoord, oranje = soms gemist, rood = geen
-  antwoord (op de Active: niets ontvangen), grijs = geen gegevens. Wijs een blokje aan voor de tijd, de responstijd of
-  de fout. Daaronder het aantal minuten met antwoord, de gemiddelde en traagste responstijd, en wanneer hij het laatst
-  gemist werd en waarom.
+- **De hartmonitor (laatste uur):** een lijn zoals op een hartmonitor, met een piek per minuut dat de Active antwoordde.
+  Hoe hoger de piek, hoe trager het antwoord (de stippellijn is 100 ms). Komt er geen antwoord, dan loopt de lijn plat
+  en rood. Komt er een nieuwe hartslag binnen terwijl je kijkt, dan schuift de lijn op, tekent de nieuwe piek zich en
+  klopt het hartje. Op de Active is elke piek een minuut dat de Standby zich meldde.
+- **De ring ernaast** telt af. Normaal: groen, tot de volgende controle. Antwoordt de Active niet: oranje, hoe lang al
+  en hoe lang nog tot de overnametijd, en of een agent de Active ook mist. Na een overname: blauw, hoe lang de Active al
+  aan één stuk antwoordt tot het teruggeven. Op de Active telt de ring af tot de Standby zich weer meldt, en kleurt hij
+  oranje als de Standby te laat is.
+- **Laatste 24 uur, per kwartier:** groen = antwoord, oranje = soms gemist, rood = geen antwoord (op de Active: niets
+  ontvangen), grijs = geen gegevens. Wijs een blokje aan voor de details. Daaronder het aantal minuten met antwoord, de
+  gemiddelde en traagste responstijd, en wanneer hij het laatst gemist werd en waarom.
+- **Gesprekslog (laatste 60 minuten):** elke vraag met het antwoord (*Standby → Active: ben je er? ✔ ja · 42 ms* of
+  *✕ geen antwoord*), de agents die aanklopten, de waarschuwing en de overname. Het log staat open; klap het in als je
+  het niet nodig hebt.
 - **De stappen naar overnemen** (op de Standby): *Active bereikbaar?*, *Lang genoeg onbereikbaar?* (met een balk tot de
   overnametijd), *Bereikt een agent de Active ook niet?* en *Overnemen*. Na een overname zie je hoe lang de Active al aan
   één stuk antwoordt, tot het teruggeven.
@@ -1010,7 +1020,8 @@ zie je zijn eigen pogingen, op de Active wat er binnenkomt.
 - **Vroege waarschuwing:** antwoordt de Active **2 minuten** niet, dan krijg je meteen *Active reageert niet* en kleurt
   de chip bovenaan oranje, ook als er (nog) niets wordt overgenomen. Antwoordt hij weer, dan krijg je *Active reageert
   weer*. De Active waarschuwt als de Standby zich 5 minuten niet meldt.
-- De kaart werkt zichzelf elke 30 seconden bij. De hartslag wordt 25 uur bewaard, op elke server apart.
+- De kaart werkt zichzelf elke 20 seconden bij; de ring telt per seconde. Staat bij je systeem *minder beweging* aan,
+  dan beweegt er niets. De hartslag wordt 25 uur bewaard, op elke server apart.
 
 
 - **Adres voor de agents:** de Active geeft zijn agents het adres van de Standby versleuteld mee. Laat je het veld

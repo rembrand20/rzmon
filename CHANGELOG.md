@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
 - **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
 - **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
 - **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
 - **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
-- **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
+
+## 1.404.0 – 2026-12-05
+### Nieuw
+- **De hartslag als hartmonitor.** Op *Instellingen → Systeem → Standby-RzSense* is de strook van het laatste uur vervangen door een lijn zoals op een hartmonitor: een piek per minuut dat de Active antwoordt (hoe hoger, hoe trager), plat en rood als er geen antwoord komt. Komt er een nieuwe hartslag binnen terwijl je kijkt, dan schuift de lijn op en tekent de nieuwe piek zich.
+- **Een aftelring.** Naast de lijn telt een ring af: tot de volgende controle (groen), tot de overname als de Active niet antwoordt (oranje, met of een agent hem ook mist), of tot het teruggeven na een overname (blauw). Op de Active telt hij af tot de Standby zich weer meldt.
+- **Gesprekslog.** Elke vraag van de Standby met het antwoord en de responstijd, de agents die aanklopten, de waarschuwing en de overname, van het laatste uur.
+- Staat *minder beweging* aan in je systeem, dan beweegt er niets.
 
 ## 1.403.0 – 2026-12-05
 ### Nieuw

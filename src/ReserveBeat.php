@@ -78,6 +78,17 @@ final class ReserveBeat
         }
         $out = self::buckets($rows, $now);
         $out['side'] = $side;
+        // 1.404.0: voor de ring (de klok van de server, en de laatste poging) en het gesprekslog van het laatste uur
+        $out['now'] = date('Y-m-d H:i:s', $now);
+        $out['last_at'] = $rows ? (string) end($rows)['at'] : '';
+        try {
+            $out['log'] = array_map(static fn(array $r): array => ['at' => (string) $r['at'], 'side' => (string) $r['side'], 'ok' => (int) $r['ok'] === 1,
+                'ms' => (int) $r['ms'], 'note' => (string) $r['note']],
+                q("SELECT at, side, ok, ms, note FROM reserve_beats WHERE side IN (?, 'agent') AND at >= ? ORDER BY at DESC, id DESC LIMIT 90",
+                    [$side, date('Y-m-d H:i:s', $now - 3600)])->fetchAll());
+        } catch (Throwable) {
+            $out['log'] = [];
+        }
         $out['agents'] = array_map(static fn(array $k): array => ['name' => (string) $k['note'], 'n' => (int) $k['n'], 'last' => (string) $k['last']], $knock);
         if ($role === 'reserve') {
             $out['steps'] = self::steps();

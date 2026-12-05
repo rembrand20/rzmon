@@ -26185,18 +26185,28 @@ async function loadReserveSet() {
   try { d = await api('reserve_overview'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   box.innerHTML = d.role === 'primary' ? rsPrimary(d) : d.role === 'reserve' ? rsReserve(d) : rsNone(d);
   rsEvents(box, d);
-  // 1.403.0: de hartslag en de stappen elke 30 seconden bijwerken zolang je kijkt (alleen dat stuk: wat je invult blijft staan)
+  if (d.beat) { rsBeatSeen = d.beat.last_at || ''; rsBeatMount(d, false); }
+  // 1.403.0: de hartslag en de stappen elke 20 seconden bijwerken zolang je kijkt (alleen dat stuk: wat je invult blijft staan)
+  // 1.404.0: een nieuwe hartslag sinds de vorige keer tekent zich in de lijn
   if (!loadReserveSet.poll && d.beat) {
     loadReserveSet.poll = setInterval(async () => {
       const cur = $('#reserve-body .rs-beat');
       if (!cur || !cur.offsetParent || document.hidden) return;
       try {
         const n = await api('reserve_overview');
-        const open = !!$('#reserve-body .rs-how[open]');
         const now = $('#reserve-body .rs-beat');
-        if (now && n.beat) { now.outerHTML = rsBeat(n); if (open) $('#reserve-body .rs-how').open = true; }
+        if (!now || !n.beat) return;
+        const how = !!$('.rs-how[open]', now), log = !!$('.rs-log[open]', now), ls = ($('.rs-log ol', now) || {}).scrollTop || 0;
+        now.outerHTML = rsBeat(n);
+        const nb = $('#reserve-body .rs-beat');
+        $('.rs-how', nb).open = how;
+        $('.rs-log', nb).open = log;
+        if ($('.rs-log ol', nb)) $('.rs-log ol', nb).scrollTop = ls;
+        const fresh = (n.beat.last_at || '') !== rsBeatSeen;
+        rsBeatSeen = n.beat.last_at || '';
+        rsBeatMount(n, fresh);
       } catch (ex) { /* volgende keer weer */ }
-    }, 30000);
+    }, 20000);
   }
 }
 
@@ -26232,30 +26242,157 @@ function rsBeat(d) {
   if (!b) return '';
   const prim = d.role === 'primary';
   const word = { ok: L('antwoord'), fail: L('geen antwoord'), miss: L('niets ontvangen'), none: L('geen gegevens') };
-  const hour = b.hour.map((x) => `<i class="rs-b ${x.s}" title="${esc(`${x.t} · ${word[x.s]}${x.s === 'ok' && x.ms ? ` · ${x.ms} ms` : ''}${x.e ? ` · ${x.e}` : ''}`)}"></i>`).join('');
   const quarters = b.quarters.map((x) => `<i class="rs-b ${x.s}" title="${esc(`${x.t} · ${x.s === 'none' ? word.none : L('{a} van {n} minuten antwoord', { a: x.ok, n: x.ok + x.bad })}${x.max ? ` · ${L('traagste {n} ms', { n: x.max })}` : ''}`)}"></i>`).join('');
   const total = b.ok + b.fail + b.miss;
-  const last = b.last_ok ? `✔ ${esc(L('laatste antwoord {t}', { t: ago(b.last_ok.at) }))}${b.last_ok.ms ? ` · ${b.last_ok.ms} ms` : ''}` : `<span class="muted">${L('nog geen hartslag')}</span>`;
+  const lastHour = b.hour[b.hour.length - 1].s === 'none' ? b.hour[b.hour.length - 2] : b.hour[b.hour.length - 1];
+  const lastTxt = lastHour && lastHour.s === 'ok' ? (lastHour.ms ? `${lastHour.ms} ms` : L('ja')) : lastHour && lastHour.s !== 'none' ? L('geen') : '–';
   const sum = total ? L('{a} van {n} minuten antwoord', { a: b.ok, n: total }) + (b.avg ? ' · ' + L('gemiddeld {a} ms, 95% onder {p} ms, traagste {m} ms', { a: b.avg, p: b.p95, m: b.max }) : '') : '';
   const fail = b.last_fail ? ` · <span class="warn-txt">${esc(L('laatst gemist {t}: {e}', { t: fmtDateTime(b.last_fail.at), e: b.last_fail.note || L('geen antwoord') }))}</span>` : '';
   const agents = !prim && (b.agents || []).length ? `<div class="rs-knock"><b>${L('Agents die hier aanklopten (24 uur)')}</b>
       <span class="muted small">${L('Ze bereikten de Active niet en stuurden hun rapport naar de Standby. Staat de hartslag toen op groen, dan zit het probleem tussen die agent en de Active.')}</span>
       <ul>${b.agents.map((a) => `<li><b>${esc(a.name)}</b> <span class="muted">${esc(L('{n}×, laatst {t}', { n: a.n, t: fmtDateTime(a.last) }))}</span></li>`).join('')}</ul></div>` : '';
+  const other = esc(String((prim ? d.reserve_url : d.primary_url) || '').replace(/^https?:\/\//, ''));
   return `<div class="rs-beat">
-    <div class="rs-beat-h"><b>💓 ${L('Hartslag')}</b><span class="small">${prim ? esc(L('De Standby meldt zich elke minuut bij deze server.')) : esc(L('Deze Standby vraagt de Active elke minuut of hij er nog is.'))} ${last}</span></div>
-    <div class="rs-beat-lbl small muted">${L('Laatste uur, per minuut')}</div>
-    <div class="rs-strip rs-strip-h" role="img" aria-label="${esc(L('Hartslag laatste uur') + ': ' + sum)}">${hour}</div>
-    <div class="rs-axis small muted"><span>${L('1 uur geleden')}</span><span>${L('nu')}</span></div>
+    <div class="rs-beat-h"><b><span class="rs-heart" aria-hidden="true">❤</span> ${L('Hartslag')}</b>
+      <span class="small muted">${prim ? L('De <b>Standby</b> ({u}) vraagt deze server elke minuut: ben je er nog?', { u: other }) : L('Deze <b>Standby</b> vraagt de <b>Active</b> ({u}) elke minuut: ben je er nog?', { u: other })}</span></div>
+    <div class="rs-mon">
+      <div class="rs-ecgbox">
+        <div class="rs-ecgh small muted"><span>${prim ? L('Laatste uur · een piek per minuut dat de Standby zich meldde') : L('Laatste uur · een piek per minuut, hoe hoger hoe trager')}</span><span>${prim ? L('laatst gemeld') : L('laatste antwoord')} <b class="rs-lastms">${esc(lastTxt)}</b></span></div>
+        <div class="rs-ecg" role="img" aria-label="${esc(L('Hartslag laatste uur') + ': ' + sum)}"><svg></svg></div>
+        <div class="rs-axis small muted"><span>${L('60 min geleden')}</span><span>45</span><span>30</span><span>15</span><span>${L('nu')}</span></div>
+      </div>
+      <div class="rs-ring" aria-live="polite">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--rs-grid)" stroke-width="10"/><circle class="rs-arc" cx="60" cy="60" r="50" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="314.16" stroke-dashoffset="314.16"/><text class="rs-ring-ic" x="60" y="68" text-anchor="middle" font-size="26" fill="currentColor">✓</text></svg>
+        <div class="rs-ring-big"></div><div class="rs-ring-cap small muted"></div><div class="rs-ring-sub small muted"></div>
+      </div>
+    </div>
+    ${prim ? '' : rsBeatSteps(b.steps)}
     <div class="rs-beat-lbl small muted">${L('Laatste 24 uur, per kwartier')}</div>
     <div class="rs-strip rs-strip-d" role="img" aria-label="${esc(L('Hartslag laatste 24 uur') + ': ' + sum)}">${quarters}</div>
     <div class="rs-axis small muted"><span>${L('24 uur geleden')}</span><span>${L('12 uur geleden')}</span><span>${L('nu')}</span></div>
     <p class="rs-legend small muted"><span><i class="rs-b ok"></i>${L('antwoord')}</span><span><i class="rs-b warn"></i>${L('soms gemist')}</span><span><i class="rs-b bad"></i>${prim ? L('niets ontvangen') : L('geen antwoord')}</span><span><i class="rs-b none"></i>${L('geen gegevens')}</span></p>
     ${sum ? `<p class="small">${esc(sum)}${fail}</p>` : ''}
-    ${prim ? '' : rsBeatSteps(b.steps)}${agents}
+    ${agents}
+    <details class="rs-log small" open><summary>${L('Gesprekslog (laatste 60 minuten)')}</summary>${rsBeatLog(d)}</details>
     <details class="rs-how small"><summary>${L('Hoe beslist de Standby om over te nemen?')}</summary>
       <p>${L('Er moeten <b>twee dingen tegelijk</b> waar zijn: de Standby bereikt de Active een tijd niet (de overnametijd), én een agent bereikt de Active ook niet en stuurt zijn rapport naar de Standby. Valt alleen de verbinding tussen de twee RzSense-servers weg, dan blijft de Active dus de Active: zo worden ze nooit allebei actief.')}</p>
       <p>${L('Mist de hartslag {n} minuten, dan krijg je meteen een melding en kleurt de chip bovenaan oranje, ook als er (nog) niets wordt overgenomen. Na een overname geeft de Standby het werk terug zodra de Active tien minuten aan één stuk antwoordt.', { n: 2 })}</p></details>
   </div>`;
+}
+
+/** Het gesprekslog: elke vraag en elk antwoord, agents die aanklopten, en de overname */
+function rsBeatLog(d) {
+  const b = d.beat, prim = d.role === 'primary', st = b.steps || {};
+  const rows = (b.log || []).map((x) => {
+    if (x.side === 'agent') return { at: x.at, cls: 'ag', who: L('{n} → Standby: Active niet bereikt', { n: x.note }), res: '⚠ ' + L('aangeklopt') };
+    if (prim) return { at: x.at, cls: 'ok', who: L('Standby → deze server: ben je er?'), res: '✔ ' + L('beantwoord') };
+    return x.ok ? { at: x.at, cls: 'ok', who: L('Standby → Active: ben je er?'), res: '✔ ' + (x.ms ? L('ja · {n} ms', { n: x.ms }) : L('ja')) }
+      : { at: x.at, cls: 'bad', who: L('Standby → Active: ben je er?'), res: '✕ ' + (x.note || L('geen antwoord')) };
+  });
+  const hourAgo = Date.now() - 3600000 - (rsBeatOff || 0);
+  const ev = (at, txt) => { if (at && new Date(at.replace(' ', 'T')).getTime() > hourAgo) rows.push({ at, cls: 'ev', who: txt, res: '' }); };
+  ev(st.active_since, '🛟 ' + L('De Standby neemt het werk over'));
+  ev(st.warn_sent, '⚠️ ' + L('Melding: Active reageert niet'));
+  rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
+  if (!rows.length) return `<p class="muted">${L('Nog niets in het laatste uur.')}</p>`;
+  return `<ol>${rows.map((r) => `<li class="${r.cls}"><time>${esc(String(r.at).slice(11, 16))}</time><span>${esc(r.who)}</span><span class="r">${esc(r.res)}</span></li>`).join('')}</ol>`;
+}
+
+// De hartmonitor en de ring leven in de pagina: de lijn tekent zich naar de breedte, de ring telt per seconde af.
+let rsBeatD = null;
+let rsBeatOff = 0;   // verschil tussen de klok van de browser en die van RzSense
+let rsBeatRO = null;
+let rsBeatRaf = 0;
+let rsBeatSeen = '';
+const rsMs = (t) => (t ? new Date(String(t).replace(' ', 'T')).getTime() : 0);
+
+/** Na het tekenen van de kaart: de lijn en de ring starten. animate = er is een nieuwe hartslag sinds de vorige keer */
+function rsBeatMount(d, animate) {
+  const box = $('#reserve-body .rs-ecg');
+  if (!box || !d.beat) return;
+  rsBeatD = d;
+  rsBeatOff = d.beat.now ? Date.now() - rsMs(d.beat.now) : 0;
+  if (rsBeatRO) rsBeatRO.disconnect();
+  rsBeatRO = new ResizeObserver(() => rsEcgDraw(false));
+  rsBeatRO.observe(box);
+  rsEcgDraw(animate);
+  if (animate && afMotion(null)) { const h = $('#reserve-body .rs-heart'); if (h) { h.classList.remove('beat'); void h.offsetWidth; h.classList.add('beat'); } }
+  clearTimeout(rsBeatRaf);
+  rsRingTick();
+}
+
+/** De ECG-lijn: per minuut een vak; een antwoord is een kleine golf, een piek (hoogte = responstijd) en nog een golf */
+function rsEcgDraw(shift) {
+  const box = $('#reserve-body .rs-ecg'), d = rsBeatD;
+  if (!box || !d) return;
+  const s = $('svg', box), W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const hour = d.beat.hour, n = hour.length, slot = W / n, base = H * 0.72, top = 14;
+  const amp = (ms) => Math.max(18, Math.min(base - top, ((base - top) * (Math.log(Math.max(ms, 15)) - Math.log(15))) / (Math.log(400) - Math.log(15))));
+  const y100 = base - amp(100);
+  let ok = '', bad = '', none = '', last = '';
+  let li = n - 1;
+  if (hour[li].s === 'none') li--;   // de minuut van nu kan nog komen
+  hour.forEach((b, i) => {
+    const x = i * slot, X = (f) => (x + f * slot).toFixed(1);
+    if (b.s === 'none') { if (i < li) none += `M${X(0)},${base}L${X(1)},${base}`; return; }
+    if (b.s !== 'ok') { bad += `M${X(0)},${base}L${X(1)},${base}`; return; }
+    const A = amp(b.ms || 30);
+    const p = `M${X(0)},${base}L${X(0.3)},${base}Q${X(0.36)},${base - 6} ${X(0.42)},${base}L${X(0.5)},${base}L${X(0.54)},${base + 5}L${X(0.6)},${base - A}L${X(0.66)},${base + 9}L${X(0.7)},${base}L${X(0.78)},${base}Q${X(0.86)},${base - 10} ${X(0.94)},${base}L${X(1)},${base}`;
+    if (i === li) last = p; else ok += p;
+  });
+  const lb = hour[li] || { s: 'none' };
+  const px = (li + 0.6) * slot, py = lb.s === 'ok' ? base - amp(lb.ms || 30) : base, col = lb.s === 'ok' ? 'var(--ok)' : lb.s === 'none' ? 'var(--muted)' : 'var(--crit)';
+  s.innerHTML = `${[1, 2, 3].map((k) => `<line x1="${((W * k) / 4).toFixed(1)}" x2="${((W * k) / 4).toFixed(1)}" y1="0" y2="${H}" stroke="var(--rs-grid)"/>`).join('')}
+    <line x1="0" x2="${W}" y1="${y100.toFixed(1)}" y2="${y100.toFixed(1)}" stroke="var(--rs-grid)" stroke-dasharray="4 4"/>
+    <text x="4" y="${(y100 - 5).toFixed(1)}" font-size="11" fill="var(--muted)">100 ms</text>
+    <g class="rs-tr"><path d="${none}" fill="none" stroke="var(--rs-grid)" stroke-width="2"/><path d="${ok}" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="${bad}" fill="none" stroke="var(--crit)" stroke-width="3"/>${last ? `<path class="rs-lastp" d="${last}" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linejoin="round"/>` : ''}</g>
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="${col}"/><circle class="rs-halo" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="none" stroke="${col}" stroke-width="2"/>`;
+  if (!shift || !afMotion(null)) return;
+  $('.rs-tr', s).animate([{ transform: `translateX(${slot}px)` }, { transform: 'translateX(0)' }], { duration: 600, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  const lp = $('.rs-lastp', s);
+  if (lp) { const len = lp.getTotalLength(); lp.style.strokeDasharray = String(len); lp.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 700, delay: 250, fill: 'backwards', easing: 'ease-out' }); }
+  $('.rs-halo', s).animate([{ r: 4.5, opacity: 0.9 }, { r: 16, opacity: 0 }], { duration: 900, delay: 600 });
+}
+
+/** De ring: tot de volgende controle, tot overname, of tot teruggeven */
+function rsRingTick() {
+  const ring = $('#reserve-body .rs-ring'), d = rsBeatD;
+  if (!ring || !d) return;
+  const b = d.beat, st = b.steps || {}, prim = d.role === 'primary';
+  const now = Date.now() - rsBeatOff, age = b.last_at ? Math.max(0, (now - rsMs(b.last_at)) / 1000) : 9999;
+  const mm = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  let frac, col, ic, big, cap, sub;
+  if (prim && d.status && d.status.state === 'active') {
+    frac = 1; col = 'var(--primary)'; ic = '🛟'; big = L('Standby'); cap = L('de Standby doet nu het werk'); sub = L('hij geeft het terug als deze server tien minuten aan één stuk antwoordt');
+  } else if (prim) {
+    const late = age > 120;
+    frac = late ? Math.min(1, age / 300) : Math.min(1, age / 60); col = late ? 'var(--warn)' : 'var(--ok)'; ic = late ? '!' : '✓';
+    big = late ? mm(age) : `0:${String(Math.max(0, Math.ceil(60 - age))).padStart(2, '0')}`;
+    cap = late ? L('niets van de Standby gehoord') : L('tot de Standby zich weer meldt');
+    sub = late ? L('na 5 minuten krijg je een waarschuwing') : L('de Standby meldt zich elke minuut');
+  } else if (st.active) {
+    const bs = st.back_s ? st.back_s + (now - rsMs(b.now)) / 1000 : 0;
+    frac = Math.min(1, bs / st.back_need_s); col = 'var(--primary)'; ic = '🛟'; big = `${mm(Math.min(bs, st.back_need_s))} / ${mm(st.back_need_s)}`;
+    cap = bs ? L('Active antwoordt weer, aan één stuk') : L('de Standby doet nu het werk'); sub = bs ? L('daarna geeft de Standby het terug') : L('wacht tot de Active weer antwoordt');
+  } else if (st.down_s) {
+    const ds = st.down_s + (now - rsMs(b.now)) / 1000;
+    frac = Math.min(1, ds / st.need_s); col = ds >= 120 ? 'var(--warn)' : 'var(--crit)'; ic = '!'; big = `${mm(Math.min(ds, st.need_s))} / ${mm(st.need_s)}`;
+    cap = L('geen antwoord, tot overname'); sub = st.knock ? '✔ ' + L('een agent mist de Active ook') : L('… wacht ook op een agent die de Active mist');
+  } else {
+    frac = Math.min(1, age / 60); col = 'var(--ok)'; ic = '✓'; big = `0:${String(Math.max(0, Math.ceil(60 - age))).padStart(2, '0')}`;
+    cap = L('tot de volgende controle'); sub = L('overname pas na {n} min zonder antwoord én een agent', { n: Math.round((st.need_s || 300) / 60) });
+  }
+  const arc = $('.rs-arc', ring);
+  arc.setAttribute('stroke', col);
+  arc.setAttribute('stroke-dashoffset', (314.16 * (1 - frac)).toFixed(1));
+  $('.rs-ring-ic', ring).textContent = ic;
+  $('.rs-ring-big', ring).textContent = big;
+  $('.rs-ring-cap', ring).textContent = cap;
+  $('.rs-ring-sub', ring).textContent = sub;
+  // één keer per seconde is genoeg voor een klok
+  rsBeatRaf = setTimeout(rsRingTick, 1000);
 }
 
 /** Nog niet gekoppeld: een code maken (hoofdserver) of koppelen als reserve */

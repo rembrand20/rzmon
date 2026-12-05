@@ -4798,6 +4798,11 @@ save_setting('reserve_primary_down_since', date('Y-m-d H:i:s', time() - Reserve:
 Reserve::agentArrived(true, ['id' => 7, 'name' => 'web01']);
 ok(Reserve::active() && !Reserve::standby() && setting('reserve_notify') === 'takeover', 'reserve: hoofdserver 5 minuten weg + versleuteld rapport = overnemen');
 ok((int) q("SELECT COUNT(*) FROM reserve_beats WHERE side = 'agent' AND note = 'web01'")->fetchColumn() === $rbK + 1, 'hartslag: de agent die aanklopte staat erbij (het tweede signaal)');
+ReserveBeat::log('out', true, 37);
+$rbV = ReserveBeat::view('reserve');
+ok($rbV['now'] !== '' && $rbV['last_at'] !== '' && $rbV['log'] && $rbV['log'][0]['side'] === 'out' && $rbV['log'][0]['ms'] === 37
+    && in_array('agent', array_column($rbV['log'], 'side'), true) && isset($rbV['steps']['need_s']),
+    'hartslag: de kaart krijgt de tijd van de server, de laatste poging en het gesprekslog (met de agent die aanklopte)');
 ok(agent_enc_fields(['id' => 1, 'agent_key' => str_repeat('a', 64), 'enc' => 'on'], AGENT_LATEST) === [] && agent_update_instruction(1, '1.0.0', ['update' => ['via' => 'systemd']]) === null,
     'reserve: actief = geen nieuwe sleutels, vingerafdrukken of updates naar de agents');
 $rsAl = (int) q("SELECT COUNT(*) FROM alerts WHERE kind = 'system'")->fetchColumn();
