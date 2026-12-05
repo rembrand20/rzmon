@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.394.0**: **Active en Standby**: nieuwe namen voor hoofdserver en reserve, een duidelijke kaart en logootjes met naam; toegestane apparaten mogen ook op de Standby; Https en Let's Encrypt in het zijmenu.
 - **1.393.0**: **Active node en passive node**: altijd maar één server die rapporten aanneemt; overnemen na zelf gekozen minuten, terug na 10 minuten.
 
+## 1.397.1 – 2026-12-05
+### Opgelost
+- **Standby: "Onbekende versie" bij een versie die net uit is.** RzSense haalt de lijst met versies maar eens per dag op. Volgde de Standby de Active naar een versie die na die keer uitkwam, dan weigerde hij met *De reserve kan zichzelf niet bijwerken naar …: Onbekende versie*. Nu kijkt RzSense bij een onbekende versie eerst opnieuw (hooguit eens per 5 minuten) en werkt de Standby zichzelf meteen bij.
+
 ## 1.397.0 – 2026-12-04
 ### Nieuw
 - **mDS (de pagina voor je telefoon) in de moderne opmaak.** mDS ziet er nu net zo uit als het dashboard: een kop met de datum en een *live*-chip, vier cijfers in een strook (open problemen, servers online, geblokkeerd vandaag, beschikbaarheid), en kaarten met rijen met een statusvorm en een pijltje: *Nu aandacht nodig* (de snelle knoppen Bevestig, Onderhoud, Stil en Check klein onder elke melding), *Beveiliging* en *Netwerk* met een gekleurde icoontegel en het getal rechts, en *Servers en apparaten* per soort. De bladen van onderaf (server, check) zijn rustiger: geen gloed meer, gewone kopjes en cijfers in de letter van de app. Alles werkt zoals het werkte.

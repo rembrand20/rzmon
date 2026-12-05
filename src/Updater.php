@@ -227,6 +227,12 @@ final class Updater
         // Een bepaalde versie (1.90.0; leeg = de nieuwste): alleen een versie uit de changelog van GitHub
         if ($version !== null && $version !== '') {
             $known = array_column((array) (self::check()['versions'] ?? []), 'version');
+            // 1.397.1: de lijst wordt maar eens per dag opgehaald. Een versie die net uit is (bv. de Standby die de Active volgt)
+            // staat er dan nog niet in: eerst opnieuw kijken, hooguit eens per 5 minuten.
+            if (preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', $version) && !in_array($version, $known, true)
+                && (int) (self::check()['checked_at'] ?? 0) < time() - 300) {
+                $known = array_column((array) (self::check(true)['versions'] ?? []), 'version');
+            }
             if (!preg_match('/^\d{1,4}\.\d{1,4}\.\d{1,4}$/', $version) || !in_array($version, $known, true)) {
                 return t('Onbekende versie: {v}', ['v' => mb_substr($version, 0, 20)]);
             }

@@ -6109,6 +6109,17 @@ ok($rfSum !== null && $rfSum['level'] !== 'warn' && in_array('wacht even', $rfSu
 $rfSince = Reserve::versionSince();
 ok($rfSince > 0 && Reserve::versionSince() === $rfSince, 'sinds wanneer deze versie draait: één keer vastgelegd');
 ok(Updater::how() !== '' && Updater::agentHelper() === null, 'geen container: geen agent als hulpdienst');
+// 1.397.1: een versie die nog niet in de (dagelijkse) lijst staat: eerst opnieuw kijken, maar hooguit eens per 5 minuten
+$ucOld = (string) setting('update_cache', '');
+save_setting('update_cache', json_encode(['checked_at' => time() - 7200, 'latest' => RZMON_VERSION, 'versions' => [['version' => RZMON_VERSION]]]));
+$ucR = Updater::request(false, 'test', '9.9.9');
+$ucAt = (int) (json_decode((string) setting('update_cache', ''), true)['checked_at'] ?? 0);
+ok(is_string($ucR) && $ucAt >= time() - 60, 'onbekende versie: de lijst met versies wordt eerst opnieuw opgehaald');
+save_setting('update_cache', json_encode(['checked_at' => time() - 60, 'latest' => RZMON_VERSION, 'versions' => [['version' => RZMON_VERSION]]]));
+Updater::request(false, 'test', '9.9.9');
+$ucAt2 = (int) (json_decode((string) setting('update_cache', ''), true)['checked_at'] ?? 0);
+ok($ucAt2 <= time() - 55, 'net gekeken: niet opnieuw ophalen (hooguit eens per 5 minuten)');
+save_setting('update_cache', $ucOld);
 foreach ($rfOld as $rfK => $rfV) {
     if ($rfV === '') {
         q('DELETE FROM settings WHERE name = ?', [$rfK]);   // er was niets: weer niets (anders telt "leeg" als ingesteld)
