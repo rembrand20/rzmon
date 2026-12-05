@@ -223,6 +223,10 @@ final class Protect
                     continue;
                 }
                 $res = (string) ($k['result'] ?? '');
+                if ($k['done_at'] === null && AgentAudit::isOff((int) $inc['host_id'], 'ids_block')) {   // 1.400.0: komt nooit
+                    $out[] = ['t' => 'local', 'icon' => '🔒', 'ok' => null, 'text' => t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)')];
+                    continue;
+                }
                 $out[] = $k['done_at'] === null ? ['t' => 'kill', 'icon' => '⛔', 'ok' => null, 'text' => t('proces {pid} wordt gestopt (wacht op de agent)', ['pid' => $k['pid']])]
                     : ['t' => 'kill', 'icon' => '⛔', 'ok' => $res === t('gestopt') ? true : ($res === t('stoppen mislukt') ? false : null),
                         'text' => t('proces {pid}: {res}', ['pid' => $k['pid'], 'res' => $res])];
@@ -234,6 +238,9 @@ final class Protect
             $out[] = $until && strtotime((string) $until) > time() ? ['t' => 'isolate', 'icon' => '🧱', 'ok' => true, 'text' => t('server geïsoleerd tot {t}', ['t' => date('d-m H:i', strtotime((string) $until))])]
                 : ['t' => 'isolate', 'icon' => '🧱', 'ok' => null, 'text' => t('server was geïsoleerd (voorbij of opgeheven)')];
         }
+        if (!in_array('local', array_column($out, 't'), true) && str_contains((string) $inc['detail'], t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)'))) {
+            $out[] = ['t' => 'local', 'icon' => '🔒', 'ok' => null, 'text' => t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)')];
+        }
         if (str_contains((string) $inc['detail'], '⚠️')) {
             $out[] = ['t' => 'escalate', 'icon' => '⚠️', 'ok' => true, 'text' => t('critical gemaakt (bekende aanvaller)')];
         }
@@ -242,7 +249,7 @@ final class Protect
         }
         // Niets gedaan terwijl de kaart dat wel kan: in de modus Leren zeggen wat er zou gebeuren
         $can = array_values(array_intersect($card['acts'] ?? [], ['block', 'kill', 'isolate']));
-        $did = array_intersect(array_column($out, 't'), ['block', 'kill', 'isolate']);
+        $did = array_intersect(array_column($out, 't'), ['block', 'kill', 'isolate', 'local']);
         if ($can && !$did) {
             $learn = ($inc['mode'] ?? null) === 'l' || preg_match('/modus Leren|Learn mode/u', (string) $inc['detail']);
             $would = implode(', ', array_map(static fn($a) => t(self::ACTS[$a][1]), $can));
@@ -307,6 +314,9 @@ final class Protect
         }
         if (($a = $first('learn'))) {
             return $res('learn', $a['text']);
+        }
+        if (($a = $first('local'))) {   // 1.400.0: op de server uitgezet: alleen gemeld, met de reden
+            return $res('notified', $a['text']);
         }
         foreach ($by['block'] ?? [] as $a) {
             if ($a['icon'] === '↩') {

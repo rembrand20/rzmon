@@ -150,8 +150,9 @@ Normaal ziet RzSense een gebeurtenis bij de volgende tik. Met **realtime** weet 
 
 ### De verbindingscontrole in RzSense
 
-Per agent staat in de Agent Manager een lijst met ✅ of ⚠️; op de pagina *Servers* staat dezelfde uitkomst in de kolom 🔐. Gecontroleerd wordt: eigen sleutel, versleuteld, via https, certificaat van RzSense gecontroleerd, IP-slot, nieuwste versie, sleutel op tijd vernieuwd, geen oud token meer, instellingen opgeruimd met rechten 600, **agent ongewijzigd** (dezelfde SHA-256 als de agent die RzSense levert) en een reservekopie.
+Per agent staat in de Agent Manager een lijst met ✅ of ⚠️; op de pagina *Servers* staat dezelfde uitkomst in de kolom 🔐. Gecontroleerd wordt: eigen sleutel, versleuteld, via https, certificaat van RzSense gecontroleerd, IP-slot, nieuwste versie, sleutel op tijd vernieuwd, geen oud token meer, instellingen opgeruimd met rechten 600, **agent ongewijzigd** (dezelfde SHA-256 als de agent die RzSense levert) en een reservekopie. Bij de Go-agent vallen *agent ongewijzigd* en *reservekopie* weg: dat is een ondertekend programma, geen script.
 
+- **🔒 Op deze server uit:** staat in de instellingen op de server een grens (zie [Instellingen op de server](#instellingen-op-de-server)), zoals `IDS_BLOCK=0`, `HEAL=0`, `COMMANDS=0` of een lege `LOG_DIRS_MAX`, dan zie je dat hier. De agent geeft alleen door *welke* grenzen er staan, niet de rest van het bestand. RzSense kan ze niet veranderen, en wacht er ook niet op: bij `IDS_BLOCK=0` staat in de IDS "niet gestopt: op deze server uitgezet", en bij `HEAL=0` komt een melding meteen, zonder eerst op een herstel te wachten.
 - **🧹 Opruimen** (Agent Manager): de agent installeert zichzelf opnieuw bij zijn volgende rapport, met reservekopie en opgeruimde instellingen.
 - **🌐 Naar https:** de agent test het nieuwe adres eerst en gaat pas over als het werkt.
 - **Melding:** verbindt een agent niet meer veilig (geen eigen sleutel, onversleuteld, script gewijzigd, certificaat niet gecontroleerd), dan krijg je een ⚠️. De kanalen kies je bij *Instellingen → Meldingen en rapporten → Wat krijg ik waar → Systeem* → *Agent verbindt niet veilig*.

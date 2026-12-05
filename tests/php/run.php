@@ -6649,5 +6649,23 @@ save_setting('reserve_role', (string) $tdOldRole);
 save_setting('reserve_key', (string) $tdOldKey);
 save_setting('reserve_own_devices', (string) $tdOldOwn);
 
+section('Grenzen op de server zichtbaar (1.400.0)');
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-off', '10.0.0.88', 'agent')");
+$offId = (int) q("SELECT id FROM hosts WHERE name = 'ci-off'")->fetchColumn();
+$offIn = ['go' => 1, 'cfg' => ['conf' => '/etc/rzsense/agent.conf', 'perm' => '600', 'off' => ['ids_block', 'heal', 'iets_anders', 'ids_block', 'commands_root']]];
+$offSt = db()->prepare('REPLACE INTO agent_data (host_id, metric, value, updated_at) VALUES (?, ?, ?, ?)');
+AgentAudit::fromAgent(q('SELECT * FROM hosts WHERE id = ?', [$offId])->fetch(), $offIn, $offSt, now(), null);
+ok(AgentAudit::off($offId) === ['ids_block', 'heal', 'commands_root'], 'cfg.off: alleen bekende sleutels, zonder dubbele');
+ok(AgentAudit::isOff($offId, 'ids_block') && !AgentAudit::isOff($offId, 'watchdog'), 'isOff: IDS_BLOCK=0 wel, WATCHDOG niet');
+$offItems = AgentAudit::items(q('SELECT ' . AgentAudit::HOST_COLS . ' FROM hosts WHERE id = ?', [$offId])->fetch(), AgentAudit::cfg($offId));
+$offKeys = array_column($offItems, 'key');
+ok(in_array('local', $offKeys, true) && str_contains((string) array_column($offItems, 'detail', 'key')['local'], 'IDS_BLOCK=0'), 'verbindingscontrole: 🔒 Op deze server uit, met IDS_BLOCK=0');
+ok(!in_array('integrity', $offKeys, true) && !in_array('backup', $offKeys, true) && in_array('config', $offKeys, true), 'Go-agent: geen scriptcontrole of reservekopie, wel de instellingen');
+ok(Heal::hold(['id' => 0, 'host_id' => $offId, 'heal' => 'cmd:herstart', 'mode' => 'agent', 'problem_since' => now(), 'heal_state' => '']) === false, 'HEAL=0: niet wachten op een herstel dat nooit komt');
+$offOut = Protect::outcome(['type' => 'edr', 'ip' => '', 'detail' => ''], [['t' => 'local', 'icon' => '🔒', 'ok' => null, 'text' => t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)')]]);
+ok($offOut['k'] === 'notified' && str_contains($offOut['text'], 'IDS_BLOCK=0'), 'IDS: niet "wordt gestopt" maar alleen gemeld, met de reden');
+q('DELETE FROM agent_data WHERE host_id = ?', [$offId]);
+q('DELETE FROM hosts WHERE id = ?', [$offId]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

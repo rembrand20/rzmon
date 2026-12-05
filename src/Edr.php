@@ -454,7 +454,10 @@ final class Edr
         if ($acts && Ids::blocking()) {
             $pid = (int) ($ev['pid'] ?? 0);
             $st = (int) ($ev['st'] ?? 0);
-            if (in_array('kill', $acts, true) && setting('edr_kill', '1') === '1' && $pid > 1 && $st > 0) {
+            if (in_array('kill', $acts, true) && setting('edr_kill', '1') === '1' && $pid > 1 && $st > 0
+                && AgentAudit::isOff((int) $host['id'], 'ids_block')) {
+                $done[] = t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)');   // 1.400.0: de agent doet het toch niet
+            } elseif (in_array('kill', $acts, true) && setting('edr_kill', '1') === '1' && $pid > 1 && $st > 0) {
                 q('INSERT IGNORE INTO ids_kills (host_id, pid, start, dkey, created_at) VALUES (?, ?, ?, ?, ?)',
                     [$host['id'], $pid, $st, mb_substr($r['id'] . '|' . self::sig($kind, $ev), 0, 255), now()]);
                 self::$kills["$pid:$st"] = [$pid, $st];
@@ -507,7 +510,9 @@ final class Edr
         if (Ids::blocking() && setting('ti_block', '1') === '1') {
             $pid = (int) ($ev['pid'] ?? 0);
             $st = (int) ($ev['st'] ?? 0);
-            if ($pid > 1 && $st > 0 && setting('edr_kill', '1') === '1') {
+            if ($pid > 1 && $st > 0 && setting('edr_kill', '1') === '1' && AgentAudit::isOff((int) $host['id'], 'ids_block')) {
+                $done[] = t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)');   // 1.400.0
+            } elseif ($pid > 1 && $st > 0 && setting('edr_kill', '1') === '1') {
                 q('INSERT IGNORE INTO ids_kills (host_id, pid, start, dkey, created_at) VALUES (?, ?, ?, ?, ?)', [$host['id'], $pid, $st, mb_substr("ti|$ip", 0, 255), now()]);
                 self::$kills["$pid:$st"] = [$pid, $st];
                 $done[] = t('proces {pid} wordt gestopt', ['pid' => $pid]);
@@ -673,6 +678,9 @@ final class Edr
         }
         if (strtotime((string) $r['at']) < time() - 86400) {
             return t('Deze gebeurtenis is ouder dan een dag; het proces draait waarschijnlijk niet meer');
+        }
+        if (AgentAudit::isOff((int) $r['host_id'], 'ids_block')) {   // 1.400.0
+            return t('Op deze server staat IDS_BLOCK=0: de agent stopt geen processen');
         }
         q('INSERT IGNORE INTO ids_kills (host_id, pid, start, dkey, created_at) VALUES (?, ?, ?, ?, ?)',
             [$r['host_id'], $pid, $st, mb_substr('manual|' . $by . '|' . $r['sig'], 0, 255), now()]);

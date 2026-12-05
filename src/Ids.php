@@ -939,10 +939,12 @@ final class Ids
                 continue;
             }
             $kill = self::blocking() && setting('ids_webshell_kill', '0') === '1' && (int) ($w['pid'] ?? 0) > 1;
+            $local = $kill && AgentAudit::isOff($hid, 'ids_block');   // 1.400.0: op deze server uitgezet
+            $kill = $kill && !$local;
             self::incident($ctx, 2, 'webshell', $key, t('Mogelijke webshell: {web} start {tool}', ['web' => $web, 'tool' => $tool]),
                 'pid ' . (int) ($w['pid'] ?? 0) . ' · ' . t('gebruiker') . ' ' . ($w['user'] ?? '?') . ' · ' . $cmd . ' · '
                 . t('Een webserver hoort geen shell of netwerkprogramma te starten. Waarschijnlijk is via een lek in een website een opdracht uitgevoerd.')
-                . ($kill ? ' · ⛔ ' . t('proces wordt gestopt') : ''), null, true);
+                . ($kill ? ' · ⛔ ' . t('proces wordt gestopt') : '') . ($local ? ' · 🔒 ' . t('niet gestopt: op deze server uitgezet (IDS_BLOCK=0)') : ''), null, true);
             if ($kill) {
                 q('INSERT IGNORE INTO ids_kills (host_id, pid, start, dkey, created_at) VALUES (?, ?, ?, ?, ?)',
                     [$hid, (int) $w['pid'], (int) ($w['start'] ?? 0), mb_substr($key, 0, 255), now()]);

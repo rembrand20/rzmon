@@ -27,6 +27,56 @@ final class AgentAudit
         return $sha ??= (string) hash_file('sha256', SM_ROOT . '/agent/rzmon-agent.sh');
     }
 
+    /**
+     * 1.400.0: wat op de server zelf "nooit" uit staat (een grens die RzSense niet kan opheffen): sleutel => [instelling, wat]
+     * De agent stuurt de sleutels mee in cfg.off; RzSense laat ze zien en wacht niet op iets wat de agent toch niet doet.
+     */
+    public const OFF = [
+        'ids_block' => ['IDS_BLOCK=0', 'IDS blokkeren en processen stoppen'],
+        'heal' => ['HEAL=0', 'zelf herstellen'],
+        'commands' => ['COMMANDS=0', 'commando\'s uit RzSense'],
+        'commands_root' => ['COMMANDS=nobody', 'commando\'s als root'],
+        'watchdog' => ['WATCHDOG=0', 'waakhond'],
+        'guard' => ['GUARD=0', 'bewaker van de agent'],
+        'realtime' => ['REALTIME=0', 'realtime'],
+        'auth_events' => ['AUTH_EVENTS=0', 'logins en sudo'],
+        'remote_update' => ['REMOTE_UPDATE=0', 'bijwerken op afstand'],
+        'edr' => ['EDR=0', 'endpoint-bewaking'],
+        'suricata' => ['SURICATA=0', 'Suricata-alerts'],
+        'log_ship' => ['LOG_SHIP=0', 'logs doorsturen'],
+        'sudo_jit' => ['SUDO_JIT=0', 'tijdelijke sudo'],
+        'proxy_guard' => ['PROXY_GUARD=0', 'reverse proxy beschermen'],
+        'rzsense_selfupdate' => ['RZSENSE_SELFUPDATE=0', 'de RzSense-container bijwerken'],
+        'log_dirs_max' => ['LOG_DIRS_MAX=""', 'logmappen toevoegen vanuit RzSense'],
+    ];
+
+    /** @var array<int, list<string>> */
+    private static array $off = [];
+
+    /**
+     * 1.400.0: wat op deze server uit staat (sleutels uit OFF), uit het laatste rapport
+     * @return list<string>
+     */
+    public static function off(int $hostId): array
+    {
+        if (!isset(self::$off[$hostId])) {
+            $cfg = self::cfg($hostId);
+            self::$off[$hostId] = array_values(array_filter((array) ($cfg['off'] ?? []), static fn($k) => is_string($k) && isset(self::OFF[$k])));
+        }
+        return self::$off[$hostId];
+    }
+
+    public static function isOff(int $hostId, string $key): bool
+    {
+        return in_array($key, self::off($hostId), true);
+    }
+
+    /** "IDS_BLOCK=0 (IDS blokkeren en processen stoppen), …" in de taal van de gebruiker @param list<string> $keys */
+    public static function offText(array $keys): string
+    {
+        return implode(', ', array_map(static fn($k) => self::OFF[$k][0] . ' (' . t(self::OFF[$k][1]) . ')', array_filter($keys, static fn($k) => isset(self::OFF[$k]))));
+    }
+
     /** cfg uit het laatste rapport, of null (agent ouder dan 1.60.0) */
     public static function cfg(int $hostId): ?array
     {
@@ -85,6 +135,12 @@ final class AgentAudit
                 ? trim(($ob ? t('overbodig: {list}', ['list' => implode(', ', $ob)]) : '') . ($perm !== '' && $perm !== '600' ? ' · ' . t('rechten {p} (moet 600 zijn)', ['p' => $perm]) : ''), ' ·')
                     . ' → ' . t('🧹 Opruimen')
                 : t('opgeruimd ({f})', ['f' => $cfg['conf'] ?? '?']));
+            $off = array_values(array_filter((array) ($cfg['off'] ?? []), static fn($k) => is_string($k) && isset(self::OFF[$k])));
+            if ($off) {   // 1.400.0: grenzen op de server zelf
+                $add('local', null, t('🔒 Op deze server uit'), self::offText($off));
+            }
+        }
+        if ($cfg !== null && empty($cfg['go'])) {
             $sha = (string) ($cfg['sha'] ?? '');
             $same = $v !== '' && version_compare($v, AGENT_LATEST, '=');
             $add('integrity', $sha === '' || !$same ? null : hash_equals(self::agentSha(), $sha), t('Agent ongewijzigd'), match (true) {
@@ -135,7 +191,10 @@ final class AgentAudit
                 'backups' => max(0, (int) ($c['backups'] ?? 0)),
                 'backup_last' => mb_substr((string) ($c['backup_last'] ?? ''), 0, 120),
                 'sched' => preg_replace('/[^a-z]/', '', (string) ($c['sched'] ?? '')),
+                'off' => array_values(array_unique(array_filter(array_map('strval', array_slice((array) ($c['off'] ?? []), 0, 30)), static fn($k) => isset(self::OFF[$k])))),
+                'go' => (int) !empty($in['go']),
             ];
+            self::$off[$hid] = $cfg['off'];
             $st->execute([$hid, 'cfg', json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now]);
             self::servicesToChecks($host, $cfg['services'], (array) ($in['services'] ?? []));
         }

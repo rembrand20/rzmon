@@ -248,6 +248,7 @@ func buildRun(c *Config, t0 time.Time) map[string]any {
 		rep["rsv"] = ri // 0.38.0: wat de agent van de reserve weet
 	}
 	rep["ready"] = takeoverReady(c)
+	rep["cfg"] = cfgReport() // 0.46.0: wat op deze server uit staat (IDS_BLOCK=0 …), zodat RzSense dat laat zien
 	rep["update_last"] = readState("update.last")
 	if auth := collectAuthLinux(); auth != nil { // 0.14.0: logins, sudo en su
 		rep["auth"] = auth

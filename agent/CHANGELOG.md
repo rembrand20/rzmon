@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.127.0 – 2026-12-05
+- **De agent geeft door wat je op de server zelf uitzet.** Instellingen als `IDS_BLOCK=0`, `HEAL=0`, `COMMANDS=0` of `COMMANDS=nobody`, `WATCHDOG=0` en een lege `LOG_DIRS_MAX` gaan nu mee in het rapport (alleen welke, niet de rest van het bestand). RzSense laat ze zien als **🔒 Op deze server uit** en wacht niet meer op iets wat de agent toch niet doet. Het blijven grenzen: RzSense kan ze niet veranderen.
+
 ## 1.126.2 – 2026-12-05
 - **De Go-agent en de RzSense-container tellen als RzSense zelf.** De IDS van de agent herkende eigen processen aan een dienst met een naam als `rzmon-agent.service`, maar niet aan `rzsense.service`. Zo heet de daemon van de Go-agent, en via quadlet ook de container van RzSense. Hun processen en verbindingen zag de IDS dus als vreemd, en de agent kon ze stoppen. Nu niet meer.
 

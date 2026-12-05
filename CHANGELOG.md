@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.400.0**: **Grenzen op de server zichtbaar**: wat je op een server zelf uitzet (zoals `IDS_BLOCK=0`) staat nu in RzSense, en de IDS wacht daar niet meer op.
 - **1.399.0**: **Minder meldingen**: één bericht per flap-periode, internetruis alleen in de ochtendsamenvatting, geen dubbele meldingen en een updatevenster na het bijwerken van een agent.
 - **1.398.0**: **Minder valse meldingen**: de IDS herkent RzSense zelf, logregels tellen niet dubbel, geen onzin-afwijkingen, RAM en container-CPU slimmer, en geen nachtelijk heen en weer tussen Go- en bash-agent.
 - **1.397.0**: **mDS in de moderne opmaak**: de telefoonpagina met dezelfde cijferstrook, kaarten en rijen als het dashboard.
 - **1.396.0**: **Instellingen in boxen**: per groep (Monitoring, Agents …) één pagina met alles in afgeronde boxen; het zijmenu springt naar de juiste box.
-- **1.395.0**: **Instellingen altijd volledig**: geen Eenvoudig/Uitgebreid meer, en het Logboek staat nu onder Instellingen → Systeem.
+
+## 1.400.0 – 2026-12-05
+### Nieuw
+- **Wat op een server zelf uit staat, zie je nu in RzSense.** Je kunt op een server een grens zetten die RzSense niet kan opheffen, zoals `IDS_BLOCK=0` (nooit blokkeren of processen stoppen), `HEAL=0`, `COMMANDS=0` of een lege `LOG_DIRS_MAX`. Tot nu toe merkte RzSense dat niet. De agent geeft die grenzen nu door. Je ziet ze in de verbindingscontrole van de agent (**Agents** → een server) als **🔒 Op deze server uit**.
+- **De IDS wacht niet meer op iets wat de agent toch niet doet.** Staat op een server `IDS_BLOCK=0`, dan stond er bij een melding "⏳ Wordt gestopt", en dat bleef zo. Nu staat er "🔒 niet gestopt: op deze server uitgezet (IDS_BLOCK=0)", en de eindstatus is *Alleen gemeld*. Een proces stoppen vanuit Live zegt het ook meteen. Bij `HEAL=0` houdt RzSense een melding niet meer vast voor een herstel dat nooit komt.
+- De verbindingscontrole werkt nu ook voor de Go-agent: zijn instellingenbestand en de rechten daarvan. "Agent ongewijzigd" en "Reservekopie" horen bij het bash-script en vallen daar weg (de Go-agent is een ondertekend programma).
+- Nieuwe agent 1.127.0 en Go-agent 0.46.0 (nodig om de grenzen door te geven).
 
 ## 1.399.2 – 2026-12-05
 ### Opgelost

@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.46.0 – 2026-12-05
+- **Linux: de agent geeft door wat je op de server zelf uitzet** (`IDS_BLOCK=0`, `HEAL=0`, `COMMANDS=0` …), net als de bash-agent 1.127.0. Ook het instellingenbestand en de rechten daarvan gaan mee, zodat de verbindingscontrole in RzSense werkt. 
+
 ## 0.45.4 – 2026-12-05
 - **De daemon zelf telt als RzSense (Linux).** De IDS van de Go-agent herkende eigen processen aan `rzmon-…service` en `rzsense-…service`, maar niet aan `rzsense.service`: de daemon zelf, en via quadlet ook de RzSense-container. Wat die starten of openen, zag de IDS als vreemd. Nu niet meer.
 

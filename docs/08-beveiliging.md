@@ -235,7 +235,8 @@ gemeld*, *Mogelijk gelukt*, *Leren* en een verlopen blokkade staat de knop **⛔
 - **Terug naar Leren** of **IDS uit**: de agent haalt zijn tabel meteen weg. In RzSense blijven de blokkades staan, zodat
   ze terugkomen als je weer blokkeert.
 - **Op één server nooit blokkeren**: zet `IDS_BLOCK=0` in `/etc/default/rzmon-agent`. Die server meldt wel, maar
-  blokkeert niet.
+  blokkeert niet en stopt geen processen. Bij zo'n melding staat "🔒 niet gestopt: op deze server uitgezet (IDS_BLOCK=0)",
+  en in de Agent Manager staat de server bij *🔒 Op deze server uit*.
 - **Docker en Podman**: verkeer naar containers met gepubliceerde poorten loopt via *forward*. Voor de weblogs blokkeert
   de agent vóór Docker (prerouting), zodat ook verkeer naar bijvoorbeeld SWAG wordt tegengehouden. Andere blokkades
   gelden niet altijd voor containers.

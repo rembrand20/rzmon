@@ -80,6 +80,9 @@ final class Heal
         if (!str_starts_with($heal, 'cmd:') || ($check['mode'] ?? '') !== 'agent') {
             return false;
         }
+        if (AgentAudit::isOff((int) ($check['host_id'] ?? 0), 'heal')) {
+            return false;   // 1.400.0: HEAL=0 op de server: niet wachten op een herstel dat nooit komt
+        }
         $since = strtotime((string) ($check['problem_since'] ?: now()));
         $state = (string) ($check['heal_state'] ?? '');
         [$what, $ts] = array_pad(explode(':', $state, 2), 2, '0');

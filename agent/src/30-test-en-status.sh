@@ -186,6 +186,21 @@ cfg_sched() {
     elif [ -f /etc/cron.d/rzmon-agent ]; then echo cron
     else echo manual; fi
 }
+# Wat op deze server "nooit" uit staat (een grens die RzSense niet kan opheffen), zodat RzSense dat kan laten zien
+cfg_off() {
+    local o=() k v
+    for k in IDS_BLOCK HEAL WATCHDOG GUARD REALTIME AUTH_EVENTS REMOTE_UPDATE EDR SURICATA LOG_SHIP SUDO_JIT PROXY_GUARD RZSENSE_SELFUPDATE; do
+        v=${!k-}
+        [ "$v" = 0 ] && o+=("\"${k,,}\"")
+    done
+    case "${COMMANDS-}" in
+        0|off|no|nee) o+=('"commands"') ;;
+        nobody) o+=('"commands_root"') ;;
+    esac
+    [ -z "${LOG_DIRS_MAX// /}" ] && o+=('"log_dirs_max"')
+    local IFS=,
+    printf '%s' "${o[*]}"
+}
 cfg_json() {
     local ob sv sha perm bk=0 bl="" ins=0
     ob=$(conf_obsolete | awk 'NF { printf "%s\"%s\"", (n++ ? "," : ""), $0 }')
@@ -197,8 +212,8 @@ cfg_json() {
         bl=$(ls -1t "$bk_dir"/agent-*.sh 2>/dev/null | head -1); bl=${bl##*/}
     fi
     [ "${INSECURE-0}" = 1 ] && [[ "$MONITOR_URL" == https://* ]] && [ -z "$pin" ] && [ -z "$(url_spec "$MONITOR_URL")" ] && ins=1
-    printf '{"conf":"%s","perm":"%s","obsolete":[%s],"services":[%s],"insecure":%d,"sha":"%s","backups":%d,"backup_last":"%s","sched":"%s"}' \
-        "$(json_escape "$conf_file")" "$perm" "$ob" "$sv" "$ins" "$sha" "$bk" "$(json_escape "$bl")" "$(cfg_sched)"
+    printf '{"conf":"%s","perm":"%s","obsolete":[%s],"services":[%s],"insecure":%d,"sha":"%s","backups":%d,"backup_last":"%s","sched":"%s","off":[%s]}' \
+        "$(json_escape "$conf_file")" "$perm" "$ob" "$sv" "$ins" "$sha" "$bk" "$(json_escape "$bl")" "$(cfg_sched)" "$(cfg_off)"
 }
 
 # ---------------------------------------------------------------- --status (1.60.0)
