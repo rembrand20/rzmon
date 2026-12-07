@@ -47,6 +47,7 @@ final class AgentAudit
         'sudo_jit' => ['SUDO_JIT=0', 'tijdelijke sudo'],
         'proxy_guard' => ['PROXY_GUARD=0', 'reverse proxy beschermen'],
         'rzsense_selfupdate' => ['RZSENSE_SELFUPDATE=0', 'de RzSense-container bijwerken'],
+        'go_auto' => ['GO_AUTO=0', 'automatisch overstappen op de Go-agent'],   // 1.406.0
         'log_dirs_max' => ['LOG_DIRS_MAX=""', 'logmappen toevoegen vanuit RzSense'],
     ];
 

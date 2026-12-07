@@ -3,7 +3,7 @@
 package main
 
 // 0.43.0: de bash-agent opruimen (fase 4). Alleen op verzoek van RzSense (jouw klik in de Agent Manager, na een
-// bedenktijd van 7 dagen waarin de Go-agent het werk deed zonder terug te vallen), of met de hand:
+// bedenktijd van 5 dagen (RzSense 1.406.0; was 7) waarin de Go-agent het werk deed zonder terug te vallen), of met de hand:
 // "sudo rzsense cleanup-bash". Buiten de afscherming van de dienst (een tijdelijke systemd-eenheid), want het schrijft
 // in /etc en /usr/local.
 //

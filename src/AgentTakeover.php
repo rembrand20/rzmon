@@ -15,7 +15,7 @@ final class AgentTakeover
     public const OS = 'linux-go'; // hosts.os zolang de Go-agent het werk doet
 
     /** Regels in de testlijst die de Go-agent uitvoert, of die alleen een losse vraag zijn (dan gebeurt er even niets) */
-    private const LINES_OK = ['conf', 'auth', 'cmd', 'db', 'heal', 'watchdog', 'log', 'logsrc', 'logship', 'logscan', 'logpause', 'logdirs', 'logbrowse', 'patch', 'path', 'pathtp', 'iperfs', 'tick', 'ival', 'svc', 'ports', 'url', 'port', 'cert', 'certdirs', 'certscan', 'proc', 'selftest', 'exprobe', 'diag',
+    private const LINES_OK = ['goauto', 'conf', 'auth', 'cmd', 'db', 'heal', 'watchdog', 'log', 'logsrc', 'logship', 'logscan', 'logpause', 'logdirs', 'logbrowse', 'patch', 'path', 'pathtp', 'iperfs', 'tick', 'ival', 'svc', 'ports', 'url', 'port', 'cert', 'certdirs', 'certscan', 'proc', 'selftest', 'exprobe', 'diag',
         // 1.360.0 (Go-agent 0.29.0): het IDS, met blokkeren, de lokaas-poort, een proces stoppen, isoleren en bestanden bewaken
         'ids', 'block', 'knet', 'outblock', 'decoy', 'kill', 'isolate', 'userlock', 'fim', 'truenas_fw',
         // 1.361.0 (Go-agent 0.30.0): Realtime en de endpoint-sensoren (de eigen watcher van de Go-agent)
@@ -155,19 +155,53 @@ final class AgentTakeover
         $blockers = self::blockers($host);
         return [
             'can' => $blockers === [] && $proof === [] && $need === [],
-            'want' => (int) ($host['go_want'] ?? 0) === 1,
+            'want' => self::wanted($host),
+            'auto' => self::auto() && ($host['go_no'] ?? null) === null,   // 1.406.0
             'active' => $active,
             'cleanup' => self::cleanupState($host),   // 1.381.0
             'seen' => $host['agent_seen'] ?? null,
             'version' => $active ? ($host['agent_version'] ?? null) : null,
             'blockers' => $blockers, 'proof' => $proof, 'need' => $need,
             'note' => (string) ($ready['note'] ?? ''),
+            'install' => (array) (AgentData::get($hostId, 'goauto') ?? []),   // 1.406.0: wat de bash-agent meldde over het installeren
             'rounds' => self::ROUNDS, 'pct' => self::PCT,
         ];
     }
 
-    /** 1.381.0: zoveel dagen doet de Go-agent het werk zonder terugval voordat de bash-agent opgeruimd mag worden */
-    public const CLEANUP_DAYS = 7;
+    /** 1.381.0: zoveel dagen doet de Go-agent het werk zonder terugval voordat de bash-agent opgeruimd mag worden (1.406.0: 5) */
+    public const CLEANUP_DAYS = 5;
+
+    /** 1.406.0: stappen bash-servers vanzelf over op de Go-agent? (Instellingen → Agents → Standaardinstellingen, standaard aan) */
+    public static function auto(): bool
+    {
+        return setting('go_auto', '1') === '1';
+    }
+
+    /**
+     * 1.406.0: moet de Go-agent op deze server het werk doen? Gevraagd met de knop, of automatisch zolang de gebruiker voor
+     * deze server niet zelf voor de bash-agent koos.
+     * @param array<string, mixed> $host
+     */
+    public static function wanted(array $host): bool
+    {
+        return (int) ($host['go_want'] ?? 0) === 1 || (self::auto() && ($host['go_no'] ?? null) === null);
+    }
+
+    /**
+     * 1.406.0: moet de bash-agent op deze server de Go-agent zelf installeren? Alleen een gewone Linux-server met de
+     * bash-agent (niet de Home Assistant-add-on, een relay, Windows of TrueNAS), en alleen als er nog geen proef loopt.
+     * De bash-agent controleert zelf nog de processor, systemd en de handtekening.
+     * @param array<string, mixed> $host
+     */
+    public static function installWanted(array $host): bool
+    {
+        if (!self::auto() || ($host['go_no'] ?? null) !== null || ($host['mode'] ?? '') !== 'agent' || in_array((string) ($host['os'] ?? ''), ['windows', self::OS], true)
+            || ($host['agent_update_via'] ?? '') === 'ha' || (int) ($host['relay_on'] ?? 0) === 1 || Truenas::is((int) $host['id'])) {
+            return false;
+        }
+        $s = AgentData::get((int) $host['id'], 'shadow');
+        return $s === null || strtotime((string) ($s['at'] ?? '')) < time() - 86400;
+    }
 
     /**
      * 1.381.0: mag de bash-agent opgeruimd worden?
@@ -262,6 +296,32 @@ final class AgentTakeover
     }
 
     /**
+     * 1.406.0: wat de bash-agent meldt over het zelf installeren van de Go-agent: st = ok, fail of skip (kan hier niet:
+     * processor, geen systemd, OpenSSL te oud …), met een korte tekst. Een fout of "kan niet" één keer melden (per tekst).
+     * @param array<string, mixed> $host
+     * @param array<string, mixed> $in
+     */
+    public static function installReport(array $host, array $in): void
+    {
+        $st = in_array($in['st'] ?? '', ['ok', 'fail', 'skip'], true) ? (string) $in['st'] : '';
+        if ($st === '') {
+            return;
+        }
+        $msg = mb_substr(preg_replace('/[^\p{L}\p{N} .,:;()\/_+=%-]/u', '', (string) ($in['msg'] ?? '')) ?? '', 0, 200);
+        $id = (int) $host['id'];
+        $prev = AgentData::get($id, 'goauto') ?? [];
+        AgentData::put($id, 'goauto', ['st' => $st, 'msg' => $msg, 'at' => now()]);
+        if ($st === 'ok' || (($prev['st'] ?? '') === $st && ($prev['msg'] ?? '') === $msg)) {
+            return;   // gelukt: de melding komt bij de eerste proefronde
+        }
+        $txt = $st === 'skip'
+            ? static fn() => t('De Go-agent kan op deze server niet automatisch geïnstalleerd worden: {m}. De bash-agent blijft het werk doen.', ['m' => $msg])
+            : static fn() => t('Automatisch installeren van de Go-agent is niet gelukt: {m}. De bash-agent blijft het werk doen en probeert het over 6 uur opnieuw.', ['m' => $msg]);
+        ActionLog::add($id, 'agent', 'agent', t('Go-agent automatisch installeren'), $txt(), false, '', null, 'agent');
+        Monitor::infoHost($host, $txt, 'agent_update_fail');
+    }
+
+    /**
      * De keuze van de gebruiker bewaren. Aanzetten kan alleen als niets het tegenhoudt.
      * @return array<string, mixed> de nieuwe stand, of ['error' => …]
      */
@@ -271,7 +331,8 @@ final class AgentTakeover
         if ($on && !$c['can'] && !$c['active']) {
             return ['error' => t('Overnemen kan nog niet: {why}', ['why' => implode('; ', [...$c['blockers'], ...$c['proof'], ...$c['need']])])];
         }
-        q('UPDATE hosts SET go_want = ? WHERE id = ?', [$on ? 1 : 0, $hostId]);
+        // 1.406.0: terug naar de bash-agent = deze server stapt ook niet meer vanzelf over (tot je het weer vraagt)
+        q('UPDATE hosts SET go_want = ?, go_no = ? WHERE id = ?', [$on ? 1 : 0, $on ? null : now(), $hostId]);
         ActionLog::add($hostId, 'rzsense', 'agent', $on ? t('Overnemen door de Go-agent gevraagd') : t('Terug naar de bash-agent gevraagd'), '', true);
         return self::check($hostId);
     }
@@ -321,10 +382,18 @@ final class AgentTakeover
             }
             return $out;
         }
-        if ($host['go_cleanup_req'] !== null && (int) ($host['go_want'] ?? 0) === 1) {
+        // 1.406.0: automatisch: na de bedenktijd de bash-agent vanzelf opruimen
+        if (self::wanted($host) && self::auto() && ($host['go_no'] ?? null) === null && $host['go_cleanup_req'] === null && self::cleanupState($host)['can']) {
+            q('UPDATE hosts SET go_cleanup_req = ? WHERE id = ?', [now(), $id]);
+            $host['go_cleanup_req'] = now();
+            $txt = static fn() => t('De Go-agent doet al {d} dagen het werk zonder terug te vallen: de bash-agent wordt nu opgeruimd', ['d' => self::CLEANUP_DAYS]);
+            ActionLog::add($id, 'agent', 'agent', t('Bash-agent automatisch opruimen'), $txt(), true, '', null, 'agent');
+            Monitor::infoHost($host, $txt);
+        }
+        if ($host['go_cleanup_req'] !== null && self::wanted($host)) {
             $out['go_cleanup'] = true;   // 1.381.0: de knop Bash-agent opruimen (na de bedenktijd)
         }
-        if ((int) ($host['go_want'] ?? 0) !== 1) {
+        if (!self::wanted($host)) {
             $out['go_back'] = true;   // de gebruiker vroeg het terug
         } elseif (($why = self::blockers($host)) !== []) {
             $out['go_back'] = true;   // er is iets aangezet wat de Go-agent nog niet kan: dat mag niet stilvallen

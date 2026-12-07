@@ -23359,6 +23359,7 @@ const FH_SHORT = () => ({
   update_auto: L("Werkt RzSense zelf bij als er een nieuwe versie is."),
   update_time: L("Hoe laat RzSense automatisch bijwerkt."),
   agent_auto_update: L("Agents werken zichzelf bij naar de nieuwste versie (alleen ondertekende versies)."),
+  go_auto: L("Bash-agents op Linux stappen vanzelf over op de Go-agent: installeren, een uur proef, overnemen en na 5 dagen de bash-agent opruimen. Per server terug naar de bash-agent kan in de Agent Manager; die server stapt dan niet meer vanzelf over."),
   agent_tick: L("Hoe vaak agents rapporteren; vaker = sneller zien, iets meer belasting."),
   cert_dirs: L("Extra mappen waarin agents naar certificaten zoeken."),
   backup_freq: L("Hoe vaak RzSense vanzelf een back-up maakt."),
@@ -27999,6 +28000,9 @@ function goTakeHtml(k, s) {
   if (!k) return '';
   const list = (title, items) => items.length ? `<p class="small"><b>${esc(title)}</b></p><ul class="small go-why">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const note = k.note ? `<p class="small muted">${esc(L('Laatste bericht van de Go-agent:'))} ${esc(k.note)}</p>` : '';
+  // 1.406.0: wat de bash-agent meldde over het zelf installeren van de Go-agent
+  const ins = k.install && k.install.st && k.install.st !== 'ok' && !k.active
+    ? `<p class="small ${k.install.st === 'fail' ? 'err-txt' : 'muted'}">${esc(k.install.st === 'fail' ? L('Automatisch installeren lukte niet:') : L('Automatisch installeren kan hier niet:'))} ${esc(k.install.msg || '')}</p>` : '';
   if (k.active) {
     return `<div class="go-take on"><p><b>✔ ${esc(L('De Go-agent {v} doet het werk op deze server.', { v: k.version || '' }))}</b><br>
       <span class="small">${esc(k.want ? L('De bash-agent staat uit, maar blijft geïnstalleerd. Lukt het rapporteren niet, dan gaat hij binnen 10 minuten vanzelf weer aan.')
@@ -28007,9 +28011,10 @@ function goTakeHtml(k, s) {
   }
   if (k.want) {
     const wait = [...k.blockers, ...k.proof, ...k.need];
-    return `<div class="go-take wait"><p><b>⏳ ${esc(L('Overnemen is gevraagd.'))}</b> <span class="small">${esc(wait.length ? L('Het gebeurt zodra dit is opgelost:') : L('Het gebeurt bij de volgende proefronde (binnen een minuut).'))}</span></p>
-      ${wait.length ? `<ul class="small go-why">${wait.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${note}
-      ${isAdmin() ? `<p><button type="button" class="btn" data-go-want="0">${esc(L('Toch niet overnemen'))}</button></p>` : ''}</div>`;
+    // 1.406.0: automatisch overstappen (Instellingen → Agents → Standaardinstellingen)
+    return `<div class="go-take wait"><p><b>⏳ ${esc(k.auto ? L('Automatisch overstappen op de Go-agent.') : L('Overnemen is gevraagd.'))}</b> <span class="small">${esc(wait.length ? L('Het gebeurt zodra dit is opgelost:') : L('Het gebeurt bij de volgende proefronde (binnen een minuut).'))}</span></p>
+      ${wait.length ? `<ul class="small go-why">${wait.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${note}${ins}
+      ${isAdmin() ? `<p><button type="button" class="btn" data-go-want="0">${esc(k.auto ? L('Deze server op de bash-agent houden') : L('Toch niet overnemen'))}</button></p>` : ''}</div>`;
   }
   if (!s) return '';
   return `<div class="go-take"><p><b>${esc(L('Het werk laten overnemen door de Go-agent'))}</b><br>

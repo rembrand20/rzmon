@@ -364,6 +364,11 @@ function agent_tests_text(int $hostId, bool $secure = false): string
     if (!empty($hr['realtime'])) {
         $out[] = implode("\t", [0, 'realtime', 1]);
     }
+    // 1.406.0: automatisch overstappen: de bash-agent installeert de Go-agent zelf (0 <tab> goauto <tab> 1)
+    $gh = q('SELECT * FROM hosts WHERE id = ?', [$hostId])->fetch();
+    if ($gh && AgentTakeover::installWanted($gh)) {
+        $out[] = implode("\t", [0, 'goauto', 1]);
+    }
     // Interval per check voor zware onderdelen (diepere controle, extra tests, logs): id <tab> ival <tab> seconden
     foreach (q("SELECT id, interval_sec FROM checks WHERE host_id = ? AND type IN ('service', 'log') AND enabled = 1", [$hostId]) as $c) {
         $out[] = implode("\t", [$c['id'], 'ival', max(30, (int) $c['interval_sec'])]);

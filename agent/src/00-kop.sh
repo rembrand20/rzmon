@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.127.1"
+AGENT_VERSION="1.128.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -99,6 +99,9 @@ PODMAN_USERS="${PODMAN_USERS-auto}"
 # (sudo rzmon-agent-setup --update). De nieuwe versie komt altijd van je eigen RzSense en wordt eerst
 # gecontroleerd (SHA-256, geldig script, juiste versie) voordat hij geïnstalleerd wordt.
 REMOTE_UPDATE="${REMOTE_UPDATE:-1}"
+# Agent 1.128.0: zelf de Go-agent installeren als RzSense daarom vraagt (Automatisch overstappen op de Go-agent).
+# GO_AUTO=0: op deze server niet (dat wint altijd van RzSense).
+GO_AUTO="${GO_AUTO:-1}"
 # Installatiescript voor bijwerken vanuit RzSense (op TrueNAS staat het op de pool, naast de agent)
 AGENT_SETUP="${AGENT_SETUP:-/usr/local/sbin/rzmon-agent-setup}"
 # Commando-checks (＋ Check → Commando in RzSense): RzSense bepaalt of ze mogen en als welke gebruiker

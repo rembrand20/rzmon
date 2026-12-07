@@ -654,6 +654,9 @@ if ($action === 'agent') {
         arsort($parts);
         $st->execute([$host['id'], 'timing', json_encode(['total' => (int) $in['timing']['total'], 'parts' => $parts]), $now]);
     }
+    if (isset($in['goauto']) && is_array($in['goauto'])) {
+        AgentTakeover::installReport($host, $in['goauto']);   // 1.406.0: de bash-agent installeerde de Go-agent (of niet)
+    }
     if (in_array($in['update_sig'] ?? '', ['ok', 'old_openssl', 'off', 'bad'], true)) {
         $st->execute([$host['id'], 'update_sig', (string) $in['update_sig'], $now]);   // 1.139.0: handtekening bij de laatste update
     }

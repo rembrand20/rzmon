@@ -875,8 +875,9 @@ Home Assistant-add-on en de relay). Klik op een server om verder te gaan.
 1. Start de proef (zie hierboven) en neem over als de knop **Overnemen** verschijnt.
 2. Daarna doet de Go-agent het werk en staat de bash-agent uit, klaar als terugval. In de Agent Manager staat *De
    Go-agent doet het werk sinds …*.
-3. **Bedenktijd:** heeft de Go-agent **7 dagen** het werk gedaan zonder terug te vallen, dan verschijnt **🧹 Bash-agent
-   opruimen**. Valt hij in die tijd terug op de bash-agent, dan begint de bedenktijd opnieuw.
+3. **Bedenktijd:** heeft de Go-agent **5 dagen** het werk gedaan zonder terug te vallen, dan verschijnt **🧹 Bash-agent
+   opruimen** (bij automatisch overstappen ruimt RzSense dan zelf op). Valt hij in die tijd terug op de bash-agent, dan
+   begint de bedenktijd opnieuw.
 4. Na je klik (en je bevestiging met *OPRUIMEN*) ruimt de Go-agent binnen ongeveer 15 seconden op:
    - eerst een **reservekopie** van alles wat weggaat: `/var/lib/rzsense/bash-backup-<tijd>.tar.gz` (alleen root, 30
      dagen bewaard);
@@ -890,6 +891,24 @@ Home Assistant-add-on en de relay). Klik op een server om verder te gaan.
 5. Daarna staat in de Agent Manager **✔ Volledig verbonden met de daemon sinds … (x dagen)**.
 
 Met de hand kan het ook, als root: `sudo rzsense cleanup-bash`.
+
+### Automatisch overstappen op de Go-agent
+
+Staat **Instellingen → Agents → Standaardinstellingen → Automatisch overstappen op de Go-agent** aan (standaard), dan
+gaat elke Linux-server met de bash-agent vanzelf over op de Go-agent. Je krijgt bij elke stap een melding:
+
+1. **Installeren.** De bash-agent haalt de Go-agent bij je eigen RzSense op, gebruikt hem alleen als de handtekening van
+   de ontwikkelaar klopt, zet hem neer als `/usr/local/bin/rzsense` en laat hem zichzelf inrichten (`rzsense setup`:
+   de daemon met workers, de proef en het bewakertje). Lukt het niet, dan staat de reden in de melding en in de Agent
+   Manager; hij probeert het hooguit eens per 6 uur opnieuw.
+2. **Proef.** De Go-agent draait als proef naast de bash-agent, die het werk blijft doen.
+3. **Overnemen.** Na een goede proef (een uur) neemt de Go-agent het werk over; de bash-agent staat dan uit als terugval.
+4. **Opruimen.** Heeft de Go-agent 5 dagen het werk gedaan zonder terug te vallen, dan ruimt hij de bash-agent op (met
+   reservekopie, zoals hierboven). Vanaf dan loopt alle verkeer via de daemon.
+
+Niet automatisch: de Home Assistant-add-on, relays, TrueNAS SCALE, servers zonder systemd en processoren waarvoor
+geen Go-agent is. Eén server op de bash-agent houden: in de Agent Manager **Deze server op de bash-agent houden**, of
+`GO_AUTO=0` in `/etc/default/rzmon-agent` (dat wint altijd).
 
 Bovenaan de Agent Manager staat bij elke agent een **statuschip**: **Running** (rapporteert op tijd), **Waiting** (het
 rapport is te laat), **Stopped** (de daemon of service is netjes gestopt: uitgezet of herstart) of **Not connected**
@@ -1000,6 +1019,7 @@ logboek van de server en bij de meldingen staat wanneer de Go-agent het overnam.
 | `rzsense shadow` | één ronde: een proefronde met de uitkomst van de vergelijking, of het echte rapport als de Go-agent het werk doet |
 | `rzsense back` | terug naar de bash-agent, als de Go-agent het werk had overgenomen (niet meer na het opruimen) |
 | `rzsense pair` | zelfstandig koppelen op een nieuwe server: `--url … --code KOPPELCODE [--pin sha256//…]` |
+| `rzsense setup` | de Go-agent naast de bash-agent inrichten (daemon, proef en bewakertje); dit doet automatisch overstappen ook |
 | `rzsense cleanup-bash` | de bash-agent opruimen na het overnemen (reservekopie, instellingen en sleutel overnemen, weghalen) |
 | `rzsense daemon` | de daemon zelf (zo start `rzsense.service` hem); niet met de hand nodig |
 | `rzsense unit-refresh` | de dienst goed zetten: van de timer naar de daemon, en de afscherming voor podman |

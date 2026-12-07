@@ -4575,12 +4575,12 @@ $mgId = (int) db()->lastInsertId();
 $mgH = fn() => q('SELECT * FROM hosts WHERE id = ?', [$mgId])->fetch();
 AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active']]);
 $mgC = AgentTakeover::cleanupState($mgH());
-ok($mgH()['go_since'] !== null && !$mgC['can'] && $mgC['days_left'] === 7 && isset(AgentTakeover::requestCleanup($mgId)['error']),
+ok($mgH()['go_since'] !== null && !$mgC['can'] && $mgC['days_left'] === AgentTakeover::CLEANUP_DAYS && isset(AgentTakeover::requestCleanup($mgId)['error']),
     'overzetten: de bedenktijd begint als de Go-agent het werk doet; opruimen kan nog niet');
-q('UPDATE hosts SET go_since = ? WHERE id = ?', [date('Y-m-d H:i:s', time() - 8 * 86400), $mgId]);
+q('UPDATE hosts SET go_since = ? WHERE id = ?', [date('Y-m-d H:i:s', time() - 6 * 86400), $mgId]);
 ok(AgentTakeover::cleanupState($mgH())['can'] && (AgentTakeover::requestCleanup($mgId)['ok'] ?? false) && AgentPoll::pending($mgId, agent_tests_rev($mgId, true)) === 'opruimen'
     && (AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active']])['go_cleanup'] ?? false) === true,
-    'overzetten: na 7 dagen mag opruimen; de Go-agent hoort het bij het snelle vragen en in het antwoord');
+    'overzetten: na 5 dagen mag opruimen; de Go-agent hoort het bij het snelle vragen en in het antwoord');
 $mgOut = AgentTakeover::fromAgent($mgH(), ['ready' => ['mode' => 'active', 'standalone' => true, 'cleanup' => 'bash-agent opgeruimd']]);
 $mgRow = $mgH();
 ok($mgRow['go_solo'] !== null && $mgRow['go_cleanup_req'] === null && empty($mgOut['go_back']) && empty($mgOut['go_cleanup']) && !AgentTakeover::cleanupState($mgRow)['can'],
@@ -4596,6 +4596,39 @@ AgentData::put($mgId, 'bye', (string) time());
 ok(agent_go_status($mgId)['bye'] !== null, 'overzetten: "ik stop" van de daemon is te zien (Stopped)');
 q('DELETE FROM agent_data WHERE host_id = ?', [$mgId]);
 q('DELETE FROM hosts WHERE id = ?', [$mgId]);
+// 1.406.0: automatisch overstappen op de Go-agent
+$gaOld = setting('go_auto', '1');
+save_setting('go_auto', '1');
+q("INSERT INTO hosts (name, address, mode, agent_seen, os) VALUES ('ga-ci', '192.0.2.81', 'agent', ?, 'linux')", [now()]);
+$gaId = (int) db()->lastInsertId();
+$gaH = fn() => q('SELECT * FROM hosts WHERE id = ?', [$gaId])->fetch();
+ok(AgentTakeover::wanted($gaH()) && AgentTakeover::installWanted($gaH()) && str_contains(agent_tests_text($gaId, true), "0\tgoauto\t1"),
+    'automatisch overstappen: een bash-server krijgt de regel om de Go-agent te installeren');
+q("UPDATE hosts SET agent_update_via = 'ha' WHERE id = ?", [$gaId]);
+$gaHa = !AgentTakeover::installWanted($gaH());
+q("UPDATE hosts SET agent_update_via = NULL, relay_on = 1 WHERE id = ?", [$gaId]);
+$gaRelay = !AgentTakeover::installWanted($gaH());
+q("UPDATE hosts SET relay_on = 0 WHERE id = ?", [$gaId]);
+AgentData::put($gaId, 'shadow', ['at' => now()]);
+$gaShadow = !AgentTakeover::installWanted($gaH()) && !str_contains(agent_tests_text($gaId, true), "\tgoauto\t");
+AgentData::put($gaId, 'shadow', ['at' => date('Y-m-d H:i:s', time() - 2 * 86400)]);
+ok($gaHa && $gaRelay && $gaShadow && AgentTakeover::installWanted($gaH()), 'automatisch overstappen: niet op de HA-add-on, een relay of als de proef al loopt (wel weer als die een dag stil is)');
+AgentTakeover::installReport($gaH(), ['st' => 'skip', 'msg' => 'geen systemd']);
+AgentTakeover::installReport($gaH(), ['st' => 'skip', 'msg' => 'geen systemd']);
+$gaLog = (int) q("SELECT COUNT(*) FROM host_actions WHERE host_id = ? AND detail LIKE ?", [$gaId, '%geen systemd%'])->fetchColumn();
+ok((AgentData::get($gaId, 'goauto')['st'] ?? '') === 'skip' && $gaLog === 1, 'automatisch overstappen: "kan hier niet" komt één keer in het logboek (' . $gaLog . ')');
+AgentTakeover::request($gaId, false);
+ok($gaH()['go_no'] !== null && !AgentTakeover::wanted($gaH()) && !AgentTakeover::installWanted($gaH()), 'automatisch overstappen: "op de bash-agent houden" stopt het voor deze server');
+q("UPDATE hosts SET go_no = NULL, os = 'linux-go', go_since = ? WHERE id = ?", [date('Y-m-d H:i:s', time() - 6 * 86400), $gaId]);
+$gaOut = AgentTakeover::fromAgent($gaH(), ['ready' => ['mode' => 'active']]);
+ok($gaH()['go_cleanup_req'] !== null && ($gaOut['go_cleanup'] ?? false) === true, 'automatisch overstappen: na 5 dagen zonder terugval ruimt RzSense de bash-agent zelf op');
+save_setting('go_auto', '0');
+q("UPDATE hosts SET os = 'linux', go_since = NULL, go_cleanup_req = NULL, go_want = 0 WHERE id = ?", [$gaId]);
+ok(!AgentTakeover::wanted($gaH()) && !AgentTakeover::installWanted($gaH()), 'automatisch overstappen: met de schakelaar uit gebeurt er niets');
+save_setting('go_auto', $gaOld);
+q('DELETE FROM agent_data WHERE host_id = ?', [$gaId]);
+q('DELETE FROM host_actions WHERE host_id = ?', [$gaId]);
+q('DELETE FROM hosts WHERE id = ?', [$gaId]);
 // 1.381.1: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
 $ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
 save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],
@@ -6026,7 +6059,12 @@ ok(!AgentTakeover::check($tkH)['can'], 'een verouderde Go-agent neemt niet over'
 AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'at' => date('Y-m-d H:i:s', time() - 900)] + $tkShadow);
 ok(!AgentTakeover::check($tkH)['can'], 'zonder verse proefronde kan het niet');
 AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99] + $tkShadow);
-ok(AgentTakeover::check($tkH)['can'] && !AgentTakeover::shouldTake($tkH), 'na een goede proef kan het, maar RzSense vraagt het pas als jij het vraagt');
+$tkAuto = setting('go_auto', '1');
+save_setting('go_auto', '1');
+$tkAutoTake = AgentTakeover::shouldTake($tkH);
+save_setting('go_auto', '0');
+ok(AgentTakeover::check($tkH)['can'] && !AgentTakeover::shouldTake($tkH) && $tkAutoTake, 'na een goede proef kan het; zonder automatisch overstappen vraagt RzSense het pas als jij het vraagt');
+save_setting('go_auto', $tkAuto);
 $tkR = AgentTakeover::request($tkH, true);
 ok(!isset($tkR['error']) && $tkR['want'] && AgentTakeover::shouldTake($tkH), 'gevraagd: RzSense vraagt het bij de volgende proefronde');
 q("UPDATE checks SET enabled = 1 WHERE host_id = ? AND type = 'ha'", [$tkH]);

@@ -211,6 +211,7 @@ final class Installer
         ['users', 'email', 'VARCHAR(190) NULL'],
         ['users', 'reserve_login', 'TINYINT(1) NOT NULL DEFAULT 0'],
         ['hosts', 'agent_poll', 'DATETIME NULL'],
+        ['hosts', 'go_no', 'DATETIME NULL'],           // 1.406.0: de gebruiker koos voor deze server de bash-agent (niet automatisch overstappen)
         ['hosts', 'go_since', 'DATETIME NULL'],         // 1.381.0: sinds wanneer de Go-agent het werk doet (de bedenktijd begint hier)
         ['hosts', 'go_solo', 'DATETIME NULL'],          // 1.381.0: sinds wanneer de Go-agent zelfstandig is (geen bash-agent meer)
         ['hosts', 'go_cleanup_req', 'DATETIME NULL'],   // 1.381.0: opruimen van de bash-agent gevraagd (de knop)   // 1.378.0: wanneer de Go-agent het laatst snel vroeg of er iets klaarstond   // 1.371.0: mag inloggen op de reserve-RzSense         // voor "wachtwoord vergeten"

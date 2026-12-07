@@ -498,6 +498,7 @@ const FH_SHORT = () => ({
   update_auto: L("Werkt RzSense zelf bij als er een nieuwe versie is."),
   update_time: L("Hoe laat RzSense automatisch bijwerkt."),
   agent_auto_update: L("Agents werken zichzelf bij naar de nieuwste versie (alleen ondertekende versies)."),
+  go_auto: L("Bash-agents op Linux stappen vanzelf over op de Go-agent: installeren, een uur proef, overnemen en na 5 dagen de bash-agent opruimen. Per server terug naar de bash-agent kan in de Agent Manager; die server stapt dan niet meer vanzelf over."),
   agent_tick: L("Hoe vaak agents rapporteren; vaker = sneller zien, iets meer belasting."),
   cert_dirs: L("Extra mappen waarin agents naar certificaten zoeken."),
   backup_freq: L("Hoe vaak RzSense vanzelf een back-up maakt."),

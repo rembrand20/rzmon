@@ -189,7 +189,7 @@ cfg_sched() {
 # Wat op deze server "nooit" uit staat (een grens die RzSense niet kan opheffen), zodat RzSense dat kan laten zien
 cfg_off() {
     local o=() k v
-    for k in IDS_BLOCK HEAL WATCHDOG GUARD REALTIME AUTH_EVENTS REMOTE_UPDATE EDR SURICATA LOG_SHIP SUDO_JIT PROXY_GUARD RZSENSE_SELFUPDATE; do
+    for k in IDS_BLOCK HEAL WATCHDOG GUARD REALTIME AUTH_EVENTS REMOTE_UPDATE EDR SURICATA LOG_SHIP SUDO_JIT PROXY_GUARD RZSENSE_SELFUPDATE GO_AUTO; do
         v=${!k-}
         [ "$v" = 0 ] && o+=("\"${k,,}\"")
     done

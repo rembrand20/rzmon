@@ -8,11 +8,22 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 - **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
 - **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
 - **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
 - **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
-- **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
+
+## 1.406.0 – 2026-12-07
+### Nieuw
+- **Automatisch overstappen op de Go-agent** (agent 1.128.0 en Go-agent 0.48.0 nodig). Onder *Instellingen → Agents → Standaardinstellingen* staat de nieuwe schakelaar **Automatisch overstappen op de Go-agent**; die staat meteen aan. Elke Linux-server die nog op de bash-agent draait, stapt dan vanzelf over:
+  1. de bash-agent installeert de Go-agent (alleen als de handtekening van de ontwikkelaar klopt) en die draait eerst als proef mee;
+  2. na een goede proef (60 rondes, 98% gelijk, en niets op de server wat de Go-agent nog niet kan) neemt de Go-agent het werk over, zonder klik;
+  3. na **5 dagen** zonder terugval wordt de bash-agent opgeruimd (eerst een reservekopie). Daarna loopt alles via de daemon van de Go-agent.
+- Bij elke stap krijg je een melding (proef gestart, overgenomen, bash-agent opgeruimd), en ook als installeren niet lukt of op een server niet kan.
+- Per server op de bash-agent blijven kan in de *Agent Manager* (**Deze server op de bash-agent houden**), of op de server zelf met `GO_AUTO=0` in `/etc/default/rzmon-agent`. De Home Assistant-add-on, relays en TrueNAS blijven op de bash-agent.
+- De bedenktijd voordat de bash-agent opgeruimd mag worden is nu 5 dagen (was 7).
+- Nieuwe agent 1.128.0 en Go-agent 0.48.0.
 
 ## 1.405.1 – 2026-12-07
 ### Opgelost

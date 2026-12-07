@@ -41,6 +41,13 @@ final class AgentShadow
         }
         $items = self::compare($core, $bashNow);
         $prev = AgentData::get($id, 'shadow') ?? [];
+        if ($prev === []) {   // 1.406.0: de eerste proefronde op deze server
+            $v = mb_substr((string) ($in['agent_version'] ?? ''), 0, 20);
+            $txt = static fn() => t('De Go-agent {v} is geïnstalleerd en draait als proef naast de bash-agent. Na {n} goede proefrondes (een uur) neemt hij het werk over.',
+                ['v' => $v, 'n' => AgentTakeover::ROUNDS]);
+            ActionLog::add($id, 'agent', 'agent', t('Go-agent geïnstalleerd (proef)'), $txt(), true, '', null, 'agent');
+            Monitor::infoHost($host, $txt);
+        }
         [$items, $bad] = self::onceIsTiming($items, (array) ($prev['bad'] ?? []));
         $same = count(array_filter($items, static fn($i) => $i['ok']));
         $diffN = (array) ($prev['diff_n'] ?? []);

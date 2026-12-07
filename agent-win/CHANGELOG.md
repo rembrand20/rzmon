@@ -5,6 +5,10 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.48.0 – 2026-12-07
+- **Linux: `rzsense setup`.** De Go-agent richt zichzelf in naast de bash-agent, precies zoals het installatiescript: de proefdienst met dezelfde afscherming (ook voor podman en Proxmox), het bewakertje dat terugvalt op de bash-agent, en dan de daemon (met workers en de systemd-watchdog; kan dat niet, dan de timer). De bash-agent 1.128.0 start dit zelf als RzSense automatisch laat overstappen. `rzsense caps` meldt nu ook `setup`.
+- De bedenktijd voor het opruimen van de bash-agent is in RzSense 5 dagen (was 7).
+
 ## 0.47.1 – 2026-12-07
 - **Geen ruis meer in het log van MariaDB/MySQL.** De diepere controle van diensten opende elke minuut een verbinding met de poort van de database en sloot die meteen weer. MariaDB schreef dat steeds als waarschuwing in zijn log (*Aborted connection … user: 'unauthenticated' … closed normally without authentication*). Bij MariaDB en MySQL test de agent de poorten nu niet meer met een kale verbinding: dat de poort luistert, weet hij al van het systeem, en of de database antwoordt, zegt `mariadb-admin ping` via de socket. Staat dat programma er niet op, dan leest de agent de begroeting hooguit eens per kwartier.
 

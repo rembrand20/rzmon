@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.128.0 – 2026-12-07
+- **Zelf overstappen op de Go-agent.** Vraagt RzSense het (*Automatisch overstappen op de Go-agent*), dan haalt de agent de Go-agent (`rzsense`) op bij je eigen RzSense, controleert de handtekening van de ontwikkelaar (dezelfde sleutel als bij zijn eigen updates) en zet hem neer als proef naast zichzelf. Het inrichten (proefdienst, bewakertje voor de terugval, daemon) doet de Go-agent zelf met `rzsense setup`, in een eigen systemd-eenheid. Lukt het niet, dan blijft alles zoals het was en probeert de agent het na 6 uur opnieuw. Niet op de Home Assistant-add-on, een relay of TrueNAS, en niet zonder systemd. Op een server zelf uitzetten: `GO_AUTO=0` in `/etc/default/rzmon-agent` (dat wint altijd).
+
 ## 1.127.1 – 2026-12-07
 - **Geen ruis meer in het log van MariaDB/MySQL.** De diepere controle van diensten opende elke minuut een verbinding met de poort van de database en sloot die meteen weer. MariaDB schreef dat steeds als waarschuwing in zijn log (*Aborted connection … user: 'unauthenticated' … closed normally without authentication*). Bij MariaDB en MySQL test de agent de poorten nu niet meer met een kale verbinding: dat de poort luistert, weet hij al van het systeem, en of de database antwoordt, zegt `mariadb-admin ping` via de socket. Staat dat programma er niet op, dan leest de agent de begroeting hooguit eens per kwartier.
 
