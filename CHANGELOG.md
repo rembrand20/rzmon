@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
 - **1.401.0**: **Instellingen van de agent in RzSense**: certificaten, containers en logins per server instellen in de Agent Manager; de grenzen blijven op de server.
 
+## 1.405.1 – 2026-12-07
+### Opgelost
+- Nieuwe agent 1.127.1 en Go-agent 0.47.1: de controle van diensten zorgt niet meer elke minuut voor waarschuwingen *Aborted connection … unauthenticated* in het log van MariaDB/MySQL. Een TCP-check in RzSense op poort 3306 geeft die regel wel; gebruik daarvoor liever de check **MariaDB/MySQL** (die logt in en ziet ook de verbindingen en trage query's).
+
 ## 1.405.0 – 2026-12-05
 ### Nieuw
 - **Tegels met de stand van elk onderdeel.** In het overzicht van een groep in de Instellingen (bijvoorbeeld *Instellingen → Meldingen*) staat op elke tegel nu in één regel hoe het onderdeel ervoor staat: "3 kanalen aan", "automatisch · laatste 2 uur geleden", "8 IP-adressen geblokkeerd", "1 gebruiker · 1 met 2FA", "Standby meldde zich 1 min geleden" enzovoort. Een groen bolletje betekent aan, een leeg bolletje uit; een onderdeel dat uit staat is wat grijzer. De oranje en rode punten die aandacht vragen staan er nog steeds onder.

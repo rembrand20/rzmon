@@ -308,7 +308,7 @@ Een service-check kijkt niet alleen of de service "active" is, maar ook of hij e
 | Service | Test |
 |---|---|
 | nginx, httpd, apache2, caddy, lighttpd, traefik, haproxy | HTTP-verzoek naar de eigen poort; 5xx = WARNING |
-| mariadb, mysql | `mariadb-admin ping` |
+| mariadb, mysql | `mariadb-admin ping` via de socket. De poorten krijgen geen kale verbinding (dat zou MariaDB als waarschuwing *Aborted connection … unauthenticated* in zijn log zetten); zonder `mariadb-admin` leest de agent de begroeting hooguit eens per kwartier |
 | postgresql | `pg_isready` |
 | redis, valkey | `PING` → `PONG` |
 | ssh, sshd | SSH-begroeting |

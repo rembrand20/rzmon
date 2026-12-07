@@ -10,7 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func hostPort(t *testing.T, addr string) portAddr {
@@ -162,5 +164,47 @@ func TestSvcListAndManual(t *testing.T) {
 	m := manualPorts("5\tports\tnginx\t8080 127.0.0.1:9000\n6\tports\tnginx\t/run/app.sock\n7\tsvc\tnginx\t\n8\tports\tsshd\t2222\n")
 	if strings.Join(m["nginx"], " ") != "8080 127.0.0.1:9000 /run/app.sock" || strings.Join(m["sshd"], " ") != "2222" {
 		t.Fatalf("zelf opgegeven poorten: %v", m)
+	}
+}
+
+// Een database zonder mariadb-admin: de begroeting hooguit eens per kwartier lezen (elke verbinding zonder inloggen is een
+// waarschuwing in het log van MariaDB), en geen kale poorttest op een database.
+func TestDBProbeQuiet(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	var mu sync.Mutex
+	n := 0
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			n++
+			mu.Unlock()
+			c.Write([]byte("5.5.5-10.11.6-MariaDB\n"))
+			c.Close()
+		}
+	}()
+	pa := hostPort(t, ln.Addr().String())
+	for i := 0; i < 3; i++ {
+		if p, rc, msg := probeService("mariadb.service", []portAddr{pa}); p != "database" || rc != 0 || msg != "database geeft zijn begroeting" {
+			t.Fatalf("mariadb zonder ping-programma: %q %d %q", p, rc, msg)
+		}
+	}
+	time.Sleep(100 * time.Millisecond)
+	mu.Lock()
+	got := n
+	mu.Unlock()
+	if got != 1 {
+		t.Fatalf("de begroeting %d keer gelezen, verwacht 1", got)
+	}
+	if !isDBService("mariadb.service") || !isDBService("mysqld") || isDBService("postgresql") {
+		t.Fatal("isDBService")
 	}
 }

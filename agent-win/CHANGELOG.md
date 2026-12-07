@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.47.1 – 2026-12-07
+- **Geen ruis meer in het log van MariaDB/MySQL.** De diepere controle van diensten opende elke minuut een verbinding met de poort van de database en sloot die meteen weer. MariaDB schreef dat steeds als waarschuwing in zijn log (*Aborted connection … user: 'unauthenticated' … closed normally without authentication*). Bij MariaDB en MySQL test de agent de poorten nu niet meer met een kale verbinding: dat de poort luistert, weet hij al van het systeem, en of de database antwoordt, zegt `mariadb-admin ping` via de socket. Staat dat programma er niet op, dan leest de agent de begroeting hooguit eens per kwartier.
+
 ## 0.47.0 – 2026-12-05
 - **Linux: instellingen vanuit RzSense.** Certificaten (`CERTS`, `CERT_DIRS`, `CERT_INTERVAL`), containers (`PODMAN`, `DOCKER`, `PODMAN_USERS`), `SERVICE_DEEP` en het logbestand voor logins (`AUTH_LOGS`, `AUTH_SOURCE`) kun je nu per server instellen in de Agent Manager. De agent krijgt ze alleen versleuteld en controleert ze zelf nog eens: paden zonder `..`, `AUTH_LOGS` alleen onder `/var/log`. Staat een regel in het instellingenbestand op de server, dan wint die. De grenzen (`IDS_BLOCK`, `COMMANDS`, `HEAL`, `LOG_DIRS_MAX` …) komen nooit uit RzSense.
 

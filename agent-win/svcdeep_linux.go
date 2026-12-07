@@ -57,6 +57,20 @@ func run(timeout time.Duration, name string, args ...string) (string, int) {
 	return string(out), 0
 }
 
+// isDBService: MariaDB of MySQL. Die schrijven elke verbinding die sluit zonder in te loggen als waarschuwing in hun log
+// ("Aborted connection … unauthenticated"); daar test de agent dus niet met een kale verbinding, maar met een ping via de socket.
+var dbServiceRe = regexp.MustCompile(`^(mariadb|mysql)`)
+
+func isDBService(name string) bool {
+	return dbServiceRe.MatchString(strings.TrimSuffix(name, ".service"))
+}
+
+// dbBannerEvery: zonder mariadb-admin/mysqladmin hooguit zo vaak de begroeting lezen (de rest van de tijd: hij luistert)
+const dbBannerEvery = 15 * time.Minute
+
+var dbBannerLast = map[string]time.Time{}
+var dbBannerOK = map[string]bool{}
+
 func tcpOpen(addr, port string) bool {
 	c, err := net.DialTimeout("tcp", net.JoinHostPort(addr, port), 3*time.Second)
 	if err != nil {
@@ -186,7 +200,13 @@ func probeService(name string, list []portAddr) (probe string, rc int, msg strin
 			}
 		}
 		if first.port != "" {
-			if tcpBanner(first.addr, first.port, "") != "" {
+			// Zonder ping-programma: de begroeting hooguit eens per kwartier (elke keer is een regel in het log van de database)
+			k := net.JoinHostPort(first.addr, first.port)
+			if t, ok := dbBannerLast[k]; !ok || time.Since(t) >= dbBannerEvery {
+				dbBannerLast[k] = time.Now()
+				dbBannerOK[k] = tcpBanner(first.addr, first.port, "") != ""
+			}
+			if dbBannerOK[k] {
 				return "database", 0, "database geeft zijn begroeting"
 			}
 			return "database", 2, "geen begroeting op poort " + first.port
@@ -396,6 +416,7 @@ func svcDetailOne(name string, listen []listenEntry, manual []string, now time.T
 	}
 	ports := []string{}
 	have := map[string]bool{}
+	db := isDBService(name)
 	var plist []portAddr
 	fail := []int{}
 	failed := map[string]bool{}
@@ -420,7 +441,8 @@ func svcDetailOne(name string, listen []listenEntry, manual []string, now time.T
 		have[l.port] = true
 		ports = append(ports, l.port)
 		plist = append(plist, portAddr{l.port, taddr})
-		if !tcpOpen(taddr, l.port) && !(l.addr == "::" && tcpOpen("::1", l.port)) {
+		// Een database luistert hier volgens de kernel al; of hij antwoordt, zegt de ping (geen kale verbinding: ruis in zijn log)
+		if !db && !tcpOpen(taddr, l.port) && !(l.addr == "::" && tcpOpen("::1", l.port)) {
 			failed[l.port] = true
 		}
 	}
@@ -458,7 +480,7 @@ func svcDetailOne(name string, listen []listenEntry, manual []string, now time.T
 			have[mport] = true
 			ports = append(ports, mport)
 		}
-		if !tcpOpen(maddr, mport) {
+		if !db && !tcpOpen(maddr, mport) {
 			failed[mport] = true
 		}
 	}

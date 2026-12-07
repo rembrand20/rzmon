@@ -37,7 +37,11 @@ probe_service() {  # probe_service naam "poort|adres …" → zet probe, probe_r
                 if "$admin" --connect-timeout=5 ping >/dev/null 2>&1; then probe_rc=0; probe_msg="database antwoordt (ping)"
                 else probe_rc=2; probe_msg="database antwoordt niet op ping"; fi
             elif [ -n "$port" ]; then
-                if [ -n "$(tcp_banner "$addr" "$port")" ]; then probe_rc=0; probe_msg="database geeft zijn begroeting"; else probe_rc=2; probe_msg="geen begroeting op poort $port"; fi
+                # Zonder ping-programma: de begroeting hooguit eens per kwartier (elke keer is een regel in het log van de database)
+                local bf="${d_dir:-/tmp}/.dbbanner-$port" b_ok
+                if [ -f "$bf" ] && [ $(( $(date +%s) - $(stat -c %Y "$bf") )) -lt 900 ]; then b_ok=$(cat "$bf")
+                else b_ok=0; [ -n "$(tcp_banner "$addr" "$port")" ] && b_ok=1; echo "$b_ok" > "$bf" 2>/dev/null; fi
+                if [ "$b_ok" = 1 ]; then probe_rc=0; probe_msg="database geeft zijn begroeting"; else probe_rc=2; probe_msg="geen begroeting op poort $port"; fi
             fi ;;
         postgresql*)
             probe=database
@@ -122,6 +126,8 @@ if [ "$HA_MODE" = 0 ] && [ "$SERVICE_DEEP" != 0 ] && [ -n "${svc_all// /}" ] && 
         [ -z "$pids" ] && [[ "$main" =~ ^[1-9][0-9]*$ ]] && pids="$main $(ps -o pid= --ppid "$main" 2>/dev/null | tr '\n' ' ')"
         # Poorten van die PID's; testen op het adres waarop hij luistert (0.0.0.0/:: → 127.0.0.1)
         svc_ports=""; plist=""; pfail=""
+        # MariaDB/MySQL: geen kale poorttest (elke verbinding zonder inloggen is een waarschuwing in hun log); de ping zegt of hij antwoordt
+        is_db=0; case "${s%.service}" in mariadb*|mysql*) is_db=1 ;; esac
         if [ -n "$pids" ] && [ -n "$listen_map" ]; then
             while IFS='|' read -r port addr lpids; do
                 for pid in $lpids; do
@@ -129,7 +135,7 @@ if [ "$HA_MODE" = 0 ] && [ "$SERVICE_DEEP" != 0 ] && [ -n "${svc_all// /}" ] && 
                         [[ " $svc_ports " == *" $port "* ]] && break
                         case "$addr" in ''|'*'|0.0.0.0|::) taddr=127.0.0.1 ;; *) taddr=$addr ;; esac
                         svc_ports+=" $port"; plist+=" $port|$taddr"
-                        if ! tcp_open "$taddr" "$port" && ! { [ "$addr" = :: ] && tcp_open ::1 "$port"; }; then pfail+="$port,"; fi
+                        if [ "$is_db" = 0 ] && ! tcp_open "$taddr" "$port" && ! { [ "$addr" = :: ] && tcp_open ::1 "$port"; }; then pfail+="$port,"; fi
                         break
                     fi
                 done
@@ -152,7 +158,7 @@ if [ "$HA_MODE" = 0 ] && [ "$SERVICE_DEEP" != 0 ] && [ -n "${svc_all// /}" ] && 
             [[ "$mport" =~ ^[0-9]+$ ]] || continue
             man_list+=" $mport|$maddr"; man_show+="\"$(json_escape "$m")\","
             [[ " $svc_ports " == *" $mport "* ]] || svc_ports+=" $mport"
-            tcp_open "$maddr" "$mport" || { [[ ",$pfail" == *",$mport,"* ]] || pfail+="$mport,"; }
+            [ "$is_db" = 1 ] || tcp_open "$maddr" "$mport" || { [[ ",$pfail" == *",$mport,"* ]] || pfail+="$mport,"; }
         done
         probe_service "$s" "$( [ -n "$man_list" ] && echo "${man_list# }" || echo "${plist# }")"
         # Fouten in het log van het laatste kwartier
