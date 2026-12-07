@@ -31,7 +31,7 @@ func TestSetupWritesUnits(t *testing.T) {
 		t.Fatalf("inrichten: %q %v", msg, err)
 	}
 	unit, _ := os.ReadFile(filepath.Join(root, "etc/systemd/system/rzsense-shadow.service"))
-	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/rzsense shadow --quiet") || !strings.Contains(string(unit), "/opt/rzmon/keys") {
+	if !strings.Contains(string(unit), "ExecStart=/usr/local/bin/rzsense shadow --quiet") || (!haveCmd("podman") && !strings.Contains(string(unit), "/opt/rzmon/keys")) { // met Podman: ProtectSystem=full zonder sleutelmap
 		t.Fatalf("proefdienst: %s", unit)
 	}
 	fb, err := os.Stat(filepath.Join(root, "usr/local/sbin/rzsense-fallback"))
