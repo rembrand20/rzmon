@@ -13141,4 +13141,9 @@ return [
     'Go-agent automatisch installeren' => 'Install Go agent automatically',
     'Bash-agent automatisch opruimen' => 'Clean up bash agent automatically',
     'Go-agent geïnstalleerd (proef)' => 'Go agent installed (trial)',
+    'Bash + Go-proef' => 'Bash + Go trial',
+    'de Go-agent draait als daemon met workers' => 'the Go agent runs as a daemon with workers',
+    'de Go-agent doet het werk, maar zonder daemon (elke minuut een ronde met een timer)' => 'the Go agent does the work, but without a daemon (one round per minute with a timer)',
+    'de klassieke bash-agent doet het werk' => 'the classic bash agent does the work',
+    'de bash-agent doet het werk; de Go-agent draait als proef ernaast' => 'the bash agent does the work; the Go agent runs alongside as a trial',
 ];

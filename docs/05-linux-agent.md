@@ -914,6 +914,11 @@ Bovenaan de Agent Manager staat bij elke agent een **statuschip**: **Running** (
 rapport is te laat), **Stopped** (de daemon of service is netjes gestopt: uitgezet of herstart) of **Not connected**
 (nog nooit verbonden, of al meer dan 10 minuten niets).
 
+Daarnaast zegt een tweede chip **welke agent het werk doet**: **Daemon** (de Go-agent draait als daemon met workers),
+**Go-agent** (de Go-agent zonder daemon, elke minuut een ronde met een timer), **Bash-agent** (de klassieke agent) of
+**Bash + Go-proef** (de bash-agent doet het werk en de Go-agent draait als proef mee). Bij de Home Assistant-add-on staat
+er *· HA* achter.
+
 ### Inzicht in de daemon
 
 `sudo rzsense status` laat zien hoe de daemon draait (sinds wanneer, geheugen), zijn **workers** (de rondes, het snelle

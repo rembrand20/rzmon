@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 - **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
 - **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
 - **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
-- **1.402.0**: **Beheerportal per onderdeel**: elk onderdeel een eigen pagina, één box per regel over de hele breedte, springknoppen, een overzicht per groep en vorige/volgende.
+
+## 1.407.0 – 2026-12-07
+### Nieuw
+- **Daemon of bash-agent in één oogopslag**: in de *Agent Manager* staat naast de statuschip (*Running*, *Waiting* …) een tweede chip die zegt welke agent het werk doet: **Daemon** (de Go-agent met workers), **Go-agent** (zonder daemon, met een timer), **Bash-agent**, of **Bash + Go-proef** (de Go-agent draait als proef mee). Bij de Home Assistant-add-on staat er *· HA* achter.
 
 ## 1.406.0 – 2026-12-07
 ### Nieuw

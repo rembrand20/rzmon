@@ -19,6 +19,19 @@ function agentChip(s, age) {
   return `<span class="ct-l ${cls} al-chip" title="${esc(tip)}"><i></i>${txt}</span>`;
 }
 
+/** 1.407.0: welke agent het werk doet: de Go-agent als daemon, de Go-agent met een timer, of de bash-agent (met proef) */
+function agentKindChip(s) {
+  const k = {
+    daemon: ['run', L('Daemon'), L('de Go-agent draait als daemon met workers')],
+    go: ['pause', L('Go-agent'), L('de Go-agent doet het werk, maar zonder daemon (elke minuut een ronde met een timer)')],
+    bash: ['stop', L('Bash-agent'), L('de klassieke bash-agent doet het werk')],
+    bash_proof: ['stop', L('Bash + Go-proef'), L('de bash-agent doet het werk; de Go-agent draait als proef ernaast')],
+  }[s.kind];
+  if (!k) return '';
+  const ha = s.update && s.update.via === 'ha' ? ' · HA' : '';
+  return `<span class="ct-l ${k[0]} al-chip al-kind" title="${esc(k[2])}">${esc(k[1])}${ha}</span>`;
+}
+
 const goDays = (t) => Math.max(0, Math.floor((Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 86400000));
 
 /** Onder de tegels: zelfstandig (volledig verbonden), of de Go-agent doet het werk met de bash-agent als terugval */

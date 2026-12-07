@@ -2643,9 +2643,9 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
     if (s.mode !== 'agent') {
       head = `<span class="al-dot bad"></span><div class="al-h-t"><b class="bad">${L('✘ Deze server staat op type "{mode}".', { mode: esc(s.mode) })}</b><span class="al-h-s">${L('Een agent werkt alleen bij type <b>Remote met agent</b> (✎ Bewerken).')}</span></div>`;
     } else if (!s.seen) {
-      head = `<span class="al-dot wait"></span><div class="al-h-t"><span class="al-h-l"><b>${L('Nog geen rapport ontvangen')}</b>${agentChip(s, age)}</span><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
+      head = `<span class="al-dot wait"></span><div class="al-h-t"><span class="al-h-l"><b>${L('Nog geen rapport ontvangen')}</b>${agentChip(s, age)}${agentKindChip(s)}</span><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
     } else {
-      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><span class="al-h-l"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>${agentChip(s, age)}</span>
+      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><span class="al-h-l"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>${agentChip(s, age)}${agentKindChip(s)}</span>
         <span class="al-h-s">${L('Laatste rapport {ago}', { ago: ago(s.seen) })}${s.ip ? ` · <code>${esc(s.ip)}</code>` : ''}</span></div>`;
     }
     if (s.mode === 'agent' && s.seen) {

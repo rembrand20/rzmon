@@ -452,6 +452,7 @@ ol.steps li { margin-bottom: .45rem; }
 /* 1.381.0: statuschip, "volledig verbonden", en het overzetten op Servers */
 .al-h-l { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .al-chip { height: 1.35rem; font-size: .72rem; }
+.al-kind { font-weight: 600; }   /* 1.407.0: daemon of bash-agent */
 .al-go { font-size: .86rem; padding: .55rem .75rem; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2); overflow-wrap: anywhere; }
 .al-go.ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 .al-go-act { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; margin-top: .4rem; }

@@ -702,5 +702,25 @@ function agent_go_status(int $id): array
     if (($h['os'] ?? '') === AgentTakeover::OS) {
         $out['go'] = ['since' => $h['go_since'], 'solo' => $h['go_solo'], 'cleanup' => AgentTakeover::cleanupState($h)];
     }
+    $out['kind'] = agent_kind($h);
     return $out;
+}
+
+/**
+ * 1.407.0: welke agent doet op deze server het werk (de chip naast de status in de Agent Manager): de Go-agent als
+ * daemon (met workers), de Go-agent met een timer, de bash-agent, of de bash-agent met de Go-agent als proef ernaast.
+ * @param array<string, mixed> $h
+ */
+function agent_kind(array $h): string
+{
+    if (($h['mode'] ?? '') !== 'agent' || empty($h['agent_seen'])) {
+        return '';
+    }
+    $id = (int) $h['id'];
+    if (in_array($h['os'] ?? '', [AgentTakeover::OS, 'windows'], true)) {
+        $d = AgentData::get($id, 'daemon');
+        return $d !== null && (int) ($d['at'] ?? 0) > time() - 900 ? 'daemon' : 'go';
+    }
+    $sh = AgentData::get($id, 'shadow');
+    return $sh !== null && strtotime((string) ($sh['at'] ?? '')) > time() - 3600 ? 'bash_proof' : 'bash';
 }

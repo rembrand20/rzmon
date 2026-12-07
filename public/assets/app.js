@@ -10906,9 +10906,9 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
     if (s.mode !== 'agent') {
       head = `<span class="al-dot bad"></span><div class="al-h-t"><b class="bad">${L('✘ Deze server staat op type "{mode}".', { mode: esc(s.mode) })}</b><span class="al-h-s">${L('Een agent werkt alleen bij type <b>Remote met agent</b> (✎ Bewerken).')}</span></div>`;
     } else if (!s.seen) {
-      head = `<span class="al-dot wait"></span><div class="al-h-t"><span class="al-h-l"><b>${L('Nog geen rapport ontvangen')}</b>${agentChip(s, age)}</span><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
+      head = `<span class="al-dot wait"></span><div class="al-h-t"><span class="al-h-l"><b>${L('Nog geen rapport ontvangen')}</b>${agentChip(s, age)}${agentKindChip(s)}</span><span class="al-h-s">${L('(wordt elke 5 s bijgewerkt)')}</span></div>`;
     } else {
-      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><span class="al-h-l"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>${agentChip(s, age)}</span>
+      head = `<span class="al-dot ${fresh ? 'ok' : 'bad'}"></span><div class="al-h-t"><span class="al-h-l"><b>${fresh ? L('Online') : L('De agent rapporteert niet meer')}</b>${agentChip(s, age)}${agentKindChip(s)}</span>
         <span class="al-h-s">${L('Laatste rapport {ago}', { ago: ago(s.seen) })}${s.ip ? ` · <code>${esc(s.ip)}</code>` : ''}</span></div>`;
     }
     if (s.mode === 'agent' && s.seen) {
@@ -28116,6 +28116,19 @@ function agentChip(s, age) {
         : age !== null && age < 600 ? ['pause', 'Waiting', L('het rapport is te laat')]
           : ['fail', 'Not connected', L('al meer dan 10 minuten geen rapport')];
   return `<span class="ct-l ${cls} al-chip" title="${esc(tip)}"><i></i>${txt}</span>`;
+}
+
+/** 1.407.0: welke agent het werk doet: de Go-agent als daemon, de Go-agent met een timer, of de bash-agent (met proef) */
+function agentKindChip(s) {
+  const k = {
+    daemon: ['run', L('Daemon'), L('de Go-agent draait als daemon met workers')],
+    go: ['pause', L('Go-agent'), L('de Go-agent doet het werk, maar zonder daemon (elke minuut een ronde met een timer)')],
+    bash: ['stop', L('Bash-agent'), L('de klassieke bash-agent doet het werk')],
+    bash_proof: ['stop', L('Bash + Go-proef'), L('de bash-agent doet het werk; de Go-agent draait als proef ernaast')],
+  }[s.kind];
+  if (!k) return '';
+  const ha = s.update && s.update.via === 'ha' ? ' · HA' : '';
+  return `<span class="ct-l ${k[0]} al-chip al-kind" title="${esc(k[2])}">${esc(k[1])}${ha}</span>`;
 }
 
 const goDays = (t) => Math.max(0, Math.floor((Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 86400000));

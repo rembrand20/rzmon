@@ -4629,6 +4629,22 @@ save_setting('go_auto', $gaOld);
 q('DELETE FROM agent_data WHERE host_id = ?', [$gaId]);
 q('DELETE FROM host_actions WHERE host_id = ?', [$gaId]);
 q('DELETE FROM hosts WHERE id = ?', [$gaId]);
+// 1.407.0: de chip in de Agent Manager: daemon, Go-agent, bash-agent of bash met Go-proef
+q("INSERT INTO hosts (name, address, mode, agent_seen, os) VALUES ('kind-ci', '192.0.2.82', 'agent', ?, 'linux')", [now()]);
+$kdId = (int) db()->lastInsertId();
+$kdH = fn() => q('SELECT * FROM hosts WHERE id = ?', [$kdId])->fetch();
+$kd = [agent_kind($kdH())];
+AgentData::put($kdId, 'shadow', ['at' => now()]);
+$kd[] = agent_kind($kdH());
+q("UPDATE hosts SET os = 'linux-go' WHERE id = ?", [$kdId]);
+$kd[] = agent_kind($kdH());
+AgentData::put($kdId, 'daemon', ['at' => time()]);
+$kd[] = agent_kind($kdH());
+AgentData::put($kdId, 'daemon', ['at' => time() - 3600]);
+$kd[] = agent_kind($kdH());
+ok($kd === ['bash', 'bash_proof', 'go', 'daemon', 'go'] && (agent_go_status($kdId)['kind'] ?? '') === 'go', 'Agent Manager: de chip zegt of de daemon of de bash-agent het werk doet: ' . implode(',', $kd));
+q('DELETE FROM agent_data WHERE host_id = ?', [$kdId]);
+q('DELETE FROM hosts WHERE id = ?', [$kdId]);
 // 1.381.1: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
 $ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
 save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],
