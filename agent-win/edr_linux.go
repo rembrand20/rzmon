@@ -70,7 +70,7 @@ func cutBytes(s string, n int) string {
 // edrEmit: in de wachtrij (hooguit 2 MB); daarboven tellen als weggegooid
 func edrEmit(line string) {
 	spool := filepath.Join(edrDir(), "edr.spool")
-	if st, err := os.Stat(spool); err == nil && st.Size() > 2097152 {
+	if st, err := os.Stat(spool); err == nil && st.Size() > spoolCap(2097152) { // 0.50.0
 		n := atoiDef(readText(filepath.Join(edrDir(), "edr.drop")), 0)
 		_ = os.WriteFile(filepath.Join(edrDir(), "edr.drop"), []byte(fmt.Sprintf("%d\n", n+1)), 0o600)
 		return

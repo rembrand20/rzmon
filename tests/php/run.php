@@ -4681,6 +4681,21 @@ save_setting('db_auto_optimize', $rsOld[2]);
 save_setting('perf_auto_opt_day', $rsOld[3]);
 q('DELETE FROM agent_data WHERE host_id = ?', [$rsId]);
 q('DELETE FROM hosts WHERE id = ?', [$rsId]);
+// 1.409.0: rustig aan (Go-agent 0.50.0): opgeschoond bewaard, in de Agent Manager en met advies op Resources
+$caC = AgentDaemon::cleanCalm(['busy' => true, 'why' => 'load 3.10 op 1 core(s)', 'load' => 3.1, 'cores' => 1, 'skipped' => ['updates', 'rm -rf', 'softwarelijst'], 'since' => time() - 60]);
+ok($caC !== null && $caC['skipped'] === ['updates', 'softwarelijst'] && AgentDaemon::cleanCalm(['busy' => false]) === null && AgentDaemon::cleanCalm('x') === null,
+    'rustig aan: alleen bekende onderdelen, en niets als de server niet druk is');
+q("INSERT INTO hosts (name, address, mode, agent_seen, os) VALUES ('calm-ci', '192.0.2.84', 'agent', ?, 'linux-go')", [now()]);
+$caId = (int) db()->lastInsertId();
+AgentData::put($caId, 'calm', array_merge($caC, ['disk_low' => true]));
+$caMe = array_values(array_filter(Resources::agents(), static fn($a) => $a['id'] === $caId));
+$caTips = implode(' | ', array_column(Resources::tips(['server' => [], 'php' => [], 'cron' => [], 'reports' => [], 'db' => ['candidates' => [], 'auto' => true], 'agents' => $caMe]), 'txt'));
+ok((agent_go_status($caId)['calm']['busy'] ?? false) === true && str_contains($caTips, 'calm-ci') && str_contains($caTips, 'updates') && str_contains($caTips, 'bijna vol'),
+    'rustig aan: te zien in de Agent Manager en als advies op Resources: ' . $caTips);
+AgentData::put($caId, 'calm', ['busy' => true, 'at' => time() - 3600]);
+ok(agent_go_status($caId)['calm'] === null, 'rustig aan: een oude stand telt niet meer');
+q('DELETE FROM agent_data WHERE host_id = ?', [$caId]);
+q('DELETE FROM hosts WHERE id = ?', [$caId]);
 // 1.381.1: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
 $ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
 save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],

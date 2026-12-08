@@ -10985,7 +10985,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         note += `<details class="al-sec"><summary>${L('Welke updates')}</summary><ul class="small">${s.win.wu.list.map((x) => `<li>${esc(x.t)}${x.s ? ` <span class="muted">(${esc(x.s)})</span>` : ''}</li>`).join('')}</ul></details>`;
       }
     }
-    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${s.mode === 'agent' ? agentGoNote(s) : ''}${note}`;
+    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${s.mode === 'agent' ? agentGoNote(s) + agentCalmNote(s) : ''}${note}`;
     if (s.mode === 'agent' && s.daemon) html += dmSection(s.daemon);
     // Verbindingscontrole (1.100.0)
     if (s.mode === 'agent' && s.seen && s.audit && s.audit.length) {
@@ -18269,7 +18269,7 @@ function resourcesHtml(d) {
     ${ag.length ? `<div class="table-scroll"><table class="vuln-table small perf-t"><thead><tr><th>${L('Server')}</th><th>${L('Agent')}</th><th>${L('Geheugen')}</th><th>${L('Ronde')}</th><th>${L('Grens (CPU · geheugen)')}</th></tr></thead><tbody>
       ${ag.map((a) => `<tr><td>${esc(a.name)}</td><td>${agentKindChip({ kind: a.kind }) || '–'}</td>
         <td>${a.mem_mb === null ? '<span class="muted">–</span>' : a.mem_mb >= 200 ? `<b class="bad">${a.mem_mb} MB</b>` : `${a.mem_mb} MB`}</td>
-        <td>${a.ms === null ? '<span class="muted">–</span>' : a.ms >= 30000 ? `<b class="bad">${ms(a.ms)}</b>` : ms(a.ms)}</td><td>${limTxt(a.limits)}</td></tr>`).join('')}
+        <td>${a.ms === null ? '<span class="muted">–</span>' : a.ms >= 30000 ? `<b class="bad">${ms(a.ms)}</b>` : ms(a.ms)}${a.calm && a.calm.busy ? ` <span title="${esc(L('Rustig aan: de server is druk ({why})', { why: a.calm.why || '' }))}">🐢</span>` : ''}${a.calm && a.calm.disk_low ? ` <span title="${esc(L('De schijf is bijna vol'))}">💾</span>` : ''}</td><td>${limTxt(a.limits)}</td></tr>`).join('')}
     </tbody></table></div><p class="muted small">${L('Geheugen en grenzen zijn er alleen voor de Go-agent; bij de bash-agent staat er een streepje.')}</p>`
     : `<p class="muted small">${L('Nog geen agents die het afgelopen etmaal rapporteerden.')}</p>`}`;
   return tips + server + cron + reps + dbh + agents;
@@ -28199,6 +28199,17 @@ function agentKindChip(s) {
 }
 
 const goDays = (t) => Math.max(0, Math.floor((Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 86400000));
+
+/** 1.409.0: de Go-agent doet het rustig aan: de server is druk (wat wachtte er), of de schijf is bijna vol */
+function agentCalmNote(s) {
+  const c = s.calm;
+  if (!c) return '';
+  const parts = (c.skipped || []).map((x) => L(x)).join(', ');
+  const busy = c.busy ? `🐢 <b>${L('Rustig aan')}</b> · ${L('de server is druk ({why})', { why: esc(c.why || '') })}${parts ? ` · ${L('wacht: {p}', { p: esc(parts) })}` : ''}
+    <span class="muted small">${c.forced ? L('al 30 minuten druk: het werk gaat nu toch door') : L('na hooguit 30 minuten gaat het toch door')}</span>` : '';
+  const disk = c.disk_low ? `<div class="warn-txt">💾 ${L('De schijf is bijna vol: de agent houdt zijn wachtrijen klein. Maak ruimte vrij.')}</div>` : '';
+  return `<div class="al-go al-calm small">${busy}${disk}</div>`;
+}
 
 /** Onder de tegels: zelfstandig (volledig verbonden), of de Go-agent doet het werk met de bash-agent als terugval */
 function agentGoNote(s) {

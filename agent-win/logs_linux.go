@@ -654,7 +654,7 @@ func shipLogsLinux(c *Config) {
 			total += st.Size()
 		}
 	}
-	for total > 52428800 && len(batches) > 1 {
+	for total > spoolCap(52428800) && len(batches) > 1 { // 0.50.0: tien keer kleiner als de schijf bijna vol is
 		d, _ := strconv.ParseInt(strings.TrimSpace(readText(filepath.Join(dir, "dropped"))), 10, 64)
 		_ = os.Remove(batches[0])
 		_ = os.WriteFile(filepath.Join(dir, "dropped"), []byte(fmt.Sprintf("%d\n", d+sizes[batches[0]])), 0o600)
@@ -748,6 +748,9 @@ func logScanLinux(force bool) map[string]any {
 	key := hex.EncodeToString(sum[:])[:16]
 	cache := strings.Split(readState("logscan.cache"), "\n")
 	if !force && len(cache) >= 2 && cache[0] == key && now-int64(atoiDef(cache[1], 0)) < 86400 {
+		return nil
+	}
+	if !force && !heavyOK("logbestanden") { // 0.50.0: langzame baan
 		return nil
 	}
 	files := [][]any{}

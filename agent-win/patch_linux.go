@@ -119,7 +119,7 @@ func runOutside(timeout time.Duration, name string, args ...string) (string, int
 	}
 	if os.Getenv("INVOCATION_ID") != "" {
 		if _, err := exec.LookPath("systemd-run"); err == nil {
-			a := append([]string{"--quiet", "--collect", "--wait", "--pipe", "-p", "Nice=19", "--setenv=LC_ALL=C", name}, args...)
+			a := append([]string{"--quiet", "--collect", "--wait", "--pipe", "-p", "Nice=19", "-p", "IOSchedulingClass=idle", "--setenv=LC_ALL=C", name}, args...)
 			return run(timeout, "systemd-run", a...)
 		}
 	}
@@ -222,6 +222,9 @@ func collectPatchLinux(active bool) map[string]any {
 		if err != nil || st.ModTime().Unix() <= last || now-st.ModTime().Unix() > 900 {
 			return nil
 		}
+	}
+	if !heavyOK("updates") { // 0.50.0: langzame baan: wacht als de server druk is (volgende ronde opnieuw)
+		return nil
 	}
 	p, ok := availableUpdates(!active)
 	writeState("patch.at", fmt.Sprint(now)) // ook na een fout: niet elke minuut opnieuw proberen

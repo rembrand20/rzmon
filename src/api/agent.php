@@ -691,6 +691,9 @@ if ($action === 'agent') {
     if ($goOrWin && ($dm = AgentDaemon::clean($in['daemon'] ?? null)) !== null && AgentDaemon::fits((string) ($dmJson = json_encode($dm, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)))) {
         $st->execute([$host['id'], 'daemon', $dmJson, $now]);
     }
+    if ($goAgent) {   // 1.409.0 (Go-agent 0.50.0): wat er wachtte omdat de server druk is, of de schijf bijna vol (anders weg)
+        AgentData::put((int) $host['id'], 'calm', AgentDaemon::cleanCalm($in['calm'] ?? null));
+    }
     if ($goOrWin && ($ct = AgentDaemon::cleanTest($in['conn_test'] ?? null)) !== null) {
         $st->execute([$host['id'], 'conn_test', json_encode($ct, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), $now]);
         AgentData::put((int) $host['id'], 'conn_test_req', null);

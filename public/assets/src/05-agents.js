@@ -2722,7 +2722,7 @@ async function pollAgentStatus(hostId, gen = ++agentPollGen) {
         note += `<details class="al-sec"><summary>${L('Welke updates')}</summary><ul class="small">${s.win.wu.list.map((x) => `<li>${esc(x.t)}${x.s ? ` <span class="muted">(${esc(x.s)})</span>` : ''}</li>`).join('')}</ul></details>`;
       }
     }
-    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${s.mode === 'agent' ? agentGoNote(s) : ''}${note}`;
+    let html = `<div class="al-head">${head}${btn ? `<div class="al-act">${btn}</div>` : ''}</div>${tiles.length ? `<div class="al-tiles">${tiles.join('')}</div>` : ''}${s.mode === 'agent' ? agentGoNote(s) + agentCalmNote(s) : ''}${note}`;
     if (s.mode === 'agent' && s.daemon) html += dmSection(s.daemon);
     // Verbindingscontrole (1.100.0)
     if (s.mode === 'agent' && s.seen && s.audit && s.audit.length) {

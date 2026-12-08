@@ -210,6 +210,7 @@ var sentEdr edrRun   // 0.30.0: de wachtrij van de endpoint-sensoren die met dit
 
 // buildRun: het echte rapport, met de namen van de bash-agent. "go": 1 zegt RzSense dat dit de Go-agent is.
 func buildRun(c *Config, t0 time.Time) map[string]any {
+	calmStart()    // 0.50.0: is de server druk? Dan wacht de langzame baan (calm_linux.go)
 	runHealLinux() // 0.21.0: zelf herstellen: vóór de metingen, zodat een gelukte herstart meteen als "draait" meetelt
 	// 0.20.0: containers: twee metingen met de rest van de ronde ertussen (zo kost het CPU-gebruik per container geen extra tijd)
 	var rep map[string]any
@@ -351,6 +352,9 @@ func buildRun(c *Config, t0 time.Time) map[string]any {
 	if r := pkgResult(); r != nil { // de uitkomst van het installeren
 		rep["pkg_result"] = r
 		sentPkgID = r["id"].(string)
+	}
+	if cr := calmReport(); cr != nil { // 0.50.0: uitgesteld omdat de server druk is, of de schijf bijna vol
+		rep["calm"] = cr
 	}
 	rep["timing"] = map[string]any{"total": time.Since(t0).Milliseconds()}
 	sentAct = false

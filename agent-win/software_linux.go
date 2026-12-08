@@ -244,7 +244,7 @@ func pkgOwners(paths []string) map[string]string {
 	_, e1 := os.Stat("/var/lib/rpm")
 	_, e2 := os.Stat("/usr/lib/sysimage/rpm")
 	if e1 == nil || e2 == nil {
-		res, code := run(60*time.Second, "rpm", append([]string{"-qf", "--qf", `%{NAME}\n`, "--"}, paths...)...)
+		res, code := runIdle(60*time.Second, "rpm", append([]string{"-qf", "--qf", `%{NAME}\n`, "--"}, paths...)...)
 		lines := strings.Split(strings.TrimRight(res, "\n"), "\n")
 		if code >= 0 && len(lines) == len(paths) {
 			for i, p := range paths {
@@ -270,7 +270,7 @@ func buildSoftware() (map[string]any, string, bool) {
 	var rows [][]string
 	if _, err := os.Stat("/var/lib/dpkg/status"); err == nil && haveCmd("dpkg-query") {
 		mgr, db = "dpkg", "/var/lib/dpkg/status"
-		out, _ := run(120*time.Second, "dpkg-query", "-W", `-f=${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n`)
+		out, _ := runIdle(120*time.Second, "dpkg-query", "-W", `-f=${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\n`)
 		rows = dpkgRows(out)
 	} else if haveCmd("rpm") {
 		mgr = "rpm"
@@ -280,7 +280,7 @@ func buildSoftware() (map[string]any, string, bool) {
 				break
 			}
 		}
-		out, _ := run(120*time.Second, "rpm", "-qa", "--qf", `%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n`)
+		out, _ := runIdle(120*time.Second, "rpm", "-qa", "--qf", `%{NAME}\t%{EPOCHNUM}:%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n`)
 		rows = rpmRows(out)
 	} else {
 		return nil, "", false
@@ -376,6 +376,9 @@ func softwareFresh() (data []byte, rebuilt bool) {
 				break
 			}
 		}
+	}
+	if need && err == nil && !heavyOK("softwarelijst") { // 0.50.0: er is al een lijst: die blijft tot de server rustiger is
+		need = false
 	}
 	if need {
 		dropState("pkgs.resend")

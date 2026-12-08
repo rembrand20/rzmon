@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
 - **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
 - **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 - **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
-- **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
+
+## 1.409.0 – 2026-12-08
+### Nieuw
+- **Voorrang in de Go-agent: rustig aan als de server druk is** (Go-agent 0.50.0 nodig). Werk dat niet elke minuut hoeft (kijken welke updates er klaarstaan, de softwarelijst, certificaten en logbestanden zoeken) draait met de laagste voorrang en wacht als de server druk is, hooguit 30 minuten. De metingen, checks, het IDS en de endpoint-sensoren gaan altijd door. In de *Agent Manager* staat dan **🐢 Rustig aan** met de reden en wat er wacht; op *Instellingen → Systeem → Resources* een 🐢 bij die server en een regel in het advies.
+- **Schijf bijna vol op een server**: de Go-agent houdt zijn wachtrijen tien keer kleiner, en je krijgt een waarschuwing in de Agent Manager en op *Resources*.
+- **Minder verkeer**: de lijst met wat er draait gaat alleen mee als hij veranderde (anders elk kwartier); RzSense houdt de vorige lijst.
+- Nieuwe Go-agent 0.50.0.
 
 ## 1.408.0 – 2026-12-08
 ### Nieuw

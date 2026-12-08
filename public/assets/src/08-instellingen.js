@@ -3552,7 +3552,7 @@ function resourcesHtml(d) {
     ${ag.length ? `<div class="table-scroll"><table class="vuln-table small perf-t"><thead><tr><th>${L('Server')}</th><th>${L('Agent')}</th><th>${L('Geheugen')}</th><th>${L('Ronde')}</th><th>${L('Grens (CPU · geheugen)')}</th></tr></thead><tbody>
       ${ag.map((a) => `<tr><td>${esc(a.name)}</td><td>${agentKindChip({ kind: a.kind }) || '–'}</td>
         <td>${a.mem_mb === null ? '<span class="muted">–</span>' : a.mem_mb >= 200 ? `<b class="bad">${a.mem_mb} MB</b>` : `${a.mem_mb} MB`}</td>
-        <td>${a.ms === null ? '<span class="muted">–</span>' : a.ms >= 30000 ? `<b class="bad">${ms(a.ms)}</b>` : ms(a.ms)}</td><td>${limTxt(a.limits)}</td></tr>`).join('')}
+        <td>${a.ms === null ? '<span class="muted">–</span>' : a.ms >= 30000 ? `<b class="bad">${ms(a.ms)}</b>` : ms(a.ms)}${a.calm && a.calm.busy ? ` <span title="${esc(L('Rustig aan: de server is druk ({why})', { why: a.calm.why || '' }))}">🐢</span>` : ''}${a.calm && a.calm.disk_low ? ` <span title="${esc(L('De schijf is bijna vol'))}">💾</span>` : ''}</td><td>${limTxt(a.limits)}</td></tr>`).join('')}
     </tbody></table></div><p class="muted small">${L('Geheugen en grenzen zijn er alleen voor de Go-agent; bij de bash-agent staat er een streepje.')}</p>`
     : `<p class="muted small">${L('Nog geen agents die het afgelopen etmaal rapporteerden.')}</p>`}`;
   return tips + server + cron + reps + dbh + agents;

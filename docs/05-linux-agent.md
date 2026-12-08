@@ -950,6 +950,28 @@ dat wint altijd. De daemon zet de grenzen op de lopende dienst (`systemctl set-p
 op schijf, en na een herstart zet hij ze opnieuw. `sudo rzsense status` toont ze bij **Grenzen**, en
 *Instellingen → Systeem → Resources* per server.
 
+### Voorrang: rustig aan als de server druk is
+
+Een ronde van de Go-agent heeft twee banen:
+
+- **De snelle baan** draait altijd: de metingen, de checks, containers, het IDS, de endpoint-sensoren en wat RzSense
+  vraagt.
+- **De langzame baan** is werk dat niet elke minuut hoeft: kijken welke **updates** er klaarstaan, de
+  **softwarelijst** (voor Kwetsbaarheden), **certificaten** zoeken en **logbestanden** zoeken. Dat draait één voor één,
+  met de laagste voorrang voor CPU en schijf.
+
+Is de server **druk**, dan wacht de langzame baan. Druk betekent: de load van de laatste minuut is hoger dan het aantal
+cores, of processen wachten meer dan 40% van de tijd op de CPU. Uitstellen duurt hooguit **30 minuten**; daarna gaat het
+werk toch door, zodat niets verouderd raakt. In de **Agent Manager** staat dan **🐢 Rustig aan**, met de reden en wat er
+wacht; op *Instellingen → Systeem → Resources* staat een 🐢 bij die server. Nooit uitstellen: `RZSENSE_CALM=0` in het
+instellingenbestand op de server.
+
+Is de **schijf bijna vol** (minder dan 5% of 256 MB vrij waar de agent zijn gegevens bewaart), dan houdt de agent zijn
+wachtrijen voor logs en endpoint-sensoren tien keer kleiner, en krijg je daar een waarschuwing over.
+
+De lijst met wat er draait (om een proces-check uit te kiezen) stuurt de Go-agent alleen mee als hij veranderd is, en
+anders elk kwartier. Dat scheelt verkeer en werk in de database.
+
 ### Overnemen: de Go-agent doet het werk
 
 In het blok **🧪 Go-agent** staat de knop **Overnemen** zodra het veilig kan. RzSense staat het toe als:

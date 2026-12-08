@@ -288,10 +288,14 @@ func coreCollect(wait time.Duration) map[string]any {
 		load[i], _ = strconv.ParseFloat(s, 64)
 	}
 	procs, procNames := collectProcsLinux() // 0.10.0
+	var procList any = procNames
+	if modeActive() { // 0.50.0: de lijst van wat er draait alleen als hij veranderde (of elk kwartier); RzSense houdt de vorige
+		procList = sendIfChanged("proclist", procNames, 15*time.Minute)
+	}
 	return map[string]any{
 		"certs":     collectCertsLinux(), // 0.10.0
 		"procs":     procs,
-		"proc_list": procNames,
+		"proc_list": procList,
 		"svc":       collectSvcDetailLinux(), // 0.11.0
 		"svc_tests": collectSvcTestsLinux(),
 		"svc_list":  collectSvcListLinux(),

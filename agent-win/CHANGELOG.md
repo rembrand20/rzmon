@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.50.0 – 2026-12-08
+- **Linux: voorrang, rustig aan als de server druk is.** Een ronde heeft nu een snelle baan (metingen, checks, IDS, endpoint-sensoren: altijd) en een langzame baan (welke updates er klaarstaan, de softwarelijst, certificaten en logbestanden zoeken). De langzame baan draait met de laagste voorrang voor CPU en schijf (`nice 19`, `ionice -c3`, en `IOSchedulingClass=idle` voor de pakketbeheerder) en wacht als de server druk is: de load boven het aantal cores, of meer dan 40% CPU-druk (`/proc/pressure/cpu`). Hooguit 30 minuten; daarna gaat het toch door. Wat er wachtte, gaat met het rapport mee (`calm`). Uit: `RZSENSE_CALM=0`.
+- **Linux: schijf bijna vol** (minder dan 5% of 256 MB vrij): de wachtrijen voor logs en endpoint-sensoren worden tien keer kleiner.
+- **Linux: minder verkeer.** De lijst met wat er draait gaat alleen mee als hij veranderde, en anders elk kwartier (alleen als de Go-agent het werk doet).
+
 ## 0.49.0 – 2026-12-08
 - **Linux: grenzen voor de daemon, standaard aan.** De daemon zet op zijn eigen dienst hooguit 50% van één core (`CPUQuota`) en 384 MB geheugen (`MemoryHigh` op tweederde, `MemoryMax`), met `systemctl set-property --runtime` (niets op schijf). RzSense kan de waarden voor alle servers veranderen; `RZSENSE_CPU_QUOTA` en `RZSENSE_MEM_MAX` in het instellingenbestand op de server winnen altijd (0 = geen grens). `rzsense status` toont ze bij *Grenzen* en het rapport stuurt ze mee.
 - **Zuiniger met geheugen** (Linux en Windows): een zachte grens voor Go van 96 MB (tenzij `GOMEMLIMIT` gezet is). Op Linux start de daemon nu boven 256 MB opnieuw (was 512 MB).

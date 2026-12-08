@@ -53,17 +53,20 @@ final class Resources
     {
         $rows = q("SELECT h.id, h.name, h.os, h.mode, h.agent_seen, h.agent_update_via,
                           (SELECT value FROM agent_data d WHERE d.host_id = h.id AND d.metric = 'daemon') AS daemon,
-                          (SELECT value FROM agent_data d WHERE d.host_id = h.id AND d.metric = 'timing') AS timing
+                          (SELECT value FROM agent_data d WHERE d.host_id = h.id AND d.metric = 'timing') AS timing,
+                          (SELECT value FROM agent_data d WHERE d.host_id = h.id AND d.metric = 'calm') AS calm
                    FROM hosts h WHERE h.mode = 'agent' AND h.agent_seen IS NOT NULL AND h.agent_seen > NOW() - INTERVAL 1 DAY")->fetchAll();
         $out = [];
         foreach ($rows as $h) {
             $d = json_decode((string) $h['daemon'], true);
             $d = is_array($d) && (int) ($d['at'] ?? 0) > time() - 900 ? $d : null;
             $tm = json_decode((string) $h['timing'], true);
+            $calm = json_decode((string) $h['calm'], true);
+            $calm = is_array($calm) && (int) ($calm['at'] ?? 0) > time() - 900 ? $calm : null;   // 1.409.0
             $out[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'kind' => agent_kind($h),
                 'mem_mb' => $d !== null ? (int) ($d['mem_mb'] ?? 0) : null,
                 'ms' => is_array($tm) && isset($tm['total']) ? (int) $tm['total'] : null,
-                'limits' => $d['limits'] ?? null];
+                'limits' => $d['limits'] ?? null, 'calm' => $calm];
         }
         usort($out, static fn($a, $b) => [$b['mem_mb'] ?? -1, $b['ms'] ?? -1] <=> [$a['mem_mb'] ?? -1, $a['ms'] ?? -1]);
         return $out;
@@ -122,6 +125,14 @@ final class Resources
             }
             if (is_array($a['limits'] ?? null) && empty($a['limits']['ok']) && ($a['limits']['err'] ?? '') !== '') {
                 $add(1, t('De grenzen voor de Go-agent op {h} zijn niet gezet: {e}', ['h' => $a['name'], 'e' => (string) $a['limits']['err']]));
+            }
+            $c = $a['calm'] ?? null;   // 1.409.0
+            if (is_array($c) && !empty($c['busy']) && !empty($c['skipped'])) {
+                $add(0, t('Op {h} wacht werk dat niet elke minuut hoeft ({w}), omdat de server druk is ({why}). Na hooguit 30 minuten gaat het toch door.',
+                    ['h' => $a['name'], 'w' => implode(', ', array_map(static fn($s) => t((string) $s), (array) $c['skipped'])), 'why' => (string) ($c['why'] ?? '')]));
+            }
+            if (is_array($c) && !empty($c['disk_low'])) {
+                $add(2, t('De schijf op {h} is bijna vol: de agent houdt zijn wachtrijen klein. Maak ruimte vrij.', ['h' => $a['name']]));
             }
             if (($a['ms'] ?? 0) >= 30000) {
                 $add(1, t('Een ronde van de agent op {h} duurt {n} s; kijk in de Agent Manager bij Duur per onderdeel.', ['h' => $a['name'], 'n' => intdiv((int) $a['ms'], 1000)]));

@@ -51,6 +51,25 @@ final class AgentDaemon
             'arch' => in_array($d['arch'] ?? '', [...AgentShadow::ARCHS, 'windows'], true) ? (string) $d['arch'] : ''];
     }
 
+    /** 1.409.0: wat de langzame baan van de Go-agent kan uitstellen */
+    public const CALM_PARTS = ['updates', 'softwarelijst', 'certificaten', 'logbestanden'];
+
+    /**
+     * 1.409.0 (Go-agent 0.50.0): "rustig aan": was de server druk (en wat wachtte er), of is de schijf bijna vol
+     * @return array<string, mixed>|null
+     */
+    public static function cleanCalm(mixed $c): ?array
+    {
+        if (!is_array($c) || (empty($c['busy']) && empty($c['disk_low']))) {
+            return null;
+        }
+        $sk = array_values(array_intersect(self::CALM_PARTS, array_map('strval', array_filter(is_array($c['skipped'] ?? null) ? $c['skipped'] : [], 'is_scalar'))));
+        return ['busy' => !empty($c['busy']), 'why' => mb_substr(is_scalar($c['why'] ?? null) ? (string) $c['why'] : '', 0, 120),
+            'load' => is_numeric($c['load'] ?? null) ? round((float) $c['load'], 2) : null, 'cores' => is_numeric($c['cores'] ?? null) ? (int) $c['cores'] : null,
+            'psi' => is_numeric($c['psi'] ?? null) ? round((float) $c['psi'], 1) : null, 'skipped' => $sk, 'forced' => !empty($c['forced']),
+            'since' => is_numeric($c['since'] ?? null) ? (int) $c['since'] : null, 'disk_low' => !empty($c['disk_low']), 'at' => time()];
+    }
+
     /**
      * De uitkomst van een verbindingstest (rzsense connect en test), opgeschoond.
      * @param mixed $t

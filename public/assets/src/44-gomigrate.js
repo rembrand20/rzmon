@@ -34,6 +34,17 @@ function agentKindChip(s) {
 
 const goDays = (t) => Math.max(0, Math.floor((Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 86400000));
 
+/** 1.409.0: de Go-agent doet het rustig aan: de server is druk (wat wachtte er), of de schijf is bijna vol */
+function agentCalmNote(s) {
+  const c = s.calm;
+  if (!c) return '';
+  const parts = (c.skipped || []).map((x) => L(x)).join(', ');
+  const busy = c.busy ? `🐢 <b>${L('Rustig aan')}</b> · ${L('de server is druk ({why})', { why: esc(c.why || '') })}${parts ? ` · ${L('wacht: {p}', { p: esc(parts) })}` : ''}
+    <span class="muted small">${c.forced ? L('al 30 minuten druk: het werk gaat nu toch door') : L('na hooguit 30 minuten gaat het toch door')}</span>` : '';
+  const disk = c.disk_low ? `<div class="warn-txt">💾 ${L('De schijf is bijna vol: de agent houdt zijn wachtrijen klein. Maak ruimte vrij.')}</div>` : '';
+  return `<div class="al-go al-calm small">${busy}${disk}</div>`;
+}
+
 /** Onder de tegels: zelfstandig (volledig verbonden), of de Go-agent doet het werk met de bash-agent als terugval */
 function agentGoNote(s) {
   const g = s.go;

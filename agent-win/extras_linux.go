@@ -258,7 +258,12 @@ func collectCertFoundLinux() any {
 		At    int64            `json:"at"`
 		Found []map[string]any `json:"found"`
 	}
-	if b, err := os.ReadFile(cache); err == nil && json.Unmarshal(b, &c) == nil && c.Key == key && time.Now().Unix()-c.At < 86400 {
+	b, rerr := os.ReadFile(cache)
+	have := rerr == nil && json.Unmarshal(b, &c) == nil && c.Found != nil
+	if have && c.Key == key && time.Now().Unix()-c.At < 86400 {
+		return c.Found
+	}
+	if have && !heavyOK("certificaten") { // 0.50.0: langzame baan: de vorige lijst tot de server rustiger is
 		return c.Found
 	}
 	if strings.TrimSpace(dirs) == "" {

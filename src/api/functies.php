@@ -717,6 +717,8 @@ function agent_go_status(int $id): array
         $out['go'] = ['since' => $h['go_since'], 'solo' => $h['go_solo'], 'cleanup' => AgentTakeover::cleanupState($h)];
     }
     $out['kind'] = agent_kind($h);
+    $calm = AgentData::get($id, 'calm');   // 1.409.0: rustig aan (alleen als het vers is)
+    $out['calm'] = $calm !== null && (int) ($calm['at'] ?? 0) > time() - 900 ? $calm : null;
     return $out;
 }
 
