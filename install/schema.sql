@@ -290,6 +290,7 @@ INSERT IGNORE INTO settings (name, value) VALUES
     ('agent_cpu_quota', '50'),
     ('agent_mem_max', '384'),
     ('db_auto_optimize', '1'),
+    ('check_workers', '4'),
     -- RzSense bijwerken: met de knop; automatisch uit (anders om 04:00), altijd eerst een back-up
     ('update_auto', '0'),
     ('update_time', '04:00'),

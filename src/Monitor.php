@@ -28,15 +28,60 @@ final class Monitor
         usort($rows, fn($a, $b) => [$depth[$a['hid']] ?? 0, $a['type'] !== 'ping', $a['id']]
             <=> [$depth[$b['hid']] ?? 0, $b['type'] !== 'ping', $b['id']]);
 
-        foreach ($rows as $row) {
-            if (!self::claim($row)) {
-                continue;   // 1.224.3: intussen door een agentrapport gedaan (dat had verouderde tellers gegeven)
+        // 1.410.0: met meerdere processen tegelijk (Workers), per niveau van Afhankelijkheden
+        $n = Workers::count();
+        if ($n > 1 && count($rows) >= Workers::MIN_CHECKS && Workers::canSpawn()) {
+            $byId = array_column($rows, null, 'id');
+            foreach (Workers::plan($rows, $depth, $n) as $buckets) {
+                Workers::runLevel($buckets, static function (array $ids) use ($byId): void {
+                    foreach ($ids as $id) {
+                        self::claimAndRun($byId[$id]);
+                    }
+                });
             }
-            self::runOne($row);
+        } else {
+            foreach ($rows as $row) {
+                self::claimAndRun($row);
+            }
         }
         self::releaseQuiet();
         self::flushQueue();
         return count($rows);
+    }
+
+    /**
+     * 1.410.0: in een proces van cron/checks.php: deze checks uitvoeren, in deze volgorde (de planner verstuurt de meldingen)
+     * @param list<int> $ids
+     */
+    public static function runIds(array $ids): int
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids), static fn($i) => $i > 0));
+        if (!$ids) {
+            return 0;
+        }
+        $rows = array_column(q(self::CHECK_SELECT . ' WHERE c.enabled = 1 AND h.enabled = 1 AND c.id IN (' . implode(',', $ids) . ')')->fetchAll(), null, 'id');
+        $n = 0;
+        foreach ($ids as $id) {
+            if (isset($rows[$id])) {
+                $n += self::claimAndRun($rows[$id]) ? 1 : 0;
+            }
+        }
+        return $n;
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function claimAndRun(array $row): bool
+    {
+        if (!self::claim($row)) {
+            return false;   // 1.224.3: intussen door een agentrapport gedaan (dat had verouderde tellers gegeven)
+        }
+        try {
+            self::runOne($row);
+        } catch (Throwable $e) {
+            // 1.410.0: één kapotte check houdt de rest niet meer tegen
+            SelfCheck::log('error', 'check ' . $row['id'] . ': ' . $e->getMessage(), $e->getFile(), $e->getLine());
+        }
+        return true;
     }
 
     /**

@@ -128,7 +128,9 @@ final class Edr
     public static function isSelfCmd(string $cmd): bool
     {
         $m = self::selfMark();
-        return ($m !== '' && str_contains($cmd, "rzmon:$m")) || str_contains($cmd, SM_ROOT . '/cron/run.php');
+        // 1.410.0: ook de processen die de planner zelf start (cron/checks.php, cron/heavy.php, cron/ai.php …)
+        return ($m !== '' && str_contains($cmd, "rzmon:$m")) || str_contains($cmd, SM_ROOT . '/cron/run.php')
+            || preg_match('~(^|[\s/])php[\d.]*\s+' . preg_quote((realpath(SM_ROOT) ?: SM_ROOT) . '/cron/', '~') . '[a-z-]+\.php(\s|$)~', $cmd) === 1;
     }
 
     /** Alle regels die aan staan: eigen regels en (als dat aan staat) Sigma */

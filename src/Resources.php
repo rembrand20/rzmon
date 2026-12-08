@@ -35,7 +35,11 @@ final class Resources
         $out = [
             'server' => ['cpu' => $self['cpu'], 'mem' => $self['mem'], 'disk' => $self['disk'], 'src' => $self['src'], 'approx' => $self['approx']],
             'php' => $php,
-            'cron' => $self['cron'] + ['top' => array_slice(array_values(array_filter($perf['cron'], static fn($r) => $r['name'] !== 'start')), 0, 5)],
+            'cron' => $self['cron'] + ['top' => array_slice(array_values(array_filter($perf['cron'], static fn($r) => $r['name'] !== 'start' && !str_starts_with($r['name'], 'zwaar:'))), 0, 5),
+                // 1.410.0: de zware baan (cron/heavy.php) en hoeveel checks tegelijk
+                'heavy' => array_slice(array_values(array_map(static fn($r) => ['name' => substr($r['name'], 6), 'avg' => $r['avg'], 'max' => $r['max'], 'n' => $r['n']],
+                    array_filter($perf['cron'], static fn($r) => str_starts_with($r['name'], 'zwaar:') && $r['total'] > 0))), 0, 5),
+                'heavy_at' => (string) setting('cron_heavy_at', ''), 'workers' => Workers::count(), 'slow' => self::slowChecks()],
             'reports' => $reports + ['parts' => array_slice($perf['parts'], 0, 5)],
             'db' => $db,
             'agents' => self::agents(),
@@ -70,6 +74,17 @@ final class Resources
         }
         usort($out, static fn($a, $b) => [$b['mem_mb'] ?? -1, $b['ms'] ?? -1] <=> [$a['mem_mb'] ?? -1, $a['ms'] ?? -1]);
         return $out;
+    }
+
+    /**
+     * 1.410.0: de traagste checks die RzSense zelf uitvoert (de laatste duur), voor de cron-ronde
+     * @return list<array{id: int, name: string, host: string, type: string, ms: int}>
+     */
+    public static function slowChecks(int $limit = 8): array
+    {
+        return array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'host' => (string) $r['host'], 'type' => (string) $r['type'], 'ms' => (int) $r['run_ms']],
+            q("SELECT c.id, c.name, c.type, c.run_ms, h.name AS host FROM checks c JOIN hosts h ON h.id = c.host_id
+               WHERE c.enabled = 1 AND h.enabled = 1 AND c.run_ms >= 1000 ORDER BY c.run_ms DESC LIMIT " . max(1, min(20, $limit)))->fetchAll());
     }
 
     /**
@@ -109,6 +124,12 @@ final class Resources
         }
         if (($cr['over'] ?? 0) > 0) {
             $add(1, t('De cron-ronde liep {n}× uit (langer dan een minuut); de volgende ronde wacht dan.', ['n' => (int) $cr['over']]));
+        }
+        foreach (array_slice($cr['slow'] ?? [], 0, 3) as $c) {
+            if ($c['ms'] >= 10000) {
+                $add(1, t('De check {c} op {h} duurt {s} s. Vaak is dat een time-out: klopt het adres nog, en staat het apparaat aan?',
+                    ['c' => $c['name'], 'h' => $c['host'], 's' => number_format($c['ms'] / 1000, 0, ',', '')]));
+            }
         }
         if (($r['reports']['avg'] ?? 0) >= 1500) {
             $add(1, t('Een agentrapport verwerken duurt gemiddeld {n} ms. Hieronder staat welk onderdeel het zwaarst is.', ['n' => (int) $r['reports']['avg']]));

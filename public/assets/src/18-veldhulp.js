@@ -500,6 +500,7 @@ const FH_SHORT = () => ({
   agent_auto_update: L("Agents werken zichzelf bij naar de nieuwste versie (alleen ondertekende versies)."),
   agent_cpu_quota: L("Hoeveel CPU de Go-agent op een server mag gebruiken, in procent van één core (50 = een halve core). 0 = geen grens."),
   agent_mem_max: L("Hoeveel geheugen de Go-agent op een server mag gebruiken, in MB. Daarboven remt of stopt systemd hem, en hij start vanzelf opnieuw. 0 = geen grens."),
+  check_workers: L("Hoeveel processen tegelijk de checks uitvoeren. Een check wacht meestal op het netwerk, dus meer processen maken een ronde korter. 1 = één voor één, zoals vroeger."),
   db_auto_optimize: L("Elke nacht rond 3:00 geeft RzSense de vrije ruimte in grote tabellen terug aan de schijf (hooguit drie tabellen per nacht)."),
   go_auto: L("Bash-agents op Linux stappen vanzelf over op de Go-agent: installeren, een uur proef, overnemen en na 5 dagen de bash-agent opruimen. Per server terug naar de bash-agent kan in de Agent Manager; die server stapt dan niet meer vanzelf over."),
   agent_tick: L("Hoe vaak agents rapporteren; vaker = sneller zien, iets meer belasting."),

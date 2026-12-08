@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
 - **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
 - **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
 - **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
-- **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
+
+## 1.410.0 – 2026-12-08
+### Nieuw
+- **Checks tegelijk.** De checks van een ronde draaien nu met meerdere processen tegelijk (standaard 4; *Instellingen → Systeem → Resources → Checks tegelijk*, 1 = één voor één zoals vroeger). Een check wacht meestal op het netwerk, dus een ronde wordt veel korter. De volgorde blijft kloppen: per niveau van *Afhankelijkheden* (routers en switches eerst) en per server de ping eerst. Meldingen worden nog steeds gebundeld.
+- **Zware baan.** Back-up, *Van buitenaf*, de snelheidstests, datalekken, kwetsbaarheden, end-of-life en de netwerkscan draaien in een eigen proces met een lagere voorrang, en houden de checks, meldingen en incidenten niet meer op.
+- **Resources** laat de traagste checks zien (met een tip als er een langer dan 10 seconden duurt), hoeveel processen de checks uitvoeren en hoe lang elk onderdeel van de zware baan duurt.
+
+### Opgelost
+- Eén check met een fout hield de rest van de ronde niet meer tegen.
+- **Elke nacht automatisch opschonen** (*Systeem → Database en server*) liet zich niet aan- of uitzetten: de schakelaar stond buiten het formulier van de instellingen. Nu wordt hij gevuld en meteen opgeslagen, net als *Checks tegelijk*.
 
 ## 1.409.1 – 2026-12-08
 ### Opgelost

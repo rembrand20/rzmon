@@ -2240,6 +2240,9 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       <div data-sk="resources" class="card need-admin" id="resources-card">
         <h2>🧮 <?= th('Resources') ?> <button type="button" class="btn small-btn" id="resources-reload" title="<?= th('Vernieuwen') ?>">🔄</button></h2>
         <?= xp(t('Hoeveel CPU, geheugen en schijf RzSense zelf en de agents gebruiken, met advies.'), t('<b>Wat het doet:</b> één overzicht van de RzSense-server (CPU, geheugen, schijf, PHP en de cron-ronde), de database (grootte, groei en wat er vrij kan) en per agent hoeveel geheugen de Go-agent gebruikt en hoe lang een ronde duurt. <b>Zo stel je het in:</b> volg het advies bovenaan. De grenzen voor de Go-agent stel je in bij <i>Agents → Standaardinstellingen</i>. <b>Goed om te weten:</b> de cijfers over de cron en de rapporten gaan over de laatste 24 uur.')) ?>
+        <label style="max-width:16rem"><?= th('Checks tegelijk') ?>
+          <select name="check_workers"><?php foreach ([1, 2, 3, 4, 6, 8] as $w): ?><option value="<?= $w ?>"><?= $w === 1 ? th('1 (één voor één)') : $w ?></option><?php endforeach; ?></select></label>
+        <p class="muted small" style="margin:.2rem 0 .8rem"><?= th('Zoveel processen voeren de checks van een ronde tegelijk uit, per niveau van Afhankelijkheden (routers en switches eerst). Zwaar werk (kwetsbaarheden, back-up, netwerkscan, snelheidstests) draait apart, zodat het de checks niet ophoudt.') ?></p>
         <div id="resources-body"><p class="muted"><?= th('Laden…') ?></p></div>
       </div>
       <div data-sk="perf" class="card need-admin" id="perf-card">

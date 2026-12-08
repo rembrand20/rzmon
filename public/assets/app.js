@@ -16761,6 +16761,7 @@ async function loadSettings() {
   loadLe();
   loadHibp();
   loadDbInfo();
+  looseSettings();   // 1.410.0
   loadNetscanSettings();
   const s = await api('settings');
   const f = $('#settings-form');
@@ -18215,10 +18216,30 @@ function perfReport(p) {
 
 // ---------------------------------------------------------------- 🧮 Systeem → Resources (1.408.0)
 // CPU, geheugen en schijf van RzSense zelf en van de agents, met advies bovenaan
+/**
+ * 1.410.0: velden in kaarten buiten #settings-form (Gebruik van de database, Resources): vullen uit de instellingen en
+ * meteen opslaan bij een wijziging. Ze vielen buiten het gewone opslaan (Elke nacht automatisch opschonen deed daardoor niets).
+ */
+async function looseSettings() {
+  const els = [...document.querySelectorAll('#dbuse-card [name], #resources-card [name]')];
+  if (!els.length) return;
+  let s;
+  try { s = await api('settings'); } catch (ex) { return; }
+  els.forEach((el) => {
+    if (el.type === 'checkbox') el.checked = s[el.name] === '1';
+    else if (s[el.name] !== undefined) el.value = s[el.name];
+    el.onchange = async () => {
+      const v = el.type === 'checkbox' ? (el.checked ? '1' : '0') : String(el.value);
+      try { await api('settings_save', { [el.name]: v }); toast(L('Opgeslagen')); } catch (ex) { toast(ex.message, 'err'); }
+    };
+  });
+}
+
 async function loadResources() {
   const box = $('#resources-body');
   if (!box) return;
   if ($('#resources-reload')) $('#resources-reload').onclick = loadResources;
+  looseSettings();
   let d;
   try { d = await api('resources'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
   box.innerHTML = resourcesHtml(d);
@@ -18252,7 +18273,12 @@ function resourcesHtml(d) {
   const cr = d.cron || {};
   const cron = `<h3 class="set-sub">⏱️ ${L('Cron-ronde')} <span class="muted small">${L('(laatste 24 uur)')}</span></h3>
     <p class="small">${L('Gemiddeld {a} · laatste {l} · {o}× langer dan een minuut', { a: cr.avg !== null && cr.avg !== undefined ? dec(cr.avg) + ' s' : '–', l: cr.last !== null && cr.last !== undefined ? dec(cr.last) + ' s' : '–', o: cr.over || 0 })}</p>
-    ${(cr.top || []).length ? `<ol class="res-top small">${cr.top.map((r) => `<li><span>${esc(r.name)}</span><b>${ms(r.per_run)}</b> <span class="muted">${L('per ronde')}</span></li>`).join('')}</ol>` : ''}`;
+    ${(cr.top || []).length ? `<ol class="res-top small">${cr.top.map((r) => `<li><span>${esc(r.name)}</span><b>${ms(r.per_run)}</b> <span class="muted">${L('per ronde')}</span></li>`).join('')}</ol>` : ''}
+    <p class="small muted">${L('{n} processen voeren de checks tegelijk uit', { n: cr.workers || 1 })}</p>
+    ${(cr.slow || []).length ? `<h4 class="small">${L('Traagste checks')}</h4><ol class="res-top small">${cr.slow.map((c) => `<li><span>${esc(c.host)} › ${esc(c.name)} <span class="muted">${esc(c.type)}</span></span><b>${ms(c.ms)}</b></li>`).join('')}</ol>` : ''}
+    <h4 class="small">${L('Zware baan')} <span class="muted">${L('(apart, houdt de checks niet op)')}</span></h4>
+    ${(cr.heavy || []).length ? `<ol class="res-top small">${cr.heavy.map((r) => `<li><span>${esc(r.name)}</span><b>${ms(r.avg)}</b> <span class="muted">${L('gemiddeld, langste {m}', { m: ms(r.max) })}</span></li>`).join('')}</ol>`
+      : `<p class="small muted">${cr.heavy_at ? L('Laatst gestart {t}; nog niets gemeten.', { t: esc(cr.heavy_at) }) : L('Nog niet gestart.')}</p>`}`;
   const rp = d.reports || {};
   const reps = `<h3 class="set-sub">📨 ${L('Agentrapporten verwerken')}</h3>
     <p class="small">${rp.n ? L('{n} rapporten · gemiddeld {a} · langste {m}', { n: (+rp.n).toLocaleString(LOCALE), a: ms(rp.avg), m: ms(rp.max) }) : `<span class="muted">${L('Snelheid meten staat uit (Prestaties en fouten), of er kwamen nog geen rapporten.')}</span>`}</p>
@@ -23425,6 +23451,7 @@ const FH_SHORT = () => ({
   agent_auto_update: L("Agents werken zichzelf bij naar de nieuwste versie (alleen ondertekende versies)."),
   agent_cpu_quota: L("Hoeveel CPU de Go-agent op een server mag gebruiken, in procent van één core (50 = een halve core). 0 = geen grens."),
   agent_mem_max: L("Hoeveel geheugen de Go-agent op een server mag gebruiken, in MB. Daarboven remt of stopt systemd hem, en hij start vanzelf opnieuw. 0 = geen grens."),
+  check_workers: L("Hoeveel processen tegelijk de checks uitvoeren. Een check wacht meestal op het netwerk, dus meer processen maken een ronde korter. 1 = één voor één, zoals vroeger."),
   db_auto_optimize: L("Elke nacht rond 3:00 geeft RzSense de vrije ruimte in grote tabellen terug aan de schijf (hooguit drie tabellen per nacht)."),
   go_auto: L("Bash-agents op Linux stappen vanzelf over op de Go-agent: installeren, een uur proef, overnemen en na 5 dagen de bash-agent opruimen. Per server terug naar de bash-agent kan in de Agent Manager; die server stapt dan niet meer vanzelf over."),
   agent_tick: L("Hoe vaak agents rapporteren; vaker = sneller zien, iets meer belasting."),

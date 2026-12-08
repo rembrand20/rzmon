@@ -2608,6 +2608,30 @@ q("DELETE FROM settings WHERE name = 'ci_swap'");
 ok(setting_swap('ci_swap', null, 'a') && !setting_swap('ci_swap', null, 'b') && setting_swap('ci_swap', 'a', 'b') && !setting_swap('ci_swap', 'a', 'c')
     && setting('ci_swap') === 'b', 'setting_swap: alleen als de oude waarde nog klopt');
 q("DELETE FROM settings WHERE name = 'ci_swap'");
+// 1.410.0: checks parallel: per niveau, een server heel in één emmer (ping eerst), de zwaarste eerst verdeeld
+$wRows = [['id' => 1, 'hid' => 10, 'run_ms' => 5000], ['id' => 2, 'hid' => 10, 'run_ms' => 100], ['id' => 3, 'hid' => 11, 'run_ms' => 3000],
+    ['id' => 4, 'hid' => 12, 'run_ms' => 2500], ['id' => 5, 'hid' => 13, 'run_ms' => null], ['id' => 6, 'hid' => 20, 'run_ms' => 10]];
+$wPlan = Workers::plan($wRows, [10 => 0, 11 => 0, 12 => 0, 13 => 0, 20 => 1], 2);
+ok(count($wPlan) === 2 && count($wPlan[0]) === 2 && $wPlan[1] === [[6]] && in_array([1, 2, 5], $wPlan[0], true)
+    && in_array([3, 4], $wPlan[0], true) && Workers::plan($wRows, [], 1) === [[[1, 2, 3, 4, 5, 6]]],
+    'checks parallel: eerst niveau 0, dan 1; een server blijft bij elkaar; zwaarste eerst; 1 proces = alles samen');
+ok(Edr::isSelfCmd('/usr/bin/php ' . Workers::script('checks') . ' 1,2,3') && Edr::isSelfCmd('php ' . Workers::script('heavy'))
+    && !Edr::isSelfCmd('/usr/bin/php /tmp/cron/checks.php 1'), 'IDS: de processen van de planner zijn RzSense zelf');
+// Echt starten: twee processen met elk een check (poort 1 op 127.0.0.1: meteen geweigerd)
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-w1', '127.0.0.1', 'remote'), ('ci-w2', '127.0.0.1', 'remote')");
+$wH = array_map('intval', q("SELECT id FROM hosts WHERE name IN ('ci-w1', 'ci-w2') ORDER BY name")->fetchAll(PDO::FETCH_COLUMN));
+q("INSERT INTO checks (host_id, type, target, name, interval_sec, thresh_mode) VALUES (?, 'tcp', '1', 'W1', 60, 'manual'), (?, 'tcp', '1', 'W2', 60, 'manual')", [$wH[0], $wH[1]]);
+$wC = array_map('intval', q('SELECT id FROM checks WHERE host_id IN (?, ?) ORDER BY id', $wH)->fetchAll(PDO::FETCH_COLUMN));
+$wInline = [];
+if (Workers::canSpawn()) {
+    Workers::runLevel([[$wC[0]], [$wC[1]]], static function (array $ids) use (&$wInline): void {
+        $wInline = array_merge($wInline, $ids);
+    });
+}
+$wDone = (int) q('SELECT COUNT(*) FROM checks WHERE id IN (?, ?) AND last_checked IS NOT NULL AND run_ms IS NOT NULL', $wC)->fetchColumn();
+ok(!Workers::canSpawn() || ($wDone === 2 && $wInline === []), 'checks parallel: twee processen voerden elk hun check uit (' . $wDone . ')');
+q('DELETE FROM checks WHERE host_id IN (?, ?)', $wH);
+q('DELETE FROM hosts WHERE id IN (?, ?)', $wH);
 // 1.410.0: was RzSense zelf stil, dan geen bericht per agent die in diezelfde tijd stil was
 ok(Security::inGap(1000, [1100, 4000], 4100) && !Security::inGap(100, [1100, 4000], 4100) && !Security::inGap(1000, [1100, 4000], 9000),
     'agent verbonden: stil in het gat van RzSense zelf telt niet apart');

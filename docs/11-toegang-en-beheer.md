@@ -1283,6 +1283,17 @@ Onder **Instellingen → Systeem → Resources** zie je in één overzicht hoeve
 - **Agents**: per server welke agent het werk doet, hoeveel geheugen de Go-agent gebruikt, hoe lang een ronde duurt en
   welke grenzen er gelden.
 
+**Checks tegelijk.** Een check wacht meestal op het netwerk (een ping, een webpagina, SNMP, soms een time-out). Daarom
+voert RzSense de checks van een ronde met meerdere processen tegelijk uit: standaard **4**, in te stellen bij **Checks
+tegelijk** op deze pagina (1 = één voor één). De volgorde blijft kloppen: eerst de servers zonder server erboven, dan
+wat daarachter hangt (volgens *Afhankelijkheden*), en per server de ping eerst. Meldingen worden nog steeds gebundeld.
+Onder de cron-ronde staan de **traagste checks**; duurt er een langer dan 10 seconden, dan geeft het advies een tip.
+
+**Zware baan.** Werk dat lang kan duren en niet elke minuut op tijd hoeft, draait in een eigen proces naast de
+cron-ronde: de back-up, *Van buitenaf*, de snelheidstests, datalekken, kwetsbaarheden, end-of-life en de netwerkscan.
+Loopt dat nog, dan slaat de volgende minuut het over; de checks, meldingen en incidenten gaan gewoon door. Hoe lang elk
+onderdeel duurt, zie je onder **Zware baan**.
+
 **Elke nacht opschonen.** Na het opruimen van oude meetwaarden houdt de database de ruimte vaak vast. Staat **Elke nacht
 automatisch opschonen** aan (*Systeem → Database en server*, standaard aan), dan geeft RzSense die ruimte rond 3:00
 terug aan de schijf: alleen tabellen met minstens 64 MB vrij én een vijfde van de tabel, hooguit drie per nacht en

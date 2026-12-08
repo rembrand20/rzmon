@@ -18,6 +18,18 @@ function cron_err(string $label, Throwable $e): void
     }
 }
 
+/** 1.410.0: de zware baan starten (cron/heavy.php), op de achtergrond; die houdt zelf bij of hij al loopt */
+function cron_heavy(): void
+{
+    try {
+        if (function_exists('exec') && is_file(SM_ROOT . '/cron/heavy.php')) {
+            exec(escapeshellarg(Workers::php()) . ' ' . escapeshellarg(Workers::script('heavy')) . ' >/dev/null 2>&1 &');
+        }
+    } catch (Throwable $e) {
+        cron_err('Zware baan', $e);
+    }
+}
+
 if (!is_configured()) {
     exit("RzSense is nog niet ingesteld (open setup.php in je browser)\n");
 }
@@ -195,17 +207,9 @@ if ($tail !== false && !flock($tail, LOCK_EX | LOCK_NB)) {
     exit(0);
 }
 Perf::lap('blokkades');
-if ($msg = Backup::runScheduled()) {
-    echo date('c') . " $msg\n";
-}
-// 1.290.0: van buitenaf (aanvalsoppervlak), als het tijd is
-try {
-    if ($msg = Exposure::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Van buitenaf', $e);
-}
+// 1.410.0: de zware baan (back-up, van buitenaf, snelheidstests, datalekken, kwetsbaarheden, end-of-life, netwerkscan)
+// draait in een eigen proces met een eigen slot (cron/heavy.php): die houdt de rest van de ronde niet meer op
+cron_heavy();
 // 1.286.0: kopieën voor de reserve-RzSense (elke 15 minuten klein, 's nachts volledig)
 try {
     if ($msg = Reserve::primaryCron()) {
@@ -215,23 +219,6 @@ try {
     cron_err('Reserve', $e);
 }
 Perf::lap('backup');
-// Internet (1.157.0): de snelheidstest op de ingestelde tijden (standaard 4× per dag)
-try {
-    if ($msg = Internet::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Snelheidstest', $e);
-}
-// 1.328.0: Netwerksnelheid: meten vanaf RzSense zelf, SNMP van switches en routers, metingen bewaren en melden
-try {
-    if ($msg = NetSpeed::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Netwerksnelheid', $e);
-}
-Perf::lap('internet');
 // Dagelijks kijken of er een nieuwe versie is; eventueel automatisch bijwerken (Instellingen → RzSense bijwerken)
 if ($msg = Updater::cron()) {
     echo date('c') . " $msg\n";
@@ -303,39 +290,6 @@ try {
 } catch (Throwable $e) {
     cron_err('Agents/certificaat', $e);
 }
-// Datalekken (Have I Been Pwned): domein en e-mailadressen, dagelijks, gespreid (Instellingen → Kwetsbaarheden en updates → Kwetsbaarheden)
-try {
-    if ($msg = Hibp::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Datalekken', $e);
-}
-Perf::lap('datalekken');
-// Kwetsbaarheden: dagelijkse scan en servers waarvan de softwarelijst veranderde (Instellingen → 🐞 Kwetsbaarheden)
-try {
-    if ($msg = Vulns::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Kwetsbaarheden', $e);
-}
-Perf::lap('kwetsbaarheden');
-// 1.227.0: end-of-life (endoflife.date), eens per dag
-try {
-    Eol::daily();
-} catch (Throwable $e) {
-    cron_err('End-of-life', $e);
-}
-// Netwerkscan (1.103.0): elk uur een ronde, een paar keer per dag dieper (Instellingen → Netwerk → Netwerkscan)
-try {
-    if ($msg = NetScan::cron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Netwerkscan', $e);
-}
-Perf::lap('netwerkscan');
 // 1.186.0: netwerkverkeer per apparaat (UniFi), elke 5 minuten
 try {
     if ($msg = NetTraffic::cron()) {
