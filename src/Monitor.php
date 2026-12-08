@@ -536,7 +536,9 @@ final class Monitor
 
         // Info-check: nooit een storing; bij een echte statuswissel (na het ingestelde aantal mislukte checks) één info-melding
         if ((int) ($check['info_only'] ?? 0) === 1) {
-            if ($upstream === null && $status !== $notified && ($status === STATUS_OK || self::failsReached($check, $streak, $age))) {
+            // 1.410.0: niet als de check stil hoort te zijn (agent stil, onderhoud): dat gaf per check "nu ONBEKEND: Geen
+            // gegevens: de agent is stil" en daarna "weer OK"
+            if (!$silenced && $status !== $notified && ($status === STATUS_OK || self::failsReached($check, $streak, $age))) {
                 self::infoCheck($check, ($status === STATUS_OK ? t('weer OK') : t('nu {status}', ['status' => STATUS_LABELS[$status]])) . ': ' . $message);
                 $notified = $status;
             }

@@ -2598,6 +2598,19 @@ LogWatch::delete($nzId);
 ok(Smart::anomDir(0.004, 0.0, 0.0, 0.0) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0, true) === null && Smart::anomDir(1.0, 0.0, 0.0, 0.0) === null
     && Smart::anomDir(812.0, 20.0, 4.0, 60.0) === 'up' && Smart::anomDir(5.0, 0.0, 0.0, 0.0) === 'up' && Smart::anomDir(1.0, 50.0, 30.0, 70.0) === 'down' && Smart::anomDir(55.0, 50.0, 30.0, 70.0) === null,
     'afwijking: geen "hoog: 0" en niets op een ja/nee-check; een echte sprong omhoog of omlaag wel');
+// 1.410.0: wifi: een klein verschil (4 Mbit/s, een paar clients extra) is geen afwijking
+$fl = Smart::anomFloor(['type' => 'snmp', 'metric' => 'unifi_traffic']);
+ok($fl === 25.0 && Smart::anomDir(4.2, 0.1, 0.1, 0.1, false, $fl) === null && Smart::anomDir(80.0, 0.1, 0.1, 0.1, false, $fl) === 'up'
+    && Smart::anomDir(7.0, 2.0, 2.0, 3.0, false, Smart::anomFloor(['type' => 'snmp', 'metric' => 'unifi_clients'])) === null
+    && Smart::anomFloor(['type' => 'process', 'metric' => '']) === 0.0, 'afwijking wifi: pas bij een flink verschil (verkeer, clients)');
+// 1.410.0: een instelling in één keer wisselen: de tweede keer wint niemand
+q("DELETE FROM settings WHERE name = 'ci_swap'");
+ok(setting_swap('ci_swap', null, 'a') && !setting_swap('ci_swap', null, 'b') && setting_swap('ci_swap', 'a', 'b') && !setting_swap('ci_swap', 'a', 'c')
+    && setting('ci_swap') === 'b', 'setting_swap: alleen als de oude waarde nog klopt');
+q("DELETE FROM settings WHERE name = 'ci_swap'");
+// 1.410.0: was RzSense zelf stil, dan geen bericht per agent die in diezelfde tijd stil was
+ok(Security::inGap(1000, [1100, 4000], 4100) && !Security::inGap(100, [1100, 4000], 4100) && !Security::inGap(1000, [1100, 4000], 9000),
+    'agent verbonden: stil in het gat van RzSense zelf telt niet apart');
 ok(count($lwAll) === 2 && array_sum(array_column($lwAll, 'hours')[array_search('ci-ssh', array_column($lwAll, 'name'), true)]) >= 17, 'overzicht: treffers per uur voor het grafiekje');
 LogWatch::setEnabled($lwId, false);
 $lwFeed(20, 'ci-lw6');

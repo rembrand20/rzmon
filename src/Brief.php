@@ -205,12 +205,21 @@ final class Brief
             $did = true;
         }
         $quiet ??= NotifyRules::quietUntil(NotifyRules::quietGlobal()) !== null;
-        if (setting('morning_day', '') === $today && setting('morning_sent', '') !== $today && !$quiet) {
-            save_setting('morning_sent', $today);
+        if (setting('morning_day', '') === $today && setting('morning_sent', '') !== $today && !$quiet && self::claimSent($today)) {
             Monitor::sysInfo('morning', null, null, '☀️ ' . t('Ochtendsamenvatting'), static fn() => (string) (self::today()['text'] ?? self::compose(self::facts())['text']));
             $did = true;
         }
         return $did;
+    }
+
+    /**
+     * 1.410.0: "vandaag verstuurd" in één keer vastleggen, met de stand in de database (niet die van het begin van dit
+     * proces): twee cron-rondes die elkaar overlappen stuurden hem anders allebei ("2× in 2 min")
+     */
+    private static function claimSent(string $today): bool
+    {
+        $cur = q("SELECT value FROM settings WHERE name = 'morning_sent'")->fetchColumn();
+        return $cur !== $today && setting_swap('morning_sent', $cur === false ? null : (string) $cur, $today);
     }
 
     /**

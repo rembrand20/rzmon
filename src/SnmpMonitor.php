@@ -973,7 +973,13 @@ final class SnmpMonitor
         if ($p === null || $r === null) {
             return self::res(STATUS_OK, null, "\"$want\"$ccqTxt · " . t('tellers opnieuw begonnen (herstart?)'));
         }
-        if ($p < 50) {
+        // 1.410.0: zonder clients zendt het AP alleen beacons en broadcasts; die worden vaak herhaald zonder dat er iets mis is
+        // ("25% herhaald · geen clients" gaf een critical). Dan niet meten. En pas vanaf 500 pakketten: bij een handvol
+        // pakketten zegt het percentage niets.
+        if ($ccq === null) {
+            return self::res(STATUS_OK, null, "\"$want\"$ccqTxt · " . t('herhalingen tellen pas als er clients zijn'));
+        }
+        if ($p < 500) {
             return self::res(STATUS_OK, null, "\"$want\"$ccqTxt · " . t('te weinig verkeer om herhalingen te meten'));
         }
         $pct = round(min(100, $r / $p * 100), 1);

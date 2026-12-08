@@ -306,7 +306,7 @@ gegevens zelf uit via SNMP. Het kan ook op servers met een agent, zoals Proxmox 
 | **Kanaalbezetting ‹band›** | Hoe vol het kanaal is, ook door buren en storing | 60 / 80 % · aangevinkt |
 | **SSID ‹naam›** | Wordt het SSID uitgezonden? | Nergens = CRITICAL, op een band uit = WARNING · aangevinkt |
 | **Verkeer ‹SSID›** | Download en upload van de clients | Geen drempels · niet aangevinkt |
-| **Kwaliteit ‹SSID›** | Aandeel opnieuw verzonden pakketten | 15 / 30 % · niet aangevinkt |
+| **Kwaliteit ‹SSID›** | Aandeel opnieuw verzonden pakketten (alleen als er clients zijn en vanaf 500 pakketten) | 15 / 30 % · niet aangevinkt |
 
 De onderdelen voor TP-Link, UniFi, MikroTik, APC en printers zijn gemaakt met de MIB's van de fabrikant, maar nog niet op
 elk merk getest. RzSense biedt alleen aan wat het apparaat echt beantwoordt.
@@ -754,7 +754,9 @@ Ook op dit tabblad zet je deze onderdelen apart aan of uit:
   processen, logregels) leren ook wat normaal is. Wijkt de waarde 3 metingen achter elkaar flink af, dan krijg je een
   ℹ️-melding, bv. *Ongebruikelijk hoog: 812 Mbit/s · normaal op dit uur 4–60*. Hooguit eens per 6 uur per check.
   Een ja/nee-check (alleen 0 en 1, zoals *Herstart nodig*) doet niet mee, en is het normaal precies 0, dan moet de waarde
-  minstens 1 zijn: een verschil dat wegvalt in de afronding is geen afwijking.
+  minstens 1 zijn: een verschil dat wegvalt in de afronding is geen afwijking. Bij wifi moet het verschil ook echt iets
+  betekenen: verkeer minstens 25 Mbit/s en clients minstens 8 boven het normaal (iemand die een video kijkt of bezoek is
+  geen afwijking).
 - **Disk groeit hard:** groeit een disk in een uur 5 procentpunt of meer, dan krijg je een ℹ️-melding, ook ver onder de
   drempel. Hooguit eens per 6 uur per disk.
 - **Oorzaak erbij:** bij de eerste melding van een storing kijkt RzSense wat er in de 20 minuten ervoor op die server

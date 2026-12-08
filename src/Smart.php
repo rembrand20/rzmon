@@ -319,7 +319,7 @@ final class Smart
         $h = self::how();
         $v = (float) $res['value'];
         [$med, $lo, $hi] = [(float) $m['m'][$h], (float) $m['lo'][$h], (float) $m['hi'][$h]];
-        $dir = self::anomDir($v, $med, $lo, $hi, !empty($m['bin']));
+        $dir = self::anomDir($v, $med, $lo, $hi, !empty($m['bin']), self::anomFloor($row));
         $streak = (int) ($row['anom_streak'] ?? 0);
         if ($dir === null) {
             if ($streak) {
@@ -343,16 +343,36 @@ final class Smart
      * bv. "Herstart nodig"), en niet als het verschil wegvalt in de afronding ("hoog: 0 · normaal 0–0"): bij een normaal
      * van bijna 0 moet de waarde minstens 1 zijn.
      */
-    public static function anomDir(float $v, float $med, float $lo, float $hi, bool $bin = false): ?string
+    public static function anomDir(float $v, float $med, float $lo, float $hi, bool $bin = false, float $floor = 0.0): ?string
     {
         if ($bin || (in_array($v, [0.0, 1.0], true) && $lo >= 0.0 && $hi <= 1.0)) {
             return null;
+        }
+        if ($floor > 0 && $v - $hi < $floor) {
+            return null;   // 1.410.0: te klein verschil om iets te betekenen (bv. 4 Mbit/s op een wifi-netwerk)
         }
         $spread = max($hi - $lo, abs($med) * 0.1, abs($hi) * 0.1, 1e-6);
         if ($v > $hi + 3 * $spread && self::fmt($v) !== self::fmt($hi) && ($v >= 1.0 || max(abs($med), abs($hi)) >= 0.01)) {
             return 'up';
         }
         return $med >= 5 && $v < $med * 0.2 ? 'down' : null;
+    }
+
+    /**
+     * 1.410.0: hoeveel een waarde minstens boven het normaal moet liggen om "ongebruikelijk hoog" te zijn. Bij wifi is
+     * "4,2 Mbit/s, normaal 0,1" of "7 clients, normaal 2-3" gewoon iemand die een video kijkt of bezoek.
+     * @param array<string, mixed> $check
+     */
+    public static function anomFloor(array $check): float
+    {
+        if (($check['type'] ?? '') !== 'snmp') {
+            return 0.0;
+        }
+        return match ((string) ($check['metric'] ?? '')) {
+            'unifi_traffic' => 25.0,   // Mbit/s
+            'unifi_clients' => 8.0,
+            default => 0.0,
+        };
     }
 
     /** Percentiel van een gesorteerde lijst (lineair tussen twee waarden) */

@@ -20,3 +20,10 @@ func TestServerDown(t *testing.T) {
 		t.Fatal("een time-out is RzSense weg, een onbekende naam niet")
 	}
 }
+
+// 0.51.0: ook geen route naar RzSense of een afgebroken antwoord is RzSense weg
+func TestServerDownMore(t *testing.T) {
+	if !serverDown(nil, fmt.Errorf("dial: %w", syscall.EHOSTUNREACH)) || !serverDown(nil, fmt.Errorf("dial: %w", syscall.ENETUNREACH)) {
+		t.Fatal("geen route: RzSense weg")
+	}
+}

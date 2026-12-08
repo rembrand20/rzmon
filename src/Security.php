@@ -423,11 +423,52 @@ final class Security
             ($prev['agent_ip'] ?? '') !== '' && $prev['agent_ip'] !== $ip => t('verbindt vanaf een ander IP-adres (was {old})', ['old' => $prev['agent_ip']]),
             default => null,
         };
+        $gap = self::receiveGap();
         if ($why === null) {
+            return;
+        }
+        // 1.410.0: was RzSense zelf (of de weg ernaartoe) stil, dan één bericht voor alle agents (receiveGap), niet per server
+        if ($gap !== null && $seen && self::inGap((int) strtotime((string) $seen), $gap, time())
+            && strtotime((string) $seen) < time() - agent_stale_seconds(isset($prev['agent_tick']) ? (int) $prev['agent_tick'] : null)) {
             return;
         }
         Monitor::sysInfo('agent_connect', (int) $prev['id'], (string) $prev['name'], 'ℹ️ ' . t('Agent verbonden: {name}', ['name' => $prev['name']]),
             fn() => t('Agent op {name} {why}', ['name' => $prev['name'], 'why' => $why]) . " · IP $ip · " . ($encrypted ? '🔒 ' . t('versleuteld') : '🔓 ' . t('niet versleuteld')), $ip);
+    }
+
+    /**
+     * 1.410.0: kreeg RzSense een tijd van geen enkele agent een rapport? Dan lag het aan RzSense of de weg ernaartoe (proxy,
+     * tunnel, netwerk), niet aan de servers: één bericht "de agents verbinden weer" in plaats van een per server, en geen
+     * los bericht per server die in diezelfde tijd stil was. Wordt bij elk rapport aangeroepen; schrijft hooguit eens per
+     * 30 seconden. Geeft [begin, einde] van het laatste gat terug, of null.
+     * @return array{0: int, 1: int}|null
+     */
+    public static function receiveGap(?int $now = null): ?array
+    {
+        $now ??= time();
+        $rx = q("SELECT value FROM settings WHERE name = 'agent_rx_last'")->fetchColumn();
+        $last = $rx === false ? 0 : (int) $rx;
+        if ($now - $last >= 30 && setting_swap('agent_rx_last', $rx === false ? null : (string) $rx, (string) $now)) {
+            $agents = (int) q("SELECT COUNT(*) FROM hosts WHERE enabled = 1 AND mode = 'agent'")->fetchColumn();
+            if ($last > 0 && $agents >= 3 && $now - $last > agent_stale_seconds(null)) {
+                save_setting('agent_rx_gap', "$last,$now");
+                Monitor::sysInfo('agent_connect', null, null, 'ℹ️ ' . t('Agents verbinden weer'),
+                    fn() => t('RzSense kreeg van {from} tot {to} van geen enkele agent een rapport ({n} agents). Dan lag het aan RzSense zelf of de weg ernaartoe (proxy, tunnel, netwerk), niet aan de servers. De agents verbinden weer.',
+                        ['from' => date('d-m H:i', $last), 'to' => date('H:i', $now), 'n' => $agents]));
+            }
+        }
+        $g = array_map('intval', explode(',', (string) (q("SELECT value FROM settings WHERE name = 'agent_rx_gap'")->fetchColumn() ?: '')));
+        return count($g) === 2 && $g[0] > 0 ? [$g[0], $g[1]] : null;
+    }
+
+    /**
+     * Viel de stilte van deze agent samen met het gat van RzSense? (begon hooguit 15 minuten vóór het gat, en de agent komt
+     * binnen een uur na het einde terug)
+     * @param array{0: int, 1: int} $gap
+     */
+    public static function inGap(int $seen, array $gap, int $now): bool
+    {
+        return $seen >= $gap[0] - 900 && $seen <= $gap[1] && $now <= $gap[1] + 3600;
     }
 
     public static function purge(): void

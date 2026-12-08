@@ -91,6 +91,7 @@ func backToBash(reason string, hold bool) {
 	writeState("mode", "shadow")
 	dropState("fails")
 	dropState("fails.down")
+	dropState("down.since")
 	if hold {
 		writeState("takeover.hold", fmt.Sprint(time.Now().Unix())) // een uur niet opnieuw overnemen (geen heen en weer)
 	} else {
@@ -426,6 +427,7 @@ func afterRun(c *Config, r *runReply) {
 	writeState("last_ok", fmt.Sprint(time.Now().Unix()))
 	dropState("fails")
 	dropState("fails.down")
+	dropState("down.since")
 	// 0.22.0: de waakhond en een aangekondigde update van RzSense (rz_hold)
 	watchdogGapSent()
 	holdID, holdMax := "", 0
@@ -549,6 +551,31 @@ func takeOver(c *Config) error {
 	writeState("takeover.last", time.Now().Format("2006-01-02 15:04:05")+" overgenomen: de Go-agent doet het werk")
 	afterRun(c, r)
 	return nil
+}
+
+// maxDownKeep (0.51.0): zo lang houdt een onbereikbare RzSense het bewakertje tevreden (daarna mag de bash-agent het proberen)
+const maxDownKeep = 6 * time.Hour
+
+func init() {
+	noteServerDown = keepAliveWhileDown
+}
+
+// keepAliveWhileDown (0.51.0): RzSense is weg, de Go-agent leeft. Meteen last_ok bijwerken, ook als de ronde daarna door
+// time-outs afgebroken wordt; anders zet het bewakertje na 10 minuten de bash-agent terug (die kan RzSense ook niet bereiken).
+// Hooguit 6 uur achter elkaar, gerekend vanaf de eerste keer (down.since); afterRun begint opnieuw.
+func keepAliveWhileDown() {
+	if !modeActive() {
+		return
+	}
+	now := time.Now().Unix()
+	since := int64(atoiDef(readState("down.since"), 0))
+	if since == 0 || since > now {
+		since = now
+		writeState("down.since", fmt.Sprint(now))
+	}
+	if now-since < int64(maxDownKeep/time.Second) {
+		writeState("last_ok", fmt.Sprint(now))
+	}
 }
 
 // cmdRun: de ronde van elke minuut als de Go-agent het werk doet

@@ -14,6 +14,18 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 - **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
 
+## 1.409.1 – 2026-12-08
+### Opgelost
+- **Wisselen tussen de bash-agent en de Go-agent heette "Agent bijgewerkt van 1.128.0 naar 0.48.0".** RzSense las de vorige soort agent pas nadat hij de nieuwe al had opgeslagen. Nu komt er weer de juiste melding ("De Go-agent doet nu het werk" of "De bash-agent doet het werk weer"), en begint de bedenktijd opnieuw na een terugval.
+- **Een storing van RzSense zelf zette servers terug op de bash-agent** (Go-agent 0.50.1 nodig). Als RzSense of de weg ernaartoe een tijd weg was, duurde een ronde van de Go-agent door de time-outs zo lang dat het bewakertje dacht dat de Go-agent hing; na 10 minuten zette het de bash-agent terug, die RzSense net zo min bereikte. Nu meldt de Go-agent meteen dat alleen RzSense weg is (hooguit 6 uur).
+- **Geen bericht per server als RzSense zelf geen rapporten kreeg.** Kreeg RzSense een tijd van geen enkele agent een rapport (minstens 3 agents), dan komt er één bericht "Agents verbinden weer" met de tijd, in plaats van "Agent verbonden" voor elke server.
+- **Geen "nu ONBEKEND: de agent is stil" en "weer OK" meer per info-check** (zoals Uptime, certificaten en Netwerksnelheid) als de agent stil is of de check in onderhoud staat; de stilte wordt al bij één check van de server gemeld.
+- **Wifi-kwaliteit zonder clients gaf een critical** ("25,4% herhaald verzonden · geen clients"). Zonder clients zendt een access point alleen beacons en broadcasts, en die worden vaak herhaald zonder dat er iets mis is. Nu telt de kwaliteit pas met clients en vanaf 500 pakketten.
+- **"Ongebruikelijk hoog" voor wifi pas bij een flink verschil**: verkeer minstens 25 Mbit/s en clients minstens 8 boven het normaal (eerst al bij "4,2 Mbit/s, normaal 0,1").
+- **De ochtendsamenvatting kwam soms twee keer** ("2× in 2 min"): twee rondes van de planner die elkaar overlapten, stuurden hem allebei. Nu wint er één.
+- **Standby-RzSense nieuwer dan de Active**: er stond "de Standby nog 1.409.0" alsof de Standby achterliep. Nu staat er dat de Active bijgewerkt moet worden, en komt de melding "Standby-RzSense is niet bijgewerkt" alleen als de Standby echt ouder is.
+- Nieuwe Go-agent 0.50.1.
+
 ## 1.409.0 – 2026-12-08
 ### Nieuw
 - **Voorrang in de Go-agent: rustig aan als de server druk is** (Go-agent 0.50.0 nodig). Werk dat niet elke minuut hoeft (kijken welke updates er klaarstaan, de softwarelijst, certificaten en logbestanden zoeken) draait met de laagste voorrang en wacht als de server druk is, hooguit 30 minuten. De metingen, checks, het IDS en de endpoint-sensoren gaan altijd door. In de *Agent Manager* staat dan **🐢 Rustig aan** met de reden en wat er wacht; op *Instellingen → Systeem → Resources* een 🐢 bij die server en een regel in het advies.

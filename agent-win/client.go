@@ -128,11 +128,18 @@ func serverDown(r *resp, err error) bool {
 		return r != nil && (r.Code == 502 || r.Code == 503 || r.Code == 504)
 	}
 	var ne net.Error
-	return (errors.As(err, &ne) && ne.Timeout()) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET)
+	return (errors.As(err, &ne) && ne.Timeout()) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, io.ErrUnexpectedEOF) // 0.51.0
 }
 
-// lastServerDown: het laatste versleutelde verzoek mislukte omdat RzSense zelf weg was (zie serverDown)
+// lastServerDown: het laatste versleutelde verzoek mislukte omdat RzSense zelf weg was (zie serverDown). 0.51.0: blijft
+// waar voor de rest van het verzoek: weigert daarna ook het reserve-adres, dan ligt het nog steeds niet aan de Go-agent.
 var lastServerDown bool
+
+// noteServerDown (0.51.0): meteen als RzSense weg blijkt, nog vóór de ronde klaar is. Op Linux houdt dit het bewakertje
+// (rzsense-fallback) tevreden: duurt een ronde door time-outs zo lang dat hij afgebroken wordt, dan zette de Go-agent de
+// bash-agent anders na 10 minuten terug, terwijl die met dezelfde onbereikbare server praat.
+var noteServerDown = func() {}
 
 // unreachable: geen verbinding of de proxy ervoor geeft 502-504: dan het reserve-adres proberen (zoals de Linux-agent)
 func unreachable(r *resp, err error) bool {
@@ -158,7 +165,10 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 			h[k] = v
 		}
 		r, err := call(base, pin, "POST", action, env, h, timeout)
-		lastServerDown = serverDown(r, err)
+		if serverDown(r, err) {
+			lastServerDown = true
+			noteServerDown()
+		}
 		if unreachable(r, err) {
 			if err == nil {
 				err = fmt.Errorf("HTTP %d", r.Code)

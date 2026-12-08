@@ -5,6 +5,10 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.50.1 – 2026-12-08
+- **Linux: niet meer terug naar de bash-agent als RzSense zelf weg is.** Duurde een ronde door time-outs zo lang dat hij afgebroken werd, dan werd `last_ok` niet bijgewerkt en zette het bewakertje (`rzsense-fallback`) na 10 minuten de bash-agent terug. Nu werkt de Go-agent `last_ok` bij zodra blijkt dat RzSense weg is, nog vóór de ronde klaar is (hooguit 6 uur vanaf het begin van de storing, `down.since`).
+- Ook "geen route naar de host/het netwerk" en een afgebroken antwoord tellen als "RzSense weg", en weigert daarna ook het reserve-adres, dan ligt het nog steeds niet aan de Go-agent.
+
 ## 0.50.0 – 2026-12-08
 - **Linux: voorrang, rustig aan als de server druk is.** Een ronde heeft nu een snelle baan (metingen, checks, IDS, endpoint-sensoren: altijd) en een langzame baan (welke updates er klaarstaan, de softwarelijst, certificaten en logbestanden zoeken). De langzame baan draait met de laagste voorrang voor CPU en schijf (`nice 19`, `ionice -c3`, en `IOSchedulingClass=idle` voor de pakketbeheerder) en wacht als de server druk is: de load boven het aantal cores, of meer dan 40% CPU-druk (`/proc/pressure/cpu`). Hooguit 30 minuten; daarna gaat het toch door. Wat er wachtte, gaat met het rapport mee (`calm`). Uit: `RZSENSE_CALM=0`.
 - **Linux: schijf bijna vol** (minder dan 5% of 256 MB vrij): de wachtrijen voor logs en endpoint-sensoren worden tien keer kleiner.

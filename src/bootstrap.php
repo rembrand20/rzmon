@@ -239,6 +239,21 @@ function save_setting(string $name, string $value): void
     }
 }
 
+/**
+ * 1.410.0: een instelling alleen veranderen als hij nog $old is (null = bestaat nog niet), in één keer in de database.
+ * true = dit proces won; twee processen tegelijk (cron die overlapt, twee rapporten) doen het dan niet allebei.
+ */
+function setting_swap(string $name, ?string $old, string $new): bool
+{
+    $n = $old === null
+        ? q('INSERT IGNORE INTO settings (name, value) VALUES (?, ?)', [$name, $new])->rowCount()
+        : q('UPDATE settings SET value = ? WHERE name = ? AND value = ?', [$new, $name, $old])->rowCount();
+    if ($n > 0 && isset($GLOBALS['rz_settings'])) {
+        $GLOBALS['rz_settings'][$name] = $new;
+    }
+    return $n > 0;
+}
+
 /** Rechten van een API-sleutel: status lezen, IDS lezen, IDS blokkeren, checks bedienen. */
 const API_RIGHTS = ['read', 'ids_read', 'vulns_read', 'ids_block', 'checks'];
 

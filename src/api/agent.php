@@ -753,10 +753,13 @@ if ($action === 'agent') {
     Quality::noteCtrBusy((int) $host['id'], $in['ctr_busy'] ?? null);   // 1.291.0 (agent 1.113.0)
     // Contactmomenten (1.99.0): de laatste 21, om het echte ritme te zien
     $beats = array_slice([...array_filter(explode(',', (string) ($host['agent_beats'] ?? ''))), (string) time()], -21);
+    // 1.410.0: de vorige stand van os vóór het bijwerken lezen (daarna stond er al de nieuwe, en leek een wissel tussen de
+    // bash-agent en de Go-agent een gewone update: "bijgewerkt van 1.128.0 naar 0.48.0")
+    $prevOs = (string) (q('SELECT os FROM hosts WHERE id = ?', [$host['id']])->fetchColumn() ?: '');
     q('UPDATE hosts SET agent_seen = ?, agent_busy = NULL, agent_ip = ?, agent_version = ?, enc_seen = ?, agent_beats = ?, os = ? WHERE id = ?',
         [$now, mb_substr(client_ip(), 0, 45), $agentVersion, $encrypted ? 1 : 0, implode(',', $beats), $os, $host['id']]);
     // Andere versie dan vorige keer: bijgewerkt (met de knop, automatisch, via de add-on winkel of met de hand) → info
-    $host['os'] = (string) (q('SELECT os FROM hosts WHERE id = ?', [$host['id']])->fetchColumn() ?: '');   // de vorige stand (staat niet in het rapport)
+    $host['os'] = $prevOs;   // de vorige stand (staat niet in het rapport)
     AgentTakeover::noteSwitch($host, $os, $agentVersion);   // 1.344.0: de Go-agent nam over, of de bash-agent is terug
     if ($agentVersion !== null && $host['agent_version'] !== null && $agentVersion !== $host['agent_version'] && ($host['os'] === $os || ($host['os'] !== AgentTakeover::OS && $os !== AgentTakeover::OS))) {
         $from = (string) $host['agent_version'];

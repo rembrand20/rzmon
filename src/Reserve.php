@@ -982,7 +982,10 @@ final class Reserve
                     $why[] = $fl['text'];
                 } else {
                     $level = $level === 'bad' ? 'bad' : 'warn';
-                    $why[] = $fl['text'] ?? t('andere versie ({a} en {b})', ['a' => RZMON_VERSION, 'b' => $otherV]);
+                    // 1.410.0: zeg welke kant achterloopt (de Standby kan ook al nieuwer zijn dan de Active)
+                    $why[] = $role === 'primary' && version_compare($otherV, RZMON_VERSION, '>')
+                        ? t('de Standby draait al {b}, de Active nog {a}: werk de Active bij', ['a' => RZMON_VERSION, 'b' => $otherV])
+                        : ($fl['text'] ?? t('andere versie ({a} en {b})', ['a' => RZMON_VERSION, 'b' => $otherV]));
                 }
             }
         }
@@ -1115,7 +1118,8 @@ final class Reserve
     private static function followCheck(): void
     {
         $rv = (string) setting('reserve_version', '');
-        if (!self::followOn() || $rv === '' || $rv === RZMON_VERSION) {
+        // 1.410.0: alleen als de Standby ouder is; is hij nieuwer (eerst daar bijgewerkt), dan is er niets in te halen
+        if (!self::followOn() || $rv === '' || version_compare($rv, RZMON_VERSION, '>=')) {
             return;
         }
         $due = self::versionSince() + self::followMinutes() * 60 + 3600;

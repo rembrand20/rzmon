@@ -13206,4 +13206,8 @@ return [
     'na hooguit 30 minuten gaat het toch door' => 'after at most 30 minutes it runs anyway',
     'De schijf is bijna vol: de agent houdt zijn wachtrijen klein. Maak ruimte vrij.' => 'The disk is almost full: the agent keeps its queues small. Free up space.',
     'softwarelijst' => 'software list',
+    'Agents verbinden weer' => 'Agents are connecting again',
+    'RzSense kreeg van {from} tot {to} van geen enkele agent een rapport ({n} agents). Dan lag het aan RzSense zelf of de weg ernaartoe (proxy, tunnel, netwerk), niet aan de servers. De agents verbinden weer.' => 'RzSense received no report from any agent from {from} to {to} ({n} agents). So the cause was RzSense itself or the route to it (proxy, tunnel, network), not the servers. The agents are connecting again.',
+    'herhalingen tellen pas als er clients zijn' => 'retransmissions only count once there are clients',
+    'de Standby draait al {b}, de Active nog {a}: werk de Active bij' => 'the Standby already runs {b}, the Active still {a}: update the Active',
 ];
