@@ -44,6 +44,9 @@ final class AgentDaemon
                 'ok' => !empty($r['ok']), 'busy' => !empty($r['busy']), 'next' => $i($r['next'] ?? 0)],
             'poll' => ['every' => $i($p['every'] ?? 0), 'last' => $i($p['last'] ?? 0), 'state' => $s($p['state'] ?? '', 160), 'n' => $i($p['n'] ?? 0), 'kicks' => $i($p['kicks'] ?? 0)],
             'watch' => $s($d['watch'] ?? '', 20), 'conns' => $conns, 'queue' => $i($d['queue'] ?? 0),
+            'limits' => is_array($d['limits'] ?? null) ? ['cpu' => $i($d['limits']['cpu'] ?? 0), 'mem' => $i($d['limits']['mem'] ?? 0),   // 1.408.0
+                'src' => in_array($d['limits']['src'] ?? '', ['rzsense', 'lokaal', 'standaard'], true) ? (string) $d['limits']['src'] : '',
+                'ok' => !empty($d['limits']['ok']), 'err' => $s($d['limits']['err'] ?? ''), 'restart_mb' => $i($d['limits']['restart_mb'] ?? 0)] : null,
             'exe' => preg_match('/^[0-9a-f]{64}$/', (string) ($d['exe'] ?? '')) ? (string) $d['exe'] : '',
             'arch' => in_array($d['arch'] ?? '', [...AgentShadow::ARCHS, 'windows'], true) ? (string) $d['arch'] : ''];
     }

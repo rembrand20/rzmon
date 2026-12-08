@@ -12,7 +12,7 @@ const API_GET = [
     'insight_analyses', 'insights', 'ip_info', 'ip_timeline', 'ipintel_status', 'log_context', 'log_export', 'log_facets', 'log_found', 'log_browse_get', 'job_status', 'proxy_overview', 'proxy_stats',
     'log_overview', 'log_search', 'log_source_lines', 'log_sources', 'log_library', 'log_watches', 'mds', 'my_access', 'my_logins', 'net_devices', 'net_discover',
     'net_domains', 'net_dpi', 'net_traffic_device', 'path_info', 'paths', 'speed', 'podman', 'pve_overview', 'pw_reset_info', 'quiet_get', 'report',
-    'report_preview', 'reports_get', 'rev', 'security', 'self_status', 'sessions', 'sessions_all', 'settings', 'settings_health', 'settings_tiles', 'setup_info',
+    'report_preview', 'reports_get', 'rev', 'security', 'self_status', 'sessions', 'sessions_all', 'settings', 'settings_health', 'settings_tiles', 'setup_info', 'resources',
     'smart_proposals', 'snmp_discover', 'snmp_global', 'ssh_sessions', 'state', 'stats', 'status_get', 'screen_get', 'stealth_info', 'templates', 'ti_status',
     'trends', 'truenas_overview', 'update_info', 'update_status', 'users', 'vuln_csv', 'vuln_detail', 'vuln_packages', 'vuln_sbom', 'vuln_search', 'vuln_software', 'vuln_upgrade_status', 'vuln_where',
     'vulns', 'weblog_status', 'le_info', 'le_status',
@@ -98,7 +98,7 @@ if ($method !== 'GET') {
 // tot dit verzoek klaar is; één trage pagina maakte zo alles traag.
 if ($method === 'GET' && in_array($action, ['advice_hub', 'insights', 'insight_analyses', 'trends', 'home', 'self_status', 'state', 'availability', 'containers', 'path_info', 'paths', 'ai_get', 'rev', 'contacts', 'alerts', 'ids', 'ids_incident_info', 'ids_flows', 'ids_band', 'ids_attack_flow', 'ids_ip_events', 'ssh_sessions', 'edr_feed', 'ids_anom', 'ids_mitre', 'ids_protect', 'ip_info',
     'ids_access', 'harden_detail', 'ip_timeline', 'check_info', 'history', 'stats', 'analytics', 'vulns', 'vuln_packages', 'vuln_detail', 'vuln_search', 'vuln_where', 'vuln_software', 'vuln_csv', 'net_devices', 'pve_overview', 'truenas_overview', 'incidents', 'incident_info', 'report',
-    'smart_proposals', 'setup_info', 'settings', 'edr_rules', 'ti_status'], true)) {
+    'smart_proposals', 'setup_info', 'resources', 'settings', 'edr_rules', 'ti_status'], true)) {
     session_write_close();
 }
 // Wijzigingslogboek (1.97.0): instellingen vóór en na elke wijziging van een beheerder vergelijken

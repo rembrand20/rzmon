@@ -47,6 +47,7 @@ func daemonSnap() map[string]any {
 		"watch":  watch,
 		"conns":  connSnapshot(),
 		"queue":  queueLen(),
+		"limits": limitsReport(), // 0.49.0
 		"exe":    selfSHA(),
 		"arch":   goArch(),
 		"remote": readState("update.last"),
@@ -168,6 +169,20 @@ func printWorkers() {
 	since := num(m, "started")
 	fmt.Printf("\nDaemon:       %s · pid %d · %d MB · draait sinds %s (%s)%s\n", m["kind"], num(m, "pid"), num(m, "mem_mb"),
 		time.Unix(since, 0).Format("2 Jan 15:04"), strings.TrimSuffix(ago(since), " geleden"), map[bool]string{true: " · ⚠ geen nieuwe stand (draait hij nog?)", false: ""}[m["stale"] == true])
+	if l := subMap(m, "limits"); len(l) > 0 { // 0.49.0
+		gr := func(n int64, unit string) string {
+			if n <= 0 {
+				return "geen"
+			}
+			return fmt.Sprintf("%d%s", n, unit)
+		}
+		ok := "✔"
+		if b, _ := l["ok"].(bool); !b {
+			ok = "✘ " + fmt.Sprint(l["err"])
+		}
+		fmt.Printf("Grenzen:      CPU %s van één core · geheugen %s · opnieuw starten boven %d MB (%s) %s\n",
+			gr(num(l, "cpu"), "%"), gr(num(l, "mem"), " MB"), num(l, "restart_mb"), l["src"], ok)
+	}
 	r, p := subMap(m, "rounds"), subMap(m, "poll")
 	fmt.Println("Workers")
 	st := "✔"

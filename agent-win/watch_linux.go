@@ -414,7 +414,7 @@ func watchEnsure() {
 		}
 		_, _ = run(10*time.Second, "systemctl", "reset-failed", watchUnit)
 		_, _ = run(20*time.Second, "systemd-run", "--quiet", "--collect", "--unit="+watchUnit, "--description=RzSense Go-agent: Realtime en endpoint-sensoren",
-			"--property=Restart=always", "--property=RestartSec=15", "--setenv=RZSENSE_DATA="+dataDir(), self, "watch")
+			"--property=Restart=always", "--property=RestartSec=15", "--property=Nice=10", "--setenv=RZSENSE_DATA="+dataDir(), self, "watch")
 	case !want && active:
 		_ = systemctlDo("stop", watchUnit)
 	}

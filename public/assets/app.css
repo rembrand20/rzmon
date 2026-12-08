@@ -452,7 +452,20 @@ ol.steps li { margin-bottom: .45rem; }
 /* 1.381.0: statuschip, "volledig verbonden", en het overzetten op Servers */
 .al-h-l { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
 .al-chip { height: 1.35rem; font-size: .72rem; }
-.al-kind { font-weight: 600; }   /* 1.407.0: daemon of bash-agent */
+.al-kind { font-weight: 600; }
+/* 1.408.0: Systeem → Resources */
+.res-tips { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .4rem; }
+.res-tips li { padding: .5rem .7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: .88rem; }
+.res-tips li.lvl1 { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+.res-tips li.lvl2 { border-color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, var(--card)); }
+.res-bar { display: inline-block; width: 9rem; max-width: 40vw; height: .55rem; border-radius: 99px; background: color-mix(in srgb, var(--text) 12%, transparent); vertical-align: middle; overflow: hidden; }
+.res-bar i { display: block; height: 100%; border-radius: 99px; background: var(--ok); }
+.res-bar.warn i { background: var(--warn); }
+.res-bar.bad i { background: var(--crit); }
+.res-kv th { white-space: nowrap; }
+.res-top { margin: .2rem 0 .8rem; padding-left: 1.3rem; }
+.res-top li span:first-child { display: inline-block; min-width: 9rem; }
+.res-top li b { margin-right: .25rem; }   /* 1.407.0: daemon of bash-agent */
 .al-go { font-size: .86rem; padding: .55rem .75rem; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2); overflow-wrap: anywhere; }
 .al-go.ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 .al-go-act { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: center; margin-top: .4rem; }

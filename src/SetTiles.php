@@ -211,6 +211,11 @@ final class SetTiles
                 $b = (int) q('SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()')->fetchColumn();
                 return ['t' => t('database {n} MB', ['n' => (int) round($b / 1048576)]) . ' · ' . t('{d} dagen bewaard', ['d' => (int) setting('retention_days', '30')]), 'on' => null];
             },
+            'resources' => static function () {   // 1.408.0
+                $st = SelfStatus::get();
+                $p = static fn($x) => is_array($x) && isset($x['pct']) ? (int) round((float) $x['pct']) . '%' : '–';
+                return ['t' => t('CPU {c} · geheugen {m} · schijf {d}', ['c' => $p($st['cpu']), 'm' => $p($st['mem']), 'd' => $p($st['disk'])]), 'on' => null];
+            },
             'actlog' => static function () {
                 $n = self::n('SELECT COUNT(*) FROM change_log WHERE at >= ?', [date('Y-m-d 00:00:00')]);
                 return ['t' => $n === 1 ? t('1 wijziging vandaag') : t('{n} wijzigingen vandaag', ['n' => $n]), 'on' => null];

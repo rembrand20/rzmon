@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -234,6 +235,10 @@ func (a *agentService) Execute(_ []string, req <-chan svc.ChangeRequest, st chan
 }
 
 func runService() error {
+	// 0.49.0: een zachte geheugengrens voor Go (de vuilnisman werkt harder in de buurt), tenzij GOMEMLIMIT al gezet is
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(96 << 20)
+	}
 	if l, err := eventlog.Open(serviceName); err == nil {
 		evlog = l
 		defer l.Close()

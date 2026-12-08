@@ -124,6 +124,56 @@ final class Perf
     }
 
     /**
+     * 1.408.0: elke nacht (3:00–3:59, één keer per dag) de vrije ruimte in grote tabellen teruggeven aan de schijf, zonder
+     * klik. Alleen tabellen met minstens 64 MB én een vijfde vrij, hooguit drie per nacht en hooguit vijf minuten; niet op
+     * de Standby. Uit: Instellingen → Systeem → Database en server (db_auto_optimize).
+     * @return array<int, array{name: string, before: int, after: int}>|null null = niet gedaan (niet de tijd, uit, of niets te winnen)
+     */
+    public static function autoOptimize(?int $now = null): ?array
+    {
+        $now ??= time();
+        if (setting('db_auto_optimize', '1') !== '1' || (int) date('G', $now) !== 3 || setting('perf_auto_opt_day', '') === date('Y-m-d', $now)
+            || Reserve::passive()) {
+            return null;
+        }
+        save_setting('perf_auto_opt_day', date('Y-m-d', $now));
+        $todo = self::optimizeCandidates();
+        if (!$todo) {
+            return null;
+        }
+        @set_time_limit(600);
+        $start = microtime(true);
+        $out = [];
+        foreach ($todo as $t) {
+            if (microtime(true) - $start > 300) {
+                break;
+            }
+            db()->query('OPTIMIZE TABLE `' . $t['name'] . '`')->fetchAll();
+            $after = (int) q('SELECT data_length + index_length FROM information_schema.TABLES WHERE table_schema = DATABASE() AND table_name = ?', [$t['name']])->fetchColumn();
+            $out[] = ['name' => $t['name'], 'before' => $t['bytes'], 'after' => $after];
+        }
+        save_setting('perf_auto_opt_last', (string) json_encode(['at' => now(), 'tables' => $out]));
+        save_setting('perf_optimized_at', now());
+        return $out;
+    }
+
+    /**
+     * 1.408.0: welke tabellen het waard zijn (minstens 64 MB vrij én een vijfde van de tabel), de meeste winst eerst
+     * @return list<array{name: string, bytes: int, free: int}>
+     */
+    public static function optimizeCandidates(int $minFree = 64 << 20, int $max = 3): array
+    {
+        $out = [];
+        foreach (q('SELECT table_name AS name, data_length + index_length AS bytes, data_free AS free FROM information_schema.TABLES
+                    WHERE table_schema = DATABASE() AND data_free >= ? ORDER BY data_free DESC', [$minFree])->fetchAll() as $t) {
+            if (preg_match('/^[a-z0-9_]+$/', (string) $t['name']) && (int) $t['free'] * 5 >= (int) $t['bytes'] && count($out) < $max) {
+                $out[] = ['name' => (string) $t['name'], 'bytes' => (int) $t['bytes'], 'free' => (int) $t['free']];
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Database optimaliseren: de grootste tabellen opnieuw opbouwen (ruimte van verwijderde rijen terug, indexen weer
      * compact). Alleen tabellen van meer dan 1 MB met ongebruikte ruimte; duurt even, dus niet tijdens een cron-ronde.
      * @return array<int, array{name: string, before: int, after: int}>

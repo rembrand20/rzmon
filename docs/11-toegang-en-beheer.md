@@ -1270,6 +1270,32 @@ Statuspagina en schermlink*.
 - Wil je hem van buiten openen, zet dan `/status.php` door in je reverse proxy. Staat *Beheer alleen via https* aan, dan
   stuurt RzSense de statuspagina op het externe adres niet door naar het beheeradres.
 
+## Resources: CPU, geheugen en schijf
+
+Onder **Instellingen → Systeem → Resources** zie je in één overzicht hoeveel RzSense zelf en de agents gebruiken:
+
+- **Advies bovenaan**, van belangrijk naar goed om te weten: bijvoorbeeld een cron-ronde die te lang duurt, ruimte in de
+  database die vrij kan, of een Go-agent die veel geheugen gebruikt.
+- **RzSense-server**: CPU, geheugen en schijf, of PHP-OPcache aan staat (voor de webserver en voor de planner), hoeveel
+  geheugen een PHP-proces mag en hoeveel PHP-processen er tegelijk mogen.
+- **Cron-ronde** en **agentrapporten verwerken**: hoe lang ze duren en welke onderdelen het zwaarst zijn (laatste 24 uur).
+- **Database**: de grootte, de groei per dag en de vrije ruimte in tabellen.
+- **Agents**: per server welke agent het werk doet, hoeveel geheugen de Go-agent gebruikt, hoe lang een ronde duurt en
+  welke grenzen er gelden.
+
+**Elke nacht opschonen.** Na het opruimen van oude meetwaarden houdt de database de ruimte vaak vast. Staat **Elke nacht
+automatisch opschonen** aan (*Systeem → Database en server*, standaard aan), dan geeft RzSense die ruimte rond 3:00
+terug aan de schijf: alleen tabellen met minstens 64 MB vrij én een vijfde van de tabel, hooguit drie per nacht en
+hooguit vijf minuten. De Standby doet dit niet.
+
+**Grenzen voor de Go-agent.** Onder *Instellingen → Agents → Standaardinstellingen* staat hoeveel de Go-agent op een
+server mag gebruiken: standaard **50% van één core** en **384 MB** geheugen (0 = geen grens). Zie
+[De Linux-agent](05-linux-agent.md#grenzen-cpu-en-geheugen).
+
+**In een container** rekent RzSense zelf uit hoeveel PHP-processen er tegelijk mogen: één per 256 MB geheugen, tussen
+3 en 12. Zelf vastzetten kan met `RZMON_FPM_CHILDREN`. De planner draait met opcache (een cache in `/tmp`), zodat de code
+niet elke minuut opnieuw vertaald wordt. Bij een gewone installatie geeft de pagina het advies om dat zelf aan te zetten.
+
 ## Databasewachtwoord vernieuwen
 
 Op *Instellingen → Systeem → Database en server → Database* staat **Databasewachtwoord vernieuwen** (alleen

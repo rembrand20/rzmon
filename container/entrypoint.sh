@@ -29,6 +29,20 @@ if ! openssl list -kem-algorithms 2>/dev/null | grep -qi 'ML-KEM-768'; then
     echo "[rzsense] OpenSSL kent geen ML-KEM: https zonder post-quantum sleuteluitwisseling" >&2
 fi
 
+# 1.408.0: hoeveel php-fpm-processen tegelijk: één per 256 MB geheugen (van de container, anders van de machine), 3 tot 12.
+# Zelf vastzetten kan met RZMON_FPM_CHILDREN (een getal).
+if ! [[ "${RZMON_FPM_CHILDREN:-}" =~ ^[0-9]+$ ]] || [ "${RZMON_FPM_CHILDREN}" -lt 1 ]; then
+    mem_mb=0
+    if read -r cg </sys/fs/cgroup/memory.max 2>/dev/null && [[ "$cg" =~ ^[0-9]+$ ]]; then mem_mb=$((cg / 1048576)); fi
+    if [ "$mem_mb" -le 0 ]; then
+        while read -r k v _; do [ "$k" = MemTotal: ] && mem_mb=$((v / 1024)) && break; done </proc/meminfo
+    fi
+    RZMON_FPM_CHILDREN=$((mem_mb / 256))
+    [ "$RZMON_FPM_CHILDREN" -lt 3 ] && RZMON_FPM_CHILDREN=3
+    [ "$RZMON_FPM_CHILDREN" -gt 12 ] && RZMON_FPM_CHILDREN=12
+fi
+export RZMON_FPM_CHILDREN
+
 pids=()
 stop() {
     for p in "${pids[@]}"; do kill -TERM "$p" 2>/dev/null || true; done
@@ -43,6 +57,10 @@ nginx -e /dev/stderr -c /tmp/rzsense-nginx.conf -g 'daemon off;' &
 pids+=($!)
 
 # 3. de planner: elke minuut, op de hele minuut (cron/run.php houdt zelf bij of een vorige ronde nog loopt)
+# 1.408.0: met opcache (een cache op schijf in /tmp): de planner hoeft de code niet elke minuut opnieuw te vertalen.
+# Ook voor de processen die hij zelf start (AI, relays); de tijdstempels worden gecontroleerd, dus nooit verouderde code.
+mkdir -p /tmp/rzsense-opcache
+export PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-/usr/local/etc/php/conf.d}:$APP/container/cli"
 (
     while :; do
         sleep $((60 - $(date +%s) % 60))

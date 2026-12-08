@@ -1771,7 +1771,12 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <label class="switch"><input type="checkbox" name="agent_auto_update"><span></span> <?= th('Agents automatisch bijwerken') ?></label>
           <label class="switch"><input type="checkbox" name="go_auto"><span></span> <?= th('Automatisch overstappen op de Go-agent') ?></label>
           <p class="muted small" style="margin:.2rem 0 0"><?= th('Een Linux-server met de bash-agent installeert zelf de Go-agent (alleen met een kloppende handtekening), die eerst als proef meedraait. Na een goede proef neemt de Go-agent het werk over, en na 5 dagen zonder terugval wordt de bash-agent opgeruimd. Bij elke stap krijg je een melding. Niet voor de Home Assistant-add-on, relays en TrueNAS.') ?></p>
-          <label style="margin-top:.9rem"><?= th('⏱ Agents rapporteren standaard elke') ?>
+          <label style="margin-top:.9rem"><?= th('🧮 De Go-agent mag hooguit … % van één core gebruiken') ?>
+            <input type="number" name="agent_cpu_quota" min="0" max="400" style="max-width:8rem"></label>
+          <label><?= th('🧠 … en hooguit … MB geheugen') ?>
+            <input type="number" name="agent_mem_max" min="0" max="8192" step="32" style="max-width:8rem">
+            <span class="muted small"><?= t('Standaard 50% en 384 MB; 0 = geen grens. Systemd remt de agent dan af (CPU) of houdt hem binnen het geheugen; zware taken zoals updates en virusscans draaien apart en vallen hier niet onder. Per server anders: <code>RZSENSE_CPU_QUOTA</code> en <code>RZSENSE_MEM_MAX</code> in het instellingenbestand op die server (dat wint).') ?></span></label>
+          <label><?= th('⏱ Agents rapporteren standaard elke') ?>
             <select name="agent_tick"><option value="30"><?= th('30 seconden') ?></option><option value="60"><?= th('60 seconden') ?></option><option value="120"><?= th('2 minuten') ?></option><option value="300"><?= th('5 minuten') ?></option></select>
             <span class="muted small"><?= t('Per server anders in te stellen in de <i>Agent Manager</i>. 30 s werkt met de systemd-timer (agent 1.41.0+); via cron of op TrueNAS minimaal elke minuut.') ?></span></label>
           <label><?= th('Agent offline na … minuten zonder rapport') ?><input type="number" name="agent_stale_minutes" min="1"></label>
@@ -2228,7 +2233,14 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
       <div data-sk="dbuse" class="card need-admin" id="dbuse-card">
         <h2>📊 <?= th('Gebruik van de database') ?></h2>
         <?= xp(t('Hoe groot de database is, welke tabellen het meeste ruimte gebruiken en hoe druk de verbindingen zijn.'), t('<b>Wat het doet:</b> per tabel de grootte en het aantal rijen, en hoeveel databaseverbindingen RzSense gebruikt. <b>Zo stel je het in:</b> is een tabel opvallend groot, verkort dan de bewaartermijn bij <i>Opslag</i>. <b>Goed om te weten:</b> na het opruimen geeft de database ruimte vaak pas vrij na optimaliseren: de knop <i>🧹 Database optimaliseren</i> hieronder.')) ?>
+        <label class="switch"><input type="checkbox" name="db_auto_optimize"><span></span> <?= th('Elke nacht automatisch opschonen') ?></label>
+        <p class="muted small" style="margin:.2rem 0 .8rem"><?= th('Rond 3:00 geeft RzSense de vrije ruimte in grote tabellen (minstens 64 MB en een vijfde van de tabel) terug aan de schijf, hooguit drie tabellen per nacht.') ?></p>
         <div id="dbuse-body"><p class="muted"><?= th('Laden…') ?></p></div>
+      </div>
+      <div data-sk="resources" class="card need-admin" id="resources-card">
+        <h2>🧮 <?= th('Resources') ?> <button type="button" class="btn small-btn" id="resources-reload" title="<?= th('Vernieuwen') ?>">🔄</button></h2>
+        <?= xp(t('Hoeveel CPU, geheugen en schijf RzSense zelf en de agents gebruiken, met advies.'), t('<b>Wat het doet:</b> één overzicht van de RzSense-server (CPU, geheugen, schijf, PHP en de cron-ronde), de database (grootte, groei en wat er vrij kan) en per agent hoeveel geheugen de Go-agent gebruikt en hoe lang een ronde duurt. <b>Zo stel je het in:</b> volg het advies bovenaan. De grenzen voor de Go-agent stel je in bij <i>Agents → Standaardinstellingen</i>. <b>Goed om te weten:</b> de cijfers over de cron en de rapporten gaan over de laatste 24 uur.')) ?>
+        <div id="resources-body"><p class="muted"><?= th('Laden…') ?></p></div>
       </div>
       <div data-sk="perf" class="card need-admin" id="perf-card">
         <h2>🚀 <?= th('Prestaties') ?> <button type="button" class="btn small-btn" id="perf-reload" title="<?= th('Vernieuwen') ?>">🔄</button></h2>

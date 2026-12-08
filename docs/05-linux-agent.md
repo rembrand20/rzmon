@@ -932,6 +932,24 @@ In de **Agent Manager** staat dat bij een server waar de Go-agent het werk doet 
 server naast het ondertekende bestand dat hij zelf aanbiedt) en de laatste **verbindingstest**. Met **🔎 Nu testen** voert
 de agent `rzsense connect` en `rzsense test` uit; binnen ongeveer 15 seconden staat de uitkomst erbij.
 
+### Grenzen: CPU en geheugen
+
+De daemon van de Go-agent mag de server die hij bewaakt nooit zwaar belasten. Standaard geldt:
+
+- **CPU:** hooguit **50% van één core** (`CPUQuota`); daarboven remt systemd hem af.
+- **Geheugen:** systemd remt boven tweederde van de grens (`MemoryHigh`) en stopt hem boven **384 MB** (`MemoryMax`);
+  hij start dan vanzelf opnieuw. Zelf let de agent er ook op: Go ruimt eerder op boven 96 MB, en boven 256 MB start de
+  daemon na de ronde opnieuw.
+- De **watcher** (Realtime en endpoint-sensoren) draait met een lagere voorrang (`Nice=10`).
+- Zware taken zoals updates, de IDS-scan en virusscans draaien al in eigen systemd-eenheden met de laagste voorrang en
+  vallen niet onder deze grenzen.
+
+Je verandert de grenzen voor alle servers onder **Instellingen → Agents → Standaardinstellingen** (0 = geen grens). Voor
+één server zet je `RZSENSE_CPU_QUOTA=…` (procent) en `RZSENSE_MEM_MAX=…` (MB) in het instellingenbestand op die server;
+dat wint altijd. De daemon zet de grenzen op de lopende dienst (`systemctl set-property --runtime`): er verandert niets
+op schijf, en na een herstart zet hij ze opnieuw. `sudo rzsense status` toont ze bij **Grenzen**, en
+*Instellingen → Systeem → Resources* per server.
+
 ### Overnemen: de Go-agent doet het werk
 
 In het blok **🧪 Go-agent** staat de knop **Overnemen** zodra het veilig kan. RzSense staat het toe als:

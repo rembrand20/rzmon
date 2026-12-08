@@ -243,6 +243,9 @@ podman build -f container/Containerfile -t localhost/rzsense .
   [Linux-agent](05-linux-agent.md) op de host voor de echte cijfers.
 - **Het certificaat van de nooddeur** wordt bij het starten aangemaakt (2 jaar geldig) en vernieuwd als het binnen
   30 dagen verloopt.
+- **Zuinig met geheugen:** het aantal PHP-processen tegelijk hangt af van het geheugen (één per 256 MB, 3 tot 12; zelf
+  vastzetten met `RZMON_FPM_CHILDREN`), en de planner draait met opcache. Zie
+  [Resources](11-toegang-en-beheer.md#resources-cpu-geheugen-en-schijf).
 - **Zonder host-netwerk** (bijvoorbeeld met `-p 8080:8080`) werken UniFi, ping en SNMP nog, maar ARP-ontdekking en
   LLDP niet.
 

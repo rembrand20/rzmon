@@ -367,9 +367,6 @@ func roundsAsProcess() bool {
 	return conf["RZSENSE_ROUNDS"] == "process"
 }
 
-// memLimit: gebruikt de daemon meer, dan na de ronde opnieuw starten (een lek mag nooit de server raken)
-const memLimit = 512 << 20
-
 // pollLoop: doet de Go-agent het werk, dan elke paar seconden vragen of er iets klaarstaat; zo ja, kick
 func pollLoop(ctx context.Context, off time.Duration, kick chan<- struct{}) {
 	last := ""
@@ -457,6 +454,8 @@ func cmdDaemon() int {
 	dState.mu.Lock()
 	dState.started, dState.kind, dState.next = time.Now(), kind, nextRound(time.Now(), time.Minute, off)
 	dState.mu.Unlock()
+	goMemSoft() // 0.49.0: grenzen (limits_linux.go)
+	applyLimits()
 	kick := make(chan struct{}, 1)
 	daemonKick = kick
 	go pollLoop(ctx, off, kick)
@@ -469,6 +468,7 @@ func cmdDaemon() int {
 		dState.mu.Unlock()
 		writeDaemonSnap() // 0.41.0: de stand voor rzsense status
 	}, round, func() string {
+		applyLimits() // 0.49.0: veranderd in RzSense of in het instellingenbestand? Dan meteen
 		if s := exeStamp(self); s != "" && s != stamp {
 			return "nieuwe versie van de agent"
 		}

@@ -400,6 +400,14 @@ try {
     cron_err('Slimme voorstellen', $e);
 }
 Perf::lap('slim');
+// 1.408.0: 's nachts de vrije ruimte in grote tabellen teruggeven aan de schijf (hooguit drie tabellen, vijf minuten)
+try {
+    if ($opt = Perf::autoOptimize()) {
+        echo date('c') . ' database opgeschoond: ' . implode(', ', array_column($opt, 'name')) . "\n";
+    }
+} catch (Throwable $e) {
+    cron_err('Database opschonen', $e);
+}
 // Achtergrondtaken die te lang niet lukken: één melding, en een ✅ als het weer lukt (Instellingen → Systeem → Verbindingen en taken)
 try {
     if ($msg = Tasks::watch()) {
@@ -409,6 +417,11 @@ try {
     cron_err('Taken', $e);
 }
 Perf::lap('taken');
+// 1.408.0: draait de planner met opcache? (voor Instellingen → Systeem → Resources; alleen opslaan als het verandert)
+$cronOpc = function_exists('opcache_get_status') && is_array($opc = @opcache_get_status(false)) && !empty($opc['opcache_enabled']) ? '1' : '0';
+if (setting('cron_opcache', '') !== $cronOpc) {
+    save_setting('cron_opcache', $cronOpc);
+}
 // Gezondheid van RzSense zelf (1.96.0): dagelijks de grootte van de database, en hoe lang deze ronde duurde
 try {
     SelfCheck::daily();

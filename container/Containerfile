@@ -28,7 +28,7 @@ COPY container/entrypoint.sh /usr/local/bin/rzsense-entrypoint
 
 RUN set -eux; \
     find /usr/local/etc/php-fpm.d -type f ! -name zz-rzsense.conf -delete; \
-    php-fpm -t; \
+    RZMON_FPM_CHILDREN=12 php-fpm -t; \
     rm -rf /opt/rzsense/.git /opt/rzsense/config.php /opt/rzsense/tests /opt/rzsense/docs-shots; \
     chmod 0755 /usr/local/bin/rzsense-entrypoint; \
     mkdir -p /var/lib/rzmon; chown www-data:www-data /var/lib/rzmon; chmod 0770 /var/lib/rzmon

@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
 - **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 - **1.405.0**: **Tegels met de stand van elk onderdeel**: in het groepsoverzicht van de Instellingen zie je meteen wat aan staat, hoeveel er is en wanneer het laatst gebeurde.
 - **1.404.0**: **Hartmonitor voor de Standby**: een piek per minuut, een aftelring tot de volgende controle of overname, en een gesprekslog.
-- **1.403.0**: **Hartslag van de Standby**: elke minuut, zichtbaar als strook over 24 uur, met de stappen naar overnemen en een vroege waarschuwing.
+
+## 1.408.0 – 2026-12-08
+### Nieuw
+- **Resources** onder *Instellingen → Systeem*: in één overzicht hoeveel CPU, geheugen en schijf RzSense zelf en de agents gebruiken, met advies bovenaan. Je ziet de RzSense-server (CPU, geheugen, schijf, PHP-OPcache voor de webserver en de planner), hoe lang de cron-ronde en het verwerken van agentrapporten duren en welke onderdelen het zwaarst zijn, de database (grootte, groei, vrije ruimte) en per agent het geheugen van de Go-agent, de duur van een ronde en de grenzen. Ook als tegel in het groepsoverzicht.
+- **Grenzen voor de Go-agent, standaard aan** (Go-agent 0.49.0 nodig): hooguit 50% van één core en 384 MB geheugen per server. Aan te passen onder *Instellingen → Agents → Standaardinstellingen* (0 = geen grens); per server winnen `RZSENSE_CPU_QUOTA` en `RZSENSE_MEM_MAX` in het instellingenbestand op die server.
+- **Elke nacht de database opschonen** (standaard aan, *Systeem → Database en server*): rond 3:00 geeft RzSense de vrije ruimte in grote tabellen terug aan de schijf, hooguit drie tabellen en vijf minuten per nacht. Niet op de Standby.
+- **Container zuiniger**: het aantal PHP-processen tegelijk hangt nu af van het geheugen (één per 256 MB, 3 tot 12; vastzetten met `RZMON_FPM_CHILDREN`), en de planner draait met opcache, zodat de code niet elke minuut opnieuw vertaald wordt.
+- Nieuwe Go-agent 0.49.0.
 
 ## 1.407.0 – 2026-12-07
 ### Nieuw

@@ -107,7 +107,7 @@ Wat je verandert, wordt meteen opgeslagen. Bovenaan, naast het kruimelpad, zie j
 | | **Toegang tot RzSense** | Inloggen · Beheer van buiten · Certificaten (SSL/TLS) · Gebruikers |
 | | **Koppelingen** | Home Assistant (MQTT) · AI-advies · REST API |
 | | **Weergave en delen** | Weergave · Statuspagina en schermlink |
-| | **Systeem** | Bijwerken · Back-up · Standby-RzSense · Database en server · Prestaties en fouten · Achtergrondtaken · Logboek · Exporteren en importeren |
+| | **Systeem** | Bijwerken · Back-up · Standby-RzSense · Database en server · Resources · Prestaties en fouten · Achtergrondtaken · Logboek · Exporteren en importeren |
 
 *Alle checks* staat als tabblad op de pagina **Servers**, de NIS2-instellingen op het tabblad **Instellingen** van
 **Compliance**. Een oud adres (bijvoorbeeld in een melding of een bladwijzer) gaat vanzelf naar de nieuwe plek.

@@ -13,6 +13,9 @@ defined('RZ_API') || exit;
 
 switch ($action) {
     // ---------------------------------------------------------------- 1.323.0: Aan de slag (wizard en checklist; alleen advies)
+    case 'resources':   // 1.408.0: Instellingen → Systeem → Resources
+        out(Resources::report());
+
     case 'onboard_get':
         out(Onboard::data());
 

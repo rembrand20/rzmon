@@ -4645,6 +4645,42 @@ $kd[] = agent_kind($kdH());
 ok($kd === ['bash', 'bash_proof', 'go', 'daemon', 'go'] && (agent_go_status($kdId)['kind'] ?? '') === 'go', 'Agent Manager: de chip zegt of de daemon of de bash-agent het werk doet: ' . implode(',', $kd));
 q('DELETE FROM agent_data WHERE host_id = ?', [$kdId]);
 q('DELETE FROM hosts WHERE id = ?', [$kdId]);
+// 1.408.0: resources: grenzen voor de Go-agent, 's nachts opschonen en het overzicht
+$rsOld = [setting('agent_cpu_quota', '50'), setting('agent_mem_max', '384'), setting('db_auto_optimize', '1'), setting('perf_auto_opt_day', '')];
+q("INSERT INTO hosts (name, address, mode, agent_seen, os) VALUES ('res-ci', '192.0.2.83', 'agent', ?, 'linux-go')", [now()]);
+$rsId = (int) db()->lastInsertId();
+save_setting('agent_cpu_quota', '50');
+save_setting('agent_mem_max', '384');
+$rsLine = str_contains(agent_tests_text($rsId, true), "0\tlimits\t50\t384");
+save_setting('agent_cpu_quota', '2');
+save_setting('agent_mem_max', '0');
+ok($rsLine && agent_limits() === [10, 0] && str_contains(agent_tests_text($rsId, true), "0\tlimits\t10\t0"), 'resources: de grenzen gaan met de testlijst mee (standaard 50% en 384 MB; te laag wordt het minimum, 0 = geen grens)');
+$rsDm = AgentDaemon::clean(['at' => time(), 'version' => '0.49.0', 'mem_mb' => 41, 'limits' => ['cpu' => 50, 'mem' => 384, 'src' => 'iets', 'ok' => true, 'restart_mb' => 256]]);
+ok(($rsDm['limits']['cpu'] ?? 0) === 50 && ($rsDm['limits']['src'] ?? 'x') === '' && AgentDaemon::clean(['at' => 1])['limits'] === null, 'resources: de grenzen van de daemon worden opgeschoond bewaard');
+AgentData::put($rsId, 'daemon', $rsDm);
+AgentData::put($rsId, 'timing', ['total' => 1234, 'parts' => []]);
+$rsRep = Resources::report();
+$rsMe = array_values(array_filter($rsRep['agents'], static fn($a) => $a['id'] === $rsId));
+ok(count($rsMe) === 1 && $rsMe[0]['kind'] === 'daemon' && $rsMe[0]['mem_mb'] === 41 && $rsMe[0]['ms'] === 1234 && ($rsMe[0]['limits']['mem'] ?? 0) === 384
+    && isset($rsRep['server'], $rsRep['php'], $rsRep['cron'], $rsRep['db']) && $rsRep['tips'] !== [], 'resources: het overzicht kent per agent de soort, het geheugen, de rondeduur en de grenzen, met advies');
+AgentData::put($rsId, 'daemon', ['at' => time(), 'mem_mb' => 230, 'limits' => ['cpu' => 50, 'mem' => 384, 'ok' => false, 'err' => 'Access denied']]);
+$rsTips = implode(' | ', array_column(Resources::tips(['server' => [], 'php' => [], 'cron' => [], 'reports' => [], 'db' => ['candidates' => [], 'auto' => true], 'agents' => Resources::agents()]), 'txt'));
+ok(str_contains($rsTips, '230 MB') && str_contains($rsTips, 'Access denied'), 'resources: advies bij een zware Go-agent en grenzen die niet gezet konden worden: ' . $rsTips);
+save_setting('perf_auto_opt_day', '');
+$rsNoon = Perf::autoOptimize(strtotime('today 12:00'));
+save_setting('db_auto_optimize', '0');
+$rsOff = Perf::autoOptimize(strtotime('today 03:10'));
+save_setting('db_auto_optimize', '1');
+$rsNight = Perf::autoOptimize(strtotime('today 03:10'));
+ok($rsNoon === null && $rsOff === null && setting('perf_auto_opt_day', '') === date('Y-m-d') && Perf::autoOptimize(strtotime('today 03:20')) === null,
+    'resources: opschonen alleen tussen 3 en 4 uur, één keer per nacht, en niet als het uit staat (' . json_encode($rsNight) . ')');
+ok(array_key_exists('resources', SetTiles::all()), 'resources: een tegel in het groepsoverzicht');
+save_setting('agent_cpu_quota', $rsOld[0]);
+save_setting('agent_mem_max', $rsOld[1]);
+save_setting('db_auto_optimize', $rsOld[2]);
+save_setting('perf_auto_opt_day', $rsOld[3]);
+q('DELETE FROM agent_data WHERE host_id = ?', [$rsId]);
+q('DELETE FROM hosts WHERE id = ?', [$rsId]);
 // 1.381.1: systeemmeldingen en log-checks volgen de kanalen per niveau (eerst: alle ingeschakelde kanalen, ook e-mail)
 $ncOld = [setting('notify_channels', ''), setting('email_enabled', '0'), setting('pushover_enabled', '0'), setting('webpush_enabled', '0')];
 save_setting('notify_channels', (string) json_encode(['warn' => ['pushover' => false, 'webpush' => true, 'email' => false, 'webhook' => false],

@@ -353,6 +353,18 @@ function agent_enc_fields(array $host, ?string $agentVersion): array
     return $key === '' || $used === $key ? [] : ['enc_key' => $key];
 }
 
+/**
+ * 1.408.0: de grenzen voor de Go-agent uit Instellingen → Agents → Standaardinstellingen (standaard 50% van één core en
+ * 384 MB). Een waarde buiten het bereik wordt de dichtstbijzijnde grens; 0 = geen grens.
+ * @return array{0: int, 1: int}
+ */
+function agent_limits(): array
+{
+    $cpu = (int) setting('agent_cpu_quota', '50');
+    $mem = (int) setting('agent_mem_max', '384');
+    return [$cpu <= 0 ? 0 : max(10, min(400, $cpu)), $mem <= 0 ? 0 : max(128, min(8192, $mem))];
+}
+
 /** @param bool $secure de lijst gaat versleuteld terug (dan mogen de gegevens voor de waakhond erin) */
 function agent_tests_text(int $hostId, bool $secure = false): string
 {
@@ -369,6 +381,8 @@ function agent_tests_text(int $hostId, bool $secure = false): string
     if ($gh && AgentTakeover::installWanted($gh)) {
         $out[] = implode("\t", [0, 'goauto', 1]);
     }
+    // 1.408.0: grenzen voor de Go-agent (CPU in procent van één core, geheugen in MB; 0 = geen grens): 0 <tab> limits <tab> cpu <tab> mb
+    $out[] = implode("\t", [0, 'limits', ...agent_limits()]);
     // Interval per check voor zware onderdelen (diepere controle, extra tests, logs): id <tab> ival <tab> seconden
     foreach (q("SELECT id, interval_sec FROM checks WHERE host_id = ? AND type IN ('service', 'log') AND enabled = 1", [$hostId]) as $c) {
         $out[] = implode("\t", [$c['id'], 'ival', max(30, (int) $c['interval_sec'])]);

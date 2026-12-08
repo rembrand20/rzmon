@@ -5,6 +5,11 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.49.0 – 2026-12-08
+- **Linux: grenzen voor de daemon, standaard aan.** De daemon zet op zijn eigen dienst hooguit 50% van één core (`CPUQuota`) en 384 MB geheugen (`MemoryHigh` op tweederde, `MemoryMax`), met `systemctl set-property --runtime` (niets op schijf). RzSense kan de waarden voor alle servers veranderen; `RZSENSE_CPU_QUOTA` en `RZSENSE_MEM_MAX` in het instellingenbestand op de server winnen altijd (0 = geen grens). `rzsense status` toont ze bij *Grenzen* en het rapport stuurt ze mee.
+- **Zuiniger met geheugen** (Linux en Windows): een zachte grens voor Go van 96 MB (tenzij `GOMEMLIMIT` gezet is). Op Linux start de daemon nu boven 256 MB opnieuw (was 512 MB).
+- **Linux: de watcher** (Realtime en endpoint-sensoren) draait met `Nice=10`.
+
 ## 0.48.0 – 2026-12-07
 - **Linux: `rzsense setup`.** De Go-agent richt zichzelf in naast de bash-agent, precies zoals het installatiescript: de proefdienst met dezelfde afscherming (ook voor podman en Proxmox), het bewakertje dat terugvalt op de bash-agent, en dan de daemon (met workers en de systemd-watchdog; kan dat niet, dan de timer). De bash-agent 1.128.0 start dit zelf als RzSense automatisch laat overstappen. `rzsense caps` meldt nu ook `setup`.
 - De bedenktijd voor het opruimen van de bash-agent is in RzSense 5 dagen (was 7).

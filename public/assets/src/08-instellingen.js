@@ -900,6 +900,7 @@ const SET_NAV = [
     ['reserve', L('Standby-RzSense'), ['reserve'], L('Een tweede RzSense die een kopie bijhoudt van deze, op een andere machine.')],
     ['db', L('Database en server'), ['dbconn', 'db', 'storage', 'dbuse', 'server', 'syscheck', 'cron'], L('Databaseverbinding, bewaartermijnen, tijdzone, PHP en de systeemcheck.'),
       [['database', L('Database'), ['dbconn', 'db', 'storage', 'dbuse']], ['server', L('Server'), ['server', 'syscheck', 'cron']]]],
+    ['resources', L('Resources'), ['resources'], L('Hoeveel CPU, geheugen en schijf RzSense en de agents gebruiken, met advies.')],   // 1.408.0
     ['perf', L('Prestaties en fouten'), ['perf', 'errors'], L('Hoe snel RzSense is, hoe lang een cron-ronde duurt, de traagste checks en PHP-fouten.')],
     ['conn', L('Achtergrondtaken'), ['conn'], L('Verbindingen en taken die RzSense elke minuut uitvoert.')],   // 1.330.0: was bij Overzicht
     ['actlog', L('Logboek'), ['actlog'], L('Wat er op je servers gebeurde, wie het deed en wat er veranderde, met terugzetten.')],   // 1.395.0: was een eigen pagina
@@ -1199,7 +1200,8 @@ function setLoadSub(sec, cards) {
   if (sec === 'ids_dns') loadDnsbl();
   if (sec === 'prot') loadProt();   // 1.276.0: van de IDS-pagina naar de portal
   if (sec === 'ids_edr' && cards.includes('ids_rules')) { loadEdrRules(); }   // 1.162.0
-  if (sec === 'db' || sec === 'perf') loadSyscheck();   // 1.151.0: systeemcheck, cron, database, prestaties
+  if (sec === 'db' || sec === 'perf') loadSyscheck();
+  if (sec === 'resources') loadResources();   // 1.408.0   // 1.151.0: systeemcheck, cron, database, prestaties
   if (sec === 'db') loadSetupInfo();
 }
 
@@ -3492,6 +3494,68 @@ function perfReport(p) {
       [L('Gemiddeld'), (r) => slow(r.avg, 1000)], [L('Langste'), (r) => slow(r.max, 5000)], [L('Totaal'), (r) => ms(r.total)], [L('Keren'), (r) => r.n.toLocaleString(LOCALE)]])}</details>` : ''}
     ${p.cron.length ? `<details class="small api-docs" open><summary>${L('Onderdelen van een cron-ronde')}</summary>${tbl(p.cron.filter((r) => r.name !== 'start'), [[L('Onderdeel'), (r) => esc(r.name)],
       [L('Per ronde'), (r) => slow(r.per_run, 10000)], [L('Langste'), (r) => slow(r.max, 30000)], [L('Keren'), (r) => r.n.toLocaleString(LOCALE)]])}</details>` : ''}`;
+}
+
+// ---------------------------------------------------------------- 🧮 Systeem → Resources (1.408.0)
+// CPU, geheugen en schijf van RzSense zelf en van de agents, met advies bovenaan
+async function loadResources() {
+  const box = $('#resources-body');
+  if (!box) return;
+  if ($('#resources-reload')) $('#resources-reload').onclick = loadResources;
+  let d;
+  try { d = await api('resources'); } catch (ex) { box.innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; return; }
+  box.innerHTML = resourcesHtml(d);
+}
+
+/** Een balkje met percentage: groen, oranje vanaf 70%, rood vanaf 90% */
+function resBar(pct, label) {
+  if (pct === null || pct === undefined) return `<span class="muted">–</span>`;
+  const p = Math.max(0, Math.min(100, +pct));
+  const cls = p >= 90 ? 'bad' : p >= 70 ? 'warn' : 'ok';
+  return `<span class="res-bar ${cls}" role="img" aria-label="${esc(label)} ${dec(p)}%"><i style="width:${p}%"></i></span> <b>${dec(p)}%</b>`;
+}
+
+function resourcesHtml(d) {
+  const ms = (n) => (n === null || n === undefined ? '–' : n >= 1000 ? dec(n / 1000) + ' s' : `${(+n).toLocaleString(LOCALE)} ms`);
+  const ic = ['ℹ️', '⚠️', '❗'];
+  const tips = `<ul class="res-tips">${(d.tips || []).map((t) => `<li class="lvl${t.lvl}"><span>${ic[t.lvl] || ''}</span> ${esc(t.txt)}</li>`).join('')}</ul>`;
+  const sv = d.server || {};
+  const cpu = sv.cpu || {};
+  const mem = sv.mem || {};
+  const disk = sv.disk || {};
+  const php = d.php || {};
+  const onoff = (v) => (v === true ? `<span class="good-txt">${L('aan')}</span>` : v === false ? `<b class="bad">${L('uit')}</b>` : `<span class="muted">${L('nog niet bekend')}</span>`);
+  const server = `<h3 class="set-sub">🖥️ ${L('RzSense-server')}${sv.approx ? ` <span class="muted small">${L('(gemeten in de container: bij benadering)')}</span>` : ''}</h3>
+    <table class="kv res-kv">
+      <tr><th>${L('CPU')}</th><td>${resBar(cpu.pct, L('CPU'))}${cpu.cores ? ` <span class="muted small">· ${L('{n} core(s)', { n: cpu.cores })}${(cpu.load || []).length ? ` · load ${(cpu.load || []).map((x) => dec(x)).join(' / ')}` : ''}</span>` : ''}</td></tr>
+      <tr><th>${L('Geheugen')}</th><td>${resBar(mem.pct, L('Geheugen'))}${mem.total ? ` <span class="muted small">· ${fmtBytes(mem.used)} ${L('van')} ${fmtBytes(mem.total)}${mem.swap ? ` · swap ${mem.swap}%` : ''}</span>` : ''}</td></tr>
+      <tr><th>${L('Schijf')}</th><td>${resBar(disk.pct, L('Schijf'))}${disk.total ? ` <span class="muted small">· ${fmtBytes(disk.used)} ${L('van')} ${fmtBytes(disk.total)}${disk.full_days ? ' · ' + L('vol over ~{n} dagen', { n: disk.full_days }) : ''}</span>` : ''}</td></tr>
+      <tr><th>PHP</th><td>${L('opcache web')} ${onoff(php.opcache_web)} · ${L('opcache planner')} ${onoff(php.opcache_cron)} · ${L('geheugen per proces')} ${php.mem_limit === '-1' ? L('onbeperkt') : esc(php.mem_limit || '–')}${php.fpm_children ? ` · ${L('{n} PHP-processen tegelijk', { n: php.fpm_children })}` : ''}</td></tr>
+    </table>`;
+  const cr = d.cron || {};
+  const cron = `<h3 class="set-sub">⏱️ ${L('Cron-ronde')} <span class="muted small">${L('(laatste 24 uur)')}</span></h3>
+    <p class="small">${L('Gemiddeld {a} · laatste {l} · {o}× langer dan een minuut', { a: cr.avg !== null && cr.avg !== undefined ? dec(cr.avg) + ' s' : '–', l: cr.last !== null && cr.last !== undefined ? dec(cr.last) + ' s' : '–', o: cr.over || 0 })}</p>
+    ${(cr.top || []).length ? `<ol class="res-top small">${cr.top.map((r) => `<li><span>${esc(r.name)}</span><b>${ms(r.per_run)}</b> <span class="muted">${L('per ronde')}</span></li>`).join('')}</ol>` : ''}`;
+  const rp = d.reports || {};
+  const reps = `<h3 class="set-sub">📨 ${L('Agentrapporten verwerken')}</h3>
+    <p class="small">${rp.n ? L('{n} rapporten · gemiddeld {a} · langste {m}', { n: (+rp.n).toLocaleString(LOCALE), a: ms(rp.avg), m: ms(rp.max) }) : `<span class="muted">${L('Snelheid meten staat uit (Prestaties en fouten), of er kwamen nog geen rapporten.')}</span>`}</p>
+    ${(rp.parts || []).length ? `<ol class="res-top small">${rp.parts.map((r) => `<li><span>${esc(String(r.name).replace(/^rapport:/, ''))}</span><b>${ms(r.avg)}</b> <span class="muted">${L('gemiddeld')}</span></li>`).join('')}</ol>` : ''}`;
+  const db = d.db || {};
+  const last = db.last && db.last.tables ? L('Laatst opgeschoond {t}: {n}', { t: fmtDateTime(db.last.at), n: db.last.tables.map((t) => `${t.name} (−${fmtBytes(Math.max(0, t.before - t.after))})`).join(', ') || '–' }) : '';
+  const dbh = `<h3 class="set-sub">🗄️ ${L('Database')}</h3>
+    <p class="small">${L('{s} groot', { s: db.size ? fmtBytes(db.size) : '–' })}${db.growth_day ? ' · ' + L('groeit {g} per dag', { g: fmtBytes(db.growth_day) }) : ''} · ${L('{f} vrije ruimte in tabellen', { f: fmtBytes(db.free || 0) })} · ${L('elke nacht opschonen')} ${onoff(!!db.auto)}</p>
+    ${last ? `<p class="muted small">${esc(last)}</p>` : ''}`;
+  const lim = d.limits || [];
+  const ag = d.agents || [];
+  const limTxt = (l) => (l ? `${l.cpu ? l.cpu + '%' : L('geen')} · ${l.mem ? l.mem + ' MB' : L('geen')}${l.src === 'lokaal' ? ` <span class="muted">(${L('lokaal')})</span>` : ''}${l.ok ? '' : ` <b class="bad" title="${esc(l.err || '')}">✘</b>`}` : '<span class="muted">–</span>');
+  const agents = `<h3 class="set-sub">🛰️ ${L('Agents')} <span class="muted small">${L('(standaardgrens Go-agent: {c} van één core, {m})', { c: lim[0] ? lim[0] + '%' : L('geen'), m: lim[1] ? lim[1] + ' MB' : L('geen') })}</span></h3>
+    ${ag.length ? `<div class="table-scroll"><table class="vuln-table small perf-t"><thead><tr><th>${L('Server')}</th><th>${L('Agent')}</th><th>${L('Geheugen')}</th><th>${L('Ronde')}</th><th>${L('Grens (CPU · geheugen)')}</th></tr></thead><tbody>
+      ${ag.map((a) => `<tr><td>${esc(a.name)}</td><td>${agentKindChip({ kind: a.kind }) || '–'}</td>
+        <td>${a.mem_mb === null ? '<span class="muted">–</span>' : a.mem_mb >= 200 ? `<b class="bad">${a.mem_mb} MB</b>` : `${a.mem_mb} MB`}</td>
+        <td>${a.ms === null ? '<span class="muted">–</span>' : a.ms >= 30000 ? `<b class="bad">${ms(a.ms)}</b>` : ms(a.ms)}</td><td>${limTxt(a.limits)}</td></tr>`).join('')}
+    </tbody></table></div><p class="muted small">${L('Geheugen en grenzen zijn er alleen voor de Go-agent; bij de bash-agent staat er een streepje.')}</p>`
+    : `<p class="muted small">${L('Nog geen agents die het afgelopen etmaal rapporteerden.')}</p>`}`;
+  return tips + server + cron + reps + dbh + agents;
 }
 
 /** 1.151.0: de tabellen in de database, met optimaliseren (Systeem → Database en server) */

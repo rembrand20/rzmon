@@ -287,6 +287,9 @@ INSERT IGNORE INTO settings (name, value) VALUES
     ('agent_auto_update', '0'),
     -- 1.406.0: bash-servers stappen vanzelf over op de Go-agent (installeren, proef, overnemen, bash opruimen)
     ('go_auto', '1'),
+    ('agent_cpu_quota', '50'),
+    ('agent_mem_max', '384'),
+    ('db_auto_optimize', '1'),
     -- RzSense bijwerken: met de knop; automatisch uit (anders om 04:00), altijd eerst een back-up
     ('update_auto', '0'),
     ('update_time', '04:00'),
