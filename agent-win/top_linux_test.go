@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -87,5 +88,54 @@ func TestScanDiskAndGrowth(t *testing.T) {
 	g := growth([]sizePath{{10000, dir + "/var/log/journal"}, {5000, dir + "/var/log"}}, d.All)
 	if len(g) != 1 || g[0].Size != 20000 || g[0].Path != dir+"/var/log/journal" {
 		t.Fatalf("groei: %+v", g)
+	}
+}
+
+func TestMachineIDHash(t *testing.T) {
+	// zelfde uitkomst als de bash-agent: head -c 64 /etc/machine-id | tr -dc '0-9a-f' | sha256sum | cut -c1-32
+	if got := machineIDHash("abc123\n"); got != "6ca13d52ca70c883e0f0bb101e425a89" {
+		t.Fatalf("mid: %s", got)
+	}
+	if machineIDHash("\n") != "" {
+		t.Fatal("lege machine-id")
+	}
+}
+
+func TestDiskClean(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("RZSENSE_TEST_ROOT", "1")
+	ran := ""
+	old := dcleanRun
+	dcleanRun = func(a string) (string, bool) { ran = a; return "Total reclaimed space: 1GB", true }
+	defer func() { dcleanRun = old }()
+	cache := "5\tproc\tname\tx\n0\tdclean\t1700000000123\tdocker\t" + dir + "\n"
+	if id, a, m, ok := parseDclean(cache); !ok || id != "1700000000123" || a != "docker" || m != dir {
+		t.Fatalf("parse: %q %q %q %v", id, a, m, ok)
+	}
+	if _, _, _, ok := parseDclean("0\tdclean\tabc\tdocker\t/\n"); ok {
+		t.Fatal("een id zonder cijfers mag niet")
+	}
+	b := collectDiskCleanLinux(map[string]string{}, cache, dir)
+	var r map[string]any
+	if json.Unmarshal(b, &r) != nil || ran != "docker" || r["ok"] != float64(1) || r["id"] != float64(1700000000123) {
+		t.Fatalf("eerste keer: %s (ran %q)", b, ran)
+	}
+	// hetzelfde id: niet nog eens uitvoeren, wel het resultaat meesturen
+	ran = ""
+	if b2 := collectDiskCleanLinux(map[string]string{}, cache, dir); ran != "" || string(b2) != string(b) {
+		t.Fatalf("tweede keer: %s (ran %q)", b2, ran)
+	}
+	// CLEANUP=0 op de server wint
+	cache2 := "0\tdclean\t1700000000999\tjournal\t/\n"
+	b3 := collectDiskCleanLinux(map[string]string{"CLEANUP": "0"}, cache2, dir)
+	if json.Unmarshal(b3, &r) != nil || ran != "" || r["ok"] != float64(2) {
+		t.Fatalf("CLEANUP=0: %s (ran %q)", b3, ran)
+	}
+}
+
+func TestParseTestsDiskScan(t *testing.T) {
+	tt := parseTests("0\tdiskscan\t85\tC:\n0\tdiskscan\t0\tD:\t1700000000\n")
+	if len(tt.DiskScan) != 2 || tt.DiskScan[0] != (diskWant{85, "C:", 0}) || tt.DiskScan[1] != (diskWant{0, "D:", 1700000000}) {
+		t.Fatalf("diskscan: %+v", tt.DiskScan)
 	}
 }

@@ -38,10 +38,10 @@ final class Checks
                 'command' => self::commandCheck($check, $host),
                 'ha' => $host['mode'] === 'agent' ? self::haCheck($check, $host)
                     : self::result(STATUS_UNKNOWN, null, t('Deze check werkt via de Home Assistant-add-on: zet de server op type "Remote met agent"')),
-                'disk' => $host['mode'] === 'agent' ? self::agentDisk($check, $host) : self::localDisk($check),
+                'disk' => $host['mode'] === 'agent' ? self::agentDisk($check, $host) : self::localDisk($check, $host),
                 'service' => $host['mode'] === 'agent' ? self::agentService($check, $host) : self::localService($check),
-                'cpu' => $host['mode'] === 'agent' ? self::agentCpu($check, $host) : self::localCpu($check),
-                'ram' => $host['mode'] === 'agent' ? self::agentRam($check, $host) : self::localRam($check),
+                'cpu' => $host['mode'] === 'agent' ? self::agentCpu($check, $host) : self::localCpu($check, $host),
+                'ram' => $host['mode'] === 'agent' ? self::agentRam($check, $host) : self::localRam($check, $host),
                 'snmp' => SnmpMonitor::check($check, $host),
                 'reboot' => self::reboot($check, $host),
                 'heartbeat' => Heartbeat::check($check),
@@ -1031,7 +1031,8 @@ final class Checks
         return self::result(self::threshold((float) $count, $check), (float) $count, $msg);
     }
 
-    private static function localDisk(array $check): array
+    /** @param array<string, mixed> $host */
+    private static function localDisk(array $check, array $host = []): array
     {
         $path = $check['target'] ?: '/';
         $total = @disk_total_space($path);
@@ -1039,7 +1040,10 @@ final class Checks
         if (!$total || $free === false) {
             return self::result(STATUS_UNKNOWN, null, t('Kan {path} niet uitlezen', ['path' => $path]));
         }
-        return self::diskResult($path, (float) $total, (float) $free, $check);
+        $r = self::diskResult($path, (float) $total, (float) $free, $check);
+        // 1.412.0: de oorzaak via de agent op deze server (als die er is)
+        $ah = $r['status'] === STATUS_OK ? null : Cause::agentHostFor($host);
+        return $ah === null ? $r : ['message' => Cause::add($r['message'], Cause::disk($ah, $path))] + $r;
     }
 
     private static function diskResult(string $path, float $total, float $free, array $check): array
@@ -1325,7 +1329,8 @@ final class Checks
     }
 
     /** CPU-gebruik gemeten over 2 seconden via /proc/stat. */
-    private static function localCpu(array $check): array
+    /** @param array<string, mixed> $host */
+    private static function localCpu(array $check, array $host = []): array
     {
         $read = static function (): ?array {
             $line = strtok((string) @file_get_contents('/proc/stat'), "\n");
@@ -1344,7 +1349,9 @@ final class Checks
         $pct = (1 - ($b[1] - $a[1]) / ($b[0] - $a[0])) * 100;
         $cores = preg_match_all('/^cpu\d+ /m', (string) file_get_contents('/proc/stat'));
         $load = sys_getloadavg() ?: [0, 0, 0];
-        return self::cpuResult($pct, $load, $cores, $check);
+        $r = self::cpuResult($pct, $load, $cores, $check);
+        $ah = $r['status'] === STATUS_OK ? null : Cause::agentHostFor($host);
+        return $ah === null ? $r : ['message' => Cause::add($r['message'], Cause::cpu($ah, $cores))] + $r;
     }
 
     private static function cpuResult(float $pct, array $load, int $cores, array $check): array
@@ -1357,7 +1364,8 @@ final class Checks
         );
     }
 
-    private static function localRam(array $check): array
+    /** @param array<string, mixed> $host */
+    private static function localRam(array $check, array $host = []): array
     {
         $info = [];
         foreach (file('/proc/meminfo') ?: [] as $line) {
@@ -1368,7 +1376,9 @@ final class Checks
         if (empty($info['MemTotal']) || !isset($info['MemAvailable'])) {
             return self::result(STATUS_UNKNOWN, null, t('Kan {path} niet uitlezen', ['path' => '/proc/meminfo']));
         }
-        return self::ramResult($info['MemTotal'], $info['MemAvailable'], $info['SwapTotal'] ?? 0, $info['SwapFree'] ?? 0, $check);
+        $r = self::ramResult($info['MemTotal'], $info['MemAvailable'], $info['SwapTotal'] ?? 0, $info['SwapFree'] ?? 0, $check);
+        $ah = $r['status'] === STATUS_OK ? null : Cause::agentHostFor($host);
+        return $ah === null ? $r : ['message' => Cause::add($r['message'], Cause::ram($ah, $info['MemTotal'], $info['SwapTotal'] ?? 0, $info['SwapFree'] ?? 0))] + $r;
     }
 
     private static function ramResult(float $total, float $avail, float $swapTotal, float $swapFree, array $check): array

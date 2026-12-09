@@ -5617,7 +5617,8 @@ async function checkInfo(id, live = false, more = null, opt = {}) {
   const moreBtn = (r.changes_total || 0) > r.changes.length ? `<button type="button" class="btn small-btn ci2-more" data-ci-more="${c.id}">＋ ${L('{n} eerdere tonen', { n: Math.min(25, r.changes_total) - r.changes.length })}</button>` : '';
   const tlSec = sec(L('Statuswijzigingen'), tl ? `<ol class="ci2-tl">${tl}</ol>${moreBtn}` : `<p class="muted small">${L('Nog geen statuswijzigingen bewaard.')}</p>`);
   const pathSec = c.type === 'path' ? `<div id="ci2-path" data-morph>${keep('#ci2-path')}</div>` : '';   // 1.177.0
-  const ciBody = `<div class="ci2" data-motion="${afMotion(null)}">${hero}${pathSec}${chart}
+  const dcSec = c.type === 'disk' ? `<div id="ci2-dcause" data-morph>${live && $('#ci2-dcause') ? $('#ci2-dcause').innerHTML : ''}</div>` : '';   // 1.412.0
+  const ciBody = `<div class="ci2" data-motion="${afMotion(null)}">${hero}${pathSec}${chart}${dcSec}
       <div class="ci2-g2">${avail}${details}</div>
       <div class="ci2-g2">${melden}${samen}</div>
       ${aiSec}
@@ -5627,6 +5628,7 @@ async function checkInfo(id, live = false, more = null, opt = {}) {
   const title = `${ST_ICON[st]} ${c.name} – ${c.host_name}`;
   if (unit) setTimeout(() => ciChart(c, t), 0);
   if (c.type === 'path') setTimeout(() => npLoadInfo(c.id), 0);
+  if (c.type === 'disk') setTimeout(() => ciDiskCause(c.id), 0);
   if (live) {
     $('#modal-title').textContent = title;
     withMorph(() => { $('#modal-body').innerHTML = ciBody; });
@@ -5648,6 +5650,53 @@ async function checkInfo(id, live = false, more = null, opt = {}) {
 }
 
 DETAIL_OPEN.check = (id, o) => checkInfo(+id, false, null, o);
+
+/** 1.412.0: wat vult deze disk? De zoektocht van de agent, Nu zoeken en de vaste opruimacties */
+async function ciDiskCause(id) {
+  let r;
+  try { r = await api('disk_cause', null, { id }); } catch { return; }
+  const el = $('#ci2-dcause');
+  if (!el || !r.agent) return;
+  const s = r.scan;
+  const bar = (list) => {
+    const max = Math.max(1, ...list.map((x) => +x[0]));
+    return `<ul class="dc-bars">${list.map((x) => `<li><span class="dc-b" style="width:${Math.max(2, Math.round(+x[0] / max * 100))}%"></span><code title="${esc(x[1])}">${esc(x[1])}</code><b class="mono">${fmtBytes(+x[0])}</b></li>`).join('')}</ul>`;
+  };
+  const advice = (r.cause[1] || []).filter((l) => l.startsWith('💡'));
+  let body = '';
+  if (!s) body = `<p class="muted small">${r.scanning ? L('De agent zoekt bij zijn volgende ronde wat de disk vult.') : L('De agent zoekt pas als de disk boven de drempel komt, of als je op Nu zoeken drukt.')}</p>`;
+  else {
+    body = `<p class="muted small">${L('Gezocht {t} in {s} s', { t: ago(new Date(s.at * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19)), s: s.secs })}${s.partial ? ' · ' + L('niet alles doorzocht (tijd op)') : ''}${r.scanning ? ' · ' + L('nieuwe zoektocht gevraagd') : ''}</p>
+      ${s.files.length ? `<h5>${L('Grootste bestanden')}</h5>${bar(s.files)}` : ''}
+      ${s.top.length ? `<h5>${L('Mappen met de meeste ruimte')}</h5>${bar(s.top)}` : ''}
+      ${s.grow.length && s.since ? `<h5>${L('Gegroeid sinds {t}', { t: esc(new Date(s.since * 1000).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })) })}</h5>${bar(s.grow)}` : ''}
+      ${advice.length ? `<ul class="dc-adv">${advice.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}`;
+  }
+  const dn = r.done;
+  const doneTxt = dn ? `<p class="small ${+dn.ok === 1 ? 'good' : 'bad'}">${+dn.ok === 1 ? '🧹 ' + L('Opgeruimd: {b} vrijgekomen', { b: fmtBytes(+dn.freed) }) : +dn.ok === 2 ? L('Opruimen staat uit op deze server (CLEANUP=0).') : L('Opruimen mislukt')}${dn.msg ? ` <span class="muted">· ${esc(dn.msg)}</span>` : ''}</p>` : '';
+  const acts = r.can_clean ? r.clean.map((a) => `<button type="button" class="btn small-btn need-admin" data-dc-clean="${esc(a.key)}" title="${esc(a.what)}"${r.pending ? ' disabled' : ''}>🧹 ${esc(a.label)}</button>`).join(' ') : '';
+  el.innerHTML = `<section class="ci2-sec"><h4 class="ci2-sh">${L('Wat vult de disk?')}${r.host ? ` <span class="muted small">${L('via de agent op {h}', { h: esc(r.host) })}</span>` : ''}</h4>${body}${doneTxt}
+    ${r.clean_off ? `<p class="muted small">🔒 ${L('Opruimen staat uit op deze server (CLEANUP=0).')}</p>` : ''}
+    ${r.pending ? `<p class="small">⏳ ${L('Opruimen gevraagd; de agent doet het bij zijn volgende ronde.')}</p>` : ''}
+    <div class="dc-btns"><button type="button" class="btn small-btn need-user" data-dc-scan${r.scanning ? ' disabled' : ''}>🔍 ${L('Nu zoeken')}</button> ${acts}</div></section>`;
+  el._dc = r;   // de knoppen lezen altijd de nieuwste stand
+  if (el.dataset.wired) return;
+  el.dataset.wired = '1';
+  el.addEventListener('click', async (e) => {
+    const sc = e.target.closest('[data-dc-scan]'), cl = e.target.closest('[data-dc-clean]');
+    if (sc) {
+      sc.disabled = true;
+      try { await api('disk_scan', { id }); toast(L('Gevraagd: de agent zoekt bij zijn volgende ronde')); ciDiskCause(id); } catch (ex) { toast(ex.message, 'err'); sc.disabled = false; }
+    } else if (cl) {
+      const d = el._dc, a = (d.clean || []).find((x) => x.key === cl.dataset.dcClean);
+      if (!a) return;
+      const pw = await askConfirm({ title: L('{a} op {h}?', { a: a.label, h: d.host }), text: esc(a.what) + '<br>' + L('De agent doet dit bij zijn volgende ronde en meldt hoeveel ruimte vrijkwam. Het staat in het actielogboek.'),
+        word: 'OPRUIMEN', danger: true, ok: '🧹 ' + L('Opruimen') });
+      if (pw === null) return;
+      try { await api('disk_clean', { id, what: a.key, confirm: pw }); toast(L('Gevraagd: de agent ruimt op bij zijn volgende ronde')); ciDiskCause(id); } catch (ex) { toast(ex.message, 'err'); }
+    }
+  }, { signal: modalSignal() });
+}
 
 /** 1.176.0: grafiek van 24 uur in de popup: waarde, geleerde band, drempels en de statuswissels als stip */
 const ciChartCache = new Map();
@@ -17949,7 +17998,7 @@ const AL_MOD = {
   userlock: () => '🔒 ' + L('Gebruikers'), kill: () => '⛔ ' + L('Processen'), heal: () => '🩹 ' + L('Zelf herstellen'), update: () => '⬆️ ' + L('Agent bijwerken'),
   packages: () => '📦 ' + L('Pakketten'), edr: () => '🛡️ EDR', firewall: () => '🧯 ' + L('Firewall'), logs: () => '📜 ' + L('Logs'),
   ransom: () => '🧬 ' + L('Ransomware'), patch: () => '🩹 ' + L('Updates'), sudo: () => '🔑 ' + L('Tijdelijk sudo'), appctl: () => '🧩 ' + L('Programma\'s'),
-  ioc: () => '🔎 ' + L('Sporen'), dns: () => '🌐 DNS', harden: () => '🧰 ' + L('Hardening'), nis2: () => '🇪🇺 NIS2', report: () => '📬 ' + L('Rapporten'), proxy: () => '🔀 ' + L('Reverse proxy'),
+  ioc: () => '🔎 ' + L('Sporen'), dns: () => '🌐 DNS', harden: () => '🧰 ' + L('Hardening'), nis2: () => '🇪🇺 NIS2', report: () => '📬 ' + L('Rapporten'), proxy: () => '🔀 ' + L('Reverse proxy'), disk: () => '🧹 ' + L('Opruimen'), disk: () => '🧹 ' + L('Opruimen'),
   config: () => '🛠️ ' + L('RzSense-instellingen'), admin: () => '🧑‍💼 ' + L('Beheer'),
 };
 const AL_SRC = { user: ['🧑', () => L('Beheerder')], rzsense: ['🤖', () => 'RzSense'], agent: ['🖥️', () => L('Agent')] };
@@ -22985,6 +23034,7 @@ function FH() {
     smart_fast: { u: 's', d: 20, h: L('Twijfelt een snelle check (ping, TCP, HTTP, SNMP), dan controleert RzSense hem zo vaak opnieuw tot het zeker is.') },
     smart_slow: { u: 'x', d: 2, h: L('Is een check lang stabiel, dan mag hij tot zoveel keer zijn gewone interval wachten. Nooit trager dan een uur.') },
     disk_jump_pct: { u: 'pct', d: 5, h: L('Procentpunten groei in één uur waarbij je een ℹ️-melding krijgt, bv. door een vastgelopen log.') },
+    disk_jump_gb: { u: 'gb', d: 5, h: L('Of zoveel GB groei in één uur: handig op een grote disk, waar een paar procentpunt al heel veel is. 0 = alleen procentpunten. Met de agent zoekt RzSense eerst wat er groeit en zet dat in de melding.') },
     agent_stale_minutes: { u: 'min', d: 5, h: L('Stuurt een agent zo lang niets, dan staat hij op offline en volgt een melding.') },
     // AI
     ai_daily: { u: 'n', z: L('0 = geen limiet'), d: 50, h: L('Hoeveel vragen RzSense per dag aan de AI mag stellen. Beschermt je tegoed.') },

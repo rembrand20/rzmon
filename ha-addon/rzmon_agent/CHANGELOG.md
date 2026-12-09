@@ -5,6 +5,10 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.130.0 – 2026-12-09
+- **Opruimen op verzoek.** Met de knop *Opruimen* bij een diskcheck in RzSense (na je wachtwoord) doet de agent één vaste actie: de journal inkorten tot 500 MB, losse Docker- of Podman-images en de build-cache weghalen, of de pakketcache legen. RzSense stuurt alleen de naam van de actie, nooit een pad of commando. De agent meldt hoeveel ruimte vrijkwam. `CLEANUP=0` in `/etc/default/rzmon-agent` zet het op die server altijd uit.
+- **Nu zoeken.** Vraagt RzSense erom (de knop *Nu zoeken*, of de disk groeit hard), dan zoekt de agent meteen wat de disk vult, ook onder de drempel.
+
 ## 1.129.0 – 2026-12-09
 - **Wie gebruikt de CPU en het geheugen?** In dezelfde 2 seconden als de CPU-meting meet de agent per programma de CPU en het geheugen. De 5 grootste gaan mee naar RzSense, met de dienst of container, de gebruiker en het begin van de opdrachtregel. Op een server met ZFS stuurt hij ook de grootte van de ZFS-cache mee. RzSense zet dit in de melding als de CPU- of RAM-check te hoog is.
 - **Wat vult de disk?** Zit een disk op of boven de drempel van zijn check in RzSense, dan zoekt de agent de 5 grootste bestanden, de mappen met de meeste ruimte en wat sinds de vorige keer groeide:

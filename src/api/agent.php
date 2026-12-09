@@ -364,6 +364,7 @@ if ($action === 'agent') {
     }
     // 1.411.0: wie gebruikt de CPU en het geheugen, en wat vult de disk (voor de oorzaak in de melding)
     Cause::store((int) $host['id'], $in);
+    Cause::cleanResult($host, $in);   // 1.412.0: uitkomst van de opruimknop
     if (isset($in['ports']) && is_array($in['ports'])) {
         $ports = [];
         foreach (array_slice($in['ports'], 0, 500) as $lp) {

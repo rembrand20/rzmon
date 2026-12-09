@@ -48,6 +48,7 @@ final class AgentAudit
         'proxy_guard' => ['PROXY_GUARD=0', 'reverse proxy beschermen'],
         'rzsense_selfupdate' => ['RZSENSE_SELFUPDATE=0', 'de RzSense-container bijwerken'],
         'go_auto' => ['GO_AUTO=0', 'automatisch overstappen op de Go-agent'],   // 1.406.0
+        'cleanup' => ['CLEANUP=0', 'opruimen bij een disk-check'],   // 1.412.0
         'log_dirs_max' => ['LOG_DIRS_MAX=""', 'logmappen toevoegen vanuit RzSense'],
     ];
 

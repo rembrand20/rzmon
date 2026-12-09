@@ -55,10 +55,12 @@ func collectBasics() map[string]any {
 	}
 	cpu := map[string]any{"cores": numCPU(), "load": []float64{}}
 	if i1, t1, ok := sysTimes(); ok {
+		p1, s0 := procTimesWin(), time.Now() // 0.52.0: wie gebruikt de CPU (in hetzelfde venster)
 		time.Sleep(2 * time.Second)
 		if i2, t2, ok := sysTimes(); ok && t2 > t1 {
 			cpu["pct"] = roundTo((1-float64(i2-i1)/float64(t2-t1))*100, 1)
 		}
+		out["top"] = collectTopWindows(p1, procTimesWin(), time.Since(s0).Seconds())
 	}
 	out["cpu"] = cpu
 	m := memStatusEx{Length: uint32(unsafe.Sizeof(memStatusEx{}))}

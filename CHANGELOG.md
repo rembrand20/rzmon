@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
 - **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
 - **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
 - **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
 - **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
-- **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
+
+## 1.412.0 – 2026-12-09
+### Nieuw
+- **Wat vult de disk?** Open een diskcheck: op een server met de agent zie je de grootste bestanden, de mappen met de meeste ruimte, wat gegroeid is en het advies.
+  - **🔍 Nu zoeken** laat de agent meteen zoeken, ook als de disk onder de drempel zit.
+  - **🧹 Opruimen** (beheerders, Linux): vaste acties die passen bij wat de agent vond: de journal inkorten tot 500 MB, losse Docker- of Podman-images en de build-cache, of de pakketcache. Containers, volumes en images met een naam blijven staan. Je bevestigt met je wachtwoord; de agent meldt hoeveel ruimte vrijkwam en het staat in het actielogboek (*Opruimen*). `CLEANUP=0` op de server zet het daar altijd uit.
+- **Windows: wie of wat veroorzaakt het?** De Windows-agent stuurt nu ook de grootste CPU- en geheugengebruikers (met de Windows-dienst erin) en wat een schijf vult. Het advies kent Windows: Defender, Windows Update, WinSxS, het wisselbestand, `hiberfil.sys`, de prullenbak, IIS en SQL Server.
+- **De RzSense-server zelf** (lokaal) krijgt de oorzaak in CPU-, RAM- en diskmeldingen als er op dezelfde machine een agent draait.
+- **Disk groeit hard** kijkt nu ook naar GB per uur (standaard 5 GB, voor grote disks) en zet in de melding wat er groeit: RzSense laat de agent eerst zoeken (hooguit 5 minuten).
+- Nieuwe agent 1.130.0 en Go-agent 0.52.0 (opruimen, Nu zoeken; voor Windows Go-agent 0.52.0 nodig).
 
 ## 1.411.0 – 2026-12-09
 ### Nieuw

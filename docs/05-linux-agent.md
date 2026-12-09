@@ -190,6 +190,7 @@ Bijna alles stel je in RzSense in. In `/etc/default/rzmon-agent` (op TrueNAS: `a
 | `RZSENSE_SELFUPDATE=0` | Draait RzSense zelf op deze server als container, dan werkt de agent die container niet bij (zie [Een container bijwerken](01-installatie.md#een-container-bijwerken)). Standaard doet hij dat wel, als RzSense erom vraagt |
 | `COMMANDS=0` / `COMMANDS=nobody` | Nooit commando's uitvoeren / nooit als root |
 | `HEAL=0` | Nooit zelf herstellen (services of containers herstarten) |
+| `CLEANUP=0` | Nooit opruimen met de knop *Opruimen* bij een disk-check (journal, losse images, pakketcache) |
 | `IDS_BLOCK=0` | Het IDS blokkeert hier nooit (detecteren gaat door) |
 | `AUTH_EVENTS=0` | Logins en sudo niet melden |
 | `AUTH_LOGS="…"`, `AUTH_SOURCE=file` | Ander logbestand voor logins; ook gebruiken als er een journal is |

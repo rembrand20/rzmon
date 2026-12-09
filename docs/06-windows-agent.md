@@ -115,7 +115,8 @@ rzsense-agent.exe install --url "https://rzsense.voorbeeld" --enroll "CODE"
 | --- | --- |
 | CPU | Gebruik over 2 seconden en het aantal kernen. Windows kent geen *load* |
 | Geheugen | Totaal en beschikbaar; het wisselbestand telt als swap |
-| Schijven | Elke vaste schijf (`C:`, `D:` …) |
+| Grootste gebruikers | De 5 programma's met de meeste CPU en het meeste geheugen, met de Windows-dienst(en) erin, voor de oorzaak in een melding |
+| Schijven | Elke vaste schijf (`C:`, `D:` …); boven de drempel van de check, of met *Nu zoeken*, ook wat de schijf vult |
 | Herstart | Opstarttijd. De check *Herstart* geeft ook een **warning** als Windows op een herstart wacht (na updates of een installatie) |
 | Services | Status van de bewaakte Windows-services (*active*, *inactive*, *not-found* …), en de lijst om uit te kiezen |
 | Processen | Proces-checks (aantal), en de lijst om uit te kiezen |

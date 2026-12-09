@@ -34,6 +34,7 @@ function FH() {
     smart_fast: { u: 's', d: 20, h: L('Twijfelt een snelle check (ping, TCP, HTTP, SNMP), dan controleert RzSense hem zo vaak opnieuw tot het zeker is.') },
     smart_slow: { u: 'x', d: 2, h: L('Is een check lang stabiel, dan mag hij tot zoveel keer zijn gewone interval wachten. Nooit trager dan een uur.') },
     disk_jump_pct: { u: 'pct', d: 5, h: L('Procentpunten groei in één uur waarbij je een ℹ️-melding krijgt, bv. door een vastgelopen log.') },
+    disk_jump_gb: { u: 'gb', d: 5, h: L('Of zoveel GB groei in één uur: handig op een grote disk, waar een paar procentpunt al heel veel is. 0 = alleen procentpunten. Met de agent zoekt RzSense eerst wat er groeit en zet dat in de melding.') },
     agent_stale_minutes: { u: 'min', d: 5, h: L('Stuurt een agent zo lang niets, dan staat hij op offline en volgt een melding.') },
     // AI
     ai_daily: { u: 'n', z: L('0 = geen limiet'), d: 50, h: L('Hoeveel vragen RzSense per dag aan de AI mag stellen. Beschermt je tegoed.') },

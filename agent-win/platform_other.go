@@ -7,6 +7,7 @@ package main
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -32,10 +33,11 @@ func printService() {}
 func collectBasics() map[string]any {
 	return map[string]any{"hostname": "test", "os_info": map[string]any{}}
 }
-func collectPorts() []map[string]any           { return nil }
-func wifiInfo() map[string]any                 { return nil }
-func serviceStates([]string) map[string]string { return map[string]string{} }
-func serviceList() [][]any                     { return [][]any{} }
+func collectPorts() []map[string]any              { return nil }
+func diskScanReport([]diskWant) []json.RawMessage { return nil }
+func wifiInfo() map[string]any                    { return nil }
+func serviceStates([]string) map[string]string    { return map[string]string{} }
+func serviceList() [][]any                        { return [][]any{} }
 func processInfo([]procWant) ([][]any, map[string]any) {
 	return [][]any{}, map[string]any{}
 }

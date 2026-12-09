@@ -5,6 +5,12 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.52.0 – 2026-12-09
+- **Windows: wie veroorzaakt het?** De 5 programma's met de meeste CPU (in dezelfde 2 seconden als de CPU-meting) en het meeste werkgeheugen, met de Windows-dienst(en) in dat proces en het pad van het programma.
+- **Windows: wat vult de schijf?** Boven de drempel van een diskcheck, of met *Nu zoeken*, zoekt de agent per schijf (`C:`, `D:` …) de grootste bestanden en mappen, hooguit een minuut. Gekoppelde mappen volgt hij niet.
+- **Linux: opruimen en Nu zoeken**, net als de bash-agent 1.130.0 (alleen als de Go-agent het werk doet). `CLEANUP=0` zet opruimen op de server uit.
+- **Linux: de machine-id (gehasht)** gaat mee, zodat RzSense de agent op zijn eigen server herkent.
+
 ## 0.51.0 – 2026-12-09
 - **Linux: wie veroorzaakt het?** Net als de bash-agent 1.129.0 gaan per programma de CPU (in dezelfde 2 seconden als de CPU-meting) en het geheugen mee: de 5 grootste van elk, met de dienst of container, de gebruiker en de opdrachtregel. Op een server met ZFS stuurt hij ook de grootte van de ZFS-cache mee.
 - **Linux: wat vult de disk?** Boven de drempel van een diskcheck zoekt de agent de 5 grootste bestanden, de mappen met de meeste ruimte en wat groeide. Dat doet hij hooguit elke 6 uur en hooguit 60 seconden, en alleen als de Go-agent het werk doet (in de proef zoekt de bash-agent al). Het zoeken gaat in de langzame baan, dus niet als de server druk is.

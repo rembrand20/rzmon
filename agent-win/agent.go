@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.51.0"
+const Version = "0.52.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -99,8 +99,16 @@ type tests struct {
 	IDS      string     // fase 3: "learn" of "block" (leeg = IDS uit)
 	Blocks   []blockWant
 	Isolate  *isolateWant
-	WebLog   string // fase 3: IIS-logs bekijken op webaanvallen (pad, of "auto"); leeg = niet
-	Patch    bool   // fase 4: Windows Update meedoen met Updates in RzSense
+	WebLog   string     // fase 3: IIS-logs bekijken op webaanvallen (pad, of "auto"); leeg = niet
+	Patch    bool       // fase 4: Windows Update meedoen met Updates in RzSense
+	DiskScan []diskWant // 0.52.0: wat vult de disk (per schijf de drempel, en Nu zoeken)
+}
+
+// diskWant: "0 <tab> diskscan <tab> drempel (%) <tab> C: [<tab> verzoek]"
+type diskWant struct {
+	Pct   int
+	Mount string
+	Req   int64
 }
 
 func parseTests(text string) tests {
@@ -147,6 +155,14 @@ func parseTests(text string) tests {
 			t.IDS = f[2]
 		case "patch":
 			t.Patch = f[2] == "1"
+		case "diskscan":
+			if len(f) >= 4 && len(t.DiskScan) < 26 {
+				w := diskWant{Pct: atoiDef(f[2], 101), Mount: f[3]}
+				if len(f) >= 5 {
+					w.Req = int64(atoiDef(f[4], 0))
+				}
+				t.DiskScan = append(t.DiskScan, w)
+			}
 		case "weblog":
 			if f[2] == "swag" { // de reverse proxy van Linux = de webserver (IIS) op Windows
 				t.WebLog = "auto"
@@ -249,6 +265,13 @@ func buildReport(c *Config, t tests, parts map[string]int) map[string]any {
 		rep["procs"] = procs
 	}
 	lap("processen", t0)
+	if len(t.DiskScan) > 0 { // 0.52.0: wat vult de disk (alleen boven de drempel of als RzSense erom vraagt)
+		t0 = time.Now()
+		if ds := diskScanReport(t.DiskScan); len(ds) > 0 {
+			rep["diskscan"] = ds
+		}
+		lap("diskscan", t0)
+	}
 	if r := readState("url.result"); r != "" {
 		rep["url_result"] = r // fase 4: uitkomst van overstappen naar een ander adres
 	}

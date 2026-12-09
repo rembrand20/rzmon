@@ -947,6 +947,7 @@ INSERT IGNORE INTO settings (name, value) VALUES ('esc_on', '0'), ('esc_warn_min
 INSERT IGNORE INTO settings (name, value) VALUES ('smart_interval', '0'), ('smart_fast', '20'), ('smart_slow', '2');
 INSERT IGNORE INTO settings (name, value) VALUES ('noise_digest', '1');
 INSERT IGNORE INTO settings (name, value) VALUES ('anomaly_on', '1'), ('disk_jump_on', '1'), ('disk_jump_pct', '5'), ('context_on', '1'), ('hb_learn', '1');
+INSERT IGNORE INTO settings (name, value) VALUES ('disk_jump_gb', '5');   -- 1.412.0: disk groeit hard, ook in GB per uur
 
 -- 1.110.0: endpoint-bewaking. Alle gebeurtenissen van de sensoren (Live, 3 dagen); rule/sev als een regel raak was
 CREATE TABLE IF NOT EXISTS edr_events (

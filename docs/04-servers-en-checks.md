@@ -109,6 +109,9 @@ gebruik je bij **Service** `homeassistant`, `supervisor`, `updates` of `addon:<s
 Is een **CPU**-, **RAM**- of **Diskruimte**-check op een server met de agent te hoog, dan staat in de melding ook de
 oorzaak, met advies:
 
+Dat werkt op Linux (bash- en Go-agent) en op Windows. Ook de checks van de server *RzSense* zelf (lokaal) krijgen de
+oorzaak erbij, als er op dezelfde machine een agent draait: RzSense herkent die aan de machine-id.
+
 - **CPU**: achter de eerste regel de grootste gebruiker ("meeste CPU: mariadbd 183%"), daaronder de top 5. Per programma
   zie je de CPU (100% is één core), het geheugen, de dienst of container waar het bij hoort, de gebruiker, een PID en
   het begin van de opdrachtregel. De agent meet dit in dezelfde 2 seconden als de CPU zelf. Programma's met dezelfde
@@ -123,6 +126,7 @@ oorzaak, met advies:
 
   Dat zoeken gebeurt hooguit elke 6 uur, eerder als de disk 2 procentpunt voller werd. Het krijgt de laagste voorrang
   en duurt hooguit een minuut; duurt het langer, dan staat er "deels" bij. Netwerkschijven (NFS, SMB) slaat de agent over.
+  Op Windows zoekt de agent per schijf (`C:`, `D:` …) en volgt hij geen gekoppelde mappen.
 
 Het advies hangt af van wat de agent vond. Een paar voorbeelden:
 - de database (`innodb_buffer_pool_size`, de slow query log);
@@ -134,6 +138,29 @@ Het advies hangt af van wat de agent vond. Een paar voorbeelden:
 
 RzSense voert dat advies nooit zelf uit. In een gebundelde melding staan de oorzaak en het advies onder de regel van
 de check.
+
+Op Windows gaat het advies onder meer over Microsoft Defender, Windows Update (`SoftwareDistribution`), de
+onderdelenopslag (`WinSxS`, opruimen met `Dism.exe /Online /Cleanup-Image /StartComponentCleanup`), het wisselbestand,
+`hiberfil.sys`, de prullenbak, de logs van IIS en SQL Server (*Maximum server memory*).
+
+#### Wat vult de disk? Nu zoeken en opruimen
+
+Open een **Diskruimte**-check (klik erop). Op een server met de agent staat daar het blok **Wat vult de disk?**: de
+grootste bestanden, de mappen met de meeste ruimte, wat gegroeid is, en het advies.
+
+- **🔍 Nu zoeken** laat de agent bij zijn volgende ronde zoeken, ook als de disk onder de drempel zit.
+- **🧹 Opruimen** (alleen beheerders, Linux): past wat de agent vond bij een vaste opruimactie, dan staat er een knop.
+  Er zijn er vier:
+  - **Systeemlogboeken (journal) inkorten tot 500 MB** (`journalctl --vacuum-size=500M`);
+  - **Docker opruimen**: losse images zonder naam en de build-cache (`docker image prune -f`, `docker builder prune -f`);
+  - **Podman opruimen**: losse images zonder naam (`podman image prune -f`);
+  - **Pakketcache legen** (`apt-get clean`, of `dnf`/`yum clean packages`).
+
+  Containers, volumes en images met een naam blijven altijd staan. Je bevestigt met je wachtwoord. De agent doet het bij
+  zijn volgende ronde, meldt hoeveel ruimte vrijkwam en zoekt daarna opnieuw. Het staat in het actielogboek van de server
+  (onderdeel *Opruimen*). RzSense stuurt alleen de naam van de actie, nooit een pad of commando; met `CLEANUP=0` in
+  `/etc/default/rzmon-agent` staat opruimen op die server altijd uit (zie
+  [Instellingen op de server](05-linux-agent.md#instellingen-op-de-server)).
 
 De agent stuurt alleen namen, groottes en de opdrachtregel, nooit de inhoud van bestanden. Wachtwoorden en tokens in een
 opdrachtregel (`--password=…`, `-p…`, `token=…`) lakt RzSense weg voordat het iets bewaart.
@@ -791,8 +818,10 @@ Ook op dit tabblad zet je deze onderdelen apart aan of uit:
   minstens 1 zijn: een verschil dat wegvalt in de afronding is geen afwijking. Bij wifi moet het verschil ook echt iets
   betekenen: verkeer minstens 25 Mbit/s en clients minstens 8 boven het normaal (iemand die een video kijkt of bezoek is
   geen afwijking).
-- **Disk groeit hard:** groeit een disk in een uur 5 procentpunt of meer, dan krijg je een ℹ️-melding, ook ver onder de
-  drempel. Hooguit eens per 6 uur per disk.
+- **Disk groeit hard:** groeit een disk in een uur 5 procentpunt of meer, of meer dan het aantal GB dat je instelt
+  (standaard 5 GB; handig op een grote disk), dan krijg je een ℹ️-melding, ook ver onder de drempel. Hooguit eens per
+  6 uur per disk. Met de agent zoekt RzSense eerst wat er groeit (hooguit 5 minuten) en zet dat in de melding. Beide
+  grenzen stel je in onder *Slim: overige instellingen → Afwijkingen en hints*.
 - **Oorzaak erbij:** bij de eerste melding van een storing kijkt RzSense wat er in de 20 minuten ervoor op die server
   gebeurde (een update, een herstart, bijgewerkte pakketten, zelf herstellen of een wijziging in RzSense) en zet dat onder
   de melding: *🕵️ Kort ervoor: 3 min eerder: Agent bijgewerkt*.

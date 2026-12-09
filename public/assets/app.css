@@ -7391,3 +7391,13 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
   .rs-steps li { grid-template-columns: 1.7rem minmax(0, 1fr); }
   .rs-steps li > span { grid-column: 2; }
 }
+
+/* 1.412.0: wat vult de disk (popup van een disk-check) */
+.dc-bars { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .25rem; }
+.dc-bars li { position: relative; display: flex; gap: .6rem; align-items: center; padding: .15rem .4rem; font-size: .8rem; min-width: 0; }
+.dc-bars .dc-b { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--primary) 14%, transparent); border-radius: 4px; z-index: 0; }
+.dc-bars code { position: relative; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-bars b { position: relative; white-space: nowrap; }
+#ci2-dcause h5 { margin: .5rem 0 .25rem; font-size: .75rem; color: var(--muted); }
+.dc-adv { margin: .3rem 0 .6rem; padding-left: 0; list-style: none; font-size: .8rem; }
+.dc-btns { display: flex; flex-wrap: wrap; gap: .4rem; }

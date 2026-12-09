@@ -139,7 +139,7 @@ else
 fi
 
 # ---------------------------------------------------------------- Wat vult de disk? (agent 1.129.0)
-# RzSense vraagt per disk-check "0 <tab> diskscan <tab> drempel (%) <tab> mount". Zit die disk op of boven de drempel,
+# RzSense vraagt per disk-check "0 <tab> diskscan <tab> drempel (%) <tab> mount [<tab> verzoek]". Zit die disk op of boven de drempel,
 # dan zoekt de agent wat hem vult: de 5 grootste bestanden, de mappen (tot 3 niveaus diep) met de meeste ruimte, de
 # verdeling direct onder de mount en wat sinds de vorige keer het meest groeide. Hooguit elke 6 uur (eerder als de disk
 # 2 procentpunt voller werd), met de laagste voorrang (nice, ionice) en hooguit 60 seconden; daarna wat er tot dan
@@ -148,7 +148,8 @@ diskscan_json=""
 ds_dir="$t_dir/diskscan"
 if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^0\tdiskscan\t' "$t_cache" && mkdir -p "$ds_dir" 2>/dev/null; then
     ds_nice=(nice -n 19); command -v ionice >/dev/null 2>&1 && ds_nice+=(ionice -c 3)
-    while IFS=$'\t' read -r ds_id ds_type ds_pct ds_mount; do
+    while IFS=$'\t' read -r ds_id ds_type ds_pct ds_mount ds_req; do
+        [[ "${ds_req-}" =~ ^[0-9]+$ ]] || ds_req=0   # 1.130.0: verzoek van RzSense (Nu zoeken, of de disk groeit hard): meteen zoeken
         [ "$ds_id" = 0 ] && [ "$ds_type" = diskscan ] && [[ "$ds_pct" =~ ^[0-9]+$ ]] && [[ "$ds_mount" == /* ]] && [ -d "$ds_mount" ] || continue
         case "$(stat -f -c %T "$ds_mount" 2>/dev/null)" in nfs*|cifs|smb*|fuse*|9p|ceph|glusterfs|sshfs) continue ;; esac
         read -r ds_tot ds_av < <(df -P -B1 -- "$ds_mount" 2>/dev/null | awk 'NR == 2 { print $2, $4 }')
@@ -160,7 +161,7 @@ if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^
         [ -s "$ds_dir/$ds_key.meta" ] && read -r ds_last ds_lused <"$ds_dir/$ds_key.meta"
         [[ "$ds_last" =~ ^[0-9]+$ ]] || ds_last=0
         [[ "$ds_lused" =~ ^[0-9]+$ ]] || ds_lused=0
-        if [ ! -s "$ds_file" ] || [ $(( $(date +%s) - ds_last )) -ge 21600 ] || [ "$ds_used" -ge $(( ds_lused + 2 )) ]; then
+        if [ ! -s "$ds_file" ] || [ $(( $(date +%s) - ds_last )) -ge 21600 ] || [ "$ds_used" -ge $(( ds_lused + 2 )) ] || [ "$ds_req" -gt "$ds_last" ]; then
             ds_t0=$(date +%s)
             ds_rows=$(cd / && timeout -k 5 60 "${ds_nice[@]}" find "$ds_mount" -xdev -type f -printf '%s\t%h\t%p\n' 2>/dev/null </dev/null | LC_ALL=C awk -F'\t' -v root="${ds_mount%/}" '
                 function san(s) { gsub(/[^ -~]|["\\]/, "?", s); return s }
@@ -202,6 +203,41 @@ if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^
     done <"$t_cache"
     [ -n "$diskscan_json" ] && diskscan_json="[${diskscan_json%,}]"
 fi
+
+# ---------------------------------------------------------------- Opruimen op verzoek (agent 1.130.0)
+# RzSense vraagt (alleen in een versleuteld antwoord, na je wachtwoord) "0 <tab> dclean <tab> id <tab> actie <tab> mount".
+# Alleen deze vaste acties, nooit een pad of commando van RzSense; de mount dient alleen om de vrijgekomen ruimte te meten.
+# Elk verzoek één keer (het id staat in done). CLEANUP=0 in /etc/default/rzmon-agent: nooit (dan "niet toegestaan").
+dclean_json=""
+if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ "$(id -u)" = 0 ] && [ -r "${t_cache-}" ] && mkdir -p "$ds_dir" 2>/dev/null \
+   && IFS=$'\t' read -r _ _ dc_id dc_act dc_mount < <(grep -m1 $'^0\tdclean\t' "$t_cache") \
+   && [[ "${dc_id-}" =~ ^[0-9]{1,16}$ ]] && [ "$dc_id" != "$(cat "$ds_dir/dclean.done" 2>/dev/null)" ]; then
+    printf '%s\n' "$dc_id" >"$ds_dir/dclean.done" 2>/dev/null
+    [[ "${dc_mount-}" == /* ]] && [ -d "$dc_mount" ] || dc_mount=/
+    dc_free() { df -P -B1 -- "$dc_mount" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+    dc_ok=0; dc_msg=""; dc_before=$(dc_free)
+    if [ "$CLEANUP" = 0 ]; then
+        dc_ok=2; dc_msg="CLEANUP=0"
+    else
+        case "$dc_act" in
+            journal) command -v journalctl >/dev/null 2>&1 && dc_msg=$(timeout 120 journalctl --vacuum-size=500M 2>&1 | tail -n 1) && dc_ok=1 ;;
+            docker) ctr_ok docker && dc_msg=$(ctrx 300 docker image prune -f 2>&1 | tail -n 1) && ctrx 300 docker builder prune -f >/dev/null 2>&1; [ -n "$dc_msg" ] && dc_ok=1 ;;
+            podman) ctr_ok podman && dc_msg=$(ctrx 300 podman image prune -f 2>&1 | tail -n 1) && dc_ok=1 ;;
+            pkgcache) if command -v apt-get >/dev/null 2>&1; then timeout 120 apt-get clean >/dev/null 2>&1 && dc_ok=1
+                      elif command -v dnf >/dev/null 2>&1; then timeout 120 dnf clean packages >/dev/null 2>&1 && dc_ok=1
+                      elif command -v yum >/dev/null 2>&1; then timeout 120 yum clean packages >/dev/null 2>&1 && dc_ok=1; fi ;;
+            *) dc_msg="?" ;;
+        esac
+    fi
+    dc_after=$(dc_free); dc_freed=0
+    [[ "${dc_before-}" =~ ^[0-9]+$ ]] && [[ "${dc_after-}" =~ ^[0-9]+$ ]] && [ "$dc_after" -gt "$dc_before" ] && dc_freed=$(( dc_after - dc_before ))
+    dclean_json=$(printf '{"id":%s,"action":"%s","ok":%s,"freed":%s,"msg":"%s"}' "$dc_id" "$(json_escape "${dc_act:0:20}")" "$dc_ok" "$dc_freed" \
+        "$(json_escape "$(printf '%s' "$dc_msg" | LC_ALL=C tr -cd ' -~' | head -c 200)")")
+    printf '%s' "$dclean_json" >"$ds_dir/dclean.json" 2>/dev/null
+fi
+# Het resultaat nog een paar rondes meesturen (een rapport kan verloren gaan); RzSense verwerkt elk id één keer
+[ -z "$dclean_json" ] && [ -s "$ds_dir/dclean.json" ] && [ $(( $(date +%s) - $(stat -c %Y "$ds_dir/dclean.json" 2>/dev/null || echo 0) )) -lt 900 ] \
+    && dclean_json=$(head -c 600 "$ds_dir/dclean.json")
 
 # ---------------------------------------------------------------- Podman: voorbereiding
 lap containers_prep

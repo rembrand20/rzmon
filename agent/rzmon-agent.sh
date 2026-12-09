@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.129.0"
+AGENT_VERSION="1.130.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -112,6 +112,9 @@ COMMANDS="${COMMANDS-}"
 # de agent zelf; een eigen herstelcommando staat alleen hier, in HEAL_DIR (uitvoerbaar, van root, niet door anderen te
 # wijzigen). HEAL=0 = op deze server nooit zelf herstellen.
 HEAL="${HEAL:-1}"
+# Agent 1.130.0: opruimen op verzoek (de knop bij een disk-check in RzSense, met je wachtwoord): alleen vaste acties
+# (journal inkorten, losse Docker/Podman-images en build-cache, pakketcache). CLEANUP=0 = op deze server nooit.
+CLEANUP="${CLEANUP:-1}"
 HEAL_DIR="${HEAL_DIR:-/etc/rzmon-agent/heal.d}"
 # Waakhond (agent 1.62.0, per agent in RzSense aan te zetten): Pushover als RzSense onbereikbaar is of de checks stilstaan.
 # WATCHDOG=0 = op deze server nooit.
@@ -1449,7 +1452,7 @@ cfg_sched() {
 # Wat op deze server "nooit" uit staat (een grens die RzSense niet kan opheffen), zodat RzSense dat kan laten zien
 cfg_off() {
     local o=() k v
-    for k in IDS_BLOCK HEAL WATCHDOG GUARD REALTIME AUTH_EVENTS REMOTE_UPDATE EDR SURICATA LOG_SHIP SUDO_JIT PROXY_GUARD RZSENSE_SELFUPDATE GO_AUTO; do
+    for k in IDS_BLOCK HEAL WATCHDOG GUARD REALTIME AUTH_EVENTS REMOTE_UPDATE EDR SURICATA LOG_SHIP SUDO_JIT PROXY_GUARD RZSENSE_SELFUPDATE GO_AUTO CLEANUP; do
         v=${!k-}
         [ "$v" = 0 ] && o+=("\"${k,,}\"")
     done
@@ -1766,7 +1769,7 @@ else
 fi
 
 # ---------------------------------------------------------------- Wat vult de disk? (agent 1.129.0)
-# RzSense vraagt per disk-check "0 <tab> diskscan <tab> drempel (%) <tab> mount". Zit die disk op of boven de drempel,
+# RzSense vraagt per disk-check "0 <tab> diskscan <tab> drempel (%) <tab> mount [<tab> verzoek]". Zit die disk op of boven de drempel,
 # dan zoekt de agent wat hem vult: de 5 grootste bestanden, de mappen (tot 3 niveaus diep) met de meeste ruimte, de
 # verdeling direct onder de mount en wat sinds de vorige keer het meest groeide. Hooguit elke 6 uur (eerder als de disk
 # 2 procentpunt voller werd), met de laagste voorrang (nice, ionice) en hooguit 60 seconden; daarna wat er tot dan
@@ -1775,7 +1778,8 @@ diskscan_json=""
 ds_dir="$t_dir/diskscan"
 if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^0\tdiskscan\t' "$t_cache" && mkdir -p "$ds_dir" 2>/dev/null; then
     ds_nice=(nice -n 19); command -v ionice >/dev/null 2>&1 && ds_nice+=(ionice -c 3)
-    while IFS=$'\t' read -r ds_id ds_type ds_pct ds_mount; do
+    while IFS=$'\t' read -r ds_id ds_type ds_pct ds_mount ds_req; do
+        [[ "${ds_req-}" =~ ^[0-9]+$ ]] || ds_req=0   # 1.130.0: verzoek van RzSense (Nu zoeken, of de disk groeit hard): meteen zoeken
         [ "$ds_id" = 0 ] && [ "$ds_type" = diskscan ] && [[ "$ds_pct" =~ ^[0-9]+$ ]] && [[ "$ds_mount" == /* ]] && [ -d "$ds_mount" ] || continue
         case "$(stat -f -c %T "$ds_mount" 2>/dev/null)" in nfs*|cifs|smb*|fuse*|9p|ceph|glusterfs|sshfs) continue ;; esac
         read -r ds_tot ds_av < <(df -P -B1 -- "$ds_mount" 2>/dev/null | awk 'NR == 2 { print $2, $4 }')
@@ -1787,7 +1791,7 @@ if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^
         [ -s "$ds_dir/$ds_key.meta" ] && read -r ds_last ds_lused <"$ds_dir/$ds_key.meta"
         [[ "$ds_last" =~ ^[0-9]+$ ]] || ds_last=0
         [[ "$ds_lused" =~ ^[0-9]+$ ]] || ds_lused=0
-        if [ ! -s "$ds_file" ] || [ $(( $(date +%s) - ds_last )) -ge 21600 ] || [ "$ds_used" -ge $(( ds_lused + 2 )) ]; then
+        if [ ! -s "$ds_file" ] || [ $(( $(date +%s) - ds_last )) -ge 21600 ] || [ "$ds_used" -ge $(( ds_lused + 2 )) ] || [ "$ds_req" -gt "$ds_last" ]; then
             ds_t0=$(date +%s)
             ds_rows=$(cd / && timeout -k 5 60 "${ds_nice[@]}" find "$ds_mount" -xdev -type f -printf '%s\t%h\t%p\n' 2>/dev/null </dev/null | LC_ALL=C awk -F'\t' -v root="${ds_mount%/}" '
                 function san(s) { gsub(/[^ -~]|["\\]/, "?", s); return s }
@@ -1829,6 +1833,41 @@ if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^
     done <"$t_cache"
     [ -n "$diskscan_json" ] && diskscan_json="[${diskscan_json%,}]"
 fi
+
+# ---------------------------------------------------------------- Opruimen op verzoek (agent 1.130.0)
+# RzSense vraagt (alleen in een versleuteld antwoord, na je wachtwoord) "0 <tab> dclean <tab> id <tab> actie <tab> mount".
+# Alleen deze vaste acties, nooit een pad of commando van RzSense; de mount dient alleen om de vrijgekomen ruimte te meten.
+# Elk verzoek één keer (het id staat in done). CLEANUP=0 in /etc/default/rzmon-agent: nooit (dan "niet toegestaan").
+dclean_json=""
+if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ "$(id -u)" = 0 ] && [ -r "${t_cache-}" ] && mkdir -p "$ds_dir" 2>/dev/null \
+   && IFS=$'\t' read -r _ _ dc_id dc_act dc_mount < <(grep -m1 $'^0\tdclean\t' "$t_cache") \
+   && [[ "${dc_id-}" =~ ^[0-9]{1,16}$ ]] && [ "$dc_id" != "$(cat "$ds_dir/dclean.done" 2>/dev/null)" ]; then
+    printf '%s\n' "$dc_id" >"$ds_dir/dclean.done" 2>/dev/null
+    [[ "${dc_mount-}" == /* ]] && [ -d "$dc_mount" ] || dc_mount=/
+    dc_free() { df -P -B1 -- "$dc_mount" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+    dc_ok=0; dc_msg=""; dc_before=$(dc_free)
+    if [ "$CLEANUP" = 0 ]; then
+        dc_ok=2; dc_msg="CLEANUP=0"
+    else
+        case "$dc_act" in
+            journal) command -v journalctl >/dev/null 2>&1 && dc_msg=$(timeout 120 journalctl --vacuum-size=500M 2>&1 | tail -n 1) && dc_ok=1 ;;
+            docker) ctr_ok docker && dc_msg=$(ctrx 300 docker image prune -f 2>&1 | tail -n 1) && ctrx 300 docker builder prune -f >/dev/null 2>&1; [ -n "$dc_msg" ] && dc_ok=1 ;;
+            podman) ctr_ok podman && dc_msg=$(ctrx 300 podman image prune -f 2>&1 | tail -n 1) && dc_ok=1 ;;
+            pkgcache) if command -v apt-get >/dev/null 2>&1; then timeout 120 apt-get clean >/dev/null 2>&1 && dc_ok=1
+                      elif command -v dnf >/dev/null 2>&1; then timeout 120 dnf clean packages >/dev/null 2>&1 && dc_ok=1
+                      elif command -v yum >/dev/null 2>&1; then timeout 120 yum clean packages >/dev/null 2>&1 && dc_ok=1; fi ;;
+            *) dc_msg="?" ;;
+        esac
+    fi
+    dc_after=$(dc_free); dc_freed=0
+    [[ "${dc_before-}" =~ ^[0-9]+$ ]] && [[ "${dc_after-}" =~ ^[0-9]+$ ]] && [ "$dc_after" -gt "$dc_before" ] && dc_freed=$(( dc_after - dc_before ))
+    dclean_json=$(printf '{"id":%s,"action":"%s","ok":%s,"freed":%s,"msg":"%s"}' "$dc_id" "$(json_escape "${dc_act:0:20}")" "$dc_ok" "$dc_freed" \
+        "$(json_escape "$(printf '%s' "$dc_msg" | LC_ALL=C tr -cd ' -~' | head -c 200)")")
+    printf '%s' "$dclean_json" >"$ds_dir/dclean.json" 2>/dev/null
+fi
+# Het resultaat nog een paar rondes meesturen (een rapport kan verloren gaan); RzSense verwerkt elk id één keer
+[ -z "$dclean_json" ] && [ -s "$ds_dir/dclean.json" ] && [ $(( $(date +%s) - $(stat -c %Y "$ds_dir/dclean.json" 2>/dev/null || echo 0) )) -lt 900 ] \
+    && dclean_json=$(head -c 600 "$ds_dir/dclean.json")
 
 # ---------------------------------------------------------------- Podman: voorbereiding
 lap containers_prep
@@ -7127,7 +7166,7 @@ if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
     rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
-payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${diskscan_json:+,\"diskscan\":$diskscan_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
+payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${dclean_json:+,\"dclean\":$dclean_json}${diskscan_json:+,\"diskscan\":$diskscan_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
 # Agent 1.66.1: 50 seconden wachten op RzSense (was 20): een druk bezette RzSense verwerkt een groot rapport soms trager;
 # na 20 seconden gaf de agent het op en kreeg hij het antwoord (opdrachten, instellingen, "softwarelijst ontvangen") nooit

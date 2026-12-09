@@ -125,6 +125,30 @@ switch ($action) {
         out(['days' => $days, 'max_days' => $maxDays, 'alerts' => $rows, 'today' => date('Y-m-d'), 'truncated' => count($rows) >= 10000]);
 
     // Popup van een check: gegevens, beschikbaarheid en de laatste 5 statuswijzigingen met hun meldingen
+    case 'disk_cause':   // 1.412.0: wat vult deze disk (popup van een disk-check), met Nu zoeken en opruimen
+    case 'disk_scan':
+    case 'disk_clean':
+        $c = q("SELECT c.id, c.type, c.target, h.id AS hid, h.name, h.mode FROM checks c JOIN hosts h ON h.id = c.host_id WHERE c.id = ?",
+            [(int) (input()['id'] ?? $_GET['id'] ?? 0)])->fetch();
+        if (!$c || $c['type'] !== 'disk') {
+            out(['error' => t('Deze check bestaat niet meer')], 404);
+        }
+        $path = (string) $c['target'];
+        $ah = Cause::agentHostFor(['id' => (int) $c['hid'], 'mode' => (string) $c['mode'], 'name' => (string) $c['name']]);
+        if ($action === 'disk_cause') {
+            out(Cause::diskView(['id' => (int) $c['hid'], 'mode' => (string) $c['mode'], 'name' => (string) $c['name']], $path));
+        }
+        if ($ah === null || !preg_match(Cause::MOUNT_RE, $path)) {
+            out(['error' => t('Dit kan alleen op een server met de agent')], 422);
+        }
+        if ($action === 'disk_scan') {
+            Cause::requestScan((int) $ah['id'], $path);
+            out(['ok' => true]);
+        }
+        $confirm('OPRUIMEN');
+        $r = Cause::requestClean((int) $ah['id'], $path, (string) (input()['what'] ?? ''), (string) $user['username']);
+        out(is_int($r) ? ['ok' => true, 'id' => $r] : ['error' => $r], is_int($r) ? 200 : 422);
+
     case 'check_info':
         $id = (int) ($_GET['id'] ?? 0);
         $c = q('SELECT c.*, h.name AS host_name, h.mode FROM checks c JOIN hosts h ON h.id = c.host_id WHERE c.id = ?', [$id])->fetch();

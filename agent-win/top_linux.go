@@ -12,7 +12,7 @@ package main
 //     hooguit 60 seconden. Alleen namen en groottes, nooit de inhoud.
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"io/fs"
@@ -20,7 +20,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -43,14 +42,6 @@ func procTicks() map[int]uint64 {
 		}
 	}
 	return out
-}
-
-type topGroup struct {
-	name             string
-	n                int
-	ticks, rss       int64 // ticks in de meting, rss in kB
-	cpuPid, memPid   int
-	cpuBest, memBest int64
 }
 
 var (
@@ -104,35 +95,6 @@ func topGroups(t1 map[int]uint64, procDir string) []*topGroup {
 		all = append(all, g)
 	}
 	return all
-}
-
-// pickTop: de 5 grootste op CPU (minstens 1%, dus 2 ticks in 2 seconden) en de 5 grootste op geheugen
-func pickTop(all []*topGroup) (cpu, mem []*topGroup) {
-	byName := func(a, b *topGroup) bool { return a.name < b.name }
-	c := append([]*topGroup(nil), all...)
-	sort.Slice(c, func(i, j int) bool {
-		if c[i].ticks != c[j].ticks {
-			return c[i].ticks > c[j].ticks
-		}
-		return byName(c[i], c[j])
-	})
-	for _, g := range c {
-		if len(cpu) >= 5 || g.ticks < 2 {
-			break
-		}
-		cpu = append(cpu, g)
-	}
-	m := append([]*topGroup(nil), all...)
-	sort.Slice(m, func(i, j int) bool {
-		if m[i].rss != m[j].rss {
-			return m[i].rss > m[j].rss
-		}
-		return byName(m[i], m[j])
-	})
-	if len(m) > 5 {
-		m = m[:5]
-	}
-	return cpu, m
 }
 
 func asciiOnly(s string) string {
@@ -214,6 +176,25 @@ func collectTopLinux(t1 map[int]uint64, secs float64) []map[string]any {
 	return out
 }
 
+// machineIDHash: de machine-id, gehasht zoals de bash-agent (de eerste 64 tekens, alleen 0-9 en a-f, sha256, 32 tekens).
+// Zo herkent RzSense de agent op zijn eigen server (en een losse relay-agent), zonder de id zelf te kennen.
+func machineIDHash(raw string) string {
+	if len(raw) > 64 {
+		raw = raw[:64]
+	}
+	var b strings.Builder
+	for _, c := range raw {
+		if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') {
+			b.WriteRune(c)
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])[:32]
+}
+
 // zfsArc: de grootte van de ZFS-cache in bytes, of 0
 func zfsArc() int64 {
 	for _, l := range strings.Split(readText("/proc/spl/kstat/zfs/arcstats"), "\n") {
@@ -225,152 +206,20 @@ func zfsArc() int64 {
 	return 0
 }
 
-// ---------------------------------------------------------------- Wat vult de disk?
-
-type sizePath struct {
-	Size int64
-	Path string
-}
-
-func (s sizePath) MarshalJSON() ([]byte, error) { return json.Marshal([]any{s.Size, s.Path}) }
-
-type diskScan struct {
-	Mount   string     `json:"mount"`
-	At      int64      `json:"at"`
-	Secs    int64      `json:"secs"`
-	Partial int        `json:"partial"`
-	Used    int        `json:"used"`
-	N       int64      `json:"n"`
-	Sum     int64      `json:"sum"`
-	Since   *int64     `json:"since"`
-	Files   []sizePath `json:"files"`
-	Dirs    []sizePath `json:"dirs"`
-	Top     []sizePath `json:"top"`
-	Grow    []sizePath `json:"grow"`
-	All     []sizePath `json:"-"` // de 50 grootste mappen, om de groei de volgende keer te zien
-}
-
 var skipFsTypes = map[int64]bool{0x6969: true, 0xff534d42: true, 0xfe534d42: true, 0x517b: true, 0x65735546: true, 0x01021997: true, 0x00c36400: true}
 
-// scanDisk: één doorloop van de mount (niet naar andere bestandssystemen), hooguit tot deadline
-func scanDisk(mount string, deadline time.Time) (d diskScan, partial bool) {
-	root := strings.TrimRight(mount, "/")
+// sameFSFunc: blijft een map op hetzelfde bestandssysteem als de mount?
+func sameFSFunc(mount string) func(fs.FileInfo) bool {
 	var dev uint64
 	if fi, err := os.Stat(mount); err == nil {
 		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
 			dev = uint64(st.Dev)
 		}
 	}
-	d3, d1 := map[string]int64{}, map[string]int64{}
-	var files []sizePath
-	n := 0
-	_ = filepath.WalkDir(mount, func(p string, e fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if n++; n%2000 == 0 && time.Now().After(deadline) {
-			partial = true
-			return filepath.SkipAll
-		}
-		if e.IsDir() {
-			if p != mount {
-				if fi, err := e.Info(); err == nil {
-					if st, ok := fi.Sys().(*syscall.Stat_t); ok && uint64(st.Dev) != dev {
-						return filepath.SkipDir
-					}
-				}
-			}
-			return nil
-		}
-		if !e.Type().IsRegular() {
-			return nil
-		}
-		fi, err := e.Info()
-		if err != nil {
-			return nil
-		}
-		s := fi.Size()
-		d.Sum += s
-		d.N++
-		p = asciiOnly(p)
-		if len(files) < 5 {
-			files = append(files, sizePath{s, p})
-		} else {
-			lo := 0
-			for i := 1; i < 5; i++ {
-				if files[i].Size < files[lo].Size {
-					lo = i
-				}
-			}
-			if s > files[lo].Size {
-				files[lo] = sizePath{s, p}
-			}
-		}
-		rel := strings.TrimPrefix(filepath.Dir(p), root)
-		parts := strings.Split(rel, "/")
-		k, k1 := root, ""
-		for i := 1; i < len(parts) && i <= 3; i++ {
-			k += "/" + parts[i]
-			if i == 1 {
-				k1 = k
-			}
-		}
-		if k == "" {
-			k = "/"
-		}
-		if k1 == "" {
-			k1 = root
-			if k1 == "" {
-				k1 = "/"
-			}
-		}
-		d3[k] += s
-		d1[k1] += s
-		return nil
-	})
-	top := func(m map[string]int64, n int) []sizePath {
-		out := make([]sizePath, 0, len(m))
-		for k, v := range m {
-			out = append(out, sizePath{v, k})
-		}
-		sort.Slice(out, func(i, j int) bool {
-			if out[i].Size != out[j].Size {
-				return out[i].Size > out[j].Size
-			}
-			return out[i].Path < out[j].Path
-		})
-		if len(out) > n {
-			out = out[:n]
-		}
-		return out
+	return func(fi fs.FileInfo) bool {
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		return !ok || uint64(st.Dev) == dev
 	}
-	d.Files = files
-	d.All = top(d3, 50)
-	d.Dirs = d.All
-	if len(d.Dirs) > 5 {
-		d.Dirs = d.Dirs[:5]
-	}
-	d.Top = top(d1, 8)
-	return d, partial
-}
-
-// growth: wat sinds de vorige keer het meest groeide (de 3 grootste)
-func growth(prev, now []sizePath) []sizePath {
-	was := map[string]int64{}
-	for _, p := range prev {
-		was[p.Path] = p.Size
-	}
-	var g []sizePath
-	for _, p := range now {
-		if w, ok := was[p.Path]; ok && p.Size > w {
-			g = append(g, sizePath{p.Size - w, p.Path})
-		}
-	}
-	sort.Slice(g, func(i, j int) bool { return g[i].Size > g[j].Size })
-	if len(g) > 3 {
-		g = g[:3]
-	}
-	return g
 }
 
 // collectDiskScanLinux: het onderdeel "diskscan" van het rapport (nil als er niets te melden is)
@@ -380,6 +229,10 @@ func collectDiskScanLinux() []json.RawMessage {
 		f := strings.Split(l, "\t")
 		if len(f) < 4 || f[0] != "0" || f[1] != "diskscan" || !strings.HasPrefix(f[3], "/") {
 			continue
+		}
+		var req int64 // 0.52.0: verzoek van RzSense (Nu zoeken, of de disk groeit hard): meteen zoeken
+		if len(f) >= 5 {
+			req, _ = strconv.ParseInt(strings.TrimSpace(f[4]), 10, 64)
 		}
 		pct, err := strconv.Atoi(f[2])
 		mount := f[3]
@@ -391,62 +244,117 @@ func collectDiskScanLinux() []json.RawMessage {
 			continue
 		}
 		used := int((st.Blocks - st.Bavail) * 100 / st.Blocks)
-		if used < pct {
+		if used < pct && req == 0 {
 			continue
 		}
-		sum := md5.Sum([]byte(mount))
-		key := hex.EncodeToString(sum[:])[:12]
-		dir := filepath.Join(dataDir(), "diskscan")
-		_ = os.MkdirAll(dir, 0o700)
-		file, meta, dirsFile := filepath.Join(dir, key+".json"), filepath.Join(dir, key+".meta"), filepath.Join(dir, key+".dirs")
-		var last int64
-		lused := 0
-		if m := strings.Fields(readText(meta)); len(m) == 2 {
-			last, _ = strconv.ParseInt(m[0], 10, 64)
-			lused, _ = strconv.Atoi(m[1])
-		}
-		cached, _ := os.ReadFile(file)
-		if len(cached) == 0 || time.Now().Unix()-last >= 21600 || used >= lused+2 {
-			if !heavyOK("diskscan") && len(cached) > 0 {
-				out = append(out, json.RawMessage(cached))
-				continue
-			}
-			t0 := time.Now()
-			d, partial := scanDisk(mount, t0.Add(60*time.Second))
-			d.Mount, d.At, d.Secs, d.Used = mount, t0.Unix(), int64(time.Since(t0).Seconds()), used
-			if partial {
-				d.Partial = 1
-			}
-			if last > 0 {
-				d.Since = &last
-			}
-			var prev []sizePath
-			for _, ln := range strings.Split(readText(dirsFile), "\n") {
-				if a := strings.SplitN(ln, "\t", 2); len(a) == 2 {
-					n, _ := strconv.ParseInt(a[0], 10, 64)
-					prev = append(prev, sizePath{n, a[1]})
-				}
-			}
-			d.Grow = growth(prev, d.All)
-			for _, s := range []*[]sizePath{&d.Files, &d.Dirs, &d.Top, &d.Grow} {
-				if *s == nil {
-					*s = []sizePath{}
-				}
-			}
-			if len(d.All) > 0 {
-				var b strings.Builder
-				for _, p := range d.All {
-					b.WriteString(strconv.FormatInt(p.Size, 10) + "\t" + p.Path + "\n")
-				}
-				_ = os.WriteFile(dirsFile, []byte(b.String()), 0o600)
-			}
-			cached, _ = json.Marshal(d)
-			_ = os.WriteFile(file, cached, 0o600)
-			_ = os.WriteFile(meta, []byte(strconv.FormatInt(d.At, 10)+" "+strconv.Itoa(used)+"\n"), 0o600)
-		}
+		cached := diskScanCached(mount, used, req, filepath.Join(dataDir(), "diskscan"))
 		if len(cached) > 0 && len(cached) <= 8000 {
 			out = append(out, json.RawMessage(cached))
 		}
 	}
 	return out
+}
+
+// ---- Opruimen op verzoek (0.52.0, net als de bash-agent 1.130.0) ----
+// RzSense vraagt (alleen in een versleuteld antwoord, na het wachtwoord) "0 <tab> dclean <tab> id <tab> actie <tab> mount".
+// Alleen deze vaste acties, nooit een pad of commando van RzSense; de mount dient alleen om de vrijgekomen ruimte te
+// meten. Elk id één keer. CLEANUP=0 in /etc/default/rzmon-agent: nooit (ok = 2, "niet toegestaan").
+
+var dcleanIDRe = regexp.MustCompile(`^[0-9]{1,16}$`)
+
+// parseDclean: het opruimverzoek uit tests.cache (of ok = false)
+func parseDclean(cache string) (id, action, mount string, ok bool) {
+	for _, l := range strings.Split(cache, "\n") {
+		f := strings.Split(strings.TrimRight(l, "\r"), "\t")
+		if len(f) >= 5 && f[0] == "0" && f[1] == "dclean" && dcleanIDRe.MatchString(f[2]) {
+			return f[2], f[3], f[4], true
+		}
+	}
+	return "", "", "", false
+}
+
+// dcleanRun: de vaste opruimacties (een variabele, zodat de test hem kan vervangen)
+var dcleanRun = func(action string) (msg string, ok bool) {
+	switch action {
+	case "journal":
+		if !haveCmd("journalctl") {
+			return "", false
+		}
+		_, rc := stdoutOf(120*time.Second, "journalctl", "--vacuum-size=500M")
+		return "", rc == 0
+	case "docker", "podman":
+		out, rc := pxCtr(300, action, "image", "prune", "-f")
+		if rc != 0 {
+			return "", false
+		}
+		if action == "docker" {
+			_, _ = pxCtr(300, "docker", "builder", "prune", "-f")
+		}
+		l := lines(out)
+		if len(l) > 0 {
+			msg = l[len(l)-1]
+		}
+		return msg, true
+	case "pkgcache":
+		for _, c := range [][]string{{"apt-get", "clean"}, {"dnf", "clean", "packages"}, {"yum", "clean", "packages"}} {
+			if haveCmd(c[0]) {
+				_, rc := stdoutOf(120*time.Second, c[0], c[1:]...)
+				return "", rc == 0
+			}
+		}
+	}
+	return "?", false
+}
+
+func freeBytes(mount string) int64 {
+	var st unix.Statfs_t
+	if unix.Statfs(mount, &st) != nil {
+		return -1
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}
+
+// collectDiskCleanLinux: het verzoek uitvoeren (één keer per id) en het resultaat een kwartier meesturen
+func collectDiskCleanLinux(conf map[string]string, cache, dir string) json.RawMessage {
+	_ = os.MkdirAll(dir, 0o700)
+	done, res := filepath.Join(dir, "dclean.done"), filepath.Join(dir, "dclean.json")
+	id, action, mount, ok := parseDclean(cache)
+	if ok && isRoot() && strings.TrimSpace(readText(done)) != id {
+		_ = os.WriteFile(done, []byte(id+"\n"), 0o600)
+		if !strings.HasPrefix(mount, "/") {
+			mount = "/"
+		}
+		if st, err := os.Stat(mount); err != nil || !st.IsDir() {
+			mount = "/"
+		}
+		before := freeBytes(mount)
+		r := map[string]any{"action": cut(asciiOnly(action), 20), "ok": 0, "freed": 0, "msg": ""}
+		r["id"], _ = strconv.ParseInt(id, 10, 64)
+		if conf["CLEANUP"] == "0" {
+			r["ok"], r["msg"] = 2, "CLEANUP=0"
+		} else if msg, good := dcleanRun(action); good {
+			r["ok"], r["msg"] = 1, cut(asciiOnly(msg), 200)
+		} else {
+			r["msg"] = cut(asciiOnly(msg), 200)
+		}
+		if after := freeBytes(mount); before >= 0 && after > before {
+			r["freed"] = after - before
+		}
+		b, _ := json.Marshal(r)
+		_ = os.WriteFile(res, b, 0o600)
+		return b
+	}
+	if st, err := os.Stat(res); err == nil && time.Since(st.ModTime()) < 15*time.Minute {
+		if b, err := os.ReadFile(res); err == nil && json.Valid(b) {
+			return b
+		}
+	}
+	return nil
+}
+
+func cut(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
 }

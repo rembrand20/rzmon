@@ -6928,6 +6928,41 @@ $caRes = Checks::run(['type' => 'cpu', 'target' => '', 'warn_threshold' => 99, '
 ok($caRes['status'] === STATUS_OK && !str_contains($caRes['message'], 'meeste'), 'CPU in orde: geen oorzaak erbij');
 q("UPDATE agent_data SET value = JSON_SET(value, '$.at', 1) WHERE host_id = ? AND metric = 'top'", [$caH]);
 ok(Cause::cpu($caHost, 4) === ['', []], 'oorzaak: een oude meting telt niet');
+// 1.412.0: Nu zoeken, opruimen en de RzSense-server zelf via zijn agent
+q("UPDATE agent_data SET value = JSON_SET(value, '$.at', ?) WHERE host_id = ? AND metric = 'dscan:/data'", [time() - 60, $caH]);
+$caReq = Cause::requestScan($caH, '/data');
+ok(Cause::scanRequested($caH, '/data') === $caReq && in_array("0\tdiskscan\t0\t/data\t$caReq", Cause::diskScanLines($caH), true), 'Nu zoeken: het verzoek gaat mee naar de agent');
+q("UPDATE agent_data SET value = JSON_SET(value, '$.at', ?) WHERE host_id = ? AND metric = 'dscan:/data'", [$caReq + 1, $caH]);
+ok(Cause::scanRequested($caH, '/data') === 0, 'Nu zoeken: afgehandeld zodra er een nieuwere zoektocht is');
+q("UPDATE hosts SET agent_version = '1.129.0', os = 'linux' WHERE id = ?", [$caH]);
+ok(is_string(Cause::requestClean($caH, '/data', 'docker', 'ci')), 'opruimen: te oude agent geweigerd');
+q("UPDATE hosts SET agent_version = '1.130.0' WHERE id = ?", [$caH]);
+ok(is_string(Cause::requestClean($caH, '/data', 'rm -rf /', 'ci')) && is_string(Cause::requestClean($caH, 'data', 'docker', 'ci')), 'opruimen: alleen vaste acties en een echt pad');
+$caId = Cause::requestClean($caH, '/data', 'docker', 'ci');
+ok(is_int($caId) && Cause::cleanLines($caH, false) === [] && Cause::cleanLines($caH, true) === ["0\tdclean\t$caId\tdocker\t/data"], 'opruimen: verzoek alleen over een versleutelde verbinding');
+$caView = Cause::diskView($caHost, '/data');
+ok($caView['agent'] && $caView['pending'] !== null && in_array('docker', array_column($caView['clean'], 'key'), true) && in_array('journal', array_column($caView['clean'], 'key'), true), 'opruimen: de popup toont wat past en dat het loopt');
+q("UPDATE agent_data SET value = JSON_SET(value, '$.at', ?) WHERE host_id = ? AND metric = 'dscan:/data'", [time() - 60, $caH]);
+Cause::cleanResult($caHost, ['dclean' => ['id' => $caId, 'ok' => 1, 'freed' => 2147483648, 'msg' => "Total reclaimed space: 2GB\x07"]]);
+$caDone = AgentData::get($caH, 'dclean');
+ok(($caDone['ok'] ?? 0) === 1 && ($caDone['freed'] ?? 0) === 2147483648 && !str_contains((string) $caDone['msg'], "\x07") && Cause::cleanLines($caH, true) === []
+    && Cause::scanRequested($caH, '/data') > 0 && (int) q("SELECT COUNT(*) FROM host_actions WHERE host_id = ? AND module = 'disk'", [$caH])->fetchColumn() === 2,
+    'opruimen: resultaat bewaard, in het actielogboek, en daarna opnieuw zoeken');
+Cause::cleanResult($caHost, ['dclean' => ['id' => $caId, 'ok' => 1, 'freed' => 5]]);
+ok((int) q("SELECT COUNT(*) FROM host_actions WHERE host_id = ? AND module = 'disk'", [$caH])->fetchColumn() === 2, 'opruimen: hetzelfde resultaat twee keer telt één keer');
+if (Cause::ownMid() !== '') {
+    AgentData::put($caH, 'mid', Cause::ownMid());
+    $caLocal = Cause::agentHostFor(['id' => 999999, 'mode' => 'local']);
+    ok(Cause::isOwnMachine($caH) && $caLocal !== null && (int) $caLocal['id'] === $caH, 'lokale checks: de oorzaak via de agent op dezelfde machine');
+}
+ok(Cause::agentHostFor(['id' => 5, 'mode' => 'remote']) === null, 'zonder agent: geen oorzaak');
+Cause::store($caH, ['diskscan' => [['mount' => 'C:', 'at' => time(), 'files' => [[9e9, 'C:/pagefile.sys']], 'dirs' => [[2e10, 'C:/Windows/WinSxS'], [5e9, 'C:/Windows/SoftwareDistribution/Download']], 'top' => [[3e10, 'C:/Windows']]]],
+    'top' => [['n' => 'MsMpEng', 'k' => 1, 'pid' => 4321, 'cpu' => 88, 'rss' => 300000, 'unit' => 'WinDefend', 'args' => 'C:/ProgramData/Microsoft/Windows Defender/MsMpEng.exe']]]);
+$caW = implode("\n", Cause::disk($caHost, 'C:')[1]);
+ok(str_contains($caW, 'WinSxS') && str_contains($caW, 'StartComponentCleanup') && str_contains($caW, 'Windows Update') && str_contains(implode("\n", Cause::cpu($caHost, 4)[1]), 'Defender'),
+    'Windows: oorzaak en advies voor schijf C: en voor Defender');
+ok(Cause::diskView($caHost, 'C:')['can_clean'] === false, 'Windows: geen opruimknop (alleen advies)');
+q('DELETE FROM host_actions WHERE host_id = ?', [$caH]);
 q('DELETE FROM agent_data WHERE host_id = ?', [$caH]);
 q('DELETE FROM checks WHERE host_id = ?', [$caH]);
 q('DELETE FROM hosts WHERE id = ?', [$caH]);

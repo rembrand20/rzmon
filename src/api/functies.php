@@ -431,6 +431,10 @@ function agent_tests_text(int $hostId, bool $secure = false): string
     foreach (Cause::diskScanLines($hostId) as $l) {
         $out[] = $l;
     }
+    // 1.412.0: opruimen op verzoek (0 <tab> dclean <tab> id <tab> actie <tab> mount), alleen over een beveiligde verbinding
+    foreach (Cause::cleanLines($hostId, $secure) as $l) {
+        $out[] = $l;
+    }
     // Proces-checks: id <tab> proc <tab> name|pattern <tab> naam of patroon (base64) <tab> gebruiker
     foreach (q("SELECT id, target, options FROM checks WHERE host_id = ? AND type = 'process' AND enabled = 1", [$hostId]) as $c) {
         $o = json_decode((string) $c['options'], true) ?: [];

@@ -779,23 +779,74 @@ final class Monitor
     /**
      * Plotselinge groei van een disk (1.108.0): zoveel procentpunten erbij in het laatste uur → ℹ️ (hooguit eens per 6 uur).
      * Naast "vol over X dagen": dit vangt een log of download die uit de hand loopt.
+     * 1.412.0: ook zoveel GB in een uur (disk_jump_gb; op een grote disk is 5 procentpunt al honderden GB). Met een agent op
+     * die server zoekt RzSense eerst wat er groeit (de agent zoekt meteen, ook onder de drempel) en meldt dan, met de
+     * oorzaak erbij; komt het antwoord niet binnen 5 minuten, dan zonder.
      */
     private static function diskJump(array $row, array $res): void
     {
-        if (setting('disk_jump_on', '1') !== '1' || !is_numeric($res['value'] ?? null)) {
+        if (setting('disk_jump_on', '1') !== '1') {
+            return;
+        }
+        $key = 'disk_jump_' . $row['id'];
+        $path = (string) ($row['target'] ?: '/');
+        $ah = Cause::agentHostFor(['id' => (int) $row['hid'], 'mode' => (string) ($row['mode'] ?? '')]);
+        $pend = json_decode((string) setting($key . '_pend', ''), true);
+        if (is_array($pend)) {
+            if ($ah !== null && time() - (int) ($pend['at'] ?? 0) < 300 && Cause::scanRequested((int) $ah['id'], $path) !== 0) {
+                return;   // de agent zoekt nog
+            }
+            save_setting($key . '_pend', '');
+            self::sendDiskJump($row, $pend, $ah, $path);
+            return;
+        }
+        if (!is_numeric($res['value'] ?? null)) {
             return;
         }
         $prev = q('SELECT value FROM results WHERE check_id = ? AND created_at <= NOW() - INTERVAL 55 MINUTE AND created_at >= NOW() - INTERVAL 90 MINUTE AND value IS NOT NULL
                    ORDER BY id DESC LIMIT 1', [$row['id']])->fetchColumn();
         $jump = $prev === false ? 0.0 : (float) $res['value'] - (float) $prev;
-        $key = 'disk_jump_' . $row['id'];
-        if ($jump < max(1.0, (float) setting('disk_jump_pct', '5')) || strtotime((string) setting($key, '')) > time() - 6 * 3600) {
+        $bytes = $jump > 0 ? $jump / 100 * self::diskTotal($row, $path) : 0.0;
+        $gbLimit = (float) setting('disk_jump_gb', '5');
+        $hit = $jump >= max(1.0, (float) setting('disk_jump_pct', '5')) || ($gbLimit > 0 && $bytes >= $gbLimit * 1073741824);
+        if (!$hit || strtotime((string) setting($key, '')) > time() - 6 * 3600) {
             return;
         }
         save_setting($key, now());
-        $now = (float) $res['value'];
+        $pend = ['at' => time(), 'jump' => round($jump, 1), 'now' => round((float) $res['value'], 1), 'bytes' => $bytes];
+        if ($ah !== null) {
+            Cause::requestScan((int) $ah['id'], $path);
+            save_setting($key . '_pend', (string) json_encode($pend));
+            return;
+        }
+        self::sendDiskJump($row, $pend, null, $path);
+    }
+
+    /**
+     * @param array<string, mixed> $row de disk-check (met hid, host_name, name)
+     * @param array<string, mixed> $pend wat er gemeten werd (jump, now, bytes)
+     * @param array<string, mixed>|null $ah de server met de agent (voor de oorzaak)
+     */
+    private static function sendDiskJump(array $row, array $pend, ?array $ah, string $path): void
+    {
+        $cause = $ah !== null ? Cause::disk($ah, $path) : ['', []];
         self::sysInfo('disk_jump', (int) $row['hid'], (string) $row['host_name'], '💾 ' . $row['host_name'] . ' – ' . $row['name'],
-            fn() => t('Groeit hard: +{j} procentpunt in een uur (nu {n}%). Een log of download die uit de hand loopt?', ['j' => I18n::dec((string) round($jump, 1)), 'n' => I18n::dec((string) round($now, 1))]));
+            static fn() => Cause::add(t('Groeit hard: +{j} procentpunt ({b}) in een uur, nu {n}%.', ['j' => I18n::dec((string) $pend['jump']),
+                'b' => Checks::bytes((float) ($pend['bytes'] ?? 0)), 'n' => I18n::dec((string) $pend['now'])])
+                . ($cause[0] === '' ? ' ' . t('Een log of download die uit de hand loopt?') : ''), $cause));
+    }
+
+    /**
+     * De grootte van de disk van een disk-check (bytes), of 0
+     * @param array<string, mixed> $row
+     */
+    private static function diskTotal(array $row, string $path): float
+    {
+        if (($row['mode'] ?? '') === 'agent') {
+            $d = AgentData::get((int) $row['hid'], 'disk:' . $path);
+            return (float) ($d['total'] ?? 0);
+        }
+        return ($row['mode'] ?? '') === 'local' ? (float) (@disk_total_space($path) ?: 0) : 0.0;
     }
 
     /**

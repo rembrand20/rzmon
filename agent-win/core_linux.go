@@ -319,6 +319,9 @@ func coreCollect(wait time.Duration) map[string]any {
 		"services":  collectServicesLinux(), // 0.9.0
 		"top":       top,                    // 0.51.0
 	}
+	if mid := machineIDHash(readText("/etc/machine-id")); mid != "" { // 0.52.0: dezelfde machine als RzSense?
+		out["mid"] = mid
+	}
 	if arc := zfsArc(); arc > 0 {
 		out["zfs_arc"] = arc
 	}
@@ -326,6 +329,10 @@ func coreCollect(wait time.Duration) map[string]any {
 	if modeActive() {
 		if ds := collectDiskScanLinux(); len(ds) > 0 {
 			out["diskscan"] = ds
+		}
+		conf, _ := agentConf() // 0.52.0: opruimen op verzoek (de knop bij een disk-check)
+		if dc := collectDiskCleanLinux(conf, readText(filepath.Join(bashCachePath(), "tests.cache")), filepath.Join(dataDir(), "diskscan")); dc != nil {
+			out["dclean"] = dc
 		}
 	}
 	return out

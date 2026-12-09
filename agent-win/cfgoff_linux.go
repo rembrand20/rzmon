@@ -12,7 +12,7 @@ import (
 // offKeys: instellingen die op de server "nooit" kunnen zeggen (een grens die RzSense niet kan opheffen). Dezelfde
 // sleutels als cfg_off in de bash-agent; RzSense laat ze zien en wacht niet op iets wat de agent toch niet doet.
 var offKeys = []string{"IDS_BLOCK", "HEAL", "WATCHDOG", "GUARD", "REALTIME", "AUTH_EVENTS", "REMOTE_UPDATE", "EDR", "SURICATA",
-	"LOG_SHIP", "SUDO_JIT", "PROXY_GUARD", "RZSENSE_SELFUPDATE"}
+	"LOG_SHIP", "SUDO_JIT", "PROXY_GUARD", "RZSENSE_SELFUPDATE", "CLEANUP"}
 
 // confOff: de lijst "off" voor RzSense uit de instellingen van de agent
 func confOff(conf map[string]string) []string {

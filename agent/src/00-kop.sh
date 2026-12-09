@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.129.0"
+AGENT_VERSION="1.130.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -112,6 +112,9 @@ COMMANDS="${COMMANDS-}"
 # de agent zelf; een eigen herstelcommando staat alleen hier, in HEAL_DIR (uitvoerbaar, van root, niet door anderen te
 # wijzigen). HEAL=0 = op deze server nooit zelf herstellen.
 HEAL="${HEAL:-1}"
+# Agent 1.130.0: opruimen op verzoek (de knop bij een disk-check in RzSense, met je wachtwoord): alleen vaste acties
+# (journal inkorten, losse Docker/Podman-images en build-cache, pakketcache). CLEANUP=0 = op deze server nooit.
+CLEANUP="${CLEANUP:-1}"
 HEAL_DIR="${HEAL_DIR:-/etc/rzmon-agent/heal.d}"
 # Waakhond (agent 1.62.0, per agent in RzSense aan te zetten): Pushover als RzSense onbereikbaar is of de checks stilstaan.
 # WATCHDOG=0 = op deze server nooit.
