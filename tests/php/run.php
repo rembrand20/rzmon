@@ -6967,5 +6967,23 @@ q('DELETE FROM agent_data WHERE host_id = ?', [$caH]);
 q('DELETE FROM checks WHERE host_id = ?', [$caH]);
 q('DELETE FROM hosts WHERE id = ?', [$caH]);
 
+// 1.414.0: wat er doorheen ging (IDS-pagina en ochtendsamenvatting)
+section('IDS: doorgelaten');
+q("INSERT INTO hosts (name, address, mode, agent_seen) VALUES ('ci-pass', '10.0.0.92', 'agent', NOW())");
+$psH = (int) q("SELECT id FROM hosts WHERE name = 'ci-pass'")->fetchColumn();
+$psBefore = Protect::passSummary(24);
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, ip) VALUES (?, 1, 'files', 'ps1', 'Bestand gewijzigd', NULL)", [$psH]);
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, ip) VALUES (?, 1, 'logins', 'ps2', 'SSH van buiten', '192.0.2.10')", [$psH]);
+q("INSERT INTO ids_incidents (host_id, severity, type, dkey, title, ip) VALUES (?, 1, 'logins', 'ps3', 'SSH van binnen', '192.168.1.20')", [$psH]);
+$ps = Protect::passSummary(24);
+ok($ps['n'] - $psBefore['n'] === 3 && $ps['local'] - $psBefore['local'] === 1 && $ps['pass'] - $psBefore['pass'] === 1 && $ps['allowed'] - $psBefore['allowed'] === 1,
+    'doorgelaten: alleen gemeld van buiten telt, eigen netwerk en een gebeurtenis op de server apart');
+$psSet = setting('ids_enabled', '0');
+save_setting('ids_enabled', '1');
+ok((bool) array_filter(Brief::facts(), static fn($f) => $f['k'] === 'ids_pass' && str_contains($f['t'], 'doorgelaten')), 'in de ochtendsamenvatting: wat het IDS doorliet');
+save_setting('ids_enabled', $psSet);
+q('DELETE FROM ids_incidents WHERE host_id = ?', [$psH]);
+q('DELETE FROM hosts WHERE id = ?', [$psH]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

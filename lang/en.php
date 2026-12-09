@@ -13346,4 +13346,7 @@ return [
     'Alleen gemeld (te weinig pogingen of te lage ernst). Ken je het IP niet, blokkeer het met ⛔.' => 'Only reported (too few attempts or too low severity). If you don\'t know the IP, block it with ⛔.',
     'Laatste 24 uur: {p} van {n} meldingen doorgelaten' => 'Last 24 hours: {p} of {n} alerts let through',
     '{n} mogelijk gelukt' => '{n} possibly succeeded',
+    'IDS: {n} meldingen in 24 uur, niets doorgelaten.' => 'IDS: {n} alerts in 24 hours, nothing let through.',
+    'IDS: {p} van {n} meldingen doorgelaten' => 'IDS: {p} of {n} alerts let through',
+    'waarvan {m} mogelijk gelukt' => 'of which {m} possibly succeeded',
 ];

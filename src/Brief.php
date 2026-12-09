@@ -85,6 +85,12 @@ final class Brief
             if ($blk > 0) {
                 $add('ids', $blk === 1 ? t('De afgelopen 24 uur is 1 aanvaller geblokkeerd.') : t('De afgelopen 24 uur zijn {n} aanvallers geblokkeerd.', ['n' => $blk]), 'ids', 60);
             }
+            $p = Protect::passSummary(24);   // 1.414.0: zelfde regel als bovenaan de IDS-pagina
+            if ($p['n'] > 0) {
+                $add('ids_pass', $p['pass'] === 0 ? t('IDS: {n} meldingen in 24 uur, niets doorgelaten.', ['n' => $p['n']])
+                    : t('IDS: {p} van {n} meldingen doorgelaten', ['p' => $p['pass'], 'n' => $p['n']])
+                        . ($p['maybe'] ? ', ' . t('waarvan {m} mogelijk gelukt', ['m' => $p['maybe']]) : '') . '.', 'ids', $p['maybe'] || $p['failed'] ? 95 : ($p['pass'] ? 70 : 20));
+            }
             if ($open > 0) {
                 $add('ids_open', $open === 1 ? t('Er staat 1 beveiligingsincident open.') : t('Er staan {n} beveiligingsincidenten open.', ['n' => $open]), 'ids/inc', 80);
             }

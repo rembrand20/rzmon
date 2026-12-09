@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
 - **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
 - **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
 - **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
 - **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
-- **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
+
+## 1.414.0 – 2026-12-09
+### Nieuw
+- **De ochtendsamenvatting zegt wat het IDS doorliet**, met dezelfde regel als bovenaan de pagina IDS: "IDS: 37 meldingen in 24 uur, niets doorgelaten", of "IDS: 3 van 37 meldingen doorgelaten, waarvan 1 mogelijk gelukt". Een extra pushmelding is er niet: elke IDS-melding in Pushover noemt zijn status al.
 
 ## 1.413.0 – 2026-12-09
 ### Nieuw

@@ -148,6 +148,9 @@ Bovenaan de pagina IDS staat in één regel wat er de laatste 24 uur gebeurde:
 gebeurt in de modus *Leren*, of als een melding alleen gemeld wordt (te weinig pogingen, te lage ernst). De status per
 melding staat uitgelegd bij [Status van een melding](#status-van-een-melding).
 
+Dezelfde regel staat ook in de ochtendsamenvatting. Een aparte pushmelding is er niet: elke IDS-melding in Pushover
+noemt zijn status al (bijvoorbeeld *Doorgelaten – mogelijk gelukt*).
+
 ### Tabbladen
 
 | Tabblad | Wat je er doet |

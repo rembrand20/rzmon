@@ -329,6 +329,34 @@ final class Protect
         return $res('notified', $ip !== '' ? t('doorgelaten: niet geblokkeerd, alleen gemeld') : t('alleen gemeld'));
     }
 
+    /**
+     * 1.414.0: wat er de laatste uren doorheen ging (zelfde regels als bovenaan de IDS-pagina): doorgelaten = niets tegen gedaan
+     * bij een aanval van buiten (IP) of iets critical; tegengehouden = geblokkeerd, gestopt, geïsoleerd (ook verlopen of
+     * opgeheven); eigen netwerk en wat op een server zelf alleen gemeld werd tellen apart.
+     * @return array{n: int, held: int, allowed: int, local: int, pass: int, maybe: int, failed: int}
+     */
+    public static function passSummary(int $hours = 24): array
+    {
+        $inc = q('SELECT * FROM ids_incidents WHERE created_at >= NOW() - INTERVAL ? HOUR ORDER BY id DESC LIMIT 5000', [$hours])->fetchAll();
+        $r = ['n' => count($inc), 'held' => 0, 'allowed' => 0, 'local' => 0, 'pass' => 0, 'maybe' => 0, 'failed' => 0];
+        foreach (self::describeAll($inc) as $id => $d) {
+            $i = current(array_filter($inc, static fn($x) => (int) $x['id'] === $id));
+            $k = (string) $d['o']['k'];
+            if (in_array($k, ['blocked', 'stopped', 'isolated', 'expired', 'unblocked', 'pending'], true)) {
+                $r['held']++;
+            } elseif ($k === 'allowed') {
+                $r['allowed']++;
+            } elseif ($k === 'notified' && (string) ($i['ip'] ?? '') === '' && (int) $i['severity'] < 2) {
+                $r['local']++;
+            } else {
+                $r['pass']++;
+                $r['maybe'] += $k === 'maybe' ? 1 : 0;
+                $r['failed'] += $k === 'failed' ? 1 : 0;
+            }
+        }
+        return $r;
+    }
+
     /** Het label van een eindstatus (icoon + woord), voor Pushover en e-mail; de interface heeft dezelfde lijst */
     public static function outcomeLabel(string $k): string
     {
