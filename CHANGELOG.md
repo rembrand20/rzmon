@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
 - **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
 - **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
 - **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
 - **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
-- **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
+
+## 1.413.0 – 2026-12-09
+### Nieuw
+- **Wat ging er doorheen?** Bovenaan de pagina IDS staat wat er de laatste 24 uur gebeurde. Is alles tegengehouden, dan staat er bijvoorbeeld "✅ 37 meldingen, niets doorgelaten", met hoeveel er tegengehouden werden. Ging er wel iets doorheen, dan zie je hoeveel, de belangrijkste drie (klik voor details) en één advies. Rood als een aanval misschien gelukt is of ingrijpen mislukte.
 
 ## 1.412.0 – 2026-12-09
 ### Nieuw

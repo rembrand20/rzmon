@@ -1694,6 +1694,7 @@ function init() {
     if (e.target.closest('#ids-incidents') && toggleBundle(e)) return;
     const hsb = e.target.closest('[data-hostsec]');
     if (hsb) return hostSecDialog(+hsb.dataset.hostsec);
+    if (e.target.closest('[data-ids-pass-all]')) { idsPassAll = !idsPassAll; return renderIdsPass(idsData); }   // 1.413.0
     if (e.target.closest('[data-ids-attn-more]')) { idsAttnOpen = !idsAttnOpen; return renderIdsAttention(idsData.incidents.filter((i) => i.status === 'open')); }
     const ih = e.target.closest('[data-ihost]');
     if (ih) { const h = idsData.hosts.find((x) => +x.id === +ih.dataset.ihost); idsFilter = 'open'; idsCat = ''; $('#ids-search').value = h ? h.name : ''; showTab('incidents/ids'); renderIds(); return $('#ids-incidents').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
@@ -12379,6 +12380,57 @@ function idsDid(d) {
         : `<p class="muted small" style="margin:.2rem 0 0">${L('Geen aanvallen van buiten in de laatste 24 uur.')}</p>`}
       <p class="muted small" style="margin:.4rem 0 0">${L('Pogingen en treffers per IP-adres; klik op een adres voor de tijdlijn.')}</p></div>`;
 }
+/**
+ * 1.413.0: bovenaan de IDS-pagina: wat er de laatste 24 uur doorheen ging. Doorgelaten = niets tegen gedaan bij een aanval
+ * van buiten (een IP) of iets critical: alleen gemeld, modus Leren, mogelijk gelukt of een actie die mislukte. Tegengehouden =
+ * geblokkeerd, gestopt, geïsoleerd (ook als de blokkade inmiddels voorbij is). Eigen netwerk en whitelist tellen apart.
+ */
+let idsPassAll = false;
+function idsPassSplit(d, now = Date.now()) {
+  const r = { n: 0, held: 0, allowed: 0, local: 0, pass: [], maybe: 0, learn: 0, failed: 0 };
+  for (const i of d.incidents || []) {
+    if (now - new Date(String(i.created_at).replace(' ', 'T')).getTime() > 86400000) continue;
+    const o = outcomeOf(i, d.prot || {});
+    r.n++;
+    const k = o ? o.k : 'notified';
+    if (['blocked', 'stopped', 'isolated', 'expired', 'unblocked', 'pending'].includes(k)) r.held++;
+    else if (k === 'allowed') r.allowed++;
+    else if (k === 'notified' && !i.ip && +i.severity < 2) r.local++;
+    else { r.pass.push([i, k]); if (k === 'maybe') r.maybe++; if (k === 'learn') r.learn++; if (k === 'failed') r.failed++; }
+  }
+  const rank = { maybe: 0, failed: 1, notified: 2, learn: 3 };
+  r.pass.sort((a, b) => (rank[a[1]] - rank[b[1]]) || (+b[0].severity - +a[0].severity) || String(b[0].created_at).localeCompare(String(a[0].created_at)));
+  return r;
+}
+function renderIdsPass(d) {
+  const box = $('#ids-pass');
+  if (!box) return;
+  box.hidden = !d.enabled;
+  if (!d.enabled) return;
+  const s = idsPassSplit(d);
+  const n0 = (v) => (+v).toLocaleString(LOCALE);
+  const parts = [s.held && L('{n} tegengehouden', { n: n0(s.held) }), s.allowed && L('{n} eigen netwerk', { n: n0(s.allowed) }),
+    s.local && L('{n} op servers alleen gemeld', { n: n0(s.local) })].filter(Boolean).join(' · ');
+  if (!s.pass.length) {
+    box.className = 'ids-pass ok';
+    box.innerHTML = `<b>✅ ${s.n ? L('Laatste 24 uur: {n} meldingen, niets doorgelaten', { n: n0(s.n) }) : L('Laatste 24 uur: geen meldingen')}</b>${parts ? ` <span class="muted small">· ${parts}</span>` : ''}`;
+    return;
+  }
+  const bad = s.maybe || s.failed;
+  box.className = 'ids-pass ' + (bad ? 'bad' : 'warn');
+  const advice = s.maybe ? L('Een app gaf een gewoon antwoord op een aanval: open de melding en kijk of het lukte.')
+    : s.failed ? L('Ingrijpen mislukte: kijk op de server of het proces nog draait.')
+      : d.mode !== 'block' || s.learn ? L('Het IDS staat op Leren en grijpt niet in. Zet het op Blokkeren om dit tegen te houden.')
+        : L('Alleen gemeld (te weinig pogingen of te lage ernst). Ken je het IP niet, blokkeer het met ⛔.');
+  const shown = idsPassAll ? s.pass.slice(0, 20) : s.pass.slice(0, 3);
+  box.innerHTML = `<div class="ids-pass-h"><b>${bad ? '⚠️' : '👁'} ${L('Laatste 24 uur: {p} van {n} meldingen doorgelaten', { p: n0(s.pass.length), n: n0(s.n) })}</b>
+      ${s.maybe ? `<span class="danger-txt small"><b>${L('{n} mogelijk gelukt', { n: n0(s.maybe) })}</b></span>` : ''}${parts ? ` <span class="muted small">· ${parts}</span>` : ''}</div>
+    <ul class="ids-pass-l">${shown.map(([i, k]) => `<li>${outcomePill(outcomeOf(i, d.prot || {}) || { k }, true)}
+      <button type="button" class="linklike" data-inc="${i.id}">${esc(i.title)}</button>
+      <span class="muted small">${esc(i.host_name)}${i.ip ? ` · <code>${esc(i.ip)}</code>` : ''} · ${esc(ago(i.created_at))}</span></li>`).join('')}</ul>
+    ${s.pass.length > 3 ? `<button type="button" class="linkbtn small" data-ids-pass-all>${idsPassAll ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: n0(Math.min(20, s.pass.length)) })}</button>` : ''}
+    <p class="ids-pass-a small">💡 ${esc(advice)}</p>`;
+}
 function renderIdsChart() {
   const box = $('#ids-chart');
   let isOpen = isCC();   // 1.159.0: in CC staat de grafiek altijd open
@@ -12528,6 +12580,7 @@ function renderIds() {
       <div class="kpi-sub">${d.blocks.length ? esc(d.blocks.slice(0, 3).map((b) => b.ip).join(' · ')) : d.mode === 'block' ? L('niets') : L('modus leren')}</div></div>
     <div class="kpi"><div class="kpi-lbl">${L('Mislukte logins 24 u')}</div><div class="kpi-val">${accFail}</div>
       <svg class="kpi-spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${fp}L100,26L0,26Z" fill="var(--warn)" opacity=".14"/><path d="${fp}" fill="none" stroke="var(--warn)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
+  renderIdsPass(d);   // 1.413.0
   $('#ids-attn').hidden = !modern;
   $('#ids-chart').hidden = !modern;
   if (modern) { renderIdsAttention(open); renderIdsChart(); }

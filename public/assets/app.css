@@ -7401,3 +7401,14 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 #ci2-dcause h5 { margin: .5rem 0 .25rem; font-size: .75rem; color: var(--muted); }
 .dc-adv { margin: .3rem 0 .6rem; padding-left: 0; list-style: none; font-size: .8rem; }
 .dc-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* 1.413.0: bovenaan de IDS-pagina: wat er doorheen ging (24 uur) */
+.ids-pass { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--ok); border-radius: var(--radius); padding: .55rem 1rem; margin: 0 0 .8rem; }
+.ids-pass.ok > b { color: var(--ok); }
+.ids-pass.warn { border-left-color: var(--warn); }
+.ids-pass.bad { border-left-color: var(--crit); }
+.ids-pass-h { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.ids-pass-l { list-style: none; margin: .4rem 0 .2rem; padding: 0; display: grid; gap: .25rem; }
+.ids-pass-l li { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; min-width: 0; }
+.ids-pass-l .linklike { text-align: left; overflow-wrap: anywhere; }
+.ids-pass-a { margin: .3rem 0 0; color: var(--muted); }

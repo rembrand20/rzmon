@@ -133,6 +133,21 @@ Dezelfde melding binnen 24 uur wordt niet opnieuw gestuurd; de teller loopt op (
 
 ## De pagina IDS
 
+### Wat ging er doorheen?
+
+Bovenaan de pagina IDS staat in één regel wat er de laatste 24 uur gebeurde:
+
+- **✅ "37 meldingen, niets doorgelaten"**: alles werd geblokkeerd of tegengehouden. Erachter staat hoeveel er
+  tegengehouden werden, hoeveel van je eigen netwerk kwamen, en hoeveel gebeurtenissen op de servers zelf alleen gemeld
+  werden (zoals een gewijzigd bestand).
+- **👁 of ⚠️ "3 van 37 meldingen doorgelaten"**: daaronder de belangrijkste drie (klik voor het hele verhaal, of op
+  *Alle tonen*), met de status van elke melding en één advies. Rood (⚠️) betekent dat een aanval misschien gelukt is (de
+  app gaf een gewoon antwoord) of dat ingrijpen mislukte.
+
+*Doorgelaten* betekent: er is niets tegen gedaan, bij een aanval van buiten (met een IP-adres) of iets critical. Dat
+gebeurt in de modus *Leren*, of als een melding alleen gemeld wordt (te weinig pogingen, te lage ernst). De status per
+melding staat uitgelegd bij [Status van een melding](#status-van-een-melding).
+
 ### Tabbladen
 
 | Tabblad | Wat je er doet |

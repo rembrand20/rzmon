@@ -369,6 +369,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
         <span class="dash-last muted small" id="ids-last"></span>
         <button type="button" class="btn small-btn need-admin" id="ids-block-add"><?= th('⛔ IP blokkeren') ?></button>
       </div></div>
+      <div id="ids-pass" hidden></div><!-- 1.413.0: wat er de laatste 24 uur doorheen ging -->
       <!-- 1.266.0: overzichtelijk: één statusregel (hierboven), direct de tabbladen; analyse staat op 📊 Overzicht -->
       <div class="subtabs ids-tabs" role="tablist" aria-label="IDS" id="ids-tabs">
         <button type="button" class="seg-btn" data-it="inc"><?= th('🚨 Aanvallen') ?> <span class="it-n" id="it-n-inc"></span></button><!-- 1.278.1: weer op de IDS-pagina (zelfde lijst als IDS → Aanvallen) -->

@@ -382,6 +382,7 @@ function init() {
     if (e.target.closest('#ids-incidents') && toggleBundle(e)) return;
     const hsb = e.target.closest('[data-hostsec]');
     if (hsb) return hostSecDialog(+hsb.dataset.hostsec);
+    if (e.target.closest('[data-ids-pass-all]')) { idsPassAll = !idsPassAll; return renderIdsPass(idsData); }   // 1.413.0
     if (e.target.closest('[data-ids-attn-more]')) { idsAttnOpen = !idsAttnOpen; return renderIdsAttention(idsData.incidents.filter((i) => i.status === 'open')); }
     const ih = e.target.closest('[data-ihost]');
     if (ih) { const h = idsData.hosts.find((x) => +x.id === +ih.dataset.ihost); idsFilter = 'open'; idsCat = ''; $('#ids-search').value = h ? h.name : ''; showTab('incidents/ids'); renderIds(); return $('#ids-incidents').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
