@@ -5759,6 +5759,14 @@ ok($goT1[0]['ok'] === true && !empty($goT1[0]['once']) && $goT1[1]['ok'] === tru
 ok(q('SELECT agent_seen, agent_key, agent_version FROM hosts WHERE id = ?', [$goH])->fetch() == $goSeen
     && AgentData::get($goH, 'mem')['total'] == 16 * $goGb && (int) AgentData::raw($goH, 'boot') === 1795758947, 'een proefronde verandert niets aan de gegevens, de sleutel of het contactmoment van de bash-agent');
 Paths::cleanAgentData($goH, date('Y-m-d H:i:s', time() + 5));   // 1.357.2: een rapport van de bash-agent ruimt op wat het niet ververste
+// 1.410.1: het percentage gaat over de laatste rondes: oude verschillen tellen na een reparatie niet eeuwig mee
+ok(AgentShadow::proof(['win' => str_repeat('0', 600) . str_repeat('1', 120)]) === [120, 120] && AgentShadow::proof([]) === [0, 0]
+    && AgentShadow::proof(['win' => '0110']) === [4, 2], 'proef: percentage over de laatste rondes');
+// 1.410.1: alleen "vertrouwd" verschilt (Go vertrouwt een certificaat dat zelf in de systeemlijst staat): geen verschil
+ok(AgentShadow::trustOnly(['rl04', 'RzSense', 100, 1, 100, 'rl04', false, false], ['rl04', 'RzSense', 100, 1, 100, 'rl04', true, false])
+    && !AgentShadow::trustOnly(['rl04', 'RzSense', 100, 1, 100, 'rl04', false, false], ['rl04', 'RzSense', 200, 1, 100, 'rl04', true, false])
+    && AgentShadow::opensslNoIssuer('unable to get local issuer certificate') && !AgentShadow::opensslNoIssuer('self-signed certificate in certificate chain'),
+    'proef: alleen vertrouwd verschilt, en openssl vond alleen geen uitgever');
 ok((AgentShadow::get($goH)['shadow']['rounds'] ?? 0) === 3 && AgentData::get($goH, 'goready') !== null, 'de stand van de proef overleeft het opruimen na een rapport van de bash-agent');
 AgentData::put($goH, 'mem', ['total' => 16 * $goGb, 'used' => 4 * $goGb]);
 q('UPDATE agent_data SET updated_at = NOW() - INTERVAL 10 MINUTE WHERE host_id = ? AND metric <> ?', [$goH, 'shadow']);
@@ -6012,7 +6020,7 @@ $tkIb = ['files' => ['/etc/passwd' => str_repeat('a', 64), '/etc/shadow' => str_
     'modules' => ['ext4', 'nf_tables'], 'procs' => [['pid' => 5, 'exe' => '/tmp/x', 'user' => 'piet', 'cmd' => 'geheim --token abc']], 'units' => ['sshd.service', 'cron.service']];
 AgentShadow::noteBashIds($tkH, $tkIb);
 ok(AgentData::get($tkH, 'ids_obs_bash') === null, 'zonder lopende proef bewaart RzSense niets van het IDS voor de vergelijking');
-AgentData::put($tkH, 'shadow', ['at' => now(), 'rounds' => 1, 'rounds_ok' => 1]);
+AgentData::put($tkH, 'shadow', ['at' => now(), 'rounds' => 1, 'rounds_ok' => 1, 'win' => '1']);
 AgentShadow::noteBashIds($tkH, $tkIb);
 $tkIs = AgentData::get($tkH, 'ids_obs_bash');
 ok(count($tkIs['files']) === 2 && !isset($tkIs['procs'][0]['cmd']) && $tkIs['procs'][0]['exe'] === '/tmp/x', 'bewaard voor de proef: alleen geldige SHA-256\'s, en van processen niet de opdrachtregel');
@@ -6094,7 +6102,7 @@ foreach (['auth_events', 'weblog_swag', 'weblog_ha', 'weblog_vw', 'patch_on', 'i
 save_setting('weblog_swag', '1');
 save_setting('ids_enabled', '1');   // logs van webdiensten horen bij het IDS
 ok(!in_array('Logs van webdiensten', AgentTakeover::blockers($tkHost()), true) && !in_array('IDS', AgentTakeover::blockers($tkHost()), true), 'logs van webdiensten staan aan, maar deze server heeft er geen: dat is geen blokkade; het IDS zelf ook niet meer (1.360.0): ' . implode(', ', AgentTakeover::blockers($tkHost())));
-AgentData::put($tkH, 'shadow', ['at' => now(), 'rounds' => 1, 'rounds_ok' => 1]);
+AgentData::put($tkH, 'shadow', ['at' => now(), 'rounds' => 1, 'rounds_ok' => 1, 'win' => '1']);
 AgentShadow::noteBashEdr($tkH, ['audit' => 'ok', 'file' => 'ok', 'ctr' => 'none', 'fam' => 'rhel', 'epel' => 1, 'systemd' => 1, 'yara' => 'missing', 'queue' => 4, 'ysha' => 'x']);
 $tkEb = AgentShadow::bashNow($tkH)['edr_obs'] ?? [];
 $tkEc = static fn(array $go) => array_column(AgentShadow::compare(['edr_obs' => $go], ['edr_obs' => $tkEb]), 'ok', 'k')['EDR (proef): sensoren'] ?? null;
@@ -6150,19 +6158,19 @@ q('UPDATE hosts SET realtime = 0 WHERE id = ?', [$tkH]);
 $tkC = AgentTakeover::check($tkH);
 ok(!$tkC['can'] && $tkC['proof'] !== [] && isset(AgentTakeover::request($tkH, true)['error']) && (int) $tkHost()['go_want'] === 0, 'zonder proef kan overnemen niet, en de vraag wordt niet bewaard');
 $tkReady = ['systemd' => true, 'bash_timer' => true, 'fallback' => true, 'key_write' => true, 'cache_write' => true, 'mode' => 'shadow', 'note' => ''];
-$tkShadow = ['at' => now(), 'since' => now(), 'version' => AGENT_WIN_LATEST, 'rounds' => 59, 'rounds_ok' => 59, 'same' => 5, 'n' => 5, 'items' => [], 'ready' => $tkReady];
+$tkShadow = ['at' => now(), 'since' => now(), 'version' => AGENT_WIN_LATEST, 'rounds' => 59, 'rounds_ok' => 59, 'win' => str_repeat('1', 59), 'same' => 5, 'n' => 5, 'items' => [], 'ready' => $tkReady];
 AgentData::put($tkH, 'shadow', $tkShadow);
 ok(!AgentTakeover::check($tkH)['can'], '59 proefrondes is nog niet genoeg');
-AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 97] + $tkShadow);
+AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 97, 'win' => str_repeat('0', 3) . str_repeat('1', 97)] + $tkShadow);
 ok(!AgentTakeover::check($tkH)['can'], '97% gelijk is niet genoeg');
-AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'ready' => ['fallback' => false] + $tkReady] + $tkShadow);
+AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'win' => str_repeat('0', 1) . str_repeat('1', 99),  'ready' => ['fallback' => false] + $tkReady] + $tkShadow);
 $tkC = AgentTakeover::check($tkH);
 ok(!$tkC['can'] && count($tkC['need']) === 1 && $tkC['proof'] === [], 'zonder het bewakertje voor de terugval kan het niet');
-AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'version' => '0.0.1'] + $tkShadow);
+AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'win' => str_repeat('0', 1) . str_repeat('1', 99),  'version' => '0.0.1'] + $tkShadow);
 ok(!AgentTakeover::check($tkH)['can'], 'een verouderde Go-agent neemt niet over');
-AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'at' => date('Y-m-d H:i:s', time() - 900)] + $tkShadow);
+AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'win' => str_repeat('0', 1) . str_repeat('1', 99),  'at' => date('Y-m-d H:i:s', time() - 900)] + $tkShadow);
 ok(!AgentTakeover::check($tkH)['can'], 'zonder verse proefronde kan het niet');
-AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99] + $tkShadow);
+AgentData::put($tkH, 'shadow', ['rounds' => 100, 'rounds_ok' => 99, 'win' => str_repeat('0', 1) . str_repeat('1', 99)] + $tkShadow);
 $tkAuto = setting('go_auto', '1');
 save_setting('go_auto', '1');
 $tkAutoTake = AgentTakeover::shouldTake($tkH);

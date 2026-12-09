@@ -976,7 +976,7 @@ anders elk kwartier. Dat scheelt verkeer en werk in de database.
 
 In het blok **🧪 Go-agent** staat de knop **Overnemen** zodra het veilig kan. RzSense staat het toe als:
 
-- de proef minstens 60 vergeleken rondes liep (een uur) en minstens 98% daarvan gelijk was aan de bash-agent;
+- de proef minstens 60 vergeleken rondes liep (een uur) en minstens 98% van de laatste (hooguit 120) rondes gelijk was aan de bash-agent: een verschil dat opgelost is, telt dus na een paar uur niet meer mee;
 - de Go-agent op de server de nieuwste versie is en er nog proefrondes binnenkomen;
 - de bash-agent via systemd draait, het bewakertje voor de terugval er staat en de Go-agent in de sleutelmap en de
   cachemap van de bash-agent mag schrijven (anders: voer het installatiecommando opnieuw uit);

@@ -13221,4 +13221,6 @@ return [
     'gemiddeld, langste {m}' => 'on average, longest {m}',
     'Laatst gestart {t}; nog niets gemeten.' => 'Last started {t}; nothing measured yet.',
     'Nog niet gestart.' => 'Not started yet.',
+    'staat zelf in de vertrouwde certificaten van het systeem; openssl accepteert dat niet' => 'is itself in the trusted certificates of the system; openssl does not accept that',
+    '{ok} van de laatste {n} proefrondes gelijk aan de bash-agent' => '{ok} of the last {n} trial rounds equal to the bash agent',
 ];

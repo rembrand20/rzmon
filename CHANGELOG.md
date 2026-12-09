@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
 - **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
 
+## 1.410.1 – 2026-12-09
+### Opgelost
+- **De proef van de Go-agent bleef op RL04 hangen op 0,2% gelijk.** Het enige verschil was het eigen certificaat van RzSense op `localhost:443`: de Go-agent zei "vertrouwd", de bash-agent "niet vertrouwd". Dat certificaat ondertekent zichzelf en staat zelf in de vertrouwde certificaten van het systeem. Go (en een browser) accepteert dat; openssl niet, omdat het certificaat geen certificaten mag ondertekenen. De Go-agent volgt het systeem, dus dat telt nu niet meer als verschil. Bij "niet vertrouwd" staat voortaan ook de reden.
+- **Het percentage van de proef gaat over de laatste 120 rondes**, niet meer over de hele proef. Eerst haalde een server na een opgelost verschil de 98% nooit meer, tenzij je met de hand opnieuw liet tellen. Lopende proeven beginnen opnieuw te tellen (een uur).
+
 ## 1.410.0 – 2026-12-08
 ### Nieuw
 - **Checks tegelijk.** De checks van een ronde draaien nu met meerdere processen tegelijk (standaard 4; *Instellingen → Systeem → Resources → Checks tegelijk*, 1 = één voor één zoals vroeger). Een check wacht meestal op het netwerk, dus een ronde wordt veel korter. De volgorde blijft kloppen: per niveau van *Afhankelijkheden* (routers en switches eerst) en per server de ping eerst. Meldingen worden nog steeds gebundeld.

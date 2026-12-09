@@ -121,8 +121,8 @@ final class AgentTakeover
         $s = AgentData::get($hostId, 'shadow') ?? [];
         $live = AgentData::get($hostId, 'goready') ?? [];   // wat de Go-agent zelf het laatst meldde (ook als hij het werk doet)
         $ready = (array) ($live['ready'] ?? $s['ready'] ?? []);
-        $rounds = (int) ($s['rounds'] ?? 0);
-        $pct = $rounds > 0 ? round((int) ($s['rounds_ok'] ?? 0) / $rounds * 100, 1) : 0.0;
+        [$rounds, $okN] = AgentShadow::proof($s);   // 1.410.1: de laatste rondes, niet de hele proef
+        $pct = $rounds > 0 ? round($okN / $rounds * 100, 1) : 0.0;
         $proof = [];
         if ($s === []) {
             $proof[] = t('de proef loopt nog niet op deze server');
@@ -281,8 +281,8 @@ final class AgentTakeover
                 continue;
             }
             $c = self::check($id);
-            $rounds = (int) ($s['rounds'] ?? 0);
-            $out[] = $row + ['state' => $c['can'] ? 'ready' : 'proof', 'pct' => $rounds > 0 ? round((int) ($s['rounds_ok'] ?? 0) / $rounds * 100, 1) : null,
+            [$rounds, $okN] = AgentShadow::proof($s);
+            $out[] = $row + ['state' => $c['can'] ? 'ready' : 'proof', 'pct' => $rounds > 0 ? round($okN / $rounds * 100, 1) : null,
                 'rounds' => $rounds, 'need' => self::ROUNDS, 'why' => implode('; ', [...$c['blockers'], ...$c['proof'], ...$c['need']])];
         }
         return $out;

@@ -2769,7 +2769,7 @@ got=$(take '$r = AgentTakeover::request($id, true); echo isset($r["error"]) ? "g
 [ "$got" = geweigerd ] || fail "overnemen werd aangenomen terwijl de proef nog te kort liep"
 echo "✔ overnemen kan pas na een lange genoeg proef (en RzSense zegt waarom)"
 # De proef "een uur" laten lopen, en dan vragen
-take '$s = AgentData::get($id, "shadow"); $s["rounds"] = 60; $s["rounds_ok"] = 60; AgentData::put($id, "shadow", $s); $r = AgentTakeover::request($id, true); if (isset($r["error"])) { fwrite(STDERR, $r["error"] . "\n"); exit(1); }' || fail "overnemen werd geweigerd na een goede proef"
+take '$s = AgentData::get($id, "shadow"); $s["rounds"] = 60; $s["rounds_ok"] = 60; $s["win"] = str_repeat("1", 60); AgentData::put($id, "shadow", $s); $r = AgentTakeover::request($id, true); if (isset($r["error"])) { fwrite(STDERR, $r["error"] . "\n"); exit(1); }' || fail "overnemen werd geweigerd na een goede proef"
 out=$("$work/rzsense" shadow 2>&1) || fail "de proefronde met de overname mislukte: $out"
 grep -q 'Overgenomen' <<<"$out" || fail "de Go-agent nam niet over: $out"
 [ "$(cat "$work/data/mode")" = active ] || fail "de Go-agent staat niet op actief: $(cat "$work/data/takeover.last") / $(tail -5 "$work/systemctl.log" | tr "\n" ";")"

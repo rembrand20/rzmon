@@ -65,6 +65,8 @@ final class AgentShadow
             'took_ms' => max(0, min(600000, (int) ($in['took_ms'] ?? 0))),
             'same' => $same, 'n' => count($items), 'items' => $items,
             'rounds' => (int) ($prev['rounds'] ?? 0) + ($counted ? 1 : 0), 'rounds_ok' => (int) ($prev['rounds_ok'] ?? 0) + ($allOk ? 1 : 0),
+            // 1.410.1: de laatste WINDOW rondes (1 = gelijk, 0 = verschil); daarover gaat het percentage
+            'win' => substr((string) ($prev['win'] ?? '') . ($counted ? ($allOk ? '1' : '0') : ''), -self::WINDOW),
             'skipped' => (int) ($prev['skipped'] ?? 0) + ($counted ? 0 : 1),
             'streak' => $allOk ? (int) ($prev['streak'] ?? 0) + 1 : ($counted ? 0 : (int) ($prev['streak'] ?? 0)),
             'last_diff_at' => $counted && !$allOk ? now() : ($prev['last_diff_at'] ?? null),
@@ -435,7 +437,7 @@ final class AgentShadow
             $txt = static fn(array $c): string => (string) ($c['error'] ?? '') !== '' ? t('fout: {e}', ['e' => mb_substr((string) $c['error'], 0, 80)])
                 : implode(' · ', array_filter([(string) ($c['cn'] ?? ''), (string) ($c['issuer'] ?? ''), is_numeric($c['not_after'] ?? null) ? date('Y-m-d H:i', (int) $c['not_after']) : '',
                     t('keten {n}', ['n' => (int) ($c['chain_n'] ?? 0)]) . (($c['chain_cn'] ?? '') !== '' ? ' (' . $c['chain_cn'] . ')' : ''),
-                    ($c['verify'] ?? null) === null ? '' : ($c['verify'] === 'ok' ? t('vertrouwd') : t('niet vertrouwd'))]));
+                    ($c['verify'] ?? null) === null ? '' : ($c['verify'] === 'ok' ? t('vertrouwd') : t('niet vertrouwd') . ' (' . mb_substr((string) $c['verify'], 0, 60) . ')')]));
             // 1.345.2: de bash-agent leest namen uit de tekst van openssl: een komma in een naam kapt hem af ("Starfield
             // Technologies\") en letters met accenten komen als \C5\91. De Go-agent leest het certificaat zelf en heeft de
             // hele naam. Dat is hetzelfde certificaat, dus geen verschil.
@@ -446,7 +448,17 @@ final class AgentShadow
             foreach (array_intersect_key($bc, $gc) as $src => $b) {
                 [$sb, $sg] = [$sig($b), $sig($gc[$src])];
                 $same = $name($sb[0], $sg[0]) && $name($sb[1], $sg[1]) && $name($sb[5], $sg[5]) && array_diff_key($sb, [0 => 1, 1 => 1, 5 => 1]) === array_diff_key($sg, [0 => 1, 1 => 1, 5 => 1]);
-                $add('certificaat ' . mb_substr((string) $src, 0, 80), $txt($b), $txt($gc[$src]), $same);
+                $gTxt = $txt($gc[$src]);
+                // 1.410.1: alleen "vertrouwd" verschilt, en de Go-agent vertrouwt het: hetzelfde certificaat staat zelf in de
+                // vertrouwde certificaten van het systeem (bv. het eigen certificaat van RzSense, dat zichzelf ondertekent).
+                // Go en browsers accepteren dat; openssl niet als het certificaat geen certificaten mag ondertekenen (keyUsage
+                // zonder keyCertSign). De Go-agent volgt het systeem, dus dat telt niet als verschil.
+                if (!$same && $sg[6] === true && $sb[6] === false && (int) $sb[3] === 1 && self::opensslNoIssuer((string) ($b['verify'] ?? ''))
+                    && self::trustOnly($sb, $sg) && $name($sb[0], $sg[0]) && $name($sb[1], $sg[1]) && $name($sb[5], $sg[5])) {
+                    $same = true;
+                    $gTxt .= ' · ' . t('staat zelf in de vertrouwde certificaten van het systeem; openssl accepteert dat niet');
+                }
+                $add('certificaat ' . mb_substr((string) $src, 0, 80), $txt($b), $gTxt, $same);
             }
         }
         if (is_array($bash['procs'] ?? null) && $bash['procs'] && is_array($go['procs'] ?? null)) {
@@ -938,7 +950,10 @@ final class AgentShadow
         $s = AgentData::get($hostId, 'shadow');
         if ($s !== null) {
             $s['live'] = strtotime((string) $s['at']) > time() - 300;
-            $s['pct'] = $s['rounds'] > 0 ? round($s['rounds_ok'] / $s['rounds'] * 100, 1) : null;
+            [$wr, $wok] = self::proof($s);
+            $s['pct'] = $wr > 0 ? round($wok / $wr * 100, 1) : null;
+            $s['win_n'] = $wr;
+            $s['win_ok'] = $wok;
         }
         // De vingerafdruk van het certificaat van RzSense, voor het installatiecommando (zoals bij koppelen)
         $host = q('SELECT id, pin_mode, address, agent_ip FROM hosts WHERE id = ?', [$hostId])->fetch() ?: null;
@@ -950,6 +965,22 @@ final class AgentShadow
         }
         return ['shadow' => $s, 'archs' => self::available(), 'version' => AGENT_WIN_LATEST, 'pin' => $pin, 'pins' => $host ? AgentCrypto::commandPins($host) : [],
             'take' => AgentTakeover::check($hostId), 'place' => AgentPlace::info($host)];   // 1.392.0
+    }
+
+    /** 1.410.1: zoveel van de laatste proefrondes tellen mee voor het percentage */
+    public const WINDOW = 120;
+
+    /**
+     * 1.410.1: [rondes, gelijk] over de laatste WINDOW rondes. Eerst telde het percentage over de hele proef: na een
+     * opgelost verschil (een nieuwe RzSense of Go-agent) haalde een server de 98% dan nooit meer, tenzij je met de hand
+     * opnieuw liet tellen. Een oude proef zonder venster begint opnieuw te tellen.
+     * @param array<string, mixed> $s
+     * @return array{0: int, 1: int}
+     */
+    public static function proof(array $s): array
+    {
+        $w = substr((string) ($s['win'] ?? ''), -self::WINDOW);
+        return [strlen($w), substr_count($w, '1')];
     }
 
     /** De proef opnieuw beginnen te tellen (de Go-agent zelf blijft draaien) */
@@ -967,5 +998,24 @@ final class AgentShadow
     public static function file(string $arch): string
     {
         return SM_ROOT . '/agent-win/dist/rzsense-linux-' . (in_array($arch, self::ARCHS, true) ? $arch : 'amd64');
+    }
+
+    /**
+     * 1.410.1: verschillen twee certificaatregels (zie de vergelijking hierboven) alleen in "vertrouwd"? En kon openssl
+     * alleen geen uitgever vinden (een certificaat dat zichzelf ondertekent maar geen certificaten mag ondertekenen)?
+     */
+    public static function opensslNoIssuer(string $verify): bool
+    {
+        // openssl vond geen uitgever (20) of kon het eerste certificaat niet controleren (21); niet "self-signed … in chain"
+        return (bool) preg_match('/^(unable to get local issuer certificate|unable to verify the first certificate)$/i', trim($verify));
+    }
+
+    /**
+     * @param array<int, mixed> $b
+     * @param array<int, mixed> $g
+     */
+    public static function trustOnly(array $b, array $g): bool
+    {
+        return array_diff_key($b, [0 => 1, 1 => 1, 5 => 1, 6 => 1]) === array_diff_key($g, [0 => 1, 1 => 1, 5 => 1, 6 => 1]);
     }
 }

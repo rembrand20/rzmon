@@ -66,7 +66,7 @@ async function amGo(h, body) {
   } else {
     const cls = !s.live ? 'unk' : s.n && s.same === s.n ? 'ok' : s.n ? 'warn' : 'unk';
     html += `<div class="go-sum"><span class="go-pct ${cls}">${s.pct === null ? '–' : dec(String(s.pct)) + '%'}</span>
-      <div><b>${esc(s.rounds ? L('{ok} van de {n} proefrondes gelijk aan de bash-agent', { ok: s.rounds_ok, n: s.rounds }) : L('Nog geen proefronde om te vergelijken'))}</b>
+      <div><b>${esc(s.win_n ? L('{ok} van de laatste {n} proefrondes gelijk aan de bash-agent', { ok: s.win_ok, n: s.win_n }) : L('Nog geen proefronde om te vergelijken'))}</b>
         <small>${esc([L('sinds {t}', { t: when(s.since) }), s.live ? L('laatste ronde {t}', { t: when(s.at) }) : L('geen proefronde meer sinds {t}', { t: when(s.at) }),
           `Go ${s.version}`, s.bash_version ? `bash ${s.bash_version}` : '', L('meten kostte {n} ms', { n: s.took_ms })].filter(Boolean).join(' · '))}</small></div></div>`;
     // 1.340.0: een oudere Go-agent op de server meet minder; de proef werkt zichzelf niet bij
@@ -95,7 +95,7 @@ async function amGo(h, body) {
     ${s ? `<p><button type="button" class="btn small-btn" data-go-reset>${esc(L('Opnieuw beginnen te tellen'))}</button></p>` : ''}</details>`;
   box.innerHTML = html;
   if (typeof amSum === 'function' && k && k.active) amSum('goagent', esc(L('de Go-agent doet het werk')), false);
-  else if (typeof amSum === 'function') amSum('goagent', esc(!s ? L('loopt nog niet op deze server') : !s.live ? L('geen proefronde meer sinds {t}', { t: when(s.at) }) : L('{ok} van de {n} proefrondes gelijk aan de bash-agent', { ok: s.rounds_ok, n: s.rounds })), !!(s && s.live && s.n && s.same !== s.n), !s);   // 1.374.0: geen proef = onder "Onderdeel aanzetten"
+  else if (typeof amSum === 'function') amSum('goagent', esc(!s ? L('loopt nog niet op deze server') : !s.live ? L('geen proefronde meer sinds {t}', { t: when(s.at) }) : L('{ok} van de laatste {n} proefrondes gelijk aan de bash-agent', { ok: s.win_ok || 0, n: s.win_n || 0 })), !!(s && s.live && s.n && s.same !== s.n), !s);   // 1.374.0: geen proef = onder "Onderdeel aanzetten"
   $$('[data-go-want]', box).forEach((b) => { b.onclick = async () => {
     const on = b.dataset.goWant === '1';
     if (on && !confirm(L('De Go-agent het werk laten doen op {name}? De bash-agent wordt uitgezet, niet weggehaald. Gaat het mis, dan komt hij vanzelf terug.', { name: h.name }))) return;
