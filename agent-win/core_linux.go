@@ -271,9 +271,12 @@ func readText(path string) string {
 // coreCollect: de kernmetingen. wait = hoe lang tussen de twee CPU-metingen (de bash-agent gebruikt 2 seconden).
 func coreCollect(wait time.Duration) map[string]any {
 	host, _ := os.Hostname()
+	pt := procTicks() // 0.51.0: per proces in dezelfde meting (wie veroorzaakt het?)
 	s1 := readText("/proc/stat")
+	t0 := time.Now()
 	time.Sleep(wait)
 	s2 := readText("/proc/stat")
+	top := collectTopLinux(pt, time.Since(t0).Seconds())
 	pct := 0.0
 	if t1, i1, ok1 := cpuTimes(s1); ok1 {
 		if t2, i2, ok2 := cpuTimes(s2); ok2 && t2 > t1 {
@@ -292,7 +295,7 @@ func coreCollect(wait time.Duration) map[string]any {
 	if modeActive() { // 0.50.0: de lijst van wat er draait alleen als hij veranderde (of elk kwartier); RzSense houdt de vorige
 		procList = sendIfChanged("proclist", procNames, 15*time.Minute)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"certs":     collectCertsLinux(), // 0.10.0
 		"procs":     procs,
 		"proc_list": procList,
@@ -314,7 +317,18 @@ func coreCollect(wait time.Duration) map[string]any {
 		"disks":     diskList(parseMounts(readText("/proc/self/mounts"))),
 		"ports":     collectPortsLinux(),    // 0.9.0
 		"services":  collectServicesLinux(), // 0.9.0
+		"top":       top,                    // 0.51.0
 	}
+	if arc := zfsArc(); arc > 0 {
+		out["zfs_arc"] = arc
+	}
+	// 0.51.0: wat vult de disk (alleen als de Go-agent het werk doet; in de proef zoekt de bash-agent al)
+	if modeActive() {
+		if ds := collectDiskScanLinux(); len(ds) > 0 {
+			out["diskscan"] = ds
+		}
+	}
+	return out
 }
 
 // bashReserve: het adres van de reserve-RzSense dat de bash-agent van RzSense kreeg ("adres controle"); alleen lezen (0.38.0)

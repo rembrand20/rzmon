@@ -362,6 +362,8 @@ if ($action === 'agent') {
         $st->execute([$host['id'], 'mem', json_encode(array_map('floatval', array_intersect_key(
             (array) $in['mem'], array_flip(['total', 'avail', 'swap_total', 'swap_free'])))), $now]);
     }
+    // 1.411.0: wie gebruikt de CPU en het geheugen, en wat vult de disk (voor de oorzaak in de melding)
+    Cause::store((int) $host['id'], $in);
     if (isset($in['ports']) && is_array($in['ports'])) {
         $ports = [];
         foreach (array_slice($in['ports'], 0, 500) as $lp) {

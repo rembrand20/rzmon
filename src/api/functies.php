@@ -426,6 +426,11 @@ function agent_tests_text(int $hostId, bool $secure = false): string
     if ($scan) {
         $out[] = implode("\t", [0, 'certscan', $scan]);
     }
+    // 1.411.0: wat vult de disk? Per disk-check: 0 <tab> diskscan <tab> drempel (%) <tab> mount. Zit de disk op of boven de
+    // drempel, dan zoekt de agent de grootste bestanden en mappen (zie Cause)
+    foreach (Cause::diskScanLines($hostId) as $l) {
+        $out[] = $l;
+    }
     // Proces-checks: id <tab> proc <tab> name|pattern <tab> naam of patroon (base64) <tab> gebruiker
     foreach (q("SELECT id, target, options FROM checks WHERE host_id = ? AND type = 'process' AND enabled = 1", [$hostId]) as $c) {
         $o = json_decode((string) $c['options'], true) ?: [];

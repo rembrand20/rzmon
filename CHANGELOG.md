@@ -8,11 +8,22 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
 - **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
 - **1.409.0**: **Rustig aan**: de Go-agent stelt zwaar werk uit als de server druk is, met de laagste voorrang voor CPU en schijf.
 - **1.408.0**: **Resources**: een overzicht van CPU, geheugen en schijf van RzSense en de agents met advies, grenzen voor de Go-agent en elke nacht de database opschonen.
 - **1.407.0**: **Daemon of bash-agent**: een chip in de Agent Manager laat zien welke agent op een server het werk doet.
-- **1.406.0**: **Automatisch overstappen op de Go-agent**: bash-servers installeren zelf de Go-agent, laten hem na een goede proef overnemen en ruimen na 5 dagen de bash-agent op, met een melding bij elke stap.
+
+## 1.411.0 – 2026-12-09
+### Nieuw
+- **Wie of wat veroorzaakt het?** Is een CPU-, RAM- of diskcheck op een server met de agent te hoog, dan staat in de melding ook de oorzaak, met advies:
+  - **CPU**: de grootste gebruiker achter de eerste regel ("meeste CPU: mariadbd 183%"), daaronder de top 5. Per programma de CPU, het geheugen, de dienst of container, de gebruiker, een PID en de opdrachtregel.
+  - **RAM**: de grootste gebruikers van het geheugen, en hoeveel de ZFS-cache vasthoudt (op TrueNAS en Proxmox vaak de reden van "bijna vol").
+  - **Disk**: de 5 grootste bestanden, de mappen met de meeste ruimte en wat het snelst groeit.
+  - **Advies** past bij wat er gevonden werd, bijvoorbeeld de journal opruimen, `docker system prune`, de cache van MariaDB of `pm.max_children` van PHP. RzSense voert het nooit zelf uit.
+  - **Gebundelde meldingen** tonen de oorzaak en het advies onder de regel van de check.
+  - **Wachtwoorden en tokens** in een opdrachtregel lakt RzSense weg voordat het iets bewaart.
+- Nieuwe agent 1.129.0 en Go-agent 0.51.0 (die meten dit; agent 1.129.0 nodig).
 
 ## 1.410.1 – 2026-12-09
 ### Opgelost

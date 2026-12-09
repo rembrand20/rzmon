@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.50.1"
+const Version = "0.51.0"
 
 // ---------------------------------------------------------------- koppelen
 

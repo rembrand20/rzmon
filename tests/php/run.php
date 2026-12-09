@@ -6886,5 +6886,51 @@ foreach (['pushover_enabled', 'pushover_user', 'ntfy_enabled', 'email_enabled', 
     save_setting($k, (string) $stOld[$i]);
 }
 
+// 1.411.0: wie of wat veroorzaakt een CPU-, RAM- of diskmelding?
+q("INSERT INTO hosts (name, address, mode, agent_seen) VALUES ('ci-cause', '10.0.0.90', 'agent', NOW())");
+$caH = (int) q("SELECT id FROM hosts WHERE name = 'ci-cause'")->fetchColumn();
+q("INSERT INTO checks (host_id, name, type, target, enabled, warn_threshold, crit_threshold) VALUES (?, 'disk /', 'disk', '/', 1, 85, 95), (?, 'disk data', 'disk', '/data', 1, NULL, 90), (?, 'disk x', 'disk', '/data', 1, 80, 90)", [$caH, $caH, $caH]);
+ok(Cause::diskScanLines($caH) === ["0\tdiskscan\t85\t/", "0\tdiskscan\t80\t/data"], 'diskscan: per mount de laagste drempel naar de agent');
+ok(str_contains(agent_tests_text($caH), "0\tdiskscan\t80\t/data"), 'diskscan: in de lijst voor de agent');
+ok(Cause::redact('mysqldump -uroot -pGeheim123 db --password=abc token=xyz -p 8080') === 'mysqldump -uroot -p*** db --password=*** token=*** -p 8080', 'oorzaak: geheimen in de opdrachtregel weggelakt');
+Cause::store($caH, ['top' => [
+    ['n' => 'mariadbd', 'k' => 1, 'pid' => 812, 'cpu' => 182.5, 'rss' => 2097152, 'user' => 'mysql', 'unit' => 'mariadb.service', 'ctr' => '', 'args' => '/usr/sbin/mariadbd'],
+    ['n' => 'php-fpm8.2', 'k' => 12, 'pid' => 900, 'cpu' => 40, 'rss' => 1048576, 'user' => 'www-data', 'unit' => 'php8.2-fpm.service', 'ctr' => '', 'args' => 'php-fpm: pool www'],
+    ['n' => 'node', 'k' => 1, 'pid' => 50, 'cpu' => 0, 'rss' => 300000, 'user' => 'root', 'unit' => '', 'ctr' => 'immich', 'args' => "node /app --password=geheim\x01"],
+], 'zfs_arc' => 6 * 1073741824, 'diskscan' => [['mount' => '/data', 'at' => time() - 60, 'secs' => 3, 'partial' => 0, 'used' => 91, 'n' => 1000, 'sum' => 9e10, 'since' => time() - 7200,
+    'files' => [[5e9, '/data/var/log/journal/abc/system.journal'], [9e9, '/data/backup/vzdump-qemu-100.vma.zst']],
+    'dirs' => [[2e10, '/data/var/lib/docker'], [1e10, '/data/var/log/journal']], 'top' => [[3e10, '/data/var']], 'grow' => [[3e9, '/data/var/log/journal']]]]]);
+$caT = AgentData::get($caH, 'top');
+ok(count($caT['procs']) === 3 && $caT['arc'] === 6 * 1073741824 && $caT['procs'][2]['args'] === 'node /app --password=***', 'oorzaak: top opgeslagen, opdrachtregel schoon en zonder wachtwoord');
+$caHost = q('SELECT * FROM hosts WHERE id = ?', [$caH])->fetch();
+[$caS, $caL] = Cause::cpu($caHost, 4);
+ok($caS === 'meeste CPU: mariadbd 183%' && str_starts_with($caL[1], '1. mariadbd — 183% · 2 GB · dienst mariadb.service · gebruiker mysql · pid 812')
+    && str_contains($caL[2], 'php-fpm8.2 (12×) — 40%') && count(array_filter($caL, static fn($l) => str_starts_with($l, '2.') || str_starts_with($l, '3.'))) === 1
+    && str_contains(implode("\n", $caL), 'slow query log'), 'oorzaak CPU: de grootste gebruiker kort, de top (alleen wie CPU gebruikt) en advies');
+[$caS, $caL] = Cause::ram($caHost, 16 * 1073741824, 4 * 1073741824, 1 * 1073741824);
+ok(str_starts_with($caS, 'meeste geheugen: mariadbd 2 GB (13%)') && str_contains($caS, 'ZFS-cache 6 GB') && str_contains($caL[3], 'container immich')
+    && str_contains(implode("\n", $caL), 'zfs_arc_max') && str_contains(implode("\n", $caL), 'swap') && str_contains(implode("\n", $caL), 'innodb_buffer_pool_size'),
+    'oorzaak RAM: grootste gebruiker, de ZFS-cache, swap en advies');
+[$caS, $caL] = Cause::disk($caHost, '/data');
+$caJ = implode("\n", $caL);
+ok(str_starts_with($caS, 'groeit het snelst: /data/var/log/journal (+2.8 GB)') && str_contains($caL[1], '1. 8.4 GB /data/backup/vzdump-qemu-100.vma.zst')
+    && str_contains($caJ, 'journalctl --vacuum-size') && str_contains($caJ, 'docker system prune') && str_contains($caJ, 'Gegroeid sinds'),
+    'oorzaak disk: wat groeit, de grootste bestanden (grootste eerst), mappen en advies');
+ok(Cause::disk($caHost, '/') === ['', []], 'oorzaak disk: zonder zoektocht niets');
+$caMsg = Cause::add('CPU 97%', Cause::cpu($caHost, 4));
+ok(str_starts_with($caMsg, "CPU 97% · meeste CPU: mariadbd 183%\n") && mb_strlen($caMsg) < 1000, 'oorzaak: kort achter de eerste regel, de rest eronder, binnen de lengte van een melding');
+q("UPDATE checks SET warn_threshold = 1 WHERE host_id = ? AND name = 'disk x'", [$caH]);
+AgentData::put($caH, 'disk:/data', ['total' => 100, 'avail' => 9]);
+AgentData::put($caH, 'cpu', ['pct' => 97, 'load' => [3, 2, 1], 'cores' => 4]);
+$caRes = Checks::run(['type' => 'disk', 'target' => '/data', 'warn_threshold' => 80, 'crit_threshold' => 90, 'reverse_ok' => 0] + q("SELECT * FROM checks WHERE host_id = ? AND name = 'disk x'", [$caH])->fetch(), $caHost);
+ok($caRes['status'] === STATUS_CRIT && str_contains($caRes['message'], 'groeit het snelst') && str_contains($caRes['message'], "\n"), 'diskcheck te vol: oorzaak in het bericht');
+$caRes = Checks::run(['type' => 'cpu', 'target' => '', 'warn_threshold' => 99, 'crit_threshold' => null, 'reverse_ok' => 0] + q("SELECT * FROM checks WHERE host_id = ? AND name = 'disk x'", [$caH])->fetch(), $caHost);
+ok($caRes['status'] === STATUS_OK && !str_contains($caRes['message'], 'meeste'), 'CPU in orde: geen oorzaak erbij');
+q("UPDATE agent_data SET value = JSON_SET(value, '$.at', 1) WHERE host_id = ? AND metric = 'top'", [$caH]);
+ok(Cause::cpu($caHost, 4) === ['', []], 'oorzaak: een oude meting telt niet');
+q('DELETE FROM agent_data WHERE host_id = ?', [$caH]);
+q('DELETE FROM checks WHERE host_id = ?', [$caH]);
+q('DELETE FROM hosts WHERE id = ?', [$caH]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

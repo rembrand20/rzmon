@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.128.0"
+AGENT_VERSION="1.129.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -1765,6 +1765,71 @@ else
     done < <(df -P -B1 -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | tail -n +2)
 fi
 
+# ---------------------------------------------------------------- Wat vult de disk? (agent 1.129.0)
+# RzSense vraagt per disk-check "0 <tab> diskscan <tab> drempel (%) <tab> mount". Zit die disk op of boven de drempel,
+# dan zoekt de agent wat hem vult: de 5 grootste bestanden, de mappen (tot 3 niveaus diep) met de meeste ruimte, de
+# verdeling direct onder de mount en wat sinds de vorige keer het meest groeide. Hooguit elke 6 uur (eerder als de disk
+# 2 procentpunt voller werd), met de laagste voorrang (nice, ionice) en hooguit 60 seconden; daarna wat er tot dan
+# gevonden was ("partial"). Alleen namen en groottes, nooit de inhoud. Netwerkschijven (NFS, SMB, FUSE) niet.
+diskscan_json=""
+ds_dir="$t_dir/diskscan"
+if [ "$HA_MODE" = 0 ] && [ "$TEST" != 1 ] && [ -r "${t_cache-}" ] && grep -q $'^0\tdiskscan\t' "$t_cache" && mkdir -p "$ds_dir" 2>/dev/null; then
+    ds_nice=(nice -n 19); command -v ionice >/dev/null 2>&1 && ds_nice+=(ionice -c 3)
+    while IFS=$'\t' read -r ds_id ds_type ds_pct ds_mount; do
+        [ "$ds_id" = 0 ] && [ "$ds_type" = diskscan ] && [[ "$ds_pct" =~ ^[0-9]+$ ]] && [[ "$ds_mount" == /* ]] && [ -d "$ds_mount" ] || continue
+        case "$(stat -f -c %T "$ds_mount" 2>/dev/null)" in nfs*|cifs|smb*|fuse*|9p|ceph|glusterfs|sshfs) continue ;; esac
+        read -r ds_tot ds_av < <(df -P -B1 -- "$ds_mount" 2>/dev/null | awk 'NR == 2 { print $2, $4 }')
+        [[ "${ds_tot-}" =~ ^[0-9]+$ ]] && [ "$ds_tot" -gt 0 ] && [[ "${ds_av-}" =~ ^[0-9]+$ ]] || continue
+        ds_used=$(( (ds_tot - ds_av) * 100 / ds_tot ))
+        [ "$ds_used" -ge "$ds_pct" ] || continue
+        ds_key=$(printf '%s' "$ds_mount" | md5sum | cut -c1-12); ds_file="$ds_dir/$ds_key.json"
+        ds_last=0; ds_lused=0
+        [ -s "$ds_dir/$ds_key.meta" ] && read -r ds_last ds_lused <"$ds_dir/$ds_key.meta"
+        [[ "$ds_last" =~ ^[0-9]+$ ]] || ds_last=0
+        [[ "$ds_lused" =~ ^[0-9]+$ ]] || ds_lused=0
+        if [ ! -s "$ds_file" ] || [ $(( $(date +%s) - ds_last )) -ge 21600 ] || [ "$ds_used" -ge $(( ds_lused + 2 )) ]; then
+            ds_t0=$(date +%s)
+            ds_rows=$(cd / && timeout -k 5 60 "${ds_nice[@]}" find "$ds_mount" -xdev -type f -printf '%s\t%h\t%p\n' 2>/dev/null </dev/null | LC_ALL=C awk -F'\t' -v root="${ds_mount%/}" '
+                function san(s) { gsub(/[^ -~]|["\\]/, "?", s); return s }
+                { s = $1 + 0; p = substr($0, length($1) + length($2) + 3); tot += s; nf++
+                  # de 5 grootste bestanden
+                  if (nb < 5) { bs[++nb] = s; bp[nb] = p }
+                  else { lo = 1; for (i = 2; i <= 5; i++) if (bs[i] < bs[lo]) lo = i; if (s > bs[lo]) { bs[lo] = s; bp[lo] = p } }
+                  # de map tot 3 niveaus onder de mount, en het eerste niveau
+                  rel = substr($2, length(root) + 1); n = split(rel, q, "/"); k = root; k1 = ""
+                  for (i = 2; i <= n && i <= 4; i++) { k = k "/" q[i]; if (i == 2) k1 = k }
+                  d3[k == "" ? "/" : k] += s; d1[k1 == "" ? (root == "" ? "/" : root) : k1] += s }
+                END { for (i = 1; i <= nb; i++) printf "F\t%.0f\t%s\n", bs[i], san(bp[i])
+                      for (j = 1; j <= 50; j++) { b = ""; for (k in d3) if (!(k in u3) && (b == "" || d3[k] > d3[b])) b = k
+                          if (b == "") break; u3[b] = 1; printf "D\t%.0f\t%s\n", d3[b], san(b) }
+                      for (j = 1; j <= 8; j++) { b = ""; for (k in d1) if (!(k in u1) && (b == "" || d1[k] > d1[b])) b = k
+                          if (b == "") break; u1[b] = 1; printf "T\t%.0f\t%s\n", d1[b], san(b) }
+                      printf "N\t%.0f\t%d\n", tot, nf }')
+            ds_secs=$(( $(date +%s) - ds_t0 ))
+            ds_files=""; ds_dirs=""; ds_top=""; ds_grow=""; ds_n=0; ds_sum=0; ds_i=0
+            while IFS=$'\t' read -r ds_k ds_s ds_p; do
+                [[ "${ds_s-}" =~ ^[0-9]+$ ]] || continue
+                case "$ds_k" in
+                    F) ds_files+="[$ds_s,\"$ds_p\"]," ;;
+                    D) ds_i=$((ds_i + 1)); [ "$ds_i" -le 5 ] && ds_dirs+="[$ds_s,\"$ds_p\"],"
+                       ds_was=$(awk -F'\t' -v p="$ds_p" '$2 == p { print $1; exit }' "$ds_dir/$ds_key.dirs" 2>/dev/null)
+                       [[ "${ds_was-}" =~ ^[0-9]+$ ]] && [ "$ds_s" -gt "$ds_was" ] && ds_grow+="$(( ds_s - ds_was ))"$'\t'"$ds_p"$'\n' ;;
+                    T) ds_top+="[$ds_s,\"$ds_p\"]," ;;
+                    N) ds_sum=$ds_s; ds_n=$ds_p ;;
+                esac
+            done <<<"$ds_rows"
+            [ "$ds_i" -gt 0 ] && printf '%s\n' "$ds_rows" | awk -F'\t' '$1 == "D" { print $2 "\t" $3 }' >"$ds_dir/$ds_key.dirs" 2>/dev/null
+            ds_grow=$(printf '%s' "$ds_grow" | sort -t $'\t' -k1,1nr | head -n 3 | awk -F'\t' 'NF == 2 { printf "[%s,\"%s\"],", $1, $2 }')
+            printf '{"mount":"%s","at":%s,"secs":%s,"partial":%s,"used":%s,"n":%s,"sum":%s,"since":%s,"files":[%s],"dirs":[%s],"top":[%s],"grow":[%s]}' \
+                "$(json_escape "$ds_mount")" "$ds_t0" "$ds_secs" "$( [ "$ds_secs" -ge 59 ] && echo 1 || echo 0)" "$ds_used" "${ds_n:-0}" "${ds_sum:-0}" \
+                "$( [ "$ds_last" -gt 0 ] && echo "$ds_last" || echo null)" "${ds_files%,}" "${ds_dirs%,}" "${ds_top%,}" "${ds_grow%,}" >"$ds_file" 2>/dev/null
+            printf '%s %s\n' "$ds_t0" "$ds_used" >"$ds_dir/$ds_key.meta" 2>/dev/null
+        fi
+        [ -s "$ds_file" ] && diskscan_json+="$(head -c 8000 "$ds_file"),"
+    done <"$t_cache"
+    [ -n "$diskscan_json" ] && diskscan_json="[${diskscan_json%,}]"
+fi
+
 # ---------------------------------------------------------------- Podman: voorbereiding
 lap containers_prep
 # Contexten: "root" (of de huidige gebruiker) plus gebruikers met rootless containers
@@ -1834,9 +1899,14 @@ pod_stats_a=""
 # ---------------------------------------------------------------- CPU
 lap cpu
 # CPU-gebruik over 2 seconden uit /proc/stat (idle = idle + iowait)
+# Agent 1.129.0: in dezelfde 2 seconden ook per proces (wie veroorzaakt het?), zie "Grootste gebruikers" hieronder
+top_s1=""
+[ "$HA_MODE" = 0 ] && [ "${RZ_NO_TOP-}" != 1 ] && top_s1=$(cat /proc/[0-9]*/stat 2>/dev/null)
 read -r _ u1 n1 s1 i1 w1 q1 sq1 st1 _ < /proc/stat
 sleep 2
 read -r _ u2 n2 s2 i2 w2 q2 sq2 st2 _ < /proc/stat
+top_s2=""
+[ -n "$top_s1" ] && top_s2=$(cat /proc/[0-9]*/stat 2>/dev/null)
 t1=$((u1+n1+s1+i1+w1+q1+sq1+${st1:-0})); t2=$((u2+n2+s2+i2+w2+q2+sq2+${st2:-0}))
 idle=$(( (i2+w2) - (i1+w1) )); total=$(( t2 - t1 ))
 cpu_pct=$(awk -v i="$idle" -v t="$total" 'BEGIN { printf "%.1f", (t > 0 ? (1 - i / t) * 100 : 0) }')
@@ -1849,6 +1919,61 @@ lap ram
 mem=$(awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/ { v[$1] = $2 * 1024 }
     END { printf "{\"total\":%.0f,\"avail\":%.0f,\"swap_total\":%.0f,\"swap_free\":%.0f}",
           v["MemTotal:"], v["MemAvailable:"], v["SwapTotal:"], v["SwapFree:"] }' /proc/meminfo)
+
+# ---------------------------------------------------------------- Grootste gebruikers (agent 1.129.0)
+lap top
+# Wie gebruikt de CPU en het geheugen: per programmanaam (12 php-fpm-processen tellen samen) de CPU over dezelfde
+# 2 seconden als de CPU-meting hierboven (% van één core) en het geheugen (RSS). De 5 grootste van elk, met een
+# voorbeeld-PID, de systemd-dienst of container waar hij bij hoort, de gebruiker en het begin van de opdrachtregel.
+# RzSense zet dit in de melding als de CPU- of RAM-check te hoog is. Kernelthreads tellen niet mee.
+top_json=""
+if [ -n "$top_s2" ]; then
+    top_rows=$({ printf '%s\n' "$top_s1"; echo '@@'; printf '%s\n' "$top_s2"; } | LC_ALL=C awk -v pg="$(( $(getconf PAGESIZE 2>/dev/null || echo 4096) / 1024 ))" '
+        $0 == "@@" { two = 1; next }
+        { a = index($0, "("); if (!a || !match($0, /\)[^)]*$/)) next
+          pid = substr($0, 1, a - 2) + 0; comm = substr($0, a + 1, RSTART - a - 1)
+          split(substr($0, RSTART + 2), f, " ")     # f[1] status, f[2] ppid … f[12] utime, f[13] stime, f[22] rss
+          t = f[12] + f[13]
+          if (!two) { t1[pid] = t; next }
+          if (pid == 2 || f[2] == 2) next
+          d = (pid in t1) ? t - t1[pid] : t; if (d < 0) d = 0     # nieuw in deze 2 s: alles wat hij al deed
+          r = f[22] * pg; gsub(/[^ -~]|["\\]/, "?", comm)
+          n[comm]++; c[comm] += d; m[comm] += r
+          if (!(comm in pc) || d > bd[comm]) { pc[comm] = pid; bd[comm] = d }
+          if (!(comm in pm) || r > br[comm]) { pm[comm] = pid; br[comm] = r } }
+        END { for (k = 1; k <= 5; k++) {           # de 5 grootste op CPU (minstens 1%) en op geheugen
+                bc = ""; bm = ""
+                for (g in n) { if (!(g in sc) && c[g] >= 2 && (bc == "" || c[g] > c[bc])) bc = g
+                               if (!(g in sm) && (bm == "" || m[g] > m[bm])) bm = g }
+                if (bc != "") sc[bc] = 1
+                if (bm != "") sm[bm] = 1 }
+              for (g in n) if ((g in sc) || (g in sm)) printf "%s\t%d\t%d\t%.1f\t%d\n", g, n[g], ((g in sc) ? pc[g] : pm[g]), c[g] / 2, m[g] }')
+    while IFS=$'\t' read -r tp_n tp_k tp_pid tp_cpu tp_rss; do
+        [[ "$tp_pid" =~ ^[0-9]+$ ]] || continue
+        tp_args=$(tr '\0' ' ' <"/proc/$tp_pid/cmdline" 2>/dev/null | LC_ALL=C tr -cd '\40-\176' | head -c 160)
+        tp_user=$(stat -c %U "/proc/$tp_pid" 2>/dev/null)
+        # Systemd-dienst of container uit de cgroup: …/mariadb.service, …/docker-<id>.scope, …/libpod-<id>.scope
+        tp_cg=$(tail -n 1 "/proc/$tp_pid/cgroup" 2>/dev/null); tp_cg=${tp_cg##*:}; tp_unit=""; tp_ctr=""
+        if [[ "$tp_cg" =~ (docker|libpod)-([0-9a-f]{12})[0-9a-f]*\.scope ]]; then tp_ctr=${BASH_REMATCH[2]}
+        elif [[ "$tp_cg" =~ /docker/([0-9a-f]{12})[0-9a-f]* ]]; then tp_ctr=${BASH_REMATCH[1]}
+        elif [[ "$tp_cg" =~ ([A-Za-z0-9@._:-]+\.service) ]]; then tp_unit=${BASH_REMATCH[1]}
+        fi
+        # De naam van de container (anders alleen het begin van zijn id)
+        if [ -n "$tp_ctr" ]; then
+            for tp_e in docker podman; do
+                tp_nm=$(ctrx 5 "$tp_e" inspect --format '{{.Name}}' "$tp_ctr" 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9_.-')
+                [ -n "$tp_nm" ] && { tp_ctr=$tp_nm; break; }
+            done
+        fi
+        top_json+="{\"n\":\"$(json_escape "$tp_n")\",\"k\":$tp_k,\"pid\":$tp_pid,\"cpu\":$tp_cpu,\"rss\":$tp_rss,\"user\":\"$(json_escape "$tp_user")\",\"unit\":\"$(json_escape "$tp_unit")\",\"ctr\":\"$(json_escape "$tp_ctr")\",\"args\":\"$(json_escape "$tp_args")\"},"
+    done <<<"$top_rows"
+    top_json="[${top_json%,}]"
+fi
+# ZFS houdt een groot deel van het geheugen vast als cache (ARC); Linux telt dat niet als "beschikbaar". RzSense noemt het
+# in de RAM-melding, want dan is "bijna vol" meestal geen probleem.
+zfs_arc=$(awk '$1 == "size" { print $3; exit }' /proc/spl/kstat/zfs/arcstats 2>/dev/null)
+[[ "$zfs_arc" =~ ^[0-9]+$ ]] || zfs_arc=""
+unset top_s1 top_s2 top_rows
 
 # ---------------------------------------------------------------- Poorten
 lap ports
@@ -7002,7 +7127,7 @@ if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
     rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
-payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
+payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${diskscan_json:+,\"diskscan\":$diskscan_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
 # Agent 1.66.1: 50 seconden wachten op RzSense (was 20): een druk bezette RzSense verwerkt een groot rapport soms trager;
 # na 20 seconden gaf de agent het op en kreeg hij het antwoord (opdrachten, instellingen, "softwarelijst ontvangen") nooit

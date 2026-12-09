@@ -5,6 +5,14 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.129.0 – 2026-12-09
+- **Wie gebruikt de CPU en het geheugen?** In dezelfde 2 seconden als de CPU-meting meet de agent per programma de CPU en het geheugen. De 5 grootste gaan mee naar RzSense, met de dienst of container, de gebruiker en het begin van de opdrachtregel. Op een server met ZFS stuurt hij ook de grootte van de ZFS-cache mee. RzSense zet dit in de melding als de CPU- of RAM-check te hoog is.
+- **Wat vult de disk?** Zit een disk op of boven de drempel van zijn check in RzSense, dan zoekt de agent de 5 grootste bestanden, de mappen met de meeste ruimte en wat sinds de vorige keer groeide:
+  - hooguit elke 6 uur, eerder als de disk 2 procentpunt voller werd;
+  - met de laagste voorrang (`nice`, `ionice`) en hooguit 60 seconden;
+  - niet op netwerkschijven;
+  - alleen namen en groottes, nooit de inhoud.
+
 ## 1.128.0 – 2026-12-07
 - **Zelf overstappen op de Go-agent.** Vraagt RzSense het (*Automatisch overstappen op de Go-agent*), dan haalt de agent de Go-agent (`rzsense`) op bij je eigen RzSense, controleert de handtekening van de ontwikkelaar (dezelfde sleutel als bij zijn eigen updates) en zet hem neer als proef naast zichzelf. Het inrichten (proefdienst, bewakertje voor de terugval, daemon) doet de Go-agent zelf met `rzsense setup`, in een eigen systemd-eenheid. Lukt het niet, dan blijft alles zoals het was en probeert de agent het na 6 uur opnieuw. Niet op de Home Assistant-add-on, een relay of TrueNAS, en niet zonder systemd. Op een server zelf uitzetten: `GO_AUTO=0` in `/etc/default/rzmon-agent` (dat wint altijd).
 

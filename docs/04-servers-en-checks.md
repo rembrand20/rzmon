@@ -104,6 +104,40 @@ De agent-onderwerpen (certificaatbestanden, processen, pad-check, databases, con
 TrueNAS, Proxmox en commando-checks) staan uitgebreid in [Linux-agent](05-linux-agent.md). Op een Home Assistant-agent
 gebruik je bij **Service** `homeassistant`, `supervisor`, `updates` of `addon:<slug>`.
 
+### Wie of wat veroorzaakt het? (CPU, RAM en disk)
+
+Is een **CPU**-, **RAM**- of **Diskruimte**-check op een server met de agent te hoog, dan staat in de melding ook de
+oorzaak, met advies:
+
+- **CPU**: achter de eerste regel de grootste gebruiker ("meeste CPU: mariadbd 183%"), daaronder de top 5. Per programma
+  zie je de CPU (100% is één core), het geheugen, de dienst of container waar het bij hoort, de gebruiker, een PID en
+  het begin van de opdrachtregel. De agent meet dit in dezelfde 2 seconden als de CPU zelf. Programma's met dezelfde
+  naam tellen samen ("php-fpm8.2 (12×)").
+- **RAM**: de grootste gebruikers van het geheugen, in GB en als deel van het totaal. Houdt de ZFS-cache (ARC) veel
+  geheugen vast, zoals op TrueNAS en Proxmox, dan staat dat er ook bij. Linux telt die cache als gebruikt, maar ZFS geeft
+  hem vrij als een programma het geheugen nodig heeft.
+- **Diskruimte**: zit de disk op of boven de drempel van de check, dan zoekt de agent wat hem vult:
+  - de 5 grootste bestanden;
+  - de mappen (tot 3 niveaus diep) met de meeste ruimte;
+  - wat sinds de vorige keer het meest groeide.
+
+  Dat zoeken gebeurt hooguit elke 6 uur, eerder als de disk 2 procentpunt voller werd. Het krijgt de laagste voorrang
+  en duurt hooguit een minuut; duurt het langer, dan staat er "deels" bij. Netwerkschijven (NFS, SMB) slaat de agent over.
+
+Het advies hangt af van wat de agent vond. Een paar voorbeelden:
+- de database (`innodb_buffer_pool_size`, de slow query log);
+- PHP-FPM (`pm.max_children`);
+- de systeemlogboeken (`journalctl --vacuum-size`);
+- containers (`docker system prune`);
+- oude back-ups van Proxmox;
+- een cryptominer: dan isoleer je de server.
+
+RzSense voert dat advies nooit zelf uit. In een gebundelde melding staan de oorzaak en het advies onder de regel van
+de check.
+
+De agent stuurt alleen namen, groottes en de opdrachtregel, nooit de inhoud van bestanden. Wachtwoorden en tokens in een
+opdrachtregel (`--password=…`, `-p…`, `token=…`) lakt RzSense weg voordat het iets bewaart.
+
 ### Database-check: een gebruiker zonder rechten
 
 Laat RzSense zelf verbinding maken met MariaDB of MySQL, maak dan een eigen gebruiker die niets mag:

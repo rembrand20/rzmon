@@ -1003,6 +1003,10 @@ final class Monitor
                 default => STATUS_LABELS[$st],
             };
             $lines[] = $icon[$st] . ' ' . ($multi ? "{$c['host_name']} – " : '') . "{$c['name']} ($what): " . strtok($it['message'], "\n");
+            // 1.411.0: bij CPU, RAM en disk ook de oorzaak (de regels onder de eerste: grootste gebruikers en advies)
+            if ($st !== STATUS_OK && in_array($c['type'] ?? '', ['cpu', 'ram', 'disk'], true) && str_contains((string) $it['message'], "\n")) {
+                $lines[] = '   ' . str_replace("\n", "\n   ", substr((string) $it['message'], strpos((string) $it['message'], "\n") + 1));
+            }
             if ($st !== STATUS_OK && ($u = self::ackUrl($c))) {
                 $acks[] = '✔ ' . ($multi ? "{$c['host_name']} – " : '') . "{$c['name']}: $u";
             }

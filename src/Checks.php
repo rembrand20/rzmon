@@ -1198,7 +1198,8 @@ final class Checks
         if (empty($d['total'])) {
             return self::result(STATUS_UNKNOWN, null, t('Ongeldige diskdata voor {path}', ['path' => $path]));
         }
-        return self::diskResult($path, (float) $d['total'], (float) $d['avail'], $check);
+        $r = self::diskResult($path, (float) $d['total'], (float) $d['avail'], $check);
+        return $r['status'] === STATUS_OK ? $r : ['message' => Cause::add($r['message'], Cause::disk($host, $path))] + $r;
     }
 
     private static function agentService(array $check, array $host): array
@@ -1389,7 +1390,9 @@ final class Checks
         if (!isset($d['pct'])) {
             return self::result(STATUS_UNKNOWN, null, t('Agent meldt geen CPU-gegevens (agent bijwerken?)'));
         }
-        return self::cpuResult((float) $d['pct'], (array) ($d['load'] ?? []), (int) ($d['cores'] ?? 0), $check);
+        $r = self::cpuResult((float) $d['pct'], (array) ($d['load'] ?? []), (int) ($d['cores'] ?? 0), $check);
+        // 1.411.0: te hoog: wie veroorzaakt het?
+        return $r['status'] === STATUS_OK ? $r : ['message' => Cause::add($r['message'], Cause::cpu($host, (int) ($d['cores'] ?? 0)))] + $r;
     }
 
     private static function agentRam(array $check, array $host): array
@@ -1401,7 +1404,9 @@ final class Checks
         if (empty($d['total'])) {
             return self::result(STATUS_UNKNOWN, null, t('Agent meldt geen RAM-gegevens (agent bijwerken?)'));
         }
-        return self::ramResult((float) $d['total'], (float) $d['avail'], (float) ($d['swap_total'] ?? 0), (float) ($d['swap_free'] ?? 0), $check);
+        $r = self::ramResult((float) $d['total'], (float) $d['avail'], (float) ($d['swap_total'] ?? 0), (float) ($d['swap_free'] ?? 0), $check);
+        return $r['status'] === STATUS_OK ? $r
+            : ['message' => Cause::add($r['message'], Cause::ram($host, (float) $d['total'], (float) ($d['swap_total'] ?? 0), (float) ($d['swap_free'] ?? 0)))] + $r;
     }
 
     public static function bytes(float $b): string
