@@ -66,10 +66,11 @@ final class WebStatus
         $why = '';
         if ($mode === 'container' && $block === 0) {
             $why = match (true) {
+                $cert === null && self::listening($tls) => "er is geen certificaat gekoppeld, en poort $tls is bezet door een ander programma: kies een andere met --web poort",
                 $cert === null => 'er is geen certificaat gekoppeld (Let\'s Encrypt of een eigen certificaat)',
                 $o === false => 'de beheerpagina gebruikt bewust geen certificaat (Certificaten → Beheerpagina)',
                 empty($cert['found']) => 'het certificaat is niet gevonden in ' . dirname((string) $cert['file']),
-                self::listening($tls) => "poort $tls is al in gebruik door een ander programma",
+                self::listening($tls) => "poort $tls is al in gebruik door een ander programma: kies een andere met --web poort",
                 default => 'het https-blok is na het opstarten weggehaald; zet het terug met: --web poort ' . $tls,
             };
         }
@@ -126,7 +127,9 @@ final class WebStatus
         $out .= sprintf("  web (http)           %-6d %s\n", $r['web']['port'], $ok($r['web']['up']));
         $out .= sprintf("  nooddeur (https)     %-6d %s   (eigen certificaat; zonder doorsturen alleen vanuit je interne netwerken)\n", $r['door']['port'], $ok($r['door']['up']));
         if ($r['mode'] === 'container') {
-            $out .= sprintf("  https (certificaat)  %-6d %s   (poort: %s)\n", $r['tls']['port'], $ok($r['tls']['up']), $r['tls']['from']);
+            // Geen https-blok en toch iets op de poort: dat is niet RzSense (bv. een mailserver als Axigen op 9443)
+            $tlsState = $r['tls']['up'] && !$r['tls']['block'] ? '✘ bezet door een ander programma (niet RzSense)' : $ok($r['tls']['up']);
+            $out .= sprintf("  https (certificaat)  %-6d %s   (poort: %s)\n", $r['tls']['port'], $tlsState, $r['tls']['from']);
             if ($r['tls']['block'] && $r['tls']['block'] !== $r['tls']['port']) {
                 $out .= "  ⚠ het https-blok van nginx staat op poort {$r['tls']['block']}, niet op {$r['tls']['port']}\n";
             }
@@ -165,7 +168,7 @@ final class WebStatus
                 $out .= "    Oplossing: --web adres https://<naam van deze Standby>:<poort>   (of: --web adres leeg)\n";
             }
         }
-        $cmd = $r['mode'] === 'container' ? 'docker exec rzsense php install/install.php' : 'sudo php ' . (realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php';
+        $cmd = $r['mode'] === 'container' ? 'docker (of podman) exec rzsense php install/install.php' : 'sudo php ' . (realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php';
         $out .= "\nCommando's ($cmd …)\n";
         $out .= "  --web poort <nummer>|standaard   https-poort kiezen en meteen aanzetten\n";
         $out .= "  --web adres <url>|leeg           beheeradres van deze server instellen (leeg: niet doorsturen)\n";

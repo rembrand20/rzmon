@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
 - **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
 
+## 1.415.1 – 2026-12-10
+### Opgelost
+- **`--web`: een https-poort die door een ander programma bezet is** (bijvoorbeeld Axigen op 9443) stond als ✔ *luistert*. Nu staat er *bezet door een ander programma (niet RzSense)*, met het advies een andere poort te kiezen met `--web poort`.
+
 ## 1.415.0 – 2026-12-10
 ### Nieuw
 - **Bereikbaarheid in de terminal: `--web`.** Laat zien op welke poorten RzSense luistert (web, nooddeur, https met certificaat), welk certificaat er is en tot wanneer, waarom https eventueel uit staat, en waarheen RzSense doorstuurt. Op een Standby zegt het als het beheeradres naar de hoofdserver wijst; daardoor kom je via http steeds op de hoofdserver uit. In de container: `docker exec rzsense php install/install.php --web`.

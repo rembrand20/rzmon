@@ -7004,6 +7004,16 @@ ok(!WebStatus::setAdmin('http://x')['ok'] && !WebStatus::setAdmin('https://x.nl/
 ok(WebStatus::setAdmin('leeg')['ok'] && setting('admin_url', 'x') === '' && setting('https_only', 'x') === '0' && WebStatus::report()['redirect'] === '',
     'beheeradres leeg: niet meer doorsturen');
 ok(!WebStatus::setPort('9444')['ok'], 'https-poort instellen kan alleen in de container');
+$wsSrv = @stream_socket_server('tcp://127.0.0.1:0');
+$wsPort = $wsSrv ? (int) substr((string) stream_socket_get_name($wsSrv, false), strrpos((string) stream_socket_get_name($wsSrv, false), ':') + 1) : 0;
+$wsTxt = WebStatus::text(['mode' => 'container', 'web' => ['port' => 8080, 'up' => true], 'door' => ['port' => 8443, 'up' => true],
+    'tls' => ['port' => $wsPort, 'up' => WebStatus::listening($wsPort), 'block' => 0, 'from' => 'standaard'], 'cert' => null, 'why' => '', 'role' => '',
+    'admin' => '', 'admin_ips' => [], 'https_only' => false, 'login_block' => false, 'foreign' => false, 'primary' => '', 'primary_admin' => '',
+    'primary_ips' => [], 'redirect' => '', 'to_primary' => false, 'trusted' => '']);
+ok($wsPort > 0 && str_contains($wsTxt, 'bezet door een ander programma'), 'https-poort bezet door een ander programma (bv. Axigen): niet als ✔ tonen');
+if ($wsSrv) {
+    fclose($wsSrv);
+}
 foreach ($wsKeep as $k => $v) {
     save_setting($k, (string) $v);
 }
