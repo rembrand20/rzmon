@@ -7039,7 +7039,8 @@ $taPath = $taBk['ok'] ? Backup::path((string) $taBk['file']) : null;
 $taR = $taPath ? Backup::restore($taPath, null, false, Backup::keepOnRestore()) : ['ok' => false];
 ok($taR['ok'] && setting('admin_url', '') === 'https://standby.voorbeeld.nl:9444' && setting('reserve_role', '') === 'reserve'
     && str_contains((string) setting('trusted_networks', ''), '203.0.113.7') && setting('stealth_ui', '') === '0',
-    'back-up terugzetten: beheeradres, Standby-rol en lokale netwerken blijven; de rest komt uit de back-up');
+    'back-up terugzetten: beheeradres, Standby-rol en lokale netwerken blijven; de rest komt uit de back-up'
+    . ($taR['ok'] ? '' : ' [' . ($taBk['ok'] ? (string) ($taR['error'] ?? '?') : 'back-up maken: ' . (string) ($taBk['error'] ?? '?')) . ']'));
 $taR2 = $taPath ? Backup::restore($taPath, null, false, Backup::keepOnRestore(true)) : ['ok' => false];
 ok($taR2['ok'] && setting('admin_url', '') === 'https://hoofd.voorbeeld.nl' && setting('reserve_role', 'x') === '', 'met "toch de toegang overnemen" (verhuizing): alles uit de back-up');
 foreach ($taKeep as $k => $v) {
