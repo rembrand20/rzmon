@@ -346,6 +346,23 @@ sudo php /var/www/rzmon/install/install.php --acme status
 sudo php /var/www/rzmon/install/install.php --acme remove                          # loskoppelen
 ```
 
+**Bereikbaarheid controleren in de terminal.** `--web` laat zien op welke poorten RzSense luistert (web, nooddeur en
+https met certificaat), welk certificaat er is, waarom https eventueel uit staat, en waarheen RzSense doorstuurt:
+
+```bash
+docker exec rzsense php install/install.php --web                         # container (of: podman exec)
+docker exec rzsense php install/install.php --web poort 9444              # https-poort kiezen en meteen aanzetten (of: standaard)
+docker exec rzsense php install/install.php --web adres https://rzsense.jouwdomein.nl:9444   # beheeradres van deze server
+docker exec rzsense php install/install.php --web adres leeg              # geen beheeradres: niet meer doorsturen
+sudo php /var/www/rzmon/install/install.php --web                         # gewone installatie
+```
+
+Staat *Beheer alleen via https* aan, dan stuurt RzSense http (en https van buiten je interne netwerken) door naar het
+beheeradres. Staat op een Standby per ongeluk het beheeradres van de hoofdserver (bijvoorbeeld een andere naam voor
+hetzelfde IP-adres), dan kom je zo steeds op de hoofdserver uit. `--web` meldt dat; zet dan met `--web adres` het eigen
+adres van de Standby, of maak het leeg. `--web poort` is alleen voor de container: bij een gewone installatie gebruikt
+Apache poort 443.
+
 **Gaat het mis?** De kaart vertaalt de foutmelding van Let's Encrypt in gewone taal, met wat je kunt doen:
 
 | Melding | Oorzaak en oplossing |

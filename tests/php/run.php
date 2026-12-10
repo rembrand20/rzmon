@@ -6985,5 +6985,28 @@ save_setting('ids_enabled', $psSet);
 q('DELETE FROM ids_incidents WHERE host_id = ?', [$psH]);
 q('DELETE FROM hosts WHERE id = ?', [$psH]);
 
+// 1.415.0: --web (bereikbaarheid in de terminal)
+section('Bereikbaarheid: --web');
+$wsKeep = [];
+foreach (['reserve_role', 'admin_url', 'reserve_primary_url', 'reserve_primary_admin', 'https_only', 'http_login_block'] as $k) {
+    $wsKeep[$k] = setting($k, '');
+}
+save_setting('reserve_role', 'reserve');
+save_setting('admin_url', 'https://localhost:9444');
+save_setting('reserve_primary_url', 'https://127.0.0.1');
+save_setting('reserve_primary_admin', '');
+save_setting('https_only', '1');
+$wsR = WebStatus::report();
+$wsT = WebStatus::text($wsR);
+ok($wsR['redirect'] === 'https://localhost:9444' && $wsR['to_primary'] === true && str_contains($wsT, 'wijst naar de hoofdserver') && str_contains($wsT, '--web adres'),
+    'Standby met het beheeradres van de hoofdserver: --web zegt waarom je op de hoofdserver uitkomt');
+ok(!WebStatus::setAdmin('http://x')['ok'] && !WebStatus::setAdmin('https://x.nl/pad')['ok'], 'beheeradres: alleen https zonder pad');
+ok(WebStatus::setAdmin('leeg')['ok'] && setting('admin_url', 'x') === '' && setting('https_only', 'x') === '0' && WebStatus::report()['redirect'] === '',
+    'beheeradres leeg: niet meer doorsturen');
+ok(!WebStatus::setPort('9444')['ok'], 'https-poort instellen kan alleen in de container');
+foreach ($wsKeep as $k => $v) {
+    save_setting($k, (string) $v);
+}
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

@@ -395,6 +395,24 @@ if (($argv[1] ?? '') === '--acme-hook') {
     fwrite(STDERR, 'Het DNS-servertje op poort ' . AcmeDns::port() . " geeft de controlecode niet\n");
     exit(1);
 }
+if (($argv[1] ?? '') === '--web') {
+    // Bereikbaarheid: poorten, https, certificaat en doorsturen. In de container: docker exec rzsense php install/install.php --web
+    Installer::ensureSchema();
+    $what = strtolower((string) ($argv[2] ?? ''));
+    if ($what === '' || $what === 'status') {
+        exit(WebStatus::text(WebStatus::report()));
+    }
+    if (in_array($what, ['poort', 'port'], true) || in_array($what, ['adres', 'url'], true)) {
+        $r = in_array($what, ['poort', 'port'], true) ? WebStatus::setPort((string) ($argv[3] ?? '')) : WebStatus::setAdmin((string) ($argv[3] ?? ''));
+        if (!$r['ok']) {
+            fwrite(STDERR, $r['message'] . "\n");
+            exit(1);
+        }
+        exit($r['message'] . "\n");
+    }
+    fwrite(STDERR, "Gebruik: php install/install.php --web [status] | --web poort <nummer>|standaard | --web adres <https://…>|leeg\n");
+    exit(1);
+}
 if (($argv[1] ?? '') === '--acme') {
     // Let's Encrypt. --helper: aangeroepen door de hulpdienst (of in de container op de achtergrond) na de knop in RzSense.
     Installer::ensureSchema();

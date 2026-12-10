@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.415.0**: **Bereikbaarheid in de terminal**: `--web` toont op welke poorten RzSense luistert, of https met certificaat aan staat en waarheen hij doorstuurt; met `--web poort` en `--web adres` stel je het in.
 - **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
 - **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
 - **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
 - **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
-- **1.410.0**: **Checks tegelijk en een zware baan**: checks draaien met meerdere processen tegelijk, en zwaar werk (kwetsbaarheden, back-up, netwerkscan) houdt ze niet meer op.
+
+## 1.415.0 – 2026-12-10
+### Nieuw
+- **Bereikbaarheid in de terminal: `--web`.** Laat zien op welke poorten RzSense luistert (web, nooddeur, https met certificaat), welk certificaat er is en tot wanneer, waarom https eventueel uit staat, en waarheen RzSense doorstuurt. Op een Standby zegt het als het beheeradres naar de hoofdserver wijst; daardoor kom je via http steeds op de hoofdserver uit. In de container: `docker exec rzsense php install/install.php --web`.
+  - `--web poort 9444` (of `standaard`) kiest de https-poort en zet https met het certificaat meteen weer aan, ook als dat bij het opstarten niet gebeurde.
+  - `--web adres https://…` stelt het beheeradres van deze server in; `--web adres leeg` haalt het weg, zodat RzSense niet meer doorstuurt.
 
 ## 1.414.0 – 2026-12-09
 ### Nieuw
