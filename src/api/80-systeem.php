@@ -334,6 +334,7 @@ switch ($action) {
             'dir_info' => Backup::dirInfo(Backup::dir()) + ['default' => Backup::dir() === Backup::DEFAULT_DIR, 'helper' => Installer::configHelper()],   // 1.280.0
             'encryption' => Backup::encryptionSupported(),
             'has_pass' => (string) setting('backup_pass', '') !== '',
+            'own_access' => Backup::ownAccess(),   // 1.416.0: bij terugzetten blijft de eigen toegang staan
             'next' => $next ? date('Y-m-d H:i:s', $next) : null,
             'last_auto' => setting('backup_last_auto'),
             'last_error' => (string) setting('backup_last_error', ''),
@@ -422,7 +423,7 @@ switch ($action) {
             out(['error' => t('Back-up niet gevonden')], 404);
         }
         session_write_close();
-        $r = Backup::restore($path, trim((string) (input()['zip_pass'] ?? '')) ?: null);
+        $r = Backup::restore($path, trim((string) (input()['zip_pass'] ?? '')) ?: null, true, Backup::keepOnRestore(!empty(input()['take_access'])));
         out($r, $r['ok'] ? 200 : 422);
 
     case 'password':

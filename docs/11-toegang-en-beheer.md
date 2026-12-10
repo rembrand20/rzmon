@@ -354,8 +354,14 @@ docker exec rzsense php install/install.php --web                         # cont
 docker exec rzsense php install/install.php --web poort 9444              # https-poort kiezen en meteen aanzetten (of: standaard)
 docker exec rzsense php install/install.php --web adres https://rzsense.jouwdomein.nl:9444   # beheeradres van deze server
 docker exec rzsense php install/install.php --web adres leeg              # geen beheeradres: niet meer doorsturen
+docker exec rzsense php install/install.php --web intern 203.0.113.7      # dit IP-adres als intern netwerk toelaten (-203.0.113.7: weghalen)
 sudo php /var/www/rzmon/install/install.php --web                         # gewone installatie
 ```
+
+`--web` laat ook zien wie er in mag: de interne netwerken, wat iemand van buiten ziet (*Beheer van buiten*) en of 2FA
+van buiten verplicht is. Met `--web intern` kom je bijvoorbeeld vanaf thuis op een Standby die in een ander netwerk staat;
+haal het IP-adres daarna weer weg. Staat *zonder inloggen* of *als beheerder* vanuit je lokale netwerken aan, dan geldt dat
+ook voor dat IP-adres.
 
 Staat *Beheer alleen via https* aan, dan stuurt RzSense http (en https van buiten je interne netwerken) door naar het
 beheeradres. Staat op een Standby per ongeluk het beheeradres van de hoofdserver (bijvoorbeeld een andere naam voor
@@ -867,6 +873,11 @@ netwerkschijf `'backup_mount' => '/mnt/nas'`).
 **Goed om te weten**
 
 - Het back-upschema en het zip-wachtwoord blijven zoals ze nu zijn.
+- **De toegang van deze server blijft staan** als die al ingericht is: het beheeradres, *Beheer alleen via https*,
+  certificaten en Let's Encrypt, de lokale netwerken en proxy's, en de Standby-koppeling. Zo wordt een Standby nooit per
+  ongeluk een kopie van de Active die naar het adres van de Active doorstuurt. Gaat RzSense naar een nieuwe machine
+  (verhuizen), zet dan **Toch de toegang uit de back-up overnemen** aan. Op een nieuwe, lege server gaat alles vanzelf
+  mee. In de terminal: `install.php --restore <zip> --met-toegang`.
 - Gebruikers en wachtwoorden worden die uit de back-up; misschien moet je opnieuw inloggen.
 - Een back-up van een oudere versie kan gewoon; de tabellen worden daarna bijgewerkt.
 - Een gewijzigde of afgebroken `database.sql` wordt geweigerd.
@@ -964,8 +975,12 @@ naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
 Alles staat ingesteld vanuit de Active. Op de Standby kun je servers, checks en instellingen niet wijzigen: RzSense
 weigert dat met *Alleen-lezen: dit is de Standby*, en in *Instellingen* zijn die kaarten grijs. Wél op de Standby:
 
-- **de eigen instellingen**: https en Let's Encrypt, het beheeradres, toegang van buiten, back-ups, updates en de kaart
-  *Standby-RzSense* zelf;
+- **de eigen instellingen**: het beheeradres, certificaten, https en Let's Encrypt, de lokale netwerken en proxy's
+  (*Inloggen*), de apparaten die je op de Standby zelf toestaat, back-ups, updates en de kaart *Standby-RzSense* zelf.
+  Deze blijven ook staan als er een back-up van de Active wordt teruggezet;
+- wat **van de Active komt**, ook binnen die kaarten: de gebruikers, blokkeren na mislukte pogingen en automatisch
+  uitloggen (*Inloggen*), de schakelaars van *Beheer van buiten*, en *2FA verplicht van buiten* (*Https*). Die velden
+  staan op de Standby grijs;
   staat op de Standby het beheeradres van de Active (bijvoorbeeld na het terugzetten van een back-up van de
   Active), dan negeert de Standby dat adres en verdwijnt het bij de volgende kopie. Geef de Standby een eigen
   adres, bijvoorbeeld `https://standby.jouwdomein.nl`;

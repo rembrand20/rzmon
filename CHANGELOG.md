@@ -8,11 +8,20 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
 - **1.415.0**: **Bereikbaarheid in de terminal**: `--web` toont op welke poorten RzSense luistert, of https met certificaat aan staat en waarheen hij doorstuurt; met `--web poort` en `--web adres` stel je het in.
 - **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
 - **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
 - **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
-- **1.411.0**: **Wie of wat veroorzaakt het?** CPU-, RAM- en diskmeldingen noemen de grootste processen of de grootste bestanden en mappen, met advies.
+
+## 1.416.0 – 2026-12-10
+### Nieuw
+- **Toegang per server, ook bij terugzetten.** Zet je een back-up terug op een server met een eigen inrichting, dan blijven het beheeradres, *Beheer alleen via https*, certificaten en Let's Encrypt, de lokale netwerken en proxy's en de Standby-koppeling staan. Voor een verhuizing zet je in het venster **Toch de toegang uit de back-up overnemen** aan (terminal: `--restore <zip> --met-toegang`); een nieuwe, lege server krijgt alles. Eerder maakte een teruggezette back-up van de Active van een Standby een tweede Active, die naar de Active doorstuurde en zijn eigen certificaat kwijt was.
+- **Standby: wat van de Active komt.** De gebruikers, blokkeren na mislukte pogingen, automatisch uitloggen, de schakelaars van *Beheer van buiten* en *2FA verplicht van buiten* volgen de Active; op de Standby staan die velden grijs. Het beheeradres, certificaten, https, Let's Encrypt, de lokale netwerken en proxy's en de apparaten die je op de Standby zelf toestaat, blijven van de Standby.
+- **`--web` zegt wie er in mag** (interne netwerken, wat iemand van buiten ziet, 2FA van buiten), en **`--web intern <ip>`** zet een IP-adres bij de interne netwerken (met `-` ervoor: weghalen).
+### Opgelost
+- **Https → Nooddeur toonde in de container het certificaat van poort 443** in plaats van 8443. Zat daar een ander programma (bijvoorbeeld de webmail van een mailserver), dan stond dat certificaat bij de nooddeur.
+- **Https → Beheeradres:** wijst de naam naar het IP-adres van de server zelf (een VPS of een Standby), dan geen advies meer over een DNS-rewrite in AdGuard naar SWAG.
 
 ## 1.415.1 – 2026-12-10
 ### Opgelost

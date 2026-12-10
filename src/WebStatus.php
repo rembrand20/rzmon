@@ -114,6 +114,11 @@ final class WebStatus
             'redirect' => $on && !$foreign ? $admin : '',
             'to_primary' => (bool) $toPrimary,
             'trusted' => (string) setting('trusted_networks', ''),
+            // 1.416.0: wie er van buiten in mag
+            'stealth' => ['hide' => setting('stealth_hide', '1') === '1', 'ui' => setting('stealth_ui', '0') === '1'],
+            'lan_no_login' => setting('lan_no_login', '0') === '1',
+            'lan_as_admin' => setting('lan_as_admin', '0') === '1',
+            'mfa_external' => setting('mfa_external', '0') === '1',
         ];
     }
 
@@ -168,10 +173,21 @@ final class WebStatus
                 $out .= "    Oplossing: --web adres https://<naam van deze Standby>:<poort>   (of: --web adres leeg)\n";
             }
         }
+        if (isset($r['stealth'])) {
+            $out .= "\nWie mag er in\n";
+            $out .= '  interne netwerken:   ' . (implode(', ', parse_list((string) $r['trusted'])) ?: '(geen)') . "\n";
+            $out .= '  van buiten:          ' . ($r['stealth']['ui'] ? 'alleen toegestane apparaten (anders een 404)' : ($r['stealth']['hide'] ? 'inlogscherm, maar niet herkenbaar als RzSense' : 'inlogscherm')) . "\n";
+            $out .= '  2FA van buiten:      ' . ($r['mfa_external'] ? 'verplicht' : 'niet verplicht') . "\n";
+            if ($r['lan_no_login'] || $r['lan_as_admin']) {
+                $out .= '  ⚠ vanuit de interne netwerken ' . ($r['lan_no_login'] ? 'zonder inloggen' : '') . ($r['lan_no_login'] && $r['lan_as_admin'] ? ' en ' : '')
+                    . ($r['lan_as_admin'] ? 'als beheerder' : '') . ": kijk of dat op deze server de bedoeling is\n";
+            }
+        }
         $cmd = $r['mode'] === 'container' ? 'docker (of podman) exec rzsense php install/install.php' : 'sudo php ' . (realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php';
         $out .= "\nCommando's ($cmd …)\n";
         $out .= "  --web poort <nummer>|standaard   https-poort kiezen en meteen aanzetten\n";
         $out .= "  --web adres <url>|leeg           beheeradres van deze server instellen (leeg: niet doorsturen)\n";
+        $out .= "  --web intern <ip>|-<ip>          een IP-adres of netwerk als intern netwerk toelaten (met - ervoor: weghalen)\n";
         return $out;
     }
 
@@ -208,6 +224,37 @@ final class WebStatus
             return ['ok' => false, 'message' => "Poort $p is ingesteld, maar RzSense luistert er nog niet op. Kijk met --web wat er ontbreekt (meestal het certificaat)."];
         }
         return ['ok' => true, 'message' => "✔ https met certificaat op poort $p staat aan. Zet de poort ook open in de firewall (en bij je provider)."];
+    }
+
+    /**
+     * 1.416.0: een IP-adres of netwerk bij de interne netwerken zetten (of met - ervoor weghalen). Bijvoorbeeld om vanaf
+     * thuis op een Standby te komen die niet in je eigen netwerk staat. Nooit 0.0.0.0/0 of ::/0.
+     * @return array{ok: bool, message: string}
+     */
+    public static function setInternal(string $arg): array
+    {
+        $arg = trim($arg);
+        $remove = str_starts_with($arg, '-');
+        $net = ltrim($arg, '-');
+        $ip = explode('/', $net, 2)[0];
+        $bits = str_contains($net, '/') ? explode('/', $net, 2)[1] : null;
+        $max = str_contains($ip, ':') ? 128 : 32;
+        if ($net === '' || !filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (!ctype_digit($bits) || (int) $bits > $max))) {
+            return ['ok' => false, 'message' => 'Gebruik: --web intern <ip of netwerk>, bv. 203.0.113.7 of 192.168.1.0/24 (met - ervoor: weghalen)'];
+        }
+        if ($bits === '0') {
+            return ['ok' => false, 'message' => "$net zou iedereen op internet als intern zien; dat kan niet"];
+        }
+        $list = parse_list((string) setting('trusted_networks', ''));
+        $new = $remove ? array_values(array_diff($list, [$net])) : array_values(array_unique([...$list, $net]));
+        if ($new === $list) {
+            return ['ok' => true, 'message' => $remove ? "$net stond er niet bij." : "$net staat er al bij."];
+        }
+        save_setting('trusted_networks', implode("\n", $new));
+        AgentCommands::audit('terminal', 'Lokale netwerken', ($remove ? 'weg: ' : 'erbij: ') . $net);
+        $warn = !$remove && (setting('lan_no_login', '0') === '1' || setting('lan_as_admin', '0') === '1')
+            ? "\n⚠ Let op: \"zonder inloggen\" of \"als beheerder\" vanuit je lokale netwerken staat aan; dat geldt nu ook voor $net." : '';
+        return ['ok' => true, 'message' => ($remove ? "✔ $net is geen intern netwerk meer." : "✔ $net telt nu als intern netwerk (geen Stealth-404 en geen doorsturen).") . $warn];
     }
 
     /**

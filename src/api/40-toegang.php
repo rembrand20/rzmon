@@ -51,6 +51,9 @@ switch ($action) {
         $only = !empty($in['https_only']);
         $block = !empty($in['http_login_block']);
         $mfa = !empty($in['mfa_external']);
+        if (Reserve::role() === 'reserve') {
+            $mfa = setting('mfa_external', '0') === '1';   // 1.416.0: 2FA van buiten komt op de Standby van de Active
+        }
         $was = ['only' => setting('https_only', '0') === '1', 'block' => setting('http_login_block', '0') === '1', 'mfa' => setting('mfa_external', '0') === '1'];
         $urlChanged = $url !== Https::adminUrl();
         // Minder veilig maken: bevestigen met je wachtwoord

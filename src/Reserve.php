@@ -95,7 +95,14 @@ final class Reserve
         'vuln_resolved', 'hibp_breaches', 'hibp_catalog', 'ip_info', 'dns_seen', 'edr_seen', 'app_seen', 'agent_gaps', 'incident_notes', 'incident_refs',
         'ids_triage', 'ioc_hunts', 'ai_advice', 'insight_score', 'insight_seen', 'log_watch_counts'];
     /** Instellingen die bij de reserve van hemzelf blijven (LIKE: \_ = een echt liggend streepje, % = de rest) */
-    public const LOCAL_SETTINGS = ['reserve\_%', 'backup\_%', 'https\_%', 'hsts\_%', 'stealth\_%', 'update\_%', 'le\_%', 'admin\_url', 'http\_login\_block',
+    /**
+     * 1.416.0: de toegang van een server zelf (Standby-koppeling, beheeradres, certificaten, https, Let's Encrypt, lokale
+     * netwerken en proxies). Blijft bij de sync van de Standby én bij het terugzetten van een back-up op een ingerichte server.
+     */
+    public const ACCESS_SETTINGS = ['reserve\_%', 'https\_%', 'hsts\_%', 'le\_%', 'admin\_url', 'http\_login\_block', 'trusted\_networks',
+        'trusted\_proxies', 'lan\_no\_login', 'lan\_as\_admin', 'url\_trust', 'cert\_admin', 'cert\_agents', 'certs\_%'];
+    /** 1.416.0: de schakelaars van Beheer van buiten (stealth_%) volgen de Active; de eigen apparaten blijven (reserve_own_devices) */
+    public const LOCAL_SETTINGS = ['reserve\_%', 'backup\_%', 'https\_%', 'hsts\_%', 'update\_%', 'le\_%', 'admin\_url', 'http\_login\_block',
         'trusted\_networks', 'trusted\_proxies', 'lan\_no\_login', 'lan\_as\_admin', 'url\_trust', 'cron\_overlap\_at',
         'cert\_admin', 'cert\_agents', 'certs\_%'];   // 1.388.0: eigen certificaten en hun koppelingen zijn per server
 

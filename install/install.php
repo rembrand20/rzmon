@@ -16,7 +16,7 @@
 //         sudo php install/install.php --acme test|issue <domein> [e-mail]   (Let's Encrypt: proefaanvraag, of aanvragen en koppelen)
 //         sudo php install/install.php --acme renew [--force] | remove | deploy | status   (vernieuwen, loskoppelen, opnieuw koppelen)
 //         (Let's Encrypt via DNS: de methode en de naam van de DNS-server komen uit de instellingen; --acme-hook is voor certbot)
-//         sudo php install/install.php --restore <zip> [--with-config] [--password=…]
+//         sudo php install/install.php --restore <zip> [--with-config] [--met-toegang] [--password=…]
 //              (database terugzetten; met --with-config, of op een nieuwe server zonder config.php,
 //               ook config.php plus de databasegebruiker)
 // Tip: alles kan ook via de browser op /setup.php
@@ -41,7 +41,7 @@ function ask_hidden(string $prompt): string
 if (($argv[1] ?? '') === '--restore') {
     $file = (string) ($argv[2] ?? '');
     if (!is_file($file)) {
-        exit("Gebruik: php install/install.php --restore <back-up.zip> [--with-config] [--password=…]\n");
+        exit("Gebruik: php install/install.php --restore <back-up.zip> [--with-config] [--met-toegang] [--password=…]\n");
     }
     if (!class_exists('ZipArchive')) {
         exit("De PHP-extensie zip ontbreekt: " . Backup::fixCommand() . "\n");
@@ -116,10 +116,15 @@ if (($argv[1] ?? '') === '--restore') {
     } catch (Throwable) {
         $safety = false;   // lege database: geen veiligheidsback-up nodig
     }
+    // 1.416.0: op een ingerichte server blijft de eigen toegang staan, tenzij --met-toegang (bij een verhuizing)
+    $keep = $safety ? Backup::keepOnRestore(in_array('--met-toegang', $argv, true)) : ['backup\\_%'];
     echo "Database terugzetten" . ($safety ? ' (eerst een veiligheidsback-up)' : '') . "...\n";
-    $r = Backup::restore($file, $password, $safety);
+    if (count($keep) > 1) {
+        echo "De toegang van deze server (beheeradres, certificaten, https, Let's Encrypt, lokale netwerken, Standby) blijft staan; overnemen uit de back-up: --met-toegang\n";
+    }
+    $r = Backup::restore($file, $password, $safety, $keep);
     if (!$r['ok'] && !empty($r['need_password']) && $password === null) {
-        $r = Backup::restore($file, ask_hidden('Wachtwoord van de zip: '), $safety);
+        $r = Backup::restore($file, ask_hidden('Wachtwoord van de zip: '), $safety, $keep);
     }
     if (!$r['ok']) {
         exit("Mislukt: {$r['error']}\n");
@@ -402,15 +407,20 @@ if (($argv[1] ?? '') === '--web') {
     if ($what === '' || $what === 'status') {
         exit(WebStatus::text(WebStatus::report()));
     }
-    if (in_array($what, ['poort', 'port'], true) || in_array($what, ['adres', 'url'], true)) {
-        $r = in_array($what, ['poort', 'port'], true) ? WebStatus::setPort((string) ($argv[3] ?? '')) : WebStatus::setAdmin((string) ($argv[3] ?? ''));
+    if (in_array($what, ['poort', 'port', 'adres', 'url', 'intern'], true)) {
+        $arg = (string) ($argv[3] ?? '');
+        $r = match ($what) {
+            'poort', 'port' => WebStatus::setPort($arg),
+            'intern' => WebStatus::setInternal($arg),
+            default => WebStatus::setAdmin($arg),
+        };
         if (!$r['ok']) {
             fwrite(STDERR, $r['message'] . "\n");
             exit(1);
         }
         exit($r['message'] . "\n");
     }
-    fwrite(STDERR, "Gebruik: php install/install.php --web [status] | --web poort <nummer>|standaard | --web adres <https://…>|leeg\n");
+    fwrite(STDERR, "Gebruik: php install/install.php --web [status] | --web poort <nummer>|standaard | --web adres <https://…>|leeg | --web intern <ip>|-<ip>\n");
     exit(1);
 }
 if (($argv[1] ?? '') === '--acme') {

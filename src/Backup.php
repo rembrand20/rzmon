@@ -604,6 +604,31 @@ final class Backup
     // ------------------------------------------------------------------ herstellen
 
     /**
+     * 1.416.0: heeft deze server een eigen toegang ingericht (beheeradres, https, Let's Encrypt, een eigen certificaat of
+     * een Standby-koppeling)? Dan blijft die bij het terugzetten van een back-up staan. Een nieuwe server krijgt alles.
+     */
+    public static function ownAccess(): bool
+    {
+        try {
+            $le = json_decode((string) setting('le_state', ''), true);
+            return (string) setting('admin_url', '') !== '' || (string) setting('reserve_role', '') !== '' || setting('https_only', '0') === '1'
+                || (is_array($le) && !empty($le['active'])) || (string) setting('cert_admin', '') !== '';
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * 1.416.0: wat bij het terugzetten blijft zoals het is: altijd de back-upinstellingen, en op een ingerichte server ook
+     * de toegang van deze server zelf (tenzij je die bewust uit de back-up overneemt, bv. bij een verhuizing).
+     * @return list<string>
+     */
+    public static function keepOnRestore(bool $takeAccess = false): array
+    {
+        return array_merge(['backup\\_%'], !$takeAccess && self::ownAccess() ? Reserve::ACCESS_SETTINGS : []);
+    }
+
+    /**
      * Database terugzetten uit een back-up. Eerst wordt een veiligheidsback-up gemaakt (met historie).
      * De back-upinstellingen (schema, wachtwoord) blijven zoals ze nu zijn.
      * config.php wordt hier niet teruggezet: dat kan alleen als root (install.php --restore --with-config).
@@ -638,11 +663,12 @@ final class Backup
                 }
                 $safe = $s['file'];
             }
+            $keep = $keep ?: ['backup\\_%'];
+            $like = implode(' OR ', array_fill(0, count($keep), 'name LIKE ?'));
             try {
-                $keep = $keep ?: ['backup\\_%'];
-                $keepSettings = q('SELECT name, value FROM settings WHERE ' . implode(' OR ', array_fill(0, count($keep), 'name LIKE ?')), $keep)->fetchAll();
+                $keepSettings = q("SELECT name, value FROM settings WHERE $like", $keep)->fetchAll();
             } catch (PDOException) {
-                $keepSettings = [];   // lege database (nieuwe server)
+                $keepSettings = null;   // lege database (nieuwe server): alles uit de back-up
             }
             try {
                 self::apply($tmp);
@@ -659,8 +685,13 @@ final class Backup
                 }
                 return ['ok' => false, 'safety' => $safe, 'error' => $msg . ($safe ? ' — ' . t('zet de veiligheidsback-up {file} terug', ['file' => $safe]) : '')];
             }
-            foreach ($keepSettings as $s) {
-                save_setting($s['name'], (string) $s['value']);
+            if ($keepSettings !== null) {
+                // 1.416.0: wat de back-up in deze instellingen had (bv. het adres van een andere server), hoort hier niet
+                q("DELETE FROM settings WHERE $like", $keep);
+                foreach ($keepSettings as $s) {
+                    save_setting($s['name'], (string) $s['value']);
+                }
+                unset($GLOBALS['rz_settings']);
             }
             Installer::runSchema();   // back-up van een oudere versie: tabellen bijwerken
             return ['ok' => true, 'error' => null, 'safety' => $safe];

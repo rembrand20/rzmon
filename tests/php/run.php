@@ -7018,5 +7018,36 @@ foreach ($wsKeep as $k => $v) {
     save_setting($k, (string) $v);
 }
 
+// 1.416.0: de toegang van een server blijft bij terugzetten en bij de sync van de Standby
+section('Toegang per server');
+ok(!in_array('stealth\_%', Reserve::LOCAL_SETTINGS, true) && in_array('le\_%', Reserve::LOCAL_SETTINGS, true) && in_array('trusted\_networks', Reserve::LOCAL_SETTINGS, true),
+    'Standby-sync: Beheer van buiten volgt de Active; certificaten, https en lokale netwerken blijven van de Standby');
+$taKeep = [];
+foreach (['admin_url', 'reserve_role', 'trusted_networks', 'https_only', 'le_state', 'cert_admin', 'stealth_ui'] as $k) {
+    $taKeep[$k] = setting($k, '');
+}
+save_setting('admin_url', 'https://hoofd.voorbeeld.nl');
+save_setting('reserve_role', '');
+save_setting('stealth_ui', '0');
+$taBk = Backup::create('manual', false, true);
+save_setting('admin_url', 'https://standby.voorbeeld.nl:9444');
+save_setting('reserve_role', 'reserve');
+save_setting('trusted_networks', "192.168.0.0/16\n203.0.113.7");
+save_setting('stealth_ui', '1');
+ok(Backup::ownAccess() && in_array('admin\_url', Backup::keepOnRestore(), true) && Backup::keepOnRestore(true) === ['backup\_%'], 'ingerichte server: eigen toegang blijft, tenzij je hem bewust overneemt');
+$taPath = $taBk['ok'] ? Backup::path((string) $taBk['file']) : null;
+$taR = $taPath ? Backup::restore($taPath, null, false, Backup::keepOnRestore()) : ['ok' => false];
+ok($taR['ok'] && setting('admin_url', '') === 'https://standby.voorbeeld.nl:9444' && setting('reserve_role', '') === 'reserve'
+    && str_contains((string) setting('trusted_networks', ''), '203.0.113.7') && setting('stealth_ui', '') === '0',
+    'back-up terugzetten: beheeradres, Standby-rol en lokale netwerken blijven; de rest komt uit de back-up');
+$taR2 = $taPath ? Backup::restore($taPath, null, false, Backup::keepOnRestore(true)) : ['ok' => false];
+ok($taR2['ok'] && setting('admin_url', '') === 'https://hoofd.voorbeeld.nl' && setting('reserve_role', 'x') === '', 'met "toch de toegang overnemen" (verhuizing): alles uit de back-up');
+foreach ($taKeep as $k => $v) {
+    save_setting($k, (string) $v);
+}
+if ($taPath) {
+    @unlink($taPath);
+}
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

@@ -18,6 +18,7 @@ async function loadAccess() {
   $('#ip-status').innerHTML = `${L('Jouw IP-adres: {ip}', { ip: `<code>${esc(a.client_ip)}</code>` })}${a.client_ip !== a.remote_addr ? ` <span class="muted small">${L('(via proxy {ip})', { ip: esc(a.remote_addr) })}</span>` : ''}
     — ${a.client_trusted ? '<b class="yes">' + L('valt binnen je lokale netwerken') + '</b>' : '<b class="no">' + L('valt buiten je lokale netwerken') + '</b>'}
     ${a.unknown_proxy ? `<div class="bad small">⚠️ ${L('Je komt via een proxy ({ip}) die niet bij Reverse proxy IP\'s staat: RzSense behandelt je daarom als extern.', { ip: esc(a.remote_addr) })}</div>` : ''}`;
+  reserveFollowLock();
   settingsSummaries();
 }
 
@@ -90,6 +91,8 @@ function renderHttps() {
   let html = '';
   if (h.admin_url && s.admin) {
     const dns = s.dns ? (s.dns.ips.length ? (s.dns.private ? `<div class="small"><span class="good">✔ ${L('DNS: {host} wijst intern naar {ip}', { host: esc(host), ip: esc(s.dns.ips.join(', ')) })}</span></div>`
+      // 1.416.0: wijst de naam naar deze server zelf (bv. een VPS of de Standby), dan hoort hij openbaar te zijn: geen advies over AdGuard
+      : s.server_ip && s.dns.ips.includes(s.server_ip) ? `<div class="small"><span class="good">✔ ${L('DNS: {host} wijst naar {ip}, het adres van deze server', { host: esc(host), ip: esc(s.dns.ips.join(', ')) })}</span></div>`
       : h.le_domain === host ? `<div class="small"><span class="muted">ℹ️ ${L('DNS: {host} wijst naar {ip} (openbaar, voor Let\'s Encrypt). Tip: zet thuis in AdGuard Home een DNS-rewrite naar het LAN-IP van RzSense.', { host: esc(host), ip: esc(s.dns.ips.join(', ')) })}</span></div>`
         : `<div class="small"><span class="warn-txt">⚠️ ${L('DNS: {host} wijst naar {ip} (openbaar). Zet in AdGuard Home een DNS-rewrite naar het LAN-IP van SWAG.', { host: esc(host), ip: esc(s.dns.ips.join(', ')) })}</span></div>`)
       : `<div class="small"><span class="bad">✘ ${L('DNS: {host} is vanaf de RzSense-server niet te vinden', { host: esc(host) })}</span></div>`) : '';
@@ -102,6 +105,7 @@ function renderHttps() {
   $('#https-only').checked = h.https_only;
   $('#https-block').checked = h.http_login_block;
   $('#https-mfa').checked = h.mfa_external;
+  reserveFollowLock();
   $('#https-hsts').innerHTML = h.hsts ? (h.hsts.full_at ? L('HSTS: 1 dag (testfase). Na {d} zonder problemen met het certificaat vanzelf 1 jaar.', { d: esc(fmtDateTime(h.hsts.full_at)) }) : L('HSTS: 1 jaar.'))
     : (h.admin_url && !r.on_admin ? L('Aanzetten kan alleen als je RzSense nu via het beheeradres opent.') : '');
   $('#https-mfa-info').innerHTML = h.no2fa.length ? L('Zonder 2FA (van buiten dan geweigerd): {names}', { names: h.no2fa.map(esc).join(', ') }) : L('Alle gebruikers hebben 2FA.');
@@ -1009,6 +1013,7 @@ function showSettingsSection(id, focusEl) {
       if (lock && !c.classList.contains('set-off')) any = true;
       if (lock) $$('input, select, textarea, button', c).forEach((x) => { x.disabled = true; });
     });
+    reserveFollowLock();
     if (any) $('#set-lead').textContent = '🛟 ' + L('Standby: alleen-lezen. Grijs = komt van de Active; stel het daar in.') + ' · ' + lead;
     if (!cards.some((k) => ro.cards.includes(k))) $('#settings-form').classList.add('set-noform');
   }
@@ -1865,6 +1870,16 @@ async function loadAccountOutside() {
   box.onclick = (e) => accessAction(e, false, loadAccountOutside);
 }
 
+// 1.416.0: op de Standby volgen deze onderdelen binnen de eigen kaarten de Active: blokkeren en uitloggen, de schakelaars
+// van Beheer van buiten en 2FA van buiten. De rest (netwerken, apparaten, adres, certificaten) is van de Standby zelf.
+function reserveFollowLock() {
+  if (!(state && state.reserve_ro)) return;
+  $$('#stealth-switches input, [data-sk="access"] [name^="login_lock_"], [data-sk="access"] [name="session_idle"], #https-mfa')
+    .forEach((x) => { x.disabled = true; x.title = L('Komt van de Active; stel het daar in.'); });
+  const box = $('#stealth-switches');
+  if (box && !$('.rs-follow', box)) box.insertAdjacentHTML('afterbegin', `<p class="muted small rs-follow">🛟 ${L('Standby: deze schakelaars komen van de Active; stel ze daar in. Een apparaat dat je hier zelf toestaat, blijft hier staan.')}</p>`);
+}
+
 async function loadStealth() {
   const box = $('#stealth-switches');
   if (!box) return;
@@ -1880,6 +1895,7 @@ async function loadStealth() {
     + sw('passkeys', s.passkeys, L('<b>Passkeys</b> (inloggen met Face ID, vingerafdruk of beveiligingssleutel)'), L('In plaats van wachtwoord en 2FA; die blijven de reserve. Alleen via https met een domeinnaam.'))
     + sw('requests', s.requests_on, L('<b>Geweigerde apparaten</b> bijhouden, om ze hier toe te staan'), xpHtml(L('Apparaten die van buiten geweigerd worden, kun je hier toestaan.'), L('Een browser uit je normale landen die van buiten een 404 krijgt, komt onder <i>Wachtende apparaten</i>. Hij krijgt dezelfde 404, plus een wachtende sleutel in een cookie. Sta je hem toe, dan krijgt hij bij zijn volgende bezoek het inlogscherm. Scanners en bots tellen niet mee.')));
   renderDeviceRequests(s);
+  reserveFollowLock();
   box.onchange = async (e) => {
     const c = e.target.closest('[data-stealth]');
     if (!c) return;

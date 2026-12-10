@@ -889,15 +889,16 @@ switch ($action) {
         if (!empty($pu['ip']) && ip_in_list((string) $pu['ip'], $proxies)) {
             save_setting('proxy_unknown', '');   // die proxy staat er nu bij: de ⚠️ in "Hoe staat het ervoor?" mag weg
         }
-        // Inlogbeveiliging
-        if (isset($in['login_lock_fails'])) {
+        // Inlogbeveiliging (1.416.0: op de Standby komt die van de Active)
+        $fromActive = Reserve::role() === 'reserve';
+        if (isset($in['login_lock_fails']) && !$fromActive) {
             save_setting('login_lock_fails', (string) max(1, min(50, (int) $in['login_lock_fails'])));
             save_setting('login_lock_window', (string) max(1, min(1440, (int) ($in['login_lock_window'] ?? 10))));
             save_setting('login_lock_minutes', (string) max(0, min(525600, (int) ($in['login_lock_minutes'] ?? 60))));
             save_setting('login_lock_account', !empty($in['login_lock_account']) ? '1' : '0');
             save_setting('login_lock_ip', !empty($in['login_lock_ip']) ? '1' : '0');
         }
-        if (isset($in['session_idle']) && in_array((int) $in['session_idle'], SESSION_IDLE, true)) {
+        if (isset($in['session_idle']) && !$fromActive && in_array((int) $in['session_idle'], SESSION_IDLE, true)) {
             save_setting('session_idle_minutes', (string) (int) $in['session_idle']);
         }
         out(['ok' => true]);

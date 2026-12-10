@@ -419,7 +419,7 @@ final class Https
             $s['dns'] = ['ips' => $ips, 'private' => $ips && count(array_filter($ips, [self::class, 'isPrivate'])) === count($ips)];
             $s['admin'] = ['url' => $url] + self::fetchCert($h, $port, $h);
         }
-        $s['local'] = self::fetchCert('127.0.0.1', 443, $s['server_ip'] ?: 'localhost');
+        $s['local'] = self::fetchCert('127.0.0.1', OwnCert::port(), $s['server_ip'] ?: 'localhost');   // 1.416.0: container: 8443, niet 443 (daar kan een mailserver zitten)
         $a = $s['admin'] ?? null;
         $problem = $a ? (!$a['ok'] ? t('geen https-verbinding met {url}: {err}', ['url' => $url, 'err' => $a['error']])
             : (!$a['trusted'] ? t('het certificaat is niet vertrouwd of de naam klopt niet ({issuer})', ['issuer' => $a['issuer']])
@@ -454,13 +454,13 @@ final class Https
         if ($notify && !empty($l['ok'])) {
             $how = t('Vernieuwen: Instellingen → Agents → Standaard voor alle agents → 🔐 Certificaat.');
             if ($l['days'] < 0 && !$s['local_warned']) {
-                Monitor::notifySystem('⚠️ ' . t('Eigen certificaat van RzSense verlopen'), t('Het certificaat op poort 443 van RzSense is verlopen op {d}.', ['d' => date('d-m-Y', $l['to'])]) . ' ' . $how, STATUS_WARN, 'problem');
+                Monitor::notifySystem('⚠️ ' . t('Eigen certificaat van RzSense verlopen'), t('Het certificaat op poort {p} van RzSense is verlopen op {d}.', ['p' => OwnCert::port(), 'd' => date('d-m-Y', $l['to'])]) . ' ' . $how, STATUS_WARN, 'problem');
                 $s['local_warned'] = true;
             } elseif ($l['days'] >= 0) {
                 $s['local_warned'] = false;
                 if ($l['days'] <= self::WARN_DAYS && (int) $s['local_soon_to'] !== $l['to']) {
                     Monitor::sysInfo('cert', null, null, '🔐 ' . t('Eigen certificaat van RzSense verloopt over {n} dagen', ['n' => $l['days']]),
-                        fn() => t('Het certificaat op poort 443 van RzSense verloopt op {d}.', ['d' => date('d-m-Y', $l['to'])]) . ' ' . $how);
+                        fn() => t('Het certificaat op poort {p} van RzSense verloopt op {d}.', ['p' => OwnCert::port(), 'd' => date('d-m-Y', $l['to'])]) . ' ' . $how);
                     $s['local_soon_to'] = $l['to'];
                 }
             }

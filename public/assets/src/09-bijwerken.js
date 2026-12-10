@@ -515,15 +515,18 @@ function backupRestore(file) {
       <ul class="small">
         <li>${L('RzSense maakt eerst een <b>veiligheidsback-up</b> van nu. Daarmee kun je altijd terug.')}</li>
         <li>${L('Het back-upschema en het zip-wachtwoord blijven zoals ze nu zijn.')}</li>
+        ${backupInfo?.own_access ? `<li>${L('De <b>toegang van deze server</b> blijft ook zoals hij is: beheeradres, certificaten, https, Let\'s Encrypt, lokale netwerken en de Standby-koppeling.')}</li>` : ''}
         ${x.history ? '' : `<li>${L('Deze back-up is zonder meethistorie: de huidige grafieken blijven staan.')}</li>`}
         <li>${L('Gebruikers en wachtwoorden worden die uit de back-up; misschien moet je opnieuw inloggen.')}</li>
         <li>${L('<code>config.php</code> wordt hier niet teruggezet. Voor een nieuwe server: zie de handleiding.')}</li>
       </ul>
       ${x.encrypted ? `<label>${L('Wachtwoord van deze zip')} <span class="hint">${L('(leeg = het ingestelde zip-wachtwoord)')}</span><input name="zip_pass" type="password" autocomplete="off"></label>` : ''}
+      ${backupInfo?.own_access ? `<label class="switch"><input type="checkbox" name="take_access"><span></span> <span>${L('Toch de toegang uit de back-up overnemen')}</span></label>
+        <p class="muted small" style="margin:-.3rem 0 .6rem 2.6rem">${L('Alleen bij een verhuizing naar deze server. Niet op een Standby: die gaat dan naar het adres van de andere server sturen.')}</p>` : ''}
       ${confirmField('HERSTELLEN')}`,
     buttons: [{ label: '↺ ' + L('Terugzetten'), cls: 'primary', submit: true }],
     onSubmit: async (d) => {
-      const r = await api('backup_restore', { ...d, file });
+      const r = await api('backup_restore', { ...d, file, take_access: !!d.take_access });
       setTimeout(() => modal({
         title: '✔ ' + L('Back-up teruggezet'),
         body: `<p style="margin-top:0">${L('De database is teruggezet.')}${r.safety ? ' ' + L('De toestand van daarvoor staat in de veiligheidsback-up {file}.', { file: `<code>${esc(r.safety)}</code>` }) : ''}</p>
