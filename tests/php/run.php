@@ -7029,6 +7029,9 @@ foreach (['admin_url', 'reserve_role', 'trusted_networks', 'https_only', 'le_sta
 save_setting('admin_url', 'https://hoofd.voorbeeld.nl');
 save_setting('reserve_role', '');
 save_setting('stealth_ui', '0');
+$taBkOld = $GLOBALS['sm_config']['backup_dir'] ?? null;
+$GLOBALS['sm_config']['backup_dir'] = sys_get_temp_dir() . '/rzmon-ci-ta-' . getmypid();   // eigen map (in CI bestaat de standaardmap niet)
+@mkdir($GLOBALS['sm_config']['backup_dir'], 0700, true);
 $taBk = Backup::create('manual', false, true);
 save_setting('admin_url', 'https://standby.voorbeeld.nl:9444');
 save_setting('reserve_role', 'reserve');
@@ -7049,6 +7052,8 @@ foreach ($taKeep as $k => $v) {
 if ($taPath) {
     @unlink($taPath);
 }
+@rmdir((string) $GLOBALS['sm_config']['backup_dir']);
+$GLOBALS['sm_config']['backup_dir'] = $taBkOld;
 
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);
