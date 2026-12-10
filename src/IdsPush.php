@@ -47,6 +47,11 @@ final class IdsPush
             && ((string) $i['type'] === 'chain' || AgentUpdateWindow::aboutAgent($i['title'] . ' ' . $i['detail']))) {
             return false;
         }
+        // 1.417.0: server in onderhoud: wat er op de server zelf gebeurt geen push (iets van buiten, ransomware en
+        // "mogelijk gelukt" wel); na het onderhoud één samenvatting
+        if (MaintQuiet::incident($i)) {
+            return false;
+        }
         $mode = self::mode();
         if ($mode === 'all' || !in_array((string) $i['type'], self::NET_TYPES, true)) {
             // iets op een server zelf: altijd. 1.399.0: maar dezelfde regel op dezelfde server kort na elkaar één keer (één

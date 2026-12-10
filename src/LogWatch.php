@@ -541,6 +541,9 @@ final class LogWatch
         } elseif ($status !== STATUS_OK && AgentUpdateWindow::open($hostId, false) && AgentUpdateWindow::aboutAgent($title . ' ' . $message)) {
             $hold = true;   // 1.399.0: de agent of RzSense werd net bijgewerkt (herstart van de dienst)
             $errors = [t('updatevenster: de agent werd net bijgewerkt')];
+        } elseif (MaintQuiet::hold($hostId, $ip, 'logs', $status !== STATUS_OK)) {
+            $hold = true;   // 1.417.0: de server staat in onderhoud (niets van buiten); na afloop één samenvatting
+            $errors = [t('onderhoud')];
         }
         [$pushover, $email, $webhook, $chat] = [false, null, null, null];
         if (!$hold) {   // 1.235.0: via Notify (alle kanalen; webhook met het filter "alleen critical")

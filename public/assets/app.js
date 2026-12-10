@@ -12309,11 +12309,19 @@ function idsScoreTile(d, open, o2) {
 }
 
 /** Nu aandacht nodig (1.117.0): open critical-incidenten en aanvalsketens, nieuwste eerst; maximaal 5, de rest uitklappen */
+/** 1.417.0: servers in onderhoud: hun meldingen over wat er op de server zelf gebeurt, komen niet als push */
+function idsMaintLine() {
+  const m = (idsData && idsData.maint) || [];
+  if (!m.length) return '';
+  return `<div class="muted small ids-maint">🔧 ${m.map((x) => L('{host} in onderhoud: {n} melding(en) zonder push', { host: esc(x.host), n: x.ids + x.logs + x.login })).join(' · ')}
+    · ${L('iets van buiten, ransomware of mogelijk gelukt komt wel meteen')}</div>`;
+}
+
 function renderIdsAttention(open) {
   const box = $('#ids-attn');
   const list = open.filter((i) => +i.severity === 2 || i.type === 'chain');
   if (!list.length) {
-    box.innerHTML = `<div class="attn-ok">✔ ${L('Niets dringends')} 👌${open.length ? ` <span class="muted small">· ${L('{n} warning(s) open', { n: open.length })}</span>` : ''}</div>`;
+    box.innerHTML = `<div class="attn-ok">✔ ${L('Niets dringends')} 👌${open.length ? ` <span class="muted small">· ${L('{n} warning(s) open', { n: open.length })}</span>` : ''}</div>${idsMaintLine()}`;
     return;
   }
   box.innerHTML = `<div class="sec-h"><h2>⚠️ ${L('Nu aandacht nodig')}</h2><span>${list.length === 1 ? L('1 incident') : L('{n} incidenten', { n: list.length })} · ${L('critical en aanvalsketens')}</span></div>
@@ -12325,7 +12333,7 @@ function renderIdsAttention(open) {
       <span class="a-since">${dur(i.created_at)}</span>
       <span class="a-acts">${aiTriage(i.id)}${aiBtn('ids', i.id)}<span class="need-admin a-acts-in"><button type="button" class="btn small-btn" data-ids="handle" data-id="${i.id}">✔ ${L('Afhandelen')}</button>${i.ip ? `<button type="button" class="btn small-btn" data-ids="block" data-ip="${esc(i.ip)}" data-host="${i.host_id}" title="${esc(L('Blokkeer IP'))}">⛔</button>` : ''}</span></span>
     </div>`).join('')}
-    ${list.length > 3 ? `<button type="button" class="attn-more ${list.length > 5 ? '' : 'mob-only'}" data-ids-attn-more>${idsAttnOpen ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: list.length })}</button>` : ''}</div>`;
+    ${list.length > 3 ? `<button type="button" class="attn-more ${list.length > 5 ? '' : 'mob-only'}" data-ids-attn-more>${idsAttnOpen ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: list.length })}</button>` : ''}</div>${idsMaintLine()}`;
 }
 
 /** Incidenten per dag van één server, de laatste n dagen: [[dag, aantal, critical], …] */

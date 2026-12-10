@@ -7055,5 +7055,29 @@ if ($taPath) {
 @rmdir((string) $GLOBALS['sm_config']['backup_dir']);
 $GLOBALS['sm_config']['backup_dir'] = $taBkOld;
 
+section('Stil tijdens onderhoud');
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-onderhoud', '10.0.0.88', 'agent')");
+$mqH = (int) db()->lastInsertId();
+$mqTn = setting('trusted_networks', '');
+save_setting('trusted_networks', '');
+ok(!MaintQuiet::hold($mqH, '', 'logs'), 'zonder onderhoud: gewoon een push');
+q('UPDATE hosts SET maintenance_until = NOW() + INTERVAL 1 HOUR WHERE id = ?', [$mqH]);
+$mqI = static fn(string $type, ?string $ip) => ['id' => 0, 'host_id' => $mqH, 'type' => $type, 'ip' => $ip, 'title' => 'x', 'detail' => '', 'status' => 'open', 'severity' => 2, 'created_at' => now(), 'mode' => 'b'];
+ok(MaintQuiet::incident($mqI('sudo', null)) && MaintQuiet::incident($mqI('ssh_login', '192.168.1.5')), 'in onderhoud: sudo en een login uit je eigen netwerk zonder push');
+ok(!MaintQuiet::incident($mqI('ssh_login', '203.0.113.9')) && !MaintQuiet::incident($mqI('ransom', null)), 'in onderhoud: iets van buiten en ransomware wel een push');
+ok(MaintQuiet::hold($mqH, null, 'logs') && !MaintQuiet::hold($mqH, '198.51.100.3', 'logs') && MaintQuiet::hold($mqH, '10.1.1.1', 'login'), 'logregels en logins: van buiten wel, van binnen niet');
+$mqC = array_values(array_filter(MaintQuiet::current(), static fn($x) => $x['host_id'] === $mqH))[0] ?? null;
+ok($mqC !== null && $mqC['ids'] === 2 && $mqC['logs'] === 1 && $mqC['login'] === 1, 'de IDS-pagina toont wat er stil gehouden wordt');
+$mqS = MaintQuiet::summary('ci-onderhoud', 2, 1, 0);
+ok($mqS !== null && str_contains($mqS[0], 'ci-onderhoud') && MaintQuiet::summary('x', 0, 0, 0) === null, 'samenvatting alleen als er iets stil gehouden is');
+MaintQuiet::cron();
+ok(AgentData::get($mqH, 'maint_muted') !== null, 'tijdens het onderhoud nog geen samenvatting');
+q('UPDATE hosts SET maintenance_until = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [$mqH]);
+$mqA = (int) q('SELECT COUNT(*) FROM alerts')->fetchColumn();
+MaintQuiet::cron();
+ok(AgentData::get($mqH, 'maint_muted') === null && (int) q('SELECT COUNT(*) FROM alerts')->fetchColumn() === $mqA + 1, 'onderhoud voorbij: één samenvatting, tellers weg');
+save_setting('trusted_networks', (string) $mqTn);
+q('DELETE FROM hosts WHERE id = ?', [$mqH]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

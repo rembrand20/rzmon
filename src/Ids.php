@@ -1154,7 +1154,8 @@ final class Ids
             default => '🔑 ' . t('SSH-login: {u} op {host}', ['u' => $user, 'host' => $host]),
         };
         Monitor::sysInfo('server_login', (int) $ctx['host']['id'], $host, $title,
-            fn() => $kind === 'console' ? t('aan de console') : t('vanaf {ip}', ['ip' => $ip]) . ($how !== '' ? " ($how)" : ''), $ip !== '' ? $ip : null);
+            fn() => $kind === 'console' ? t('aan de console') : t('vanaf {ip}', ['ip' => $ip]) . ($how !== '' ? " ($how)" : ''), $ip !== '' ? $ip : null,
+            null, MaintQuiet::hold((int) $ctx['host']['id'], $ip, 'login'));   // 1.417.0: tijdens onderhoud alleen op de pagina
     }
 
     private static function hostOf(string $peer): string
@@ -1557,6 +1558,9 @@ final class Ids
             return;
         }
         q('UPDATE ids_incidents SET severity = 2, detail = ? WHERE id = ?', [mb_substr($i['detail'] . ' · ⚠️ ' . $why, 0, 1000), $incidentId]);
+        if (MaintQuiet::incident($i)) {
+            return;   // 1.417.0: server in onderhoud, niets van buiten
+        }
         if (SecChannel::incident($incidentId, $i['host'] . ': ' . $i['title'], $why . "\n" . (Protect::pushText($incidentId) ?? ''))) {
             return;   // 1.320.0: via het beveiligingskanaal
         }

@@ -13355,4 +13355,11 @@ return [
     'De <b>toegang van deze server</b> blijft ook zoals hij is: beheeradres, certificaten, https, Let\'s Encrypt, lokale netwerken en de Standby-koppeling.' => 'The <b>access of this server</b> also stays as it is: admin address, certificates, https, Let\'s Encrypt, local networks and the Standby link.',
     'Toch de toegang uit de back-up overnemen' => 'Take the access from the backup anyway',
     'Alleen bij een verhuizing naar deze server. Niet op een Standby: die gaat dan naar het adres van de andere server sturen.' => 'Only when moving to this server. Not on a Standby: it would then redirect to the address of the other server.',
+    '{n} IDS-melding(en)' => '{n} IDS alert(s)',
+    '{n} logmelding(en)' => '{n} log alert(s)',
+    '{n} login(s) vanuit je eigen netwerk' => '{n} login(s) from your own network',
+    'Onderhoud van {host} voorbij' => 'Maintenance of {host} finished',
+    'Tijdens het onderhoud stil gehouden: {list}. Niets van buiten: dat had je meteen gehoord. Alles staat bij IDS, Logs en Meldingen.' => 'Kept quiet during maintenance: {list}. Nothing from outside: you would have heard about that right away. Everything is listed under IDS, Logs and Alerts.',
+    '{host} in onderhoud: {n} melding(en) zonder push' => '{host} in maintenance: {n} alert(s) without push',
+    'iets van buiten, ransomware of mogelijk gelukt komt wel meteen' => 'anything from outside, ransomware or possibly successful still comes right away',
 ];

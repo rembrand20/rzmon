@@ -75,6 +75,7 @@ switch ($action) {
             'removed' => Ids::readable(q('SELECT b.*, h.name AS host_name FROM ids_blocks b JOIN hosts h ON h.id = b.host_id
                             WHERE b.removed_at IS NOT NULL OR (b.until IS NOT NULL AND b.until <= NOW()) ORDER BY COALESCE(b.removed_at, b.until) DESC LIMIT 30')->fetchAll()),
             'my_ip' => client_ip(),
+            'maint' => MaintQuiet::current(),   // 1.417.0: servers in onderhoud: wat er stil gehouden wordt
             // 1.166.0: wat het IDS de laatste 24 uur deed
             'blocked24' => (int) q('SELECT COUNT(*) FROM ids_blocks WHERE created_at >= NOW() - INTERVAL 1 DAY')->fetchColumn(),
             'top24' => (static function () use ($hosts): array {

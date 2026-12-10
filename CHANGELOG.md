@@ -8,11 +8,16 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
 - **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
 - **1.415.0**: **Bereikbaarheid in de terminal**: `--web` toont op welke poorten RzSense luistert, of https met certificaat aan staat en waarheen hij doorstuurt; met `--web poort` en `--web adres` stel je het in.
 - **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
 - **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
-- **1.412.0**: **Wat vult de disk? en opruimen**: in een diskcheck zie je wat de disk vult, met *Nu zoeken* en een opruimknop; ook voor Windows en de RzSense-server zelf.
+
+## 1.417.0 – 2026-12-10
+### Nieuw
+- **Stil tijdens onderhoud.** Zet je een server in onderhoud (of alles), dan krijg je geen push meer voor wat er op die server zelf gebeurt: sudo, processen, bestanden, logregels en logins vanuit je eigen netwerken. Ze staan gewoon bij IDS, Logs en Meldingen. Wél meteen een push bij iets van een IP-adres van buiten, ransomware en alles wat *mogelijk gelukt* is.
+- **Na het onderhoud één samenvatting** (alleen als er iets stil is gehouden), via dezelfde pushdiensten als de IDS-meldingen. Tijdens het onderhoud staat op de IDS-pagina onder *Nu aandacht nodig* hoeveel meldingen er zonder push bleven.
 
 ## 1.416.0 – 2026-12-10
 ### Nieuw

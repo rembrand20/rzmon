@@ -256,6 +256,9 @@ try {
     if ($msg = IdsPush::cron()) {   // 1.275.0: dagelijkse samenvatting van het IDS
         echo date('c') . " $msg\n";
     }
+    if ($msg = MaintQuiet::cron()) {   // 1.417.0: onderhoud voorbij: wat er stil gehouden is
+        echo date('c') . " $msg\n";
+    }
     if ($msg = Reports::cron()) {   // 1.180.0: alle rapporten (IDS-, AI-weekoverzicht, maandrapport, maandoverzicht …)
         echo date('c') . " $msg\n";
     }

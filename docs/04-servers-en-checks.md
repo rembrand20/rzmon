@@ -256,6 +256,14 @@ Kies een duur (15 minuten tot 1 week) of een vast eindtijdstip, en vul eventueel
 - **Tijdens het onderhoud** blijven de checks draaien en zie je de status gewoon, maar er gaan geen meldingen uit.
   Servers en checks in onderhoud zijn paars gestreept, met een label als *🔧 tot 14:30*. Bij onderhoud voor alles staat
   bovenaan een balk.
+- **IDS en logmeldingen tijdens onderhoud van een server (of alles):** wat er op de server zelf gebeurt, krijgt geen push:
+  sudo, processen, bestanden, logregels en logins vanuit je eigen netwerken (*Instellingen* → *Toegang tot RzSense* →
+  *Lokale netwerken*; zonder lijst de gewone privé-adressen). Dat ben je meestal zelf. Het staat wel gewoon bij *IDS*, *Logs*
+  en *Meldingen*, en op de IDS-pagina zie je onder *Nu aandacht nodig* hoeveel meldingen er zonder push bleven.
+  **Wél meteen een push** bij een login of aanval van een IP-adres van buiten, bij ransomware en bij alles wat
+  *mogelijk gelukt* is.
+- **Na het onderhoud** krijg je één samenvatting met wat er stil is gehouden (alleen als er iets was), via dezelfde
+  pushdiensten als de IDS-meldingen.
 - **Na afloop** stopt het onderhoud vanzelf. Is er dan nog iets mis, dan krijg je bij de volgende check een melding; is
   alles goed, een herstelmelding. Zo mis je niets dat na je onderhoud kapot is gebleven.
 - **Eerder stoppen:** 🔧 → **Onderhoud beëindigen**, of **Beëindigen** in de balk.
