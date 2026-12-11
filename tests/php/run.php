@@ -7098,5 +7098,26 @@ ok(AgentData::get($mqH, 'maint_muted') === null && (int) q('SELECT COUNT(*) FROM
 save_setting('trusted_networks', (string) $mqTn);
 q('DELETE FROM hosts WHERE id = ?', [$mqH]);
 
+section('Bevestigd: server groen, erger = vervalt');
+ok(Monitor::worsened(STATUS_WARN, STATUS_WARN, STATUS_CRIT) && Monitor::worsened(STATUS_UNKNOWN, STATUS_UNKNOWN, STATUS_WARN), 'erger dan bij het bevestigen: de bevestiging vervalt');
+ok(!Monitor::worsened(STATUS_CRIT, STATUS_UNKNOWN, STATUS_CRIT) && !Monitor::worsened(STATUS_WARN, STATUS_UNKNOWN, STATUS_WARN), 'agent even stil en dezelfde storing terug: bevestiging blijft');
+ok(!Monitor::worsened(STATUS_CRIT, STATUS_CRIT, STATUS_WARN) && !Monitor::worsened(STATUS_WARN, STATUS_WARN, STATUS_OK), 'beter of OK: niet erger');
+ok(Monitor::worsened(null, STATUS_WARN, STATUS_CRIT) && !Monitor::worsened(null, STATUS_UNKNOWN, STATUS_CRIT), 'oude bevestiging zonder status: vergelijkt met de vorige status, niet vanaf onbekend');
+$akH = [['id' => 1, 'name' => 'a', 'mode' => 'remote', 'agent_seen' => null]];
+$akC = static fn(int $st, ?string $ack) => ['id' => 7, 'host_id' => 1, 'name' => 'dom', 'type' => 'domain', 'status' => $st, 'reverse_ok' => null, 'acked_at' => $ack,
+    'problem_since' => now(), 'flapping_since' => null, 'suppressed_by' => null, 'in_maint' => false];
+$akR = Health::compute($akH, [$akC(STATUS_CRIT, now()), $akC(STATUS_OK, null)]);
+ok($akR['state'] === 'ok' && $akR['score'] === 100 && $akR['counts']['acknowledged'] === 1 && $akR['counts']['critical'] === 1 && $akR['open_problems'] === 0,
+    'gezondheid: alleen een bevestigde critical = alles in orde (de check telt wel als critical)');
+ok(Health::compute($akH, [$akC(STATUS_CRIT, null)])['state'] === 'outage' && Health::compute($akH, [$akC(STATUS_WARN, null), $akC(STATUS_CRIT, now())])['state'] === 'attention',
+    'gezondheid: een open probleem telt gewoon');
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-ack', '127.0.0.1', 'remote')");
+$akHost = (int) db()->lastInsertId();
+q("INSERT INTO checks (host_id, name, type, target, status, problem_since) VALUES (?, 'ci-ack-check', 'ping', '127.0.0.1', 1, NOW())", [$akHost]);
+$akId = (int) q('SELECT id FROM checks WHERE host_id = ?', [$akHost])->fetchColumn();
+ok(Monitor::acknowledge($akId, 'ci') && (int) q('SELECT ack_status FROM checks WHERE id = ?', [$akId])->fetchColumn() === STATUS_WARN, 'bevestigen bewaart de status van dat moment');
+q('DELETE FROM alerts WHERE check_id = ?', [$akId]);
+q('DELETE FROM hosts WHERE id = ?', [$akHost]);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

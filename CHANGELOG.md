@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 - **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
 - **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
 - **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
-- **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
+
+## 1.420.0 – 2026-12-11
+### Nieuw
+- **Een bevestigde storing maakt de server niet meer rood.** Heeft een server alleen bevestigde storingen, dan is hij groen met het label **✔ 1 bevestigd**; de check zelf blijft rood of oranje met *✔ bevestigd*. Een nieuwe, onbevestigde storing maakt de server meteen weer rood of oranje.
+- **Ook in de totalen:** de toestand op het dashboard (*Alles in orde*, score), de schermmodus, de REST API (`status`, met `counts.acknowledged`) en Home Assistant via MQTT (status en *Probleem* van de server en het totaal, met de attributen `acknowledged`, `open_warning` en `open_critical`) tellen een bevestigde storing als OK. Let op als je een automatisering hebt op *RzSense alles OK* of *Probleem*: die gaat nu niet meer af op bevestigde storingen.
+- **Statuslampje en tabblad:** onder het logo en in het tabblad van je browser zie je het totaal, wat open is en wat bevestigd is, bijvoorbeeld *3 problemen · 2 open · ✔ 1*. De kleur volgt alleen de open problemen.
+- **Erger = bevestiging vervalt:** gaat een bevestigde check bijvoorbeeld van WARNING naar CRITICAL, dan vervalt de bevestiging en krijg je weer een melding. Valt alleen de agent even stil en komt dezelfde storing terug, dan blijft de bevestiging staan.
 
 ## 1.419.0 – 2026-12-11
 ### Nieuw

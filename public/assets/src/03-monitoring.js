@@ -1650,17 +1650,17 @@ function dcStuck() {
   });
 }
 window.addEventListener('scroll', () => { if (!dcRaf) dcRaf = requestAnimationFrame(dcStuck); }, { passive: true });
-/** 1.216.0: open problemen (warning/critical, niet bevestigd, niet in onderhoud), voor het statuslampje en de paginakop */
+/** 1.216.0: open problemen (warning/critical, niet bevestigd, niet in onderhoud), voor het statuslampje en de paginakop; 1.420.0: ack = bevestigd */
 function openCounts() {
-  const n = { crit: 0, warn: 0, checks: 0, hosts: 0 };
+  const n = { crit: 0, warn: 0, ack: 0, checks: 0, hosts: 0 };
   (state.hosts || []).forEach((h) => {
     if (!+h.enabled) return;
     n.hosts++;
     h.checks.forEach((c) => {
       if (!+c.enabled) return;
       n.checks++;
-      if (c.maintenance || c.acked_at) return;
-      if (+c.status === 2) n.crit++; else if (+c.status === 1) n.warn++;
+      if (c.maintenance || !(+c.status === 1 || +c.status === 2)) return;
+      if (c.acked_at) n.ack++; else if (+c.status === 2) n.crit++; else n.warn++;
     });
   });
   return n;
@@ -1669,13 +1669,16 @@ function openCounts() {
 function sbStatus() {
   const el = $('#sb-status');
   if (!el || !state.hosts) return;
-  const n = openCounts(), tot = n.crit + n.warn;
+  const n = openCounts(), open = n.crit + n.warn, tot = open + n.ack;
   el.hidden = false;
   el.className = 'sb-status ' + (n.crit ? 's2' : n.warn ? 's1' : 's0');
-  $('.sb-t', el).textContent = tot ? (tot === 1 ? L('1 probleem') : L('{n} problemen', { n: tot })) : L('Alles in orde');
-  el.dataset.n = tot || '';
-  $('.sb-t', el).dataset.n = tot || '';
-  el.title = tot ? L('{c} critical, {w} warning, nog niet bevestigd: klik voor Monitoring', { c: n.crit, w: n.warn }) : L('Alle checks zijn in orde');
+  // 1.420.0: totaal, open en bevestigd; de kleur volgt alleen de open problemen
+  $('.sb-t', el).textContent = !tot ? L('Alles in orde') : !n.ack ? (tot === 1 ? L('1 probleem') : L('{n} problemen', { n: tot }))
+    : !open ? '✔ ' + L('{n} bevestigd', { n: n.ack }) : L('{t} problemen · {o} open · ✔ {a}', { t: tot, o: open, a: n.ack });
+  const short = open ? String(open) + (n.ack ? '+✔' + n.ack : '') : n.ack ? '✔' + n.ack : '';
+  el.dataset.n = short;
+  $('.sb-t', el).dataset.n = short;
+  el.title = tot ? L('{t} problemen: {c} critical en {w} warning open, {a} bevestigd. Klik voor Monitoring', { t: tot, c: n.crit, w: n.warn, a: n.ack }) : L('Alle checks zijn in orde');
 }
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#sb-status')) showTab('dashboard'); });
 /** 1.216.0: tooltip bij de ingeklapte zijbalk (naam en teller van het menu-item) */
@@ -1707,10 +1710,9 @@ function renderNow() {
       <button class="btn need-user" data-maint-end="all">${L('Beëindigen')}</button>`;
   }
   $('#last-run').innerHTML = `<b>${L('Live')}</b>` + (state.last_run ? ' · ' + esc(L('laatste check')) + ' ' + agoSpan(state.last_run) : '');
-  let open = 0;
-  if (state.badges) open = state.badges.dashboard + state.badges.alerts;   // nieuwe problemen + nieuwe meldingen
-  else state.hosts.forEach((h) => +h.enabled && h.checks.forEach((c) => +c.enabled && !c.maintenance && +c.status === 2 && !c.acked_at && open++));
-  document.title = (open ? `(${open}) ` : '') + 'Rz//Sense AI';
+  // 1.420.0: in het tabblad totaal, open en bevestigd: (3 · 2 open · ✔1); zonder bevestigde alleen het aantal
+  const oc = openCounts(), nOpen = oc.crit + oc.warn, nTot = nOpen + oc.ack;
+  document.title = (!nTot ? '' : !oc.ack ? `(${nTot}) ` : !nOpen ? `(✔${oc.ack}) ` : `(${nTot} · ${L('{n} open', { n: nOpen })} · ✔${oc.ack}) `) + 'Rz//Sense AI';
 
   // Filterchips: alleen soorten die er zijn, met hun aantal
   const chips = DASH_FILTERS.map(([k, label, fn]) => [k, label(), state.hosts.filter(fn).length]).filter(([k, , n]) => k === 'all' || k === 'problems' || n);
@@ -1756,7 +1758,7 @@ function renderNow() {
   }
   // Servers met problemen (of onderhoud, of nog zonder checks) als kaart of rij; servers waar alles OK is compact eronder
   const { layout, density } = viewPrefs();
-  const okHost = (h) => +h.enabled && hostStatus(h) === 0 && !h.maintenance && !h.autoOpen;
+  const okHost = (h) => +h.enabled && hostStatus(h) === 0 && !h.maintenance && !h.autoOpen && !ackedOnly(h);
   const head = (title, n) => `<div class="sec-h hosts-h"><h2>${title}</h2><span>${n}</span></div>`;
   const lines = layoutPref() === 'blox';   // 1.332.0: L1nes (sleutel blox): servers als rijen; Bloxzz (sleutel cc) hieronder
   const cc = isCC();   // 1.164.0: in CC compacte blokken die openklappen tot een tabel
@@ -2491,6 +2493,11 @@ function groupChecks(checks) {
   return out.filter((g) => g[2].length);
 }
 
+/** 1.420.0: label "✔ 2 bevestigd" bij een server met bevestigde storingen (de server zelf is dan groen) */
+function ackChip(h) {
+  const n = h.checks.filter((c) => isProblem(c) && c.acked_at).length;
+  return n ? ` <span class="ack-chip" title="${esc(L('Bevestigde storingen tellen niet mee voor de kleur van de server; de checks zelf blijven rood of oranje'))}">✔ ${L('{n} bevestigd', { n })}</span>` : '';
+}
 /** Een probleem: aan, niet in onderhoud en warning, critical of onbekend */
 const isProblem = (c) => +c.enabled && !c.maintenance && +c.status !== 0;
 /** 1.168.0: alle problemen van deze server zijn al bevestigd (er is wel iets, maar niets meer te doen) */
@@ -2656,7 +2663,7 @@ function hostCard(h, small) {
          title="${p.isOpen ? L('Inklappen') : L('Klik voor alle checks')}">
       <span class="host-ic" aria-hidden="true">${hostIcon(h)}</span>
       <div class="host-title">
-        <strong>${esc(h.name)}${+h.enabled ? '' : ` <span class="badge">${L('uit')}</span>`}</strong>
+        <strong>${esc(h.name)}${+h.enabled ? '' : ` <span class="badge">${L('uit')}</span>`}${ackChip(h)}</strong>
         <span class="muted mono host-sub">${esc(h.address)} · ${isHa(h) ? 'Home Assistant' : esc(h.mode)}${h.mode === 'agent' && h.agent_version ? ' ' + esc(h.agent_version) + (+h.agent_key_seen === 1 ? ' 🔑' : '') : ''}</span>${p.via}
         ${p.maint}${edrNote(h)}
       </div>
@@ -2868,7 +2875,7 @@ function hostLine(h, large) {
        ${[0, 1, 2].map((i) => `<span class="lc-k">${keys[i] ? keyBox(keys[i], true) : ''}</span>`).join('')}
        <span class="lc-up" title="${L('Status per uur (24 uur) en bereikbaar afgelopen 24 uur')}">${hostTimeline(h)}<span class="muted small">${u && u.h24 !== null ? pct(u.h24) : ''}</span></span>
        <span class="lc-last muted small">${p.lastChecked ? agoSpan(p.lastChecked) : ''}${agent ? `<br>${agent}` : ''}</span>`
-    : `<span class="lc-status"><span class="sum-line key-txt">${keys.length ? keys.map(keyText).join(' · ') : esc(p.sum.text)}</span></span>
+    : `<span class="lc-status"><span class="sum-line key-txt">${keys.length ? keys.map(keyText).join(' · ') : esc(p.sum.text)}</span>${ackChip(h)}</span>
        <span class="counts">${hostTimeline(h)}</span>`;
   return `
   <article class="${p.cls} line ${large ? 'large' : 'small'}${glowHost(h) ? ' glow' : ''}">

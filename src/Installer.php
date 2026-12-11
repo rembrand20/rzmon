@@ -421,6 +421,7 @@ final class Installer
         ['hosts', 'relay_pull_err', 'VARCHAR(255) NULL'],
         ['hosts', 'relay_kind', 'VARCHAR(10) NULL'],
         ['hosts', 'agent_conf', 'TEXT NULL'],                            // 1.401.0: instellingen van de agent vanuit RzSense (AgentConf)
+        ['checks', 'ack_status', 'TINYINT NULL'],                         // 1.420.0: status bij het bevestigen (erger = bevestiging vervalt)
         ['webpush_subs', 'what', "VARCHAR(8) NOT NULL DEFAULT 'all'"],   // 1.301.0: wat dit apparaat krijgt (all, crit, ids)                     // 1.283.0: container of agent   // 1.222.0: pad van een webaanval (sites en diensten, JSON)   // 1.177.0: mag doorvoertest (iperf3) ontvangen   // 1.176.0: containerstatus running/failed/stopped/paused (voor het label)
     ];
 

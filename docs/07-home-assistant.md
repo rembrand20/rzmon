@@ -182,6 +182,12 @@ sleutel kan hebben, lees je in [Toegang en beheer](11-toegang-en-beheer.md).
 Ideeën: een lamp die rood wordt als `binary_sensor.rzmon_alles_ok` uit gaat, of een dashboardkaart met de lijst
 `problems`.
 
+Een **bevestigde storing** telt voor `status` (en dus *RzSense alles OK*) als OK; `counts.warning` en `counts.critical`
+tellen de checks wel mee. Wil je alleen de open problemen, gebruik dan
+`{{ value_json.counts.warning + value_json.counts.critical - value_json.counts.acknowledged }}`. Bij MQTT gaat het net
+zo: de status en *Probleem* van een server en van het totaal negeren bevestigde storingen, en de attributen
+`acknowledged`, `open_warning` en `open_critical` geven de aantallen.
+
 ### Knoppen: RzSense bedienen vanuit Home Assistant
 
 Met een sleutel met het recht **Checks bedienen** kan Home Assistant bijvoorbeeld onderhoud aanzetten. Zet in

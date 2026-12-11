@@ -886,12 +886,12 @@ function sparkSvg(c) {
     <title>${L('Laatste 24 uur – klik voor de grafiek')}</title>${t.unit && vals.length ? `<path d="${line}"/>` : ''}<g>${strip}</g></svg>`;
 }
 
-// 4 = alles in onderhoud
+// 4 = alles in onderhoud; een bevestigde storing telt als OK (1.420.0: de check zelf blijft rood)
 function hostStatus(h) {
   const enabled = h.checks.filter((c) => +c.enabled);
   const active = enabled.filter((c) => !c.maintenance);
   if (!active.length) return enabled.length || h.maintenance ? 4 : 3;
-  const sts = active.map((c) => +c.status);
+  const sts = active.map((c) => (c.acked_at ? 0 : +c.status));
   if (sts.includes(2)) return 2;
   if (sts.includes(1)) return 1;
   if (sts.includes(3)) return 3;

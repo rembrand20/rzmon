@@ -3080,10 +3080,10 @@ body.lay-cc #tab-settings .set-off { display: none !important; }
 }
 .acct-flash { box-shadow: 0 0 0 2px var(--primary) !important; transition: box-shadow .3s; }
 /* 1.168.0: servers waarvan alles al bevestigd is: rustiger, gestippeld, met een vinkje */
-.host.acked-only, .hb.acked-only { border-style: dashed; box-shadow: none; }
-.host.acked-only { border-left-style: dashed; }
-.hb.acked-only::before { background: repeating-linear-gradient(180deg, var(--st) 0 6px, transparent 6px 10px); }
-.sum-line.s-ack { color: var(--muted); font-weight: 650; }
+/* 1.420.0: alleen bevestigde storingen: de server is groen, met een ✔-label; de checks zelf blijven rood/oranje */
+.sum-line.s-ack { color: var(--ok); font-weight: 650; }
+.ack-chip { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: .72rem; font-weight: 650;
+  vertical-align: middle; white-space: nowrap; width: fit-content; align-self: flex-start; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); }
 .acked-only .counts .cnt.s1, .acked-only .counts .cnt.s2, .acked-only .counts .cnt.s3 { opacity: .55; }
 /* 1.169.0: Monitoring → Beschikbaarheid */
 .mon-tabs { margin: .2rem 0 .9rem; }

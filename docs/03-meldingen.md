@@ -479,7 +479,8 @@ Hoe lang meldingen bewaard worden, stel je in bij *Instellingen → Systeem → 
 ## Een storing bevestigen
 
 Met bevestigen zeg je: ik weet ervan. Daarna krijg je voor die storing **geen meldingen meer**: geen herinneringen, geen
-escalatie, ook niet als hij erger wordt.
+escalatie. Wordt hij **erger** (bijvoorbeeld van WARNING naar CRITICAL), dan vervalt de bevestiging en krijg je weer een
+melding; je kunt hem dan opnieuw bevestigen.
 
 **Zo doe je het:**
 - In RzSense: **✔ Bevestigen** bij een check, of alle storingen van een server tegelijk, met een optionele opmerking.
@@ -491,6 +492,13 @@ escalatie, ook niet als hij erger wordt.
 
 **Goed om te weten:**
 - Zodra de check weer OK is, vervalt de bevestiging. Een nieuwe storing geeft gewoon weer een melding.
+- Wordt de check erger dan toen je hem bevestigde, dan vervalt de bevestiging ook. Valt alleen de agent even stil
+  (*onbekend*) en komt dezelfde storing terug, dan blijft de bevestiging staan.
+- **De server wordt weer groen.** Een bevestigde storing telt niet mee voor de kleur van de server: heeft een server alleen
+  bevestigde storingen, dan is hij groen met het label **✔ 1 bevestigd**. De check zelf blijft rood of oranje, met
+  *✔ bevestigd*. Hetzelfde geldt voor de toestand op het dashboard, de schermmodus, Home Assistant (MQTT) en de REST API.
+- **Het statuslampje** onder het logo en het **tabblad** van je browser tonen het totaal, wat nog open is en wat bevestigd
+  is, bijvoorbeeld *3 problemen · 2 open · ✔ 1* en *(3 · 2 open · ✔1)*. De kleur volgt alleen de open problemen.
 - Een herstelmelding na een bevestigde storing komt alleen als *Ook herstel melden na een bevestigde storing* aan staat.
 - Op de pagina Meldingen kun je een open storing ook als **gezien** markeren. Dat stopt alleen de animatie in de lijst,
   niet de meldingen. Zie [De interface](02-de-interface.md).

@@ -140,7 +140,7 @@ function fmtCheck(array $c): array
     ];
 }
 
-/** Ergste status van actieve checks (CRIT > WARN > UNKNOWN > OK); checks in onderhoud tellen niet mee. */
+/** Ergste status van actieve checks (CRIT > WARN > UNKNOWN > OK); checks in onderhoud tellen niet mee, bevestigde storingen als OK (1.420.0). */
 function worst(array $checks): int
 {
     $rank = [STATUS_OK => 0, STATUS_UNKNOWN => 1, STATUS_WARN => 2, STATUS_CRIT => 3];
@@ -148,7 +148,7 @@ function worst(array $checks): int
     $maintenance = false;
     foreach ($checks as $c) {
         $maintenance = $maintenance || ($c['enabled'] && $c['in_maintenance']);
-        $st = $c['info'] ? STATUS_OK : $c['status'];
+        $st = $c['info'] || $c['acknowledged'] ? STATUS_OK : $c['status'];
         if ($c['enabled'] && !$c['in_maintenance'] && ($worst === null || $rank[$st] > $rank[$worst])) {
             $worst = $st;
         }

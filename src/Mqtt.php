@@ -214,6 +214,8 @@ final class Mqtt
         }
 
         $total = [0, 0, 0, 0, 0];
+        $acks = 0;     // 1.420.0: bevestigde storingen (tellen voor server en totaal als OK)
+        $open = [0, 0, 0, 0];   // onbevestigd per status
         foreach ($hosts as $h) {
             $hid = (int) $h['id'];
             $device = ['identifiers' => ["{$node}_host_$hid"], 'name' => $h['name'], 'manufacturer' => 'RzSense',
@@ -221,6 +223,7 @@ final class Mqtt
                 'via_device' => "{$node}_hub"] + ($h['agent_version'] ? ['sw_version' => 'agent ' . $h['agent_version']] : [])
                 + ($url !== '' ? ['configuration_url' => $url . '/'] : []);
             $n = [0, 0, 0, 0, 0];
+            $hAcks = 0;
             $worst = null;
             foreach ($byHost[$hid] ?? [] as $c) {
                 $cid = (int) $c['id'];
@@ -228,9 +231,16 @@ final class Mqtt
                 $st = $maint ? 4 : ((int) $c['info_only'] ? STATUS_OK : (int) $c['status']);   // info-check: telt als OK
                 $n[$st]++;
                 $total[$st]++;
+                // 1.420.0: een bevestigde storing telt voor de server en het totaal als OK; de check zelf blijft rood
+                $isAck = $st !== 4 && $st !== STATUS_OK && $c['acked_at'] !== null;
+                $hAcks += $isAck ? 1 : 0;
+                $eff = $isAck ? STATUS_OK : $st;
+                if ($eff !== 4) {
+                    $open[$eff]++;
+                }
                 // Ernst: OK < UNKNOWN < WARNING < CRITICAL (onderhoud telt niet mee)
-                if ($st !== 4 && ($worst === null || self::RANK[$st] > self::RANK[$worst])) {
-                    $worst = $st;
+                if ($eff !== 4 && ($worst === null || self::RANK[$eff] > self::RANK[$worst])) {
+                    $worst = $eff;
                 }
                 $topic = "$base/check/$cid";
                 $states[$topic] = [
@@ -270,12 +280,14 @@ final class Mqtt
                     ] + $looks);
                 }
             }
+            $acks += $hAcks;
             $hostStatus = $worst ?? ($n[4] ? 4 : 3);
             $topic = "$base/host/$hid";
             $states[$topic] = [
                 'status' => self::STATES[$hostStatus],
                 'problem' => in_array($hostStatus, [1, 2], true) ? 'ON' : 'OFF',
                 'ok' => $n[0], 'warning' => $n[1], 'critical' => $n[2], 'unknown' => $n[3], 'maintenance' => $n[4],
+                'acknowledged' => $hAcks,
                 'address' => $h['address'],
                 'agent_seen' => $iso($h['agent_seen']),
                 'risk' => ($rk = HostRisk::of((int) $hid))['score'], 'risk_level' => $rk['level'], 'risk_reasons' => implode('; ', $rk['reasons']),   // 1.144.0
@@ -296,9 +308,10 @@ final class Mqtt
 
         $topic = "$base/summary";
         $states[$topic] = [
-            'status' => $total[2] ? 'CRITICAL' : ($total[1] ? 'WARNING' : ($total[3] ? 'UNKNOWN' : 'OK')),
-            'problem' => $total[1] + $total[2] > 0 ? 'ON' : 'OFF',
+            'status' => $open[2] ? 'CRITICAL' : ($open[1] ? 'WARNING' : ($open[3] ? 'UNKNOWN' : 'OK')),
+            'problem' => $open[1] + $open[2] > 0 ? 'ON' : 'OFF',
             'ok' => $total[0], 'warning' => $total[1], 'critical' => $total[2], 'unknown' => $total[3], 'maintenance' => $total[4],
+            'acknowledged' => $acks, 'open_warning' => $open[1], 'open_critical' => $open[2],
             'last_run' => date('c'),
             'version' => RZMON_VERSION,
         ];

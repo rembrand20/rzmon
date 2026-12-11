@@ -6,12 +6,14 @@ declare(strict_types=1);
  * Gebruikt door het dashboard (via de state-API), MQTT (sensor "Algehele status") en de REST API.
  *
  *   ok        🟢 Alles in orde   – geen open problemen
- *   attention 🟠 Aandacht nodig  – alleen warnings/onbekend, of problemen die bevestigd of in onderhoud zijn
+ *   attention 🟠 Aandacht nodig  – alleen warnings/onbekend, of problemen in onderhoud
  *   outage    🔴 Storing         – een onbevestigde critical of een onbereikbare server
  *
- * Score: gemiddelde over de servers. Per server 100 min strafpunten per actieve storing
- * (critical 25, warning 10, onbekend 5; bevestigd de helft), een onbereikbare server telt als 0
- * (bevestigd 50). Servers die helemaal in onderhoud staan tellen niet mee.
+ * Bevestigde storingen (1.420.0) tellen als in orde: je weet ervan. Ze staan wel in counts['acknowledged'].
+ *
+ * Score: gemiddelde over de servers. Per server 100 min strafpunten per actieve, onbevestigde storing
+ * (critical 25, warning 10, onbekend 5), een onbereikbare server telt als 0 (bevestigd: geen aftrek).
+ * Servers die helemaal in onderhoud staan tellen niet mee.
  */
 final class Health
 {
@@ -64,7 +66,7 @@ final class Health
         foreach ($checks as $c) {
             $byHost[(int) $c['host_id']][] = $c;
         }
-        $counts = ['ok' => 0, 'warning' => 0, 'critical' => 0, 'unknown' => 0, 'maintenance' => 0];
+        $counts = ['ok' => 0, 'warning' => 0, 'critical' => 0, 'unknown' => 0, 'maintenance' => 0, 'acknowledged' => 0];
         $keys = [STATUS_OK => 'ok', STATUS_WARN => 'warning', STATUS_CRIT => 'critical', STATUS_UNKNOWN => 'unknown'];
         $state = 'ok';
         $raise = static function (string $to) use (&$state): void {
@@ -124,22 +126,25 @@ final class Health
                 if ($st === STATUS_OK) {
                     continue;
                 }
-                $isAcked = $c['acked_at'] !== null;
-                $score -= (self::PENALTY[$st] ?? 5) * ($isAcked ? .5 : 1);
-                $raise($st === STATUS_CRIT && !$isAcked ? 'outage' : 'attention');
-                if (!$isAcked) {
-                    $open++;
-                    $since = $c['problem_since'] ?: null;
-                    if ($since && ($oldest === null || $since < $oldest['since'])) {
-                        $oldest = ['host_id' => $hid, 'host' => $h['name'], 'check_id' => (int) $c['id'], 'check' => $c['name'],
-                            'status' => $st, 'since' => $since];
-                    }
+                if ($c['acked_at'] !== null) {
+                    $counts['acknowledged']++;   // 1.420.0: bevestigd telt als in orde
+                    continue;
+                }
+                $score -= self::PENALTY[$st] ?? 5;
+                $raise($st === STATUS_CRIT ? 'outage' : 'attention');
+                $open++;
+                $since = $c['problem_since'] ?: null;
+                if ($since && ($oldest === null || $since < $oldest['since'])) {
+                    $oldest = ['host_id' => $hid, 'host' => $h['name'], 'check_id' => (int) $c['id'], 'check' => $c['name'],
+                        'status' => $st, 'since' => $since];
                 }
             }
             if ($unreachable) {
                 $down[] = ['id' => $hid, 'name' => $h['name'], 'reason' => $reason, 'acknowledged' => $acked];   // reason: ping, agent of parent
-                $score = $acked ? min($score, 50) : 0;
-                $raise($acked ? 'attention' : 'outage');
+                if (!$acked) {
+                    $score = 0;
+                    $raise('outage');
+                }
             }
             $scores[] = max(0, $score);
         }

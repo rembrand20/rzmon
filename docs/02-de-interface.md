@@ -377,9 +377,9 @@ Op het tabblad *Checks*, van boven naar beneden:
 - **De RzSense-kern**: CPU, RAM, disk en cron van de server waarop RzSense zelf draait, met één oordeel. Klik erop voor
   de details.
 - **Kerncijfers** als tegels:
-  - **De toestand met de score**: 🟢 *Alles in orde*, 🟠 *Aandacht nodig* (alleen warnings of onbekend, of bevestigde
-    problemen) of 🔴 *Storing* (een onbevestigde critical of een onbereikbare server). De score (0–100%) is het
-    gemiddelde over je servers; per probleem gaat er iets af (critical 25, warning 10, onbekend 5, bevestigd de helft).
+  - **De toestand met de score**: 🟢 *Alles in orde*, 🟠 *Aandacht nodig* (alleen warnings of onbekend) of 🔴 *Storing*
+    (een onbevestigde critical of een onbereikbare server). Bevestigde problemen tellen als in orde. De score (0–100%)
+    is het gemiddelde over je servers; per open probleem gaat er iets af (critical 25, warning 10, onbekend 5).
     Servers die helemaal in onderhoud staan tellen niet mee.
   - **Servers bereikbaar**, **Checks OK**, **Open problemen** (met het langst openstaande) en **Beschikbaar 24 u**, met
     een lijntje en ▲/▼ ten opzichte van eerder.
@@ -392,7 +392,7 @@ Op het tabblad *Checks*, van boven naar beneden:
   *Hoogste CPU*, *Hoogste RAM*, *Volste disk*), het menu **⋯** met *🔧 Onderhoud* (alle meldingen pauzeren), *↻ Alles nu
   checken* en *⊞ Alles openen*, en **＋ Server** (opent de pagina *Servers* met het formulier om een server toe te voegen).
 - **De servers**, per soort apparaat in drie groepen: *Met open problemen*, **✔ Bevestigd** (alles al bevestigd: je
-  weet ervan) en *Alles in orde*.
+  weet ervan; de server is groen met het label *✔ 1 bevestigd*, de check zelf blijft rood of oranje) en *Alles in orde*.
 
 De filterchip geldt alleen zolang je op de pagina bent. Kom je terug, dan staat hij weer op *Alle*, zodat je nooit een
 storing mist. De sortering wordt per gebruiker onthouden.

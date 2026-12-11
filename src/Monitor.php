@@ -554,6 +554,14 @@ final class Monitor
         $problemSince = $status === STATUS_OK ? null : ($check['problem_since'] ?: now());
         $check['problem_since'] = $problemSince;
         $acked = $check['acked_at'] !== null;
+        // 1.420.0: wordt een bevestigde storing erger (bv. warning → critical), dan vervalt de bevestiging:
+        // er gaat weer een melding uit en de server kleurt weer mee
+        $ackLapsed = $acked && self::worsened(isset($check['ack_status']) ? (int) $check['ack_status'] : null, (int) $check['status'], $status);
+        if ($ackLapsed) {
+            q('UPDATE checks SET acked_at = NULL, acked_by = NULL, ack_comment = NULL WHERE id = ?', [$check['id']]);
+            $check['acked_at'] = null;
+            $acked = false;
+        }
         // Sinds wanneer geldt deze status? Voor "pas melden na X minuten": elke status heeft zijn eigen klok
         $statusSince = $status !== (int) $check['status'] || !$check['status_since'] ? now() : $check['status_since'];
         $age = time() - (int) strtotime($statusSince);
@@ -565,7 +573,8 @@ final class Monitor
         // Statuswijziging bewaren (popup van de check), met de reden als er zeker geen melding uitgaat
         if ($status !== (int) $check['status']) {
             $note = $upstream ? t('onderdrukt: {name} is onbereikbaar', ['name' => $upstream['name']])
-                : (self::maintenanceFor($check) !== null ? t('onderhoud') : ($acked && $status !== STATUS_OK ? t('storing bevestigd') : null));
+                : (self::maintenanceFor($check) !== null ? t('onderhoud') : ($acked && $status !== STATUS_OK ? t('storing bevestigd')
+                    : ($ackLapsed ? t('bevestiging vervallen: erger geworden') : null)));
             q('INSERT INTO status_changes (check_id, from_status, to_status, message, value, note) VALUES (?, ?, ?, ?, ?, ?)',
                 [$check['id'], (int) $check['status'], $status, mb_substr($res['message'], 0, 500), $res['value'], $note]);
         }
@@ -873,6 +882,18 @@ final class Monitor
     }
 
     /** Zoveel mislukte checks achter elkaar voordat er een melding uitgaat: van de check zelf, anders algemeen */
+    /**
+     * 1.420.0: is een bevestigde storing erger geworden? Vergelijkt met de status bij het bevestigen (ack_status);
+     * zonder die (bevestigd vóór 1.420.0) met de vorige status, maar niet vanaf onbekend (een stille agent mag
+     * een bevestiging niet laten vervallen). Volgorde: OK < onbekend < warning < critical.
+     */
+    public static function worsened(?int $ackStatus, int $prev, int $now): bool
+    {
+        $rank = [STATUS_OK => 0, STATUS_UNKNOWN => 1, STATUS_WARN => 2, STATUS_CRIT => 3];
+        $base = $ackStatus ?? ($prev === STATUS_UNKNOWN ? null : $prev);
+        return $base !== null && $now !== STATUS_OK && ($rank[$now] ?? 0) > ($rank[$base] ?? 0);
+    }
+
     public static function failsNeeded(array $check): int
     {
         return max(1, min(100, (int) ($check['notify_fails'] ?? 0) ?: (int) setting('notify_fails', '1')));
@@ -1343,10 +1364,10 @@ final class Monitor
         }
         if ($c['acked_at'] === null) {
             $comment = mb_substr(trim($comment), 0, 200);
-            q('UPDATE checks SET acked_at = ?, acked_by = ?, ack_comment = ? WHERE id = ?', [now(), mb_substr($by, 0, 64), $comment ?: null, $checkId]);
+            q('UPDATE checks SET acked_at = ?, acked_by = ?, ack_comment = ?, ack_status = ? WHERE id = ?', [now(), mb_substr($by, 0, 64), $comment ?: null, (int) $c['status'], $checkId]);
             q("INSERT INTO alerts (check_id, status, title, message, sent_ok, kind) VALUES (?, ?, ?, ?, 0, 'ack')", [
                 $checkId, (int) $c['status'], mb_substr('✔ ' . t('BEVESTIGD') . ": {$c['host_name']} – {$c['name']}", 0, 250),
-                mb_substr(t('Bevestigd door {who}', ['who' => $by]) . ($comment ? ": $comment" : '') . '. ' . t('Geen meldingen meer tot herstel.'), 0, 1000),
+                mb_substr(t('Bevestigd door {who}', ['who' => $by]) . ($comment ? ": $comment" : '') . '. ' . t('Geen meldingen meer tot herstel, of tot het erger wordt.'), 0, 1000),
             ]);
         }
         if ($c['pushover_receipt']) {

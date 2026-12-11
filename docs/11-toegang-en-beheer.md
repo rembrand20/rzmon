@@ -1203,6 +1203,8 @@ veilig: hij belandt in logbestanden.
 | `GET /v1.php/alerts?limit=50` | Laatste meldingen (hooguit 500) |
 
 - **Status:** `0` OK, `1` WARNING, `2` CRITICAL, `3` UNKNOWN. Checks in onderhoud tellen niet mee voor de totaalstatus.
+  Een bevestigde storing telt voor de status van de server en de totaalstatus als OK; de check zelf houdt zijn status.
+  `counts.acknowledged` geeft het aantal bevestigde storingen.
 - Checks en servers hebben ook velden voor onderhoud (`in_maintenance`, `maintenance_until`), bevestiging
   (`acknowledged`, `acknowledged_by`, `ack_comment`), `problem_since` en `suppressed_by` (de onbereikbare server
   erboven).

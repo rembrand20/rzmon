@@ -82,12 +82,12 @@ final class Screen
     public static function data(): array
     {
         $h = Health::current();
-        $down = array_column($h['down'], 'reason', 'id');
+        $down = array_column(array_filter($h['down'], static fn($d) => !$d['acknowledged']), 'reason', 'id');   // 1.420.0: bevestigd = in orde
         $hosts = [];
         $rank = ['crit' => 0, 'warn' => 1, 'unk' => 2, 'ok' => 3];
         $rows = q('SELECT h.id, h.name, h.maintenance_until,
                      (SELECT COUNT(*) FROM checks c WHERE c.host_id = h.id AND c.enabled = 1) AS n,
-                     (SELECT MAX(IF(c.info_only = 1, 0, IF(c.status = 3, 0, c.status))) FROM checks c WHERE c.host_id = h.id AND c.enabled = 1) AS worst,
+                     (SELECT MAX(IF(c.info_only = 1 OR c.acked_at IS NOT NULL, 0, IF(c.status = 3, 0, c.status))) FROM checks c WHERE c.host_id = h.id AND c.enabled = 1) AS worst,
                      (SELECT COUNT(*) FROM checks c WHERE c.host_id = h.id AND c.enabled = 1 AND c.status = 3) AS unk
                    FROM hosts h WHERE h.enabled = 1 ORDER BY h.name')->fetchAll();
         foreach ($rows as $r) {
@@ -97,7 +97,7 @@ final class Screen
             if (isset($down[$id])) {
                 $text = t('onbereikbaar');
             } elseif ($st === 'crit' || $st === 'warn') {
-                $c = q('SELECT name, last_message, problem_since FROM checks WHERE host_id = ? AND enabled = 1 AND info_only = 0 AND status IN (1, 2) ORDER BY status DESC, problem_since LIMIT 1', [$id])->fetch();
+                $c = q('SELECT name, last_message, problem_since FROM checks WHERE host_id = ? AND enabled = 1 AND info_only = 0 AND acked_at IS NULL AND status IN (1, 2) ORDER BY status DESC, problem_since LIMIT 1', [$id])->fetch();
                 $text = $c ? trim($c['name'] . ' · ' . mb_substr((string) $c['last_message'], 0, 70), ' ·') : '';
             } elseif ($st === 'unk') {
                 $text = t('geen gegevens');

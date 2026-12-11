@@ -289,8 +289,9 @@ stoppen de meldingen al eerder. Staan herhalingen uit, dan wordt de drempel van 
 ## Een storing bevestigen
 
 Weet je van een storing en ben je ermee bezig? Bevestig hem met de groene **✔** bij de check, of **✔ Alles bevestigen** bij
-de server. Je krijgt dan geen meldingen meer over deze storing, ook niet als hij van WARNING naar CRITICAL gaat. Zodra de
-check weer OK is, vervalt de bevestiging vanzelf. Bevestigen vanaf je telefoon, via Pushover en de bevestig-link, staat in
+de server. Je krijgt dan geen meldingen meer over deze storing en de server wordt weer groen, met het label **✔ 1
+bevestigd**; de check zelf blijft rood of oranje. Gaat de check van WARNING naar CRITICAL, dan vervalt de bevestiging en
+krijg je weer een melding. Zodra de check weer OK is, vervalt de bevestiging vanzelf. Bevestigen vanaf je telefoon, via Pushover en de bevestig-link, staat in
 [Meldingen](03-meldingen.md).
 
 ## Afhankelijkheden
