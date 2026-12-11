@@ -871,6 +871,22 @@ $u2 = Checks::run($ck('ups', 'eaton', 50, 20), $xh);
 $put('ups', [['name' => 'eaton', 'status' => 'OB LB', 'charge' => 9]]);
 $u3 = Checks::run($ck('ups', 'eaton', 50, 20), $xh);
 ok($u1['status'] === STATUS_OK && $u2['status'] === STATUS_WARN && str_contains($u2['message'], '21 min') && $u3['status'] === STATUS_CRIT, 'UPS: op het net OK, op de batterij warning, bijna leeg critical');
+// 1.419.0: mailwachtrij (Postfix en Axigen): aantal met de drempels, de oudste mail met de leeftijd uit de opties
+$put('mailq', [['name' => 'postfix', 'n' => 0, 'deferred' => 0, 'oldest' => null], ['name' => 'axigen', 'n' => 3, 'deferred' => null, 'oldest' => 600]]);
+$mqCk = static fn(string $t, $w, $c, ?array $o = null) => ['options' => $o ? json_encode($o) : null] + $ck('mailqueue', $t, $w, $c);
+$m1 = Checks::run($mqCk('postfix', 20, 100), $xh);
+$m2 = Checks::run($mqCk('axigen', 2, 100), $xh);
+$m3 = Checks::run($mqCk('', 20, 100, ['age_warn' => 5, 'age_crit' => 60]), $xh);
+$put('mailq', [['name' => 'postfix', 'n' => 4, 'deferred' => 4, 'oldest' => 18000]]);
+$m4 = Checks::run($mqCk('postfix', 20, 100), $xh);
+$put('mailq', [['name' => 'axigen', 'n' => null, 'err' => 'noaccess']]);
+$m5 = Checks::run($mqCk('axigen', 20, 100), $xh);
+$m6 = Checks::run($mqCk('postfix', 20, 100), $xh);
+ok($m1['status'] === STATUS_OK && str_contains($m1['message'], 'leeg') && $m2['status'] === STATUS_WARN && (float) $m2['value'] === 3.0
+    && $m3['status'] === STATUS_WARN && (float) $m3['value'] === 3.0 && str_contains($m3['message'], '10 min')
+    && $m4['status'] === STATUS_CRIT && str_contains($m4['message'], '4 uitgesteld') && $m5['status'] === STATUS_UNKNOWN && str_contains($m5['message'], 'root')
+    && $m6['status'] === STATUS_UNKNOWN,
+    'mailwachtrij: leeg OK, aantal boven de drempel warning, oudste mail te oud (standaard 4 uur) critical, Axigen zonder root onbekend');
 $put('time', ['src' => 'chrony', 'sync' => true, 'offset_ms' => -4.2]);
 $t1 = Checks::run($ck('ntp', '', 100, 1000), $xh);
 $put('time', ['src' => 'chrony', 'sync' => true, 'offset_ms' => 250]);
@@ -5981,6 +5997,9 @@ $tkH3 = array_column(AgentShadow::compare(['smart' => [['temp' => 31] + $tkSm, [
     ['smart' => [$tkSm, ['dev' => '/dev/sdb', 'model' => 'HDD', 'passed' => true, 'temp' => 30]], 'ups' => [['name' => 'apc', 'status' => 'OL', 'charge' => 97, 'model' => 'Back-UPS']], 'path' => ['31' => $tkPa, '32' => $tkPa]]), null, 'k');
 ok($tkH3['schijf /dev/sda: gezondheid']['ok'] && $tkH3['schijf /dev/sdb: gezondheid']['ok'] && $tkH3['UPS apc']['ok'], 'proef: schijfgezondheid (2 graden verschil, een schijf in slaapstand) en UPS gelijk');
 ok($tkH3['pad-check #31']['ok'] && !$tkH3['pad-check #32']['ok'], 'proef: een hop meer is hetzelfde pad, een andere gateway niet');
+$tkMq = array_column(AgentShadow::compare(['mailq' => [['name' => 'postfix', 'n' => 12, 'deferred' => 2, 'oldest' => 90], ['name' => 'axigen', 'n' => 3, 'oldest' => 50]]],
+    ['mailq' => [['name' => 'postfix', 'n' => 14, 'deferred' => 2, 'oldest' => 95], ['name' => 'axigen', 'n' => null, 'err' => 'noaccess']]]), null, 'k');
+ok($tkMq['Mailwachtrij postfix']['ok'] && !$tkMq['Mailwachtrij axigen']['ok'], 'proef: mailwachtrij met een paar mails verschil gelijk, geen toegang (Axigen) een verschil');
 ok(!array_column(AgentShadow::compare(['smart' => [['passed' => false] + $tkSm]], ['smart' => [$tkSm]]), null, 'k')['schijf /dev/sda: gezondheid']['ok'], 'proef: een andere uitkomst van de zelftest is een verschil');
 $tkPv = array_column(AgentShadow::compare(['pve' => ['qemu' => [['vmid' => 100, 'name' => 'web', 'status' => 'running'], ['vmid' => 101, 'name' => 'db', 'status' => 'running']], 'lxc' => [['vmid' => '200', 'name' => 'dns', 'status' => 'running']],
         'conf' => [['qemu', 100, 1, 1, 0]], 'storage' => [['storage' => 'pbs'], ['storage' => 'local']]], 'truenas' => ['version' => "25.04.1\n", 'apps' => [['name' => 'jellyfin', 'state' => 'running']]]],

@@ -34,7 +34,7 @@ final class Discover
         }
         $ign = self::ignored($host);
         $data = [];
-        foreach (q("SELECT metric, value FROM agent_data WHERE host_id = ? AND (metric LIKE 'disk:%' OR metric LIKE 'container:%' OR metric LIKE 'cert:%' OR metric LIKE 'smart:%' OR metric LIKE 'ups:%' OR metric LIKE 'wg:%' OR metric IN ('svclist', 'ports', 'certfound', 'time'))", [$hid]) as $r) {
+        foreach (q("SELECT metric, value FROM agent_data WHERE host_id = ? AND (metric LIKE 'disk:%' OR metric LIKE 'container:%' OR metric LIKE 'cert:%' OR metric LIKE 'smart:%' OR metric LIKE 'ups:%' OR metric LIKE 'mailq:%' OR metric LIKE 'wg:%' OR metric IN ('svclist', 'ports', 'certfound', 'time'))", [$hid]) as $r) {
             $data[$r['metric']] = $r['value'];
         }
         $out = [];
@@ -57,6 +57,12 @@ final class Discover
                 $m = (json_decode((string) $value, true) ?: [])['model'] ?? '';
                 $add("smart:$what", 'smart', '💽 ' . $what, t('Schijfgezondheid') . ($m !== '' ? " · $m" : ''), ['type' => 'smart', 'target' => $what,
                     'name' => t('Schijf {d}', ['d' => basename($what)]), 'warn_threshold' => 55, 'crit_threshold' => 65, 'interval_sec' => 1800]);
+            }
+            // 1.419.0: mailwachtrij per mailserver (niet als er al een check voor alle mailservers samen is)
+            if ($kind === 'mailq' && isset(ExtraChecks::MQ_NAMES[$what]) && !isset($have["mailqueue:$what"]) && !isset($have['mailqueue:'])
+                && empty((json_decode((string) $value, true) ?: [])['err'])) {
+                $add("mailq:$what", 'mailq', '✉️ ' . ExtraChecks::MQ_NAMES[$what], t('Mailwachtrij'), ['type' => 'mailqueue', 'target' => $what,
+                    'name' => t('Mailwachtrij') . ' ' . ExtraChecks::MQ_NAMES[$what], 'warn_threshold' => 20, 'crit_threshold' => 100]);
             }
             if ($kind === 'ups' && !isset($have["ups:$what"]) && !isset($have['ups:'])) {
                 $add("ups:$what", 'ups', '🔋 ' . $what, 'UPS', ['type' => 'ups', 'target' => $what, 'name' => "UPS $what", 'warn_threshold' => 50, 'crit_threshold' => 20]);

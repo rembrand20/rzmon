@@ -269,6 +269,11 @@ case "$*" in
     *) exit 1 ;;
 esac
 EOS
+cat >"$work/hbin/postqueue" <<'EOS'
+#!/bin/sh
+[ "$1" = -j ] || exit 1
+printf '{"queue_name": "deferred", "queue_id": "A1", "arrival_time": 1700000000, "message_size": 812}\n{"queue_name": "active", "queue_id": "B2", "arrival_time": 1700000600}\n'
+EOS
 cat >"$work/hbin/mtr" <<'EOS'
 #!/bin/sh
 printf 'Start: 2026-11-27T12:00:00+0100\nHOST: nas             Loss%%   Snt   Last   Avg  Best  Wrst StDev\n  1.|-- 192.168.2.1      0.0%%     5    0.4   0.5   0.3   0.8   0.1\n  2.|-- ???             100.0     5    0.0   0.0   0.0   0.0   0.0\n  3.|-- 203.0.113.1     20.0%%     5   11.2  12.4   9.8  15.0   2.2\n'
@@ -300,7 +305,7 @@ printf '0\ttick\t60\n31\tpath\t127.0.0.1\t192.0.2.9,192.0.2.10\t300\n' >"$work/h
     source <(sed -n '/^smart_json=""/,/^# WireGuard/p' agent/src/85-meesturen.sh | sed '$d')
     # shellcheck disable=SC1090
     source <(sed -n '/^path_json=""; iperfs_json=""/,$p' agent/src/74-pad.sh)
-    printf '{"smart":%s,"ups":%s,"path":%s}' "${smart_json:-null}" "${ups_json:-null}" "${path_json:-null}" >"$work/health.bash.json"
+    printf '{"smart":%s,"ups":%s,"mailq":%s,"path":%s}' "${smart_json:-null}" "${ups_json:-null}" "${mailq_json:-null}" "${path_json:-null}" >"$work/health.bash.json"
 ) || fail "de bash-code voor SMART, UPS of pad-checks faalde"
 PATH="$work/hbin:$PATH" RZSENSE_DATA="$work/hdata" "$work/rzsense" collect >"$work/health.go.json" || fail "de Go-agent kon SMART en UPS niet lezen"
 PATH="$work/hbin:$PATH" RZSENSE_DATA="$work/hdata" "$work/rzsense" path-check 127.0.0.1 192.0.2.9,192.0.2.10 >"$work/path.go.json" || fail "de Go-agent kon het pad niet meten"
@@ -311,6 +316,11 @@ bad = []
 for k in ('smart', 'ups'):
     if a[k] != g[k]:
         bad.append('%s:\n bash %s\n go   %s' % (k, json.dumps(a[k], ensure_ascii=False), json.dumps(g[k], ensure_ascii=False)))
+# 1.419.0: mailwachtrij (Postfix): zelfde aantal en uitgesteld; de leeftijd scheelt hooguit de paar seconden tussen de metingen
+am, gm = a.get('mailq') or [], g.get('mailq') or []
+if len(am) != 1 or len(gm) != 1 or am[0]['n'] != 2 or am[0]['deferred'] != 1 or {k: am[0][k] for k in ('name', 'n', 'deferred')} != {k: gm[0].get(k) for k in ('name', 'n', 'deferred')} \
+        or abs(am[0]['oldest'] - gm[0]['oldest']) > 30:
+    bad.append('mailq:\n bash %s\n go   %s' % (json.dumps(am), json.dumps(gm)))
 bp = a['path']['31']
 for d in (bp, gp):
     d.pop('at')
@@ -319,7 +329,7 @@ if bp != gp:
     bad.append('pad:\n bash %s\n go   %s' % (json.dumps(bp, ensure_ascii=False), json.dumps(gp, ensure_ascii=False)))
 if bad or len(a['smart']) != 4 or len(bp['hops']) != 3 or len(bp['via']) != 2:
     print('\n'.join(bad) or 'onverwachte testgegevens'); sys.exit(1)
-print('✔ schijfgezondheid (4 schijven), UPS en een pad-check (3 hops, 2 tussenliggende apparaten, LLDP): gelijk aan de bash-agent')
+print('✔ schijfgezondheid (4 schijven), UPS, mailwachtrij en een pad-check (3 hops, 2 tussenliggende apparaten, LLDP): gelijk aan de bash-agent')
 PY
 
 # 1.349.0 (Go-agent 0.18.0): commando-checks: dezelfde commando's door de echte bash-code en door de Go-agent

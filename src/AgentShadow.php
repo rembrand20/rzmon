@@ -206,7 +206,7 @@ final class AgentShadow
         if ($inv) {
             $out['inventory'] = ['list' => json_decode((string) $inv['packages'], true) ?: [], 'exposed' => json_decode((string) $inv['exposed'], true) ?: []] + $inv;
         }
-        foreach (q("SELECT metric, value, updated_at FROM agent_data WHERE host_id = ? AND (metric IN ('cpu', 'mem', 'boot', 'ports', 'proclist', 'svclist', 'patch', 'time', 'smart', 'ups', 'wg') OR metric LIKE 'path:%' OR metric LIKE 'container:%' OR metric LIKE 'pveg:%' OR metric LIKE 'pves:%' OR metric = 'truenas' OR metric LIKE 'disk:%' OR metric LIKE 'service:%' OR metric LIKE 'cert:%' OR metric LIKE 'proc:%'
+        foreach (q("SELECT metric, value, updated_at FROM agent_data WHERE host_id = ? AND (metric IN ('cpu', 'mem', 'boot', 'ports', 'proclist', 'svclist', 'patch', 'time', 'smart', 'ups', 'wg', 'mailq') OR metric LIKE 'path:%' OR metric LIKE 'container:%' OR metric LIKE 'pveg:%' OR metric LIKE 'pves:%' OR metric = 'truenas' OR metric LIKE 'disk:%' OR metric LIKE 'service:%' OR metric LIKE 'cert:%' OR metric LIKE 'proc:%'
                      OR metric LIKE 'svcinfo:%' OR metric LIKE 'svctest:%')", [$hostId]) as $r) {
             $m = (string) $r['metric'];
             if (str_starts_with($m, 'path:')) {   // 1.348.0: een pad-check meet om de paar minuten; de laatste meting telt
@@ -236,7 +236,7 @@ final class AgentShadow
                 if (is_array($d)) {
                     $out['containers'][substr($m, 10)] = $d;
                 }
-            } elseif ($m === 'smart' || $m === 'ups' || $m === 'wg') {   // 1.348.0; 1.355.0: WireGuard
+            } elseif ($m === 'smart' || $m === 'ups' || $m === 'wg' || $m === 'mailq') {   // 1.348.0; 1.355.0: WireGuard; 1.419.0: mailwachtrij
                 $d = json_decode((string) $r['value'], true);
                 if (is_array($d)) {
                     $out[$m] = $d;
@@ -831,6 +831,19 @@ final class AgentShadow
                     $g = $gu[$b['name']] ?? null;
                     $add('UPS ' . $b['name'], $up($b), is_array($g) ? $up($g) : t('niet gemeten'), is_array($g) && (string) ($b['status'] ?? '') === (string) ($g['status'] ?? '')
                         && (string) ($b['model'] ?? '') === (string) ($g['model'] ?? '') && (is_numeric($b['charge'] ?? null) ? $near($b['charge'], $g['charge'] ?? null, 3) : !is_numeric($g['charge'] ?? null)));
+                }
+            }
+        }
+        // 1.419.0: mailwachtrij: het aantal verandert tussen de twee metingen, dus met wat speling
+        if (is_array($bash['mailq'] ?? null) && $bash['mailq'] && is_array($go['mailq'] ?? null)) {
+            $gq = array_column(array_filter($go['mailq'], 'is_array'), null, 'name');
+            $mq = static fn(array $q): string => !empty($q['err']) ? (string) $q['err'] : (int) ($q['n'] ?? 0) . ' mail(s)';
+            foreach ($bash['mailq'] as $b) {
+                if (is_array($b) && isset($b['name'])) {
+                    $g = $gq[$b['name']] ?? null;
+                    $nb = (int) ($b['n'] ?? 0);
+                    $add(t('Mailwachtrij') . ' ' . $b['name'], $mq($b), is_array($g) ? $mq($g) : t('niet gemeten'), is_array($g) && (string) ($b['err'] ?? '') === (string) ($g['err'] ?? '')
+                        && $near($nb, (int) ($g['n'] ?? 0), max(5, $nb * 0.2)));
                 }
             }
         }

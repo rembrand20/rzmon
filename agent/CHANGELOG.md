@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.131.0 – 2026-12-11
+- **Mailwachtrij.** Draait er Postfix of Axigen op de server, dan stuurt de agent mee hoeveel mails er in de wachtrij staan, hoeveel daarvan uitgesteld zijn (Postfix) en hoe oud de oudste is. Alleen tellen: nooit de inhoud of adressen. Voor Axigen moet de agent als root draaien (de wachtrijmap `/var/opt/axigen/queue` is alleen voor root leesbaar).
+
 ## 1.130.0 – 2026-12-09
 - **Opruimen op verzoek.** Met de knop *Opruimen* bij een diskcheck in RzSense (na je wachtwoord) doet de agent één vaste actie: de journal inkorten tot 500 MB, losse Docker- of Podman-images en de build-cache weghalen, of de pakketcache legen. RzSense stuurt alleen de naam van de actie, nooit een pad of commando. De agent meldt hoeveel ruimte vrijkwam. `CLEANUP=0` in `/etc/default/rzmon-agent` zet het op die server altijd uit.
 - **Nu zoeken.** Vraagt RzSense erom (de knop *Nu zoeken*, of de disk groeit hard), dan zoekt de agent meteen wat de disk vult, ook onder de drempel.

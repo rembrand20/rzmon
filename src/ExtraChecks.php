@@ -25,6 +25,7 @@ final class ExtraChecks
             'ntp' => self::ntp($check, $host),
             'smart' => self::smart($check, $host),
             'ups' => self::ups($check, $host),
+            'mailqueue' => self::mailqueue($check, $host, $o),
             'mysql' => Db::check($check, $host),   // 1.200.0: MariaDB/MySQL en PostgreSQL, via RzSense of de agent
             default => Checks::result(STATUS_UNKNOWN, null, t('Onbekend checktype')),
         };
@@ -187,6 +188,80 @@ final class ExtraChecks
     }
 
     // ------------------------------------------------------------------ UPS
+
+    /** 1.419.0: standaardleeftijd van de oudste mail in minuten (warning, critical) */
+    public const MQ_AGE = [30, 240];
+    public const MQ_NAMES = ['postfix' => 'Postfix', 'axigen' => 'Axigen'];
+
+    /**
+     * 1.419.0 (agent 1.131.0): de mailwachtrij van Postfix en/of Axigen. De waarde is het aantal mails (drempels hierboven);
+     * daarnaast de leeftijd van de oudste mail (opties age_warn/age_crit in minuten).
+     * @param array<string, mixed> $check
+     * @param array<string, mixed> $host
+     * @param array<string, mixed> $o
+     * @return array{status: int, value: float|null, message: string}
+     */
+    private static function mailqueue(array $check, array $host, array $o): array
+    {
+        if ($stale = Checks::agentStale($host)) {
+            return $stale;
+        }
+        $list = json_decode((string) Checks::agentMetric($host, 'mailq'), true);
+        if (!is_array($list) || !$list) {
+            return Checks::result(STATUS_UNKNOWN, null, t('Agent meldt geen mailwachtrij (Postfix of Axigen, en agent 1.131.0 of nieuwer nodig)'));
+        }
+        $want = trim((string) $check['target']);
+        $qs = array_values(array_filter($list, static fn($x) => is_array($x) && isset(self::MQ_NAMES[$x['name'] ?? '']) && ($want === '' || $x['name'] === $want)));
+        if (!$qs) {
+            return Checks::result(STATUS_UNKNOWN, null, t('Agent meldt geen wachtrij van {n}', ['n' => self::MQ_NAMES[$want] ?? $want]));
+        }
+        [$aw, $ac] = [(int) ($o['age_warn'] ?? self::MQ_AGE[0]), (int) ($o['age_crit'] ?? self::MQ_AGE[1])];
+        $status = STATUS_OK;
+        $total = 0;
+        $parts = [];
+        foreach ($qs as $q) {
+            $label = self::MQ_NAMES[$q['name']];
+            if (!empty($q['err'])) {
+                $status = max($status, STATUS_UNKNOWN);
+                $parts[] = $label . ': ' . ($q['err'] === 'noaccess' ? t('geen toegang tot de wachtrij (de agent moet als root draaien)') : t('wachtrij niet te lezen'));
+                continue;
+            }
+            $n = max(0, (int) ($q['n'] ?? 0));
+            $total += $n;
+            $old = is_numeric($q['oldest'] ?? null) ? max(0, (int) $q['oldest']) : null;
+            if ($n === 0) {
+                $parts[] = $label . ': ' . t('wachtrij leeg');
+                continue;
+            }
+            $txt = $label . ': ' . t('{n} mail(s) in de wachtrij', ['n' => $n]);
+            if (is_numeric($q['deferred'] ?? null) && (int) $q['deferred'] > 0) {
+                $txt .= ' ' . t('({n} uitgesteld)', ['n' => (int) $q['deferred']]);
+            }
+            if ($old !== null) {
+                $txt .= ', ' . t('oudste {d}', ['d' => self::mqAge($old)]);
+                if ($ac > 0 && $old >= $ac * 60) {
+                    $status = STATUS_CRIT;
+                } elseif ($aw > 0 && $old >= $aw * 60) {
+                    $status = max($status, STATUS_WARN);
+                }
+            }
+            $parts[] = $txt;
+        }
+        $byCount = Checks::threshold((float) $total, $check);
+        $status = $status === STATUS_UNKNOWN ? max($byCount, STATUS_UNKNOWN) : max($status, $byCount);
+        return Checks::result($status, (float) $total, implode(' · ', $parts));
+    }
+
+    private static function mqAge(int $sec): string
+    {
+        if ($sec < 3600) {
+            return t('{n} min', ['n' => max(1, intdiv($sec, 60))]);
+        }
+        if ($sec < 172800) {
+            return t('{h} u {m} min', ['h' => intdiv($sec, 3600), 'm' => intdiv($sec % 3600, 60)]);
+        }
+        return t('{n} dagen', ['n' => intdiv($sec, 86400)]);
+    }
 
     private static function ups(array $check, array $host): array
     {

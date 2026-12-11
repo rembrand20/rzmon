@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 - **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
 - **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
 - **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
-- **1.415.0**: **Bereikbaarheid in de terminal**: `--web` toont op welke poorten RzSense luistert, of https met certificaat aan staat en waarheen hij doorstuurt; met `--web poort` en `--web adres` stel je het in.
 - **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
+
+## 1.419.0 – 2026-12-11
+### Nieuw
+- **Check Mailwachtrij (Postfix, Axigen).** *＋ Check → Mailwachtrij*: hoeveel mails er in de wachtrij staan (standaard warning vanaf 20, critical vanaf 100) en hoe oud de oudste mail is (standaard warning na 30 minuten, critical na 4 uur; zelf aan te passen of leeg te laten). In het bericht ook hoeveel mails Postfix uitgesteld heeft. Kies Postfix, Axigen of leeg voor alle mailservers samen. Met grafiek van het aantal. Agent 1.131.0 nodig (of de Go-agent 0.53.0); voor Axigen moet de agent als root draaien.
+- **Nog niet bewaakt** stelt een mailwachtrij-check voor zodra de agent Postfix of Axigen ziet.
+- Nieuwe agent 1.131.0 en Go-agent 0.53.0.
 
 ## 1.418.0 – 2026-12-11
 ### Nieuw

@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.53.0 – 2026-12-11
+- **Linux: mailwachtrij** van Postfix en Axigen, net als de bash-agent 1.131.0: het aantal mails, uitgesteld (Postfix) en de leeftijd van de oudste. Nooit de inhoud of adressen.
+
 ## 0.52.0 – 2026-12-09
 - **Windows: wie veroorzaakt het?** De 5 programma's met de meeste CPU (in dezelfde 2 seconden als de CPU-meting) en het meeste werkgeheugen, met de Windows-dienst(en) in dat proces en het pad van het programma.
 - **Windows: wat vult de schijf?** Boven de drempel van een diskcheck, of met *Nu zoeken*, zoekt de agent per schijf (`C:`, `D:` …) de grootste bestanden en mappen, hooguit een minuut. Gekoppelde mappen volgt hij niet.

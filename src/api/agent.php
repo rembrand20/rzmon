@@ -672,7 +672,7 @@ if ($action === 'agent') {
         $st->execute([$host['id'], 'time', json_encode(['src' => mb_substr((string) ($in['time']['src'] ?? ''), 0, 20), 'sync' => !empty($in['time']['sync']),
             'offset_ms' => is_numeric($in['time']['offset_ms'] ?? null) ? (float) $in['time']['offset_ms'] : null]), $now]);
     }
-    foreach (['smart' => 'dev', 'ups' => 'name', 'wg' => 'id'] as $k => $key) {   // 1.170.0 (agent 1.75.0): WireGuard-peers
+    foreach (['smart' => 'dev', 'ups' => 'name', 'wg' => 'id', 'mailq' => 'name'] as $k => $key) {   // 1.419.0 (agent 1.131.0): mailwachtrij   // 1.170.0 (agent 1.75.0): WireGuard-peers
         if (!is_array($in[$k] ?? null)) {
             continue;
         }

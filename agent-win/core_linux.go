@@ -305,7 +305,8 @@ func coreCollect(wait time.Duration) map[string]any {
 		"time":      collectTimeLinux(),  // 0.16.0: de klok (chrony of timesyncd)
 		"smart":     collectSmartLinux(), // 0.17.0: schijfgezondheid (elk half uur)
 		"ups":       collectUpsLinux(),
-		"pve":       collectPveLinux(), // 0.23.0: Proxmox VE en TrueNAS (alleen op zo'n server)
+		"mailq":     collectMailqLinux(), // 0.53.0: mailwachtrij van Postfix en Axigen
+		"pve":       collectPveLinux(),   // 0.23.0: Proxmox VE en TrueNAS (alleen op zo'n server)
 		"truenas":   collectTruenasLinux(),
 		"nic":       collectNicLinux("/sys/class/net"), // 0.24.0: netwerkverkeer en WireGuard
 		"wg":        collectWgLinux(),

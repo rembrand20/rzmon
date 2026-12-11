@@ -46,7 +46,7 @@ final class Checks
                 'reboot' => self::reboot($check, $host),
                 'heartbeat' => Heartbeat::check($check),
                 'process' => self::process($check, $host),
-                'dns', 'ntp', 'smart', 'ups', 'mysql' => ExtraChecks::run($check, $host),   // 1.138.0
+                'dns', 'ntp', 'smart', 'ups', 'mysql', 'mailqueue' => ExtraChecks::run($check, $host),   // 1.138.0; 1.419.0: mailwachtrij
                 'internet' => Internet::run($check),   // 1.157.0: vanaf de server van RzSense
                 'domain', 'mqtt', 'vpn' => NetChecks::run($check, $host),   // 1.170.0
                 'traffic' => NetTraffic::check($check, $host),   // 1.187.0

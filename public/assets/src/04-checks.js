@@ -1693,7 +1693,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
   const quietOwn = quietOf(c);
   const cmdCfg = (() => { try { return JSON.parse(c.command || '{}') || {}; } catch (e) { return {}; } })();
   const allowed = (h.mode === 'remote' ? ['ping', 'tcp', 'http', 'ssl', 'dns', 'ntp', 'mysql', 'domain', 'mqtt', 'vpn', 'snmp', 'heartbeat', 'internet', 'traffic', 'shelly']
-    : Object.keys(TYPES).filter((k) => h.mode === 'agent' || !['podman', 'container', 'log', 'ha', 'command', 'pve', 'truenas', 'smart', 'ups', 'path'].includes(k))
+    : Object.keys(TYPES).filter((k) => h.mode === 'agent' || !['podman', 'container', 'log', 'ha', 'command', 'pve', 'truenas', 'smart', 'ups', 'path', 'mailqueue'].includes(k))
       .filter((k) => k !== 'pve' || isPveHost(h) || c?.type === 'pve')
       .filter((k) => k !== 'truenas' || isTnHost(h) || c?.type === 'truenas')   // 1.174.0
       .filter((k) => k !== 'reboot' || h.mode !== 'remote' || c?.type === 'reboot')
@@ -1822,6 +1822,13 @@ function checkForm(c, h, preset = {}, tpl = null) {
           <label>${L('JSON-veld')} <span class="hint">${L('(optioneel, bv. status of data.0.ok)')}</span><input name="http_json" class="mono" maxlength="100" value="${esc(opts.json || '')}"></label>
           <label>${L('met waarde')} <input name="http_json_value" class="mono" maxlength="200" value="${esc(opts.json_value || '')}" placeholder="ok"></label>
         </div>
+      </div>
+      <div id="mq-x-wrap" hidden>
+        <div class="row2">
+          <label>${L('Oudste mail: warning na')} <span class="hint">${L('(minuten)')}</span><input name="mq_age_warn" type="number" min="1" max="10080" value="${esc(c.type === 'mailqueue' && opts.age_warn !== undefined ? (opts.age_warn || '') : 30)}" placeholder="30"></label>
+          <label>${L('critical na')} <span class="hint">${L('(minuten)')}</span><input name="mq_age_crit" type="number" min="1" max="10080" value="${esc(c.type === 'mailqueue' && opts.age_crit !== undefined ? (opts.age_crit || '') : 240)}" placeholder="240"></label>
+        </div>
+        <p class="hint">${L('Leeg = niet op leeftijd letten. De drempels hierboven gaan over het aantal mails.')}</p>
       </div>
       <div id="dns-x-wrap" hidden>
         <div class="row2">
@@ -2305,20 +2312,21 @@ function checkForm(c, h, preset = {}, tpl = null) {
     $('#test-expect-wrap').hidden = tt !== 'url';
     $('[name=test_target]', form).placeholder = tt === 'port' ? L('8080 of localhost:8080') : 'http://localhost:8080/health';
     $('[name=test_target]', form).required = deep && !!tt;
-    $('[name=target]', form).required = !!t.target && !['http', 'ssl', 'ntp', 'smart', 'ups', 'mysql', 'mqtt', 'vpn', 'traffic', 'shelly'].includes(typeSel.value);   // 1.247.5: traffic leeg = adres van de server
+    $('[name=target]', form).required = !!t.target && !['http', 'ssl', 'ntp', 'smart', 'ups', 'mysql', 'mqtt', 'vpn', 'traffic', 'shelly', 'mailqueue'].includes(typeSel.value);   // 1.247.5: traffic leeg = adres van de server
     $('[name=target]', form).disabled = !t.target;   // niet meesturen als er geen doel is (bv. HA-checks zonder doel)
     const haLogs = ['ha:host', 'ha:core', 'ha:supervisor', ...svcs.filter((x) => x.startsWith('addon:')).map((x) => `ha:${x}`)];
     const usbs = h.metrics.filter((m) => m.startsWith('usb:')).map((m) => m.slice(4));
     const list = isHa && haSel.value === 'usb' ? usbs
       : isPve ? h.metrics.filter((m) => m.startsWith(pveSel.value === 'storage' ? 'pves:' : 'pveg:')).map((m) => m.slice(5))
       : { disk: disks, service: svcs, ssl: certs, container: containers, log: isHaHost(h) ? haLogs : LOG_SOURCES,
-        smart: h.metrics.filter((m) => m.startsWith('smart:')).map((m) => m.slice(6)), ups: h.metrics.filter((m) => m.startsWith('ups:')).map((m) => m.slice(4)),
+        smart: h.metrics.filter((m) => m.startsWith('smart:')).map((m) => m.slice(6)), ups: h.metrics.filter((m) => m.startsWith('ups:')).map((m) => m.slice(4)), mailqueue: h.metrics.filter((m) => m.startsWith('mailq:')).map((m) => m.slice(6)),
         vpn: vpnSel.value === 'wg' ? h.metrics.filter((m) => m.startsWith('wg:')).map((m) => m.slice(3)) : [] }[typeSel.value] || [];
     $('#log-wrap').hidden = typeSel.value !== 'log';
     // 1.138.0: extra velden voor HTTP, DNS en MariaDB
     $('#http-x-wrap').hidden = typeSel.value !== 'http';
     $$('.http-body-x', form).forEach((x) => (x.hidden = !['POST', 'PUT'].includes($('[name=http_method]', form).value)));
     $('#dns-x-wrap').hidden = typeSel.value !== 'dns';
+    $('#mq-x-wrap').hidden = typeSel.value !== 'mailqueue';   // 1.419.0
     $('#db-x-wrap').hidden = !isDb;
     dbSel.disabled = !isDb;
     if (isDb) dbForm();

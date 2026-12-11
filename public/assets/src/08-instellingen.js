@@ -2905,7 +2905,7 @@ async function totpSetup(id, username) {
 let dbInfo = null;
 // ---------------------------------------------------------------- 💡 Nog niet bewaakt (1.95.0)
 const DISCOVER_KIND = { disk: () => '💾 ' + L('Disks'), smart: () => '💽 ' + L('Schijfgezondheid'), service: () => '⚙️ ' + L('Services'), container: () => '📦 ' + L('Containers'),
-  db: () => '🗄️ ' + L('Databases'), cert: () => '🔒 ' + L('Certificaten'), ups: () => '🔋 UPS', vpn: () => '🔐 VPN', ntp: () => '🕐 ' + L('Tijd'), port: () => '🌐 ' + L('Poorten') };
+  db: () => '🗄️ ' + L('Databases'), cert: () => '🔒 ' + L('Certificaten'), ups: () => '🔋 UPS', mailq: () => '✉️ ' + L('Mailwachtrij'), vpn: () => '🔐 VPN', ntp: () => '🕐 ' + L('Tijd'), port: () => '🌐 ' + L('Poorten') };
 async function discoverDialog(h) {
   let d;
   try { d = await api('discover', null, { id: h.id }); } catch (ex) { return toast(ex.message, 'err'); }

@@ -188,7 +188,7 @@ $confirm = static function (string $word) use ($user): void {
 $checkCols = static function (array $in, bool $dry = false) use ($user): array {   // $dry: alleen proberen (geen logboek)
             $type = $in['type'] ?? '';
             if (!in_array($type, ['ping', 'tcp', 'http', 'ssl', 'disk', 'service', 'cpu', 'ram', 'podman', 'container', 'log', 'ha', 'command', 'snmp', 'reboot', 'heartbeat', 'process', 'pve',
-                'dns', 'ntp', 'smart', 'ups', 'mysql', 'internet', 'domain', 'mqtt', 'vpn', 'truenas', 'path', 'traffic', 'shelly'], true)) {
+                'dns', 'ntp', 'smart', 'ups', 'mysql', 'internet', 'domain', 'mqtt', 'vpn', 'truenas', 'path', 'traffic', 'shelly', 'mailqueue'], true)) {
                 out(['error' => t('Ongeldig type')], 422);
             }
             // Commando-check: commando, verwacht antwoord, manier van vergelijken, time-out en status bij afwijking
@@ -558,6 +558,24 @@ $checkCols = static function (array $in, bool $dry = false) use ($user): array {
                 }
                 $options = $ho ? json_encode($ho, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
             }
+            // 1.419.0: mailwachtrij: welke mailserver (leeg = allemaal samen) en hoe oud de oudste mail mag zijn (minuten)
+            if ($type === 'mailqueue') {
+                if (!in_array($target, ['', 'postfix', 'axigen'], true)) {
+                    out(['error' => t('Kies Postfix, Axigen of leeg (alle mailservers samen)')], 422);
+                }
+                $age = [];
+                foreach (['age_warn' => 'mq_age_warn', 'age_crit' => 'mq_age_crit'] as $k => $f) {
+                    $v = trim((string) ($in[$f] ?? ''));
+                    if ($v !== '' && (!ctype_digit($v) || (int) $v < 1 || (int) $v > 10080)) {
+                        out(['error' => t('Leeftijd van de oudste mail: een aantal minuten (1 tot 10080)')], 422);
+                    }
+                    $age[$k] = $v === '' ? 0 : (int) $v;
+                }
+                if ($age['age_warn'] && $age['age_crit'] && $age['age_warn'] > $age['age_crit']) {
+                    out(['error' => t('Leeftijd van de oudste mail: warning moet eerder komen dan critical')], 422);
+                }
+                $options = json_encode($age);
+            }
             if ($type === 'dns') {
                 if (!preg_match('/^[A-Za-z0-9._-]{1,253}$/', $target)) {
                     out(['error' => t('Vul een naam in, bv. example.com')], 422);
@@ -636,7 +654,7 @@ $checkCols = static function (array $in, bool $dry = false) use ($user): array {
                 $in['name'] = ['overview' => 'Proxmox', 'guest' => $g ? ($g['kind'] === 'ct' ? '📦 ' : '🖥️ ') . ($g['name'] ?: "VM $target") : "VM $target",
                     'backups' => $target !== '' ? t('Back-up {id}', ['id' => $target]) : t('Proxmox-back-ups'), 'storage' => t('Proxmox-opslag') . ($target !== '' ? " $target" : ''), 'zfs' => 'ZFS'][$metric];
             }
-            $name = trim((string) ($in['name'] ?? '')) ?: ['ping' => 'Ping', 'tcp' => 'Poort', 'process' => t('Proces'), 'http' => 'HTTP', 'dns' => 'DNS', 'ntp' => t('Tijd'), 'smart' => t('Schijfgezondheid'), 'ups' => 'UPS', 'mysql' => (($in['db_engine'] ?? '') === 'pgsql' ? 'PostgreSQL' : 'MariaDB') . ($metric ? ' · ' . t(Db::LABELS[$metric] ?? $metric) : ''), 'domain' => $metric === 'mail' ? t('E-mailbeveiliging') : t('Domein'), 'mqtt' => 'MQTT', 'shelly' => 'Shelly', 'vpn' => $metric === 'wg' ? 'WireGuard' : 'Gluetun',
+            $name = trim((string) ($in['name'] ?? '')) ?: ['ping' => 'Ping', 'tcp' => 'Poort', 'process' => t('Proces'), 'http' => 'HTTP', 'dns' => 'DNS', 'ntp' => t('Tijd'), 'smart' => t('Schijfgezondheid'), 'ups' => 'UPS', 'mailqueue' => t('Mailwachtrij') . ($target !== '' ? ' ' . ucfirst($target) : ''), 'mysql' => (($in['db_engine'] ?? '') === 'pgsql' ? 'PostgreSQL' : 'MariaDB') . ($metric ? ' · ' . t(Db::LABELS[$metric] ?? $metric) : ''), 'domain' => $metric === 'mail' ? t('E-mailbeveiliging') : t('Domein'), 'mqtt' => 'MQTT', 'shelly' => 'Shelly', 'vpn' => $metric === 'wg' ? 'WireGuard' : 'Gluetun',
                 'truenas' => ['alerts' => t('TrueNAS-meldingen'), 'tasks' => t('TrueNAS-taken'), 'apps' => t('TrueNAS-apps'), 'update' => t('TrueNAS-update'), 'temp' => t('Schijftemperatuur')][$metric] ?? 'TrueNAS', 'ssl' => 'Certificaat', 'disk' => 'Disk', 'service' => 'Service', 'podman' => 'Podman',
                 'container' => '📦', 'cpu' => 'CPU', 'ram' => 'RAM', 'log' => 'Log', 'command' => 'Commando', 'reboot' => t('Herstart'), 'heartbeat' => 'Heartbeat', 'snmp' => t(SnmpMonitor::METRICS[$metric]['label'] ?? 'SNMP'),
                 'ha' => ['backup' => 'HA back-up', 'integrations' => 'HA integraties', 'repairs' => 'HA systeemstatus', 'reboot' => 'HA OS herstart',

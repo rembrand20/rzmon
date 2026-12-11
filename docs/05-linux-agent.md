@@ -989,7 +989,7 @@ opstarttijd, poorten, diensten (met details en extra tests), certificaten en pro
 Ook Updates doet hij: eens per uur welke updates er klaarstaan, en installeren als je daar in *Updates* om vraagt
 (alleen het vaste commando van de pakketbeheerder, nooit een herstart, nooit op TrueNAS, niet met `COMMANDS=0`).
 Verder stuurt hij de softwarelijst voor *Kwetsbaarheden* (één keer per dag, of als er iets geïnstalleerd is), de
-stand van de klok voor de check *Tijd*, de schijfgezondheid (SMART), de UPS en de metingen van pad-checks (met de
+stand van de klok voor de check *Tijd*, de schijfgezondheid (SMART), de UPS, de mailwachtrij en de metingen van pad-checks (met de
 doorvoertest via iperf3). Commando-checks voert hij uit zoals de bash-agent (kale omgeving, time-out, standaard als
 `nobody`; `COMMANDS=0` op de server blokkeert ze), maar pas als hij het werk doet: in de proef niet, anders zou elk
 commando twee keer lopen. Hetzelfde geldt voor logs: log-checks, logs verzamelen, logs vinden en een map doorbladeren

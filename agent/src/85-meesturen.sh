@@ -143,6 +143,40 @@ if [ "$HA_MODE" = 0 ] && command -v upsc >/dev/null 2>&1; then
     done
     [ -n "$ups_json" ] && ups_json="[${ups_json%,}]"
 fi
+# Mailwachtrij (agent 1.131.0): Postfix (postqueue) en Axigen (de bestanden S* in de wachtrijmap). Alleen tellen en de
+# leeftijd van de oudste mail; nooit inhoud of adressen.
+mailq_json=""
+if [ "$HA_MODE" = 0 ]; then
+    mq_now=$(date +%s)
+    if command -v postqueue >/dev/null 2>&1; then
+        if mq_out=$(timeout 10 postqueue -j 2>/dev/null); then
+            mailq_json+=$(awk -v now="$mq_now" '
+                /"queue_name"/ { n++; if ($0 ~ /"queue_name": *"deferred"/) d++
+                    if (match($0, /"arrival_time": *[0-9]+/)) { t = substr($0, RSTART, RLENGTH); sub(/.*: */, "", t); if (o == "" || t + 0 < o) o = t + 0 } }
+                END { printf "{\"name\":\"postfix\",\"n\":%d,\"deferred\":%d,\"oldest\":%s},", n, d, o == "" ? "null" : (now - o < 0 ? 0 : now - o) }' <<<"$mq_out")
+        elif mq_out=$(timeout 10 postqueue -p 2>/dev/null | tail -n 1); then
+            # Oudere Postfix (zonder -j): alleen het aantal uit de laatste regel
+            case "$mq_out" in
+                *"is empty"*) mailq_json+='{"name":"postfix","n":0,"deferred":null,"oldest":null},' ;;
+                *Request*) mailq_json+="{\"name\":\"postfix\",\"n\":$(sed -n 's/.* in \([0-9][0-9]*\) Request.*/\1/p' <<<"$mq_out" | head -n 1 | tr -dc '0-9' | sed 's/^$/0/'),\"deferred\":null,\"oldest\":null}," ;;
+                *) mailq_json+='{"name":"postfix","n":null,"err":"noread"},' ;;
+            esac
+        else
+            mailq_json+='{"name":"postfix","n":null,"err":"noread"},'
+        fi
+    fi
+    mq_ax=/var/opt/axigen/queue
+    if [ -d "$mq_ax" ]; then
+        if mq_out=$(timeout 10 find "$mq_ax" -maxdepth 3 -type f -name 'S*' -printf '%T@\n' 2>/dev/null); then
+            mailq_json+=$(awk -v now="$mq_now" '
+                NF { n++; t = int($1); if (o == "" || t < o) o = t }
+                END { printf "{\"name\":\"axigen\",\"n\":%d,\"deferred\":null,\"oldest\":%s},", n, o == "" ? "null" : (now - o < 0 ? 0 : now - o) }' <<<"$mq_out")
+        else
+            mailq_json+='{"name":"axigen","n":null,"err":"noaccess"},'
+        fi
+    fi
+    [ -n "$mailq_json" ] && mailq_json="[${mailq_json%,}]"
+fi
 # WireGuard (agent 1.75.0): per peer de laatste handshake (seconden geleden, -1 = nog nooit), verkeer en endpoint.
 # Alleen als root (wg show heeft root nodig) en alleen tunnels die deze server zelf heeft (niet die in een container).
 wg_json=""

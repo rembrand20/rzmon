@@ -2084,7 +2084,7 @@ const glowHost = (h) => +h.enabled && h.checks.some((c) => +c.enabled && !c.main
 
 /** Volgorde voor "de 3 belangrijkste checks": eerst wat stuk is, dan checks met een meetwaarde, in deze volgorde */
 const KEY_RANK = ['internet:down', 'internet:up', 'internet:ping', 'cpu', 'ram', 'disk', 'internet:resp', 'ping', 'http', 'tcp', 'dns', 'mysql', 'ntp',
-  'container', 'snmp', 'pve', 'truenas', 'ha', 'ups', 'smart', 'process', 'service', 'ssl', 'heartbeat', 'log', 'command', 'reboot'];
+  'container', 'snmp', 'pve', 'truenas', 'ha', 'ups', 'mailqueue', 'smart', 'process', 'service', 'ssl', 'heartbeat', 'log', 'command', 'reboot'];
 const keyKind = (c) => (c.type === 'internet' ? 'internet:' + (c.metric || '') : c.type);
 function keyChecks(h, n = 3) {
   const on = h.checks.filter((c) => +c.enabled && !c.maintenance);

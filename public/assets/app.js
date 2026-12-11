@@ -76,6 +76,8 @@ const TYPES = {
   ntp:     { label: L('Tijd (NTP)'), target: L('NTP-server (optioneel)'), unit: 'ms', warn: 100, crit: 1000, ph: L('leeg = klok van deze server'), help: L('Loopt de klok goed? Op een server met de agent: de klok van die server (chrony of systemd-timesyncd), niet gesynchroniseerd = WARNING. Of vul een NTP-server in (bv. je router): dan vraagt RzSense die zelf. De waarde is de afwijking in ms.') },
   smart:   { label: L('Schijfgezondheid (SMART)'), target: L('Schijf'), unit: '°C', warn: 55, crit: 65, ph: L('leeg = alle schijven'), help: L('Via de agent en smartctl (smartmontools): de gezondheidstest, de temperatuur (de drempels hierboven), slijtage van SSD\'s en NVMe (80% = WARNING, 90% = CRITICAL) en vervangen of twijfelachtige sectoren (WARNING). Schijven in slaapstand worden niet wakker gemaakt. Agent 1.70.0 of nieuwer.') },
   ups:     { label: L('UPS (NUT)'), target: L('UPS'), unit: '%', warn: 50, crit: 20, low: true, ph: L('leeg = de eerste'), help: L('Via de agent en NUT (upsc) op de server waar de UPS aan hangt: op de batterij = WARNING, batterij bijna leeg = CRITICAL, en de lading met de drempels hierboven. In het bericht de resterende tijd en de belasting. Agent 1.70.0 of nieuwer.') },
+  // 1.419.0: mailwachtrij van Postfix en Axigen
+  mailqueue: { label: L('Mailwachtrij (Postfix, Axigen)'), target: L('Mailserver'), unit: 'mails', warn: 20, crit: 100, ph: L('leeg = alle mailservers samen'), help: L('Via de agent: hoeveel mails er in de wachtrij van Postfix of Axigen staan (de drempels hierboven) en hoe oud de oudste is. Blijven mails hangen, dan zie je dat hier voordat iemand belt. Postfix lukt als gewone gebruiker; voor Axigen moet de agent als root draaien. Agent 1.131.0 of nieuwer.') },
   mysql:   { label: L('Database (MariaDB, MySQL, PostgreSQL)'), target: L('Adres[:poort]'), unit: 'ms', warn: 500, crit: 2000, ph: L('leeg = adres van de server (poort 3306 of 5432)'), help: L('Bewaakt een database echt van binnen: verbindingen, lopende en trage query\'s, cache, replicatie, grootte en (PostgreSQL) vacuum. Kies het overzicht (alles in één check) of één waarde met eigen drempels en grafiek. Op een server met de agent leest de agent de database lokaal uit, zonder dat hij open op het netwerk hoeft. Alleen lezen; het wachtwoord gaat nooit terug naar de browser.') },
   // 1.170.0: domein, MQTT-broker en VPN
   domain:  { label: L('Domein (verloopdatum of e-mail)'), target: L('Domein'), unit: 'dagen', warn: 30, crit: 14, low: true, ph: 'example.nl', help: L('Wanneer verloopt je domein? RzSense vraagt het hooguit twee keer per dag op bij de registry (RDAP, de opvolger van WHOIS). Sommige registries, zoals die van .nl, publiceren geen verloopdatum: dan controleert RzSense of het domein nog geregistreerd en actief is (status als opheffing of quarantaine = CRITICAL).') },
@@ -4386,7 +4388,7 @@ const glowHost = (h) => +h.enabled && h.checks.some((c) => +c.enabled && !c.main
 
 /** Volgorde voor "de 3 belangrijkste checks": eerst wat stuk is, dan checks met een meetwaarde, in deze volgorde */
 const KEY_RANK = ['internet:down', 'internet:up', 'internet:ping', 'cpu', 'ram', 'disk', 'internet:resp', 'ping', 'http', 'tcp', 'dns', 'mysql', 'ntp',
-  'container', 'snmp', 'pve', 'truenas', 'ha', 'ups', 'smart', 'process', 'service', 'ssl', 'heartbeat', 'log', 'command', 'reboot'];
+  'container', 'snmp', 'pve', 'truenas', 'ha', 'ups', 'mailqueue', 'smart', 'process', 'service', 'ssl', 'heartbeat', 'log', 'command', 'reboot'];
 const keyKind = (c) => (c.type === 'internet' ? 'internet:' + (c.metric || '') : c.type);
 function keyChecks(h, n = 3) {
   const on = h.checks.filter((c) => +c.enabled && !c.maintenance);
@@ -7110,7 +7112,7 @@ function checkForm(c, h, preset = {}, tpl = null) {
   const quietOwn = quietOf(c);
   const cmdCfg = (() => { try { return JSON.parse(c.command || '{}') || {}; } catch (e) { return {}; } })();
   const allowed = (h.mode === 'remote' ? ['ping', 'tcp', 'http', 'ssl', 'dns', 'ntp', 'mysql', 'domain', 'mqtt', 'vpn', 'snmp', 'heartbeat', 'internet', 'traffic', 'shelly']
-    : Object.keys(TYPES).filter((k) => h.mode === 'agent' || !['podman', 'container', 'log', 'ha', 'command', 'pve', 'truenas', 'smart', 'ups', 'path'].includes(k))
+    : Object.keys(TYPES).filter((k) => h.mode === 'agent' || !['podman', 'container', 'log', 'ha', 'command', 'pve', 'truenas', 'smart', 'ups', 'path', 'mailqueue'].includes(k))
       .filter((k) => k !== 'pve' || isPveHost(h) || c?.type === 'pve')
       .filter((k) => k !== 'truenas' || isTnHost(h) || c?.type === 'truenas')   // 1.174.0
       .filter((k) => k !== 'reboot' || h.mode !== 'remote' || c?.type === 'reboot')
@@ -7239,6 +7241,13 @@ function checkForm(c, h, preset = {}, tpl = null) {
           <label>${L('JSON-veld')} <span class="hint">${L('(optioneel, bv. status of data.0.ok)')}</span><input name="http_json" class="mono" maxlength="100" value="${esc(opts.json || '')}"></label>
           <label>${L('met waarde')} <input name="http_json_value" class="mono" maxlength="200" value="${esc(opts.json_value || '')}" placeholder="ok"></label>
         </div>
+      </div>
+      <div id="mq-x-wrap" hidden>
+        <div class="row2">
+          <label>${L('Oudste mail: warning na')} <span class="hint">${L('(minuten)')}</span><input name="mq_age_warn" type="number" min="1" max="10080" value="${esc(c.type === 'mailqueue' && opts.age_warn !== undefined ? (opts.age_warn || '') : 30)}" placeholder="30"></label>
+          <label>${L('critical na')} <span class="hint">${L('(minuten)')}</span><input name="mq_age_crit" type="number" min="1" max="10080" value="${esc(c.type === 'mailqueue' && opts.age_crit !== undefined ? (opts.age_crit || '') : 240)}" placeholder="240"></label>
+        </div>
+        <p class="hint">${L('Leeg = niet op leeftijd letten. De drempels hierboven gaan over het aantal mails.')}</p>
       </div>
       <div id="dns-x-wrap" hidden>
         <div class="row2">
@@ -7722,20 +7731,21 @@ function checkForm(c, h, preset = {}, tpl = null) {
     $('#test-expect-wrap').hidden = tt !== 'url';
     $('[name=test_target]', form).placeholder = tt === 'port' ? L('8080 of localhost:8080') : 'http://localhost:8080/health';
     $('[name=test_target]', form).required = deep && !!tt;
-    $('[name=target]', form).required = !!t.target && !['http', 'ssl', 'ntp', 'smart', 'ups', 'mysql', 'mqtt', 'vpn', 'traffic', 'shelly'].includes(typeSel.value);   // 1.247.5: traffic leeg = adres van de server
+    $('[name=target]', form).required = !!t.target && !['http', 'ssl', 'ntp', 'smart', 'ups', 'mysql', 'mqtt', 'vpn', 'traffic', 'shelly', 'mailqueue'].includes(typeSel.value);   // 1.247.5: traffic leeg = adres van de server
     $('[name=target]', form).disabled = !t.target;   // niet meesturen als er geen doel is (bv. HA-checks zonder doel)
     const haLogs = ['ha:host', 'ha:core', 'ha:supervisor', ...svcs.filter((x) => x.startsWith('addon:')).map((x) => `ha:${x}`)];
     const usbs = h.metrics.filter((m) => m.startsWith('usb:')).map((m) => m.slice(4));
     const list = isHa && haSel.value === 'usb' ? usbs
       : isPve ? h.metrics.filter((m) => m.startsWith(pveSel.value === 'storage' ? 'pves:' : 'pveg:')).map((m) => m.slice(5))
       : { disk: disks, service: svcs, ssl: certs, container: containers, log: isHaHost(h) ? haLogs : LOG_SOURCES,
-        smart: h.metrics.filter((m) => m.startsWith('smart:')).map((m) => m.slice(6)), ups: h.metrics.filter((m) => m.startsWith('ups:')).map((m) => m.slice(4)),
+        smart: h.metrics.filter((m) => m.startsWith('smart:')).map((m) => m.slice(6)), ups: h.metrics.filter((m) => m.startsWith('ups:')).map((m) => m.slice(4)), mailqueue: h.metrics.filter((m) => m.startsWith('mailq:')).map((m) => m.slice(6)),
         vpn: vpnSel.value === 'wg' ? h.metrics.filter((m) => m.startsWith('wg:')).map((m) => m.slice(3)) : [] }[typeSel.value] || [];
     $('#log-wrap').hidden = typeSel.value !== 'log';
     // 1.138.0: extra velden voor HTTP, DNS en MariaDB
     $('#http-x-wrap').hidden = typeSel.value !== 'http';
     $$('.http-body-x', form).forEach((x) => (x.hidden = !['POST', 'PUT'].includes($('[name=http_method]', form).value)));
     $('#dns-x-wrap').hidden = typeSel.value !== 'dns';
+    $('#mq-x-wrap').hidden = typeSel.value !== 'mailqueue';   // 1.419.0
     $('#db-x-wrap').hidden = !isDb;
     dbSel.disabled = !isDb;
     if (isDb) dbForm();
@@ -17796,7 +17806,7 @@ async function totpSetup(id, username) {
 let dbInfo = null;
 // ---------------------------------------------------------------- 💡 Nog niet bewaakt (1.95.0)
 const DISCOVER_KIND = { disk: () => '💾 ' + L('Disks'), smart: () => '💽 ' + L('Schijfgezondheid'), service: () => '⚙️ ' + L('Services'), container: () => '📦 ' + L('Containers'),
-  db: () => '🗄️ ' + L('Databases'), cert: () => '🔒 ' + L('Certificaten'), ups: () => '🔋 UPS', vpn: () => '🔐 VPN', ntp: () => '🕐 ' + L('Tijd'), port: () => '🌐 ' + L('Poorten') };
+  db: () => '🗄️ ' + L('Databases'), cert: () => '🔒 ' + L('Certificaten'), ups: () => '🔋 UPS', mailq: () => '✉️ ' + L('Mailwachtrij'), vpn: () => '🔐 VPN', ntp: () => '🕐 ' + L('Tijd'), port: () => '🌐 ' + L('Poorten') };
 async function discoverDialog(h) {
   let d;
   try { d = await api('discover', null, { id: h.id }); } catch (ex) { return toast(ex.message, 'err'); }
