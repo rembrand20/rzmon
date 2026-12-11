@@ -10,7 +10,7 @@ mkdir -p "$work/t" "$work/k"
 fn() { awk -v n="$1" '$0 ~ "^" n "\\(\\) \\{" {f=1} f{print} f&&/^\}/{exit}' agent/rzmon-agent.sh; }
 bad=""
 # Het stuk uit 90-versturen dat het aantal en het rapportveld bepaalt, en het stuk uit 25-versleuteling met het adres
-sed -n '/^# Agent 1.124.0: de reserve-RzSense pas na een aantal mislukte rapporten/,/^payload=/p' agent/rzmon-agent.sh | sed '$d' >"$work/turn.sh"
+sed -n '/^# Agent 1.124.0: de reserve-RzSense pas na een aantal mislukte rapporten/,/^\(pki_json=""\|payload=\)/p' agent/rzmon-agent.sh | sed '$d' >"$work/turn.sh"
 # shellcheck disable=SC2016
 sed -n '/^rsv_conf=\${MONITOR_URL_RESERVE-}/,/^elif \[ -r "\$k_dir\/reserve" \]/p' agent/rzmon-agent.sh >"$work/url.sh"
 grep -q 'rsv_turn()' "$work/turn.sh" && grep -q 'rsv_conf=' "$work/url.sh" || { echo "✘ reserve: de stukken uit de agent niet gevonden"; exit 1; }
