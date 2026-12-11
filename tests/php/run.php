@@ -7119,5 +7119,137 @@ ok(Monitor::acknowledge($akId, 'ci') && (int) q('SELECT ack_status FROM checks W
 q('DELETE FROM alerts WHERE check_id = ?', [$akId]);
 q('DELETE FROM hosts WHERE id = ?', [$akHost]);
 
+section('RzPKI: root, aanvragen, agents en mTLS');
+$pkCnf = tempnam(sys_get_temp_dir(), 'pkcnf');
+file_put_contents($pkCnf, "[req]\ndistinguished_name = dn\n[dn]\n[ca]\nbasicConstraints = critical, CA:TRUE\nkeyUsage = critical, keyCertSign, cRLSign\n"
+    . "[srv]\nbasicConstraints = CA:FALSE\nextendedKeyUsage = serverAuth, clientAuth\nsubjectAltName = IP:192.0.2.10\n[cli]\nbasicConstraints = CA:FALSE\nextendedKeyUsage = clientAuth\n");
+$pkKey = static fn() => openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+$pkSign = static function ($csr, $caCrt, $caKey, string $ext) use ($pkCnf): string {
+    $x = openssl_csr_sign($csr, $caCrt, $caKey, 30, ['config' => $pkCnf, 'x509_extensions' => $ext, 'digest_alg' => 'sha256'], random_int(1, PHP_INT_MAX));
+    openssl_x509_export($x, $o);
+    return $o;
+};
+$rKey = $pkKey();
+$rootPem = $pkSign(openssl_csr_new(['commonName' => 'CI Root'], $rKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), null, $rKey, 'ca');
+$iKey = $pkKey();
+$interPem = $pkSign(openssl_csr_new(['commonName' => 'CI Inter'], $iKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), $rootPem, $rKey, 'ca');
+$pkOld = [];
+foreach (['pki_url', 'pki_token', 'pki_root', 'pki_state', 'pki_mtls', 'pki_agent_ca', 'pki_fallback', 'pki_server'] as $k) {
+    $pkOld[$k] = setting($k, null);
+}
+$r = Pki::checkRoot($rootPem);
+ok($r['fp'] === Pki::fp($rootPem) && strlen($r['fp']) === 64, 'root: vingerafdruk (SHA-256)');
+$thrown = static function (callable $f): bool {
+    try {
+        $f();
+    } catch (InvalidArgumentException) {
+        return true;
+    }
+    return false;
+};
+ok($thrown(static fn() => Pki::checkRoot($interPem)) && $thrown(static fn() => Pki::checkRoot($rootPem . $interPem)), 'root: tussencertificaat of twee certificaten worden geweigerd');
+$sv = Pki::save(['url' => 'https://pki.ci.lan', 'token' => 'rzp_' . str_repeat('a', 30), 'root' => $rootPem], 'ci');
+ok(!empty($sv['confirm']) && $sv['confirm']['fp'] === $r['fp'] && Pki::root() === '', 'root: eerst de vingerafdruk laten bevestigen');
+$sv = Pki::save(['root' => $rootPem, 'root_fp' => $r['fp']], 'ci');
+ok($sv['ok'] && Pki::rootFp() === $r['fp'] && Pki::on(), 'root: opgeslagen na bevestigen; koppeling compleet');
+ok(!Pki::save(['url' => 'http://pki.ci.lan'], 'ci')['ok'] && !Pki::save(['token' => 'geheim'], 'ci')['ok'], 'adres moet https zijn, token begint met rzp_');
+ok(SettingsMeta::isSecret('pki_token'), 'de token is een geheim (niet naar de browser of de export)');
+save_setting('pki_state', (string) json_encode(['inter' => $interPem]));
+[$kp, $csr] = Pki::keyAndCsr('rzsense.ci', ['rzsense.ci', '192.0.2.10']);
+$csrSubj = openssl_csr_get_subject($csr, false);
+ok(($csrSubj['commonName'] ?? '') === 'rzsense.ci' && Pki::pin($csr) === Pki::pin($kp) && Pki::pin($csr) !== '', 'aanvraag: naam en sleutel kloppen');
+$leaf = $pkSign($csr, $interPem, $iKey, 'srv');
+ok(Pki::verify($leaf, $interPem, false, X509_PURPOSE_SSL_SERVER) === null, 'servercertificaat van RzPKI: goedgekeurd via het tussencertificaat');
+$oKey = $pkKey();
+$other = $pkSign(openssl_csr_new(['commonName' => 'x'], $oKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), null, $oKey, 'srv');
+ok(Pki::verify($other, '') !== null, 'zelf ondertekend certificaat: afgekeurd');
+save_setting('pki_fallback', '1');
+ok(Pki::caSpec('sha256//AAA') === 'ca:' . $r['fp'] . ';sha256//AAA', 'controle voor de agents: root met terugval');
+save_setting('pki_fallback', '0');
+ok(Pki::caSpec('sha256//AAA') === 'ca:' . $r['fp'], 'zonder terugval: alleen de root');
+$ap = "<VirtualHost *:443>\n    SSLEngine on\n    SSLCertificateFile /a.crt\n    SSLCertificateKeyFile /a.key\n</VirtualHost>\n";
+$ap2 = (string) Pki::apacheBlock($ap, '/etc/pki/rzsense/rzpki-ca.pem');
+ok(str_contains($ap2, "    SSLVerifyClient optional\n") && str_contains($ap2, 'SetEnv RZ_PKI 1') && Pki::apacheBlock($ap2, '/etc/pki/rzsense/rzpki-ca.pem') === $ap2
+    && Pki::apacheBlock($ap2, null) === $ap && Pki::apacheBlock("<VirtualHost *:80>\n</VirtualHost>\n", '/x') === null, 'Apache: blok erin, één keer, en er weer uit');
+// Agent: sleutel, aanvraag, certificaat
+save_setting('pki_mtls', 'measure');
+q("INSERT INTO hosts (name, address, mode) VALUES ('ci-pki', '192.0.2.20', 'agent')");
+$pkH = q('SELECT * FROM hosts WHERE id = ?', [(int) db()->lastInsertId()])->fetch();
+$pkId = (int) $pkH['id'];
+$resp = Pki::fromAgent($pkH, ['pki' => ['v' => 1, 'ca' => 'none', 'ca_fp' => '', 'cert_fp' => '', 'key' => '', 'csr' => '']], true);
+ok(($resp['pki_ca'] ?? '') === Pki::root() && ($resp['pki_want']['cn'] ?? '') === 'rzsense-agent-' . $pkId, 'agent zonder certificaat: krijgt de root en het verzoek om een sleutel');
+ok(Pki::fromAgent($pkH, ['pki' => ['v' => 1]], false) === [], 'onversleuteld: niets');
+$aKey = $pkKey();
+openssl_csr_export(openssl_csr_new(['commonName' => 'rzsense-agent-' . $pkId], $aKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), $aCsr);
+openssl_csr_export(openssl_csr_new(['commonName' => 'rzsense-agent-999'], $aKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), $badCsr);
+$aPin = Pki::pin($aCsr);
+ok(Pki::takeCsr($pkH, $badCsr, $aPin, []) === 'naam' && Pki::takeCsr($pkH, $aCsr, 'X' . substr($aPin, 1), []) === 'sleutel', 'aanvraag met een andere naam of sleutel: geweigerd');
+$resp = Pki::fromAgent($pkH, ['pki' => ['v' => 1, 'ca' => 'ok', 'ca_fp' => $r['fp'], 'cert_fp' => '', 'key' => $aPin, 'csr' => $aCsr]], true);
+ok(!isset($resp['pki_ca']) && !isset($resp['pki_want']) && (AgentData::get($pkId, 'pki_csr')['pin'] ?? '') === $aPin, 'aanvraag van de agent staat klaar voor RzPKI');
+$GLOBALS['pki_api_fake'] = static function (string $m, string $path, ?array $body) use ($interPem, $iKey, $pkSign): array {
+    $crt = $pkSign((string) $body['csr'], $interPem, $iKey, 'cli');
+    return ['code' => 201, 'data' => ['id' => 5, 'status' => 'issued', 'certificate' => $crt, 'chain' => $interPem], 'error' => ''];
+};
+Pki::agentCron();
+$pkC = AgentData::get($pkId, 'pki_cert') ?? [];
+ok(($pkC['issued']['pin'] ?? '') === $aPin && count($pkC['certs'] ?? []) === 1 && AgentData::raw($pkId, 'pki_csr') === null, 'RzPKI gaf het certificaat: bewaard bij de server');
+$resp = Pki::fromAgent($pkH, ['pki' => ['v' => 1, 'ca' => 'ok', 'ca_fp' => $r['fp'], 'cert_fp' => '', 'key' => $aPin, 'csr' => $aCsr]], true);
+ok(str_starts_with((string) ($resp['pki_cert'] ?? ''), '-----BEGIN CERTIFICATE-----'), 'de agent krijgt het certificaat bij het volgende rapport');
+$cFp = (string) $pkC['issued']['fp'];
+$resp = Pki::fromAgent($pkH, ['pki' => ['v' => 1, 'ca' => 'ok', 'ca_fp' => $r['fp'], 'cert_fp' => $cFp, 'key' => '', 'csr' => '']], true);
+ok($resp === [], 'geïnstalleerd: niets meer te sturen');
+// mTLS
+$srv = ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'SUCCESS', 'SSL_CLIENT_CERT' => rawurlencode((string) $pkC['issued']['pem'])];
+ok(Pki::mtls($pkH, $srv) === null && (AgentData::get($pkId, 'pki_mtls')['r'] ?? '') === 'ok', 'mTLS meten: het juiste certificaat (ook zoals nginx het doorgeeft)');
+save_setting('pki_mtls', 'enforce');
+save_setting('pki_state', (string) json_encode(Pki::state() + ['web' => ['state' => 'ok']]));
+ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'NONE']) !== null, 'mTLS controleren: zonder certificaat geweigerd');
+ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'SUCCESS', 'SSL_CLIENT_CERT' => $other]) !== null, 'mTLS controleren: certificaat van iets anders geweigerd');
+ok(Pki::mtls($pkH, $srv) === null && Pki::mtls($pkH, ['SSL_CLIENT_VERIFY' => 'NONE']) === null, 'mTLS controleren: goed certificaat, of niet via de poort van het eigen certificaat: door');
+q("DELETE FROM agent_data WHERE host_id = ? AND metric = 'pki'", [$pkId]);
+ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'NONE']) === null, 'mTLS controleren: pas als de agent het certificaat heeft (geen buitensluiten)');
+// Servercertificaat: aanvragen, als eigen certificaat neerzetten, vernieuwen na 2/3
+$pkDir = sys_get_temp_dir() . '/rzpki-ci-' . bin2hex(random_bytes(4));
+$GLOBALS['sm_config']['certs_dir'] = "$pkDir/certs";
+$GLOBALS['sm_config']['pki_dir'] = "$pkDir/pki";
+$pkAgentsOld = setting('cert_agents', 'own');
+save_setting('pki_server', '1');
+save_setting('pki_state', (string) json_encode(['inter' => $interPem]));
+$GLOBALS['pki_api_fake'] = static function (string $m, string $path, ?array $body) use ($interPem, $iKey, $pkSign): array {
+    return ['code' => 201, 'data' => ['id' => 6, 'status' => 'issued', 'certificate' => $pkSign((string) $body['csr'], $interPem, $iKey, 'srv'), 'chain' => $interPem], 'error' => ''];
+};
+Pki::serverCron(true);
+$pkSv = Pki::state()['server'] ?? [];
+$pkRow = !empty($pkSv['cert']) ? Certs::row((int) $pkSv['cert']) : null;
+ok($pkRow && str_starts_with((string) $pkRow['label'], 'RzPKI') && $pkRow['state'] === 'ready' && !is_file("$pkDir/pki/server.key"), 'servercertificaat: ontvangen, neergezet als eigen certificaat, wachtende sleutel weg');
+ok(Pki::serverNeed(null) === 'nieuw' && Pki::serverNeed(['not_before' => date('Y-m-d H:i:s', time() - 70 * 86400), 'not_after' => date('Y-m-d H:i:s', time() + 30 * 86400), 'names' => '[]']) === 'vernieuwen',
+    'servercertificaat: nieuw als er geen is, vernieuwen na 2/3 van de looptijd');
+$GLOBALS['pki_api_fake'] = static fn() => ['code' => 201, 'data' => ['id' => 7, 'status' => 'pending'], 'error' => ''];
+$pkS = Pki::state();
+$pkS['server'] = ['old' => []];
+save_setting('pki_state', (string) json_encode($pkS));
+Pki::serverCron(true);
+ok((int) (Pki::state()['server']['req'] ?? 0) === 7 && is_file("$pkDir/pki/server.key") && (fileperms("$pkDir/pki/server.key") & 0777) === 0600, 'wacht op goedkeuring in RzPKI: de sleutel wacht (alleen voor RzSense leesbaar)');
+if ($pkRow) {
+    Certs::delete((int) $pkRow['id'], 'ci');
+}
+save_setting('cert_agents', (string) $pkAgentsOld);
+unset($GLOBALS['sm_config']['certs_dir'], $GLOBALS['sm_config']['pki_dir']);
+@unlink("$pkDir/pki/server.key");
+@rmdir("$pkDir/pki");
+@rmdir("$pkDir/certs");
+@rmdir($pkDir);
+unset($GLOBALS['pki_api_fake']);
+q('DELETE FROM agent_data WHERE host_id = ?', [$pkId]);
+q('DELETE FROM hosts WHERE id = ?', [$pkId]);
+foreach ($pkOld as $k => $v) {
+    if ($v === null) {
+        q('DELETE FROM settings WHERE name = ?', [$k]);
+    } else {
+        save_setting($k, (string) $v);
+    }
+}
+@unlink($pkCnf);
+
 echo "\n" . ($fails ? "✘ $fails van $n mislukt\n" : "✔ alle $n tests geslaagd\n");
 exit($fails ? 1 : 0);

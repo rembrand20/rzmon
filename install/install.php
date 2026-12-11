@@ -296,8 +296,8 @@ if (($argv[1] ?? '') === '--renew-cert') {
         $by = mb_substr((string) preg_replace('/[^\w.@-]/u', '', (string) ($d['by'] ?? '')), 0, 64) ?: 'webinterface';
         $what = in_array($d['action'] ?? '', ['renew', 'prepare', 'activate', 'share', 'shared'], true) ? $d['action'] : 'renew';
         // 1.388.0: eigen certificaten (Instellingen → Certificaten): neerzetten, verwijderen, koppelen
-        if (in_array($d['action'] ?? '', ['cert_install', 'cert_delete', 'cert_admin', 'cert_agents'], true)) {
-            $r = Certs::helper((string) $d['action'], $d, $by);
+        if (in_array($d['action'] ?? '', ['cert_install', 'cert_delete', 'cert_admin', 'cert_agents', 'pki_web'], true)) {
+            $r = $d['action'] === 'pki_web' ? Pki::helperWeb($by) : Certs::helper((string) $d['action'], $d, $by);   // 1.421.0: RzPKI (mTLS) in Apache
             $file = Installer::HELPER_DIR . '/cert.result';
             file_put_contents($file, json_encode($r + ['nonce' => $nonce]));
             @chmod($file, 0640);
@@ -306,6 +306,10 @@ if (($argv[1] ?? '') === '--renew-cert') {
             }
             exit(!empty($r['ok']) ? 0 : 1);
         }
+    }
+    if (in_array('--pki-web', $argv, true)) {   // 1.421.0: RzPKI (mTLS) in de webserver zetten, in de terminal
+        $r = Pki::helperWeb($by);
+        exit($r['ok'] ? "Webserver: ok\n" : "Webserver: {$r['error']}\n");
     }
     if (in_array('--apply-certs', $argv, true)) {   // 1.388.0: de koppelingen van Certificaten toepassen in de terminal
         $a = Certs::applyAdmin($by);

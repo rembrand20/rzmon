@@ -240,6 +240,59 @@ de Active.
 Zonder hulpdienst kan koppelen alleen in de terminal: `sudo php /var/www/rzmon/install/install.php --renew-cert
 --apply-certs`.
 
+### RzPKI: certificaten van je eigen PKI
+
+Heb je [RzPKI](https://github.com/rembrand20/RzPKI), dan kan RzSense de certificaten voor de verbinding met de agents
+daar halen. Dat staat op de kaart **RzPKI**, onder het overzicht bij *Instellingen → Toegang tot RzSense → Certificaten
+(SSL/TLS)*.
+
+**Koppelen.**
+
+1. Maak in RzPKI een **API-token** (*Tokens*). Met *automatisch goedkeuren* gaan aanvragen vanzelf; zonder wachten ze in
+   RzPKI tot iemand ze goedkeurt (RzSense kijkt elke paar minuten).
+2. Vul het **adres van RzPKI** in (`https://…`, zoals je het in de browser opent) en de token. De token wordt als geheim
+   bewaard: hij gaat nooit naar de browser of de export van de instellingen.
+3. Plak het **rootcertificaat van RzPKI** en klik op **Opslaan**. RzSense laat de naam en de SHA-256-vingerafdruk zien:
+   vergelijk die met RzPKI en bevestig alleen als hij klopt. RzSense haalt de root nooit zelf ongecontroleerd op; alle
+   verbindingen met RzPKI controleren het certificaat met deze root.
+4. **Verbinding testen** laat zien als wie de token werkt, of hij zelf goedkeurt, en of RzPKI dezelfde root gebruikt.
+
+De sjablonen staan standaard op *web* (servercertificaat) en *client* (clientcertificaat); pas ze aan als je in RzPKI
+andere namen gebruikt.
+
+**Servercertificaat via RzPKI.** RzSense maakt zelf een sleutel en vraagt een certificaat aan voor zijn hostnaam, het
+beheeradres, de Basis-URL en al zijn **IP-adressen** (de agents bereiken RzSense op het IP-adres). Het komt in het
+overzicht als *RzPKI …* en wordt aan de agents gekoppeld zoals een eigen certificaat: eerst krijgen alle agents de
+nieuwe vingerafdruk, dan wisselt RzSense. Na twee derde van de looptijd vraagt RzSense vanzelf een nieuw aan; het oude
+wordt opgeruimd zodra het nergens meer aan gekoppeld is. **Servercertificaat nu aanvragen** doet het meteen. De sleutel
+verlaat de server nooit.
+
+**Agents controleren RzSense met de root.** Staat dit aan en is het certificaat dat de agents zien van RzPKI, dan krijgen
+de agents de root (versleuteld) en controleren ze het certificaat van RzSense daarmee, op naam of IP-adres. In de Agent
+Manager staat dan 🏛️ bij het adres. Met **Terugval op de vingerafdruk** werkt een agent nog met de vingerafdruk als de
+controle met de root misgaat; je krijgt dan een melding en onderaan de kaart staat *terugval op vingerafdruk*. Zet de
+terugval pas uit als alle agents een tijdje ✔ *root* laten zien.
+
+**Clientcertificaat per agent (mTLS).** Elke agent maakt zelf een sleutel (die verlaat de server nooit) en een aanvraag.
+RzSense controleert de aanvraag (de naam `rzsense-agent-<nummer>` en de sleutel), vraagt het certificaat aan bij RzPKI en
+geeft het bij het volgende rapport terug. De agent gebruikt het alleen als het bij zijn sleutel hoort. Na twee derde van
+de looptijd gaat het opnieuw. Kies:
+
+- **Uit**: geen clientcertificaten;
+- **Meten**: aanvragen, uitdelen en per agent laten zien of hij het juiste certificaat gebruikt, zonder te weigeren;
+- **Controleren**: een agent zonder het juiste certificaat wordt geweigerd (met de reden bij Meldingen). Dat gebeurt pas
+  nadat de agent zijn certificaat heeft, zodat je niemand buitensluit.
+
+De webserver vraagt dan om een clientcertificaat op de poort van het eigen certificaat (443, in de container de
+nooddeur). Op een gewone installatie past de hulpdienst Apache aan, met een test vooraf; zonder hulpdienst:
+`sudo php /var/www/rzmon/install/install.php --renew-cert --pki-web`. Verbindingen via je reverse proxy (het
+beheeradres) of via een relay komen niet met een clientcertificaat binnen; daar geldt de controle niet. Een certificaat
+hoort bij één server: na het verwijderen van een server werkt het nergens meer. Wil je het ook in RzPKI ongeldig maken,
+trek het daar dan in.
+
+Onderaan de kaart staat per agent hoe het certificaat van RzSense gecontroleerd wordt, tot wanneer zijn clientcertificaat
+geldig is en wat mTLS zag. Staat er *agent te oud*, werk die agent dan bij.
+
 ## Beheer via https
 
 Open je RzSense via `http://`, dan kan iemand op je netwerk je wachtwoord en je sessie zien, of de pagina onderweg
@@ -770,7 +823,8 @@ vastzetten, en per agent of hij het huidige certificaat al kent.
   nieuwe gebruiken. Met **Nu wisselen** of *Meteen wisselen* sla je het wachten over. Geen enkele agent weigert zo het
   certificaat, en je hoeft niets opnieuw te koppelen.
 
-RzSense controleert dit certificaat ook elke dag (info 14 dagen voor het verloopt, warning als het verlopen is).
+RzSense controleert dit certificaat ook elke dag (info 14 dagen voor het verloopt, warning als het verlopen is). Wil je
+een certificaat van je eigen PKI, zie *RzPKI: certificaten van je eigen PKI* hierboven.
 
 Het vernieuwen doet de hulpdienst als root. Zonder hulpdienst, in de terminal:
 

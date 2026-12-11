@@ -7475,3 +7475,8 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 #modal .al2-inpanel { max-width: 1100px; margin-inline: auto; max-height: none; border-radius: 0; }
 @media (max-width: 760px) { .al2-plot { height: 120px; } .al2-hero { font-size: 1.1rem; } .al2-da .al2-tocheck { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .al2-plot.al2-skel { animation: none; } }
+/* 1.421.0: RzPKI */
+.pki-form { display: flex; flex-direction: column; gap: .7rem; }
+.pki-form > label:not(.switch) { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
+.pki-tpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .7rem 1.2rem; }
+.pki-tpl label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }

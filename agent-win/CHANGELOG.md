@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.54.0 – 2026-12-11
+- **RzPKI**, net als de bash-agent 1.132.0: het certificaat van RzSense controleren met de root van RzPKI (op naam of IP-adres, met de vingerafdruk als terugval als RzSense die meegeeft), en een eigen clientcertificaat (mTLS): de sleutel maakt de agent zelf en die verlaat de server nooit.
+
 ## 0.53.0 – 2026-12-11
 - **Linux: mailwachtrij** van Postfix en Axigen, net als de bash-agent 1.131.0: het aantal mails, uitgesteld (Postfix) en de leeftijd van de oudste. Nooit de inhoud of adressen.
 

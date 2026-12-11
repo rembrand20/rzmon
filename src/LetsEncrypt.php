@@ -1245,7 +1245,7 @@ final class LetsEncrypt
      * @param bool $always ook testen en herladen als het bestand gelijk blijft
      * @return array<string, mixed>
      */
-    private static function swap(string $file, ?string $content, array $test, array $reload, bool $always = false): array
+    public static function swap(string $file, ?string $content, array $test, array $reload, bool $always = false): array
     {
         $old = is_file($file) ? (string) file_get_contents($file) : null;
         if ($content === $old && !$always) {

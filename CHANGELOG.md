@@ -8,11 +8,19 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 - **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
 - **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
-- **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
+
+## 1.421.0 – 2026-12-11
+### Nieuw
+- **Certificaten van je eigen RzPKI voor de agents.** *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → RzPKI*: vul het adres van [RzPKI](https://github.com/rembrand20/RzPKI) en een API-token in (het liefst met *automatisch goedkeuren*), en plak de root. RzSense laat de vingerafdruk van de root zien; die bevestig je zelf (RzSense haalt de root nooit ongecontroleerd op). De token is een geheim: nooit naar de browser of de export. Met **Verbinding testen** zie je of de token werkt en of RzPKI dezelfde root gebruikt.
+- **Servercertificaat via RzPKI.** RzSense vraagt bij RzPKI een certificaat aan voor zijn eigen namen én IP-adressen (de agents blijven RzSense op het IP-adres bereiken), zet het neer als eigen certificaat en koppelt het aan de agents: eerst krijgen alle agents de nieuwe vingerafdruk, dan wisselt RzSense. Vernieuwen gaat vanzelf na twee derde van de looptijd; het oude certificaat wordt opgeruimd. Wacht een aanvraag op goedkeuring in RzPKI, dan kijkt RzSense elke paar minuten.
+- **Agents controleren RzSense met de root.** De agents krijgen de root van RzPKI (versleuteld) en controleren het certificaat van RzSense daarmee, in plaats van alleen de vingerafdruk. Met **Terugval op de vingerafdruk** werkt een agent nog als de controle met de root misgaat; dan krijg je een melding. In de Agent Manager staat 🏛️ bij een adres dat met de root gecontroleerd wordt.
+- **Clientcertificaat per agent (mTLS).** Elke agent maakt zelf een sleutel (die verlaat de server nooit) en een aanvraag; RzSense vraagt het certificaat aan bij RzPKI en geeft het terug. De webserver vraagt op de poort van het eigen certificaat (en in de container op de nooddeur) om een clientcertificaat. **Meten** laat per agent zien of hij het juiste certificaat gebruikt; **Controleren** weigert een agent zonder dat certificaat, maar pas nadat hij het heeft (zo sluit je niemand buiten). Een certificaat hoort bij één server: een verwijderde server kan er nergens meer mee binnen. Onderaan de kaart RzPKI staat per agent hoe het ervoor staat. Agent 1.132.0 nodig (of de Go-agent 0.54.0); op een gewone installatie past de hulpdienst Apache aan (of `sudo php install/install.php --renew-cert --pki-web`).
+- Nieuwe agent 1.132.0 en Go-agent 0.54.0.
 
 ## 1.420.0 – 2026-12-11
 ### Nieuw

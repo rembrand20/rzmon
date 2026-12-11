@@ -887,7 +887,7 @@ const SET_NAV = [
     ['access', L('Inloggen'), ['access'], L('Lokaal netwerk, uitloggen en blokkeren na mislukte pogingen.')],
     ['outside', L('Beheer van buiten'), ['outside'], L('Veilig beheren van buiten je netwerk: toegestane apparaten en de noodlink.')],
     // 1.388.0: alles met certificaten op één plek; 1.394.0: als drie onderdelen in het zijmenu (waren tabbladen)
-    ['certs', L('Certificaten (SSL/TLS)'), ['certs'], L('Welke certificaten RzSense gebruikt en waarvoor; een eigen certificaat toevoegen, koppelen of verwijderen.')],
+    ['certs', L('Certificaten (SSL/TLS)'), ['certs', 'pki'], L('Welke certificaten RzSense gebruikt en waarvoor; een eigen certificaat toevoegen, koppelen of verwijderen.')],
     ['https', L('Https'), ['https'], L('Het beheeradres, alleen via https, HSTS, inloggen via http weigeren en 2FA van buiten.')],
     ['letsencrypt', 'Let\'s Encrypt', ['letsencrypt'], L('Een gratis certificaat voor je domein: aanvragen, koppelen en vanzelf vernieuwen.')],
     ['users', L('Gebruikers'), ['users', 'confirmpw'], L('Accounts, rollen, tweestapsverificatie en bevestigen bij acties.')]]],
@@ -1185,6 +1185,7 @@ function setLoadSub(sec, cards) {
   if (sec === 'logs') loadLogsOverview();   // 1.210.0
   if (sec === 'less') confTotal();   // 1.386.0
   if (cards.includes('certs')) loadCerts();   // 1.388.0
+  if (cards.includes('pki')) loadPki();   // 1.421.0
   if (sec === 'ai') loadAiSettings();   // 1.171.0
   if (sec === 'snmp') loadSnmpGlobal();   // 1.178.0
   if (sec === 'reports') loadReports();   // 1.180.0

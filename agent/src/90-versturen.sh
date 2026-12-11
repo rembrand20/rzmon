@@ -51,12 +51,26 @@ if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
     rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
-payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${mailq_json:+,\"mailq\":$mailq_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${dclean_json:+,\"dclean\":$dclean_json}${diskscan_json:+,\"diskscan\":$diskscan_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
+# Agent 1.132.0 (RzSense 1.421.0): RzPKI. Hoe het certificaat van RzSense gecontroleerd werd (root of terugval), welke
+# root en welk clientcertificaat de agent heeft, en een wachtende aanvraag (CSR; de sleutel blijft op deze server).
+pki_json=""
+if [ -n "$kid" ] && command -v openssl >/dev/null 2>&1; then
+    pk_ca=$(tr -dc 'a-z' 2>/dev/null <"$k_dir/pki.ca"); [ -n "$pk_ca" ] || pk_ca=none
+    pk_cfp=""; pk_key=""; pk_csr=""
+    [ -s "$k_dir/client.crt" ] && pk_cfp=$(openssl x509 -in "$k_dir/client.crt" -outform DER 2>/dev/null | openssl dgst -sha256 -r 2>/dev/null | cut -c1-64)
+    if [ -s "$k_dir/client.key.new" ] && [ -s "$k_dir/client.csr" ]; then
+        pk_key=$(openssl pkey -in "$k_dir/client.key.new" -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary 2>/dev/null | base64 -w0)
+        pk_csr=$(json_escape "$(head -c 6000 "$k_dir/client.csr")")
+    fi
+    pki_json="{\"v\":1,\"ca\":\"$pk_ca\",\"ca_fp\":\"$(pki_ca_fp)\",\"cert_fp\":\"$pk_cfp\",\"key\":\"$pk_key\",\"csr\":\"$pk_csr\"}"
+fi
+payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${mailq_json:+,\"mailq\":$mailq_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${dclean_json:+,\"dclean\":$dclean_json}${diskscan_json:+,\"diskscan\":$diskscan_json}${pki_json:+,\"pki\":$pki_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
 # Agent 1.66.1: 50 seconden wachten op RzSense (was 20): een druk bezette RzSense verwerkt een groot rapport soms trager;
 # na 20 seconden gaf de agent het op en kreeg hij het antwoord (opdrachten, instellingen, "softwarelijst ontvangen") nooit
 REPORT_WAIT=50
 curl_opts=(-fsS -m "$REPORT_WAIT" -X POST "${tls[@]}")
+[ ${#tls_ca[@]} -gt 0 ] && curl_opts=(-fsS -m "$REPORT_WAIT" -X POST "${tls_ca[@]}")   # agent 1.132.0: het rapport probeert de root van RzPKI elke keer
 # Rapport via een tijdelijk bestand versturen, niet als argument: op sommige systemen (TrueNAS SCALE)
 # wordt curl met een lang argument stil afgebroken en komt er niets aan.
 payload_file=$(mktemp "${TMPDIR:-/tmp}/rzmon-report.XXXXXX") || { echo "Kan geen tijdelijk bestand maken" >&2; exit 1; }
@@ -218,6 +232,23 @@ if [ "$rc" != 0 ]; then
         "${MONITOR_URL%/}/api.php?action=agent")
     rc=$?
     h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+fi
+# Agent 1.132.0: met de root van RzPKI. Gelukt = "ok"; een certificaatfout (curl 35, 51, 58, 60) = "fail" en, als RzSense
+# een terugval meegaf, één keer opnieuw met de vingerafdruk. RzSense ziet "fail" in het volgende rapport en meldt het.
+if [ ${#tls_ca[@]} -gt 0 ] && [ "$node_try" = 0 ]; then
+    if [ "$rc" = 0 ]; then
+        [ "$(cat "$k_dir/pki.ca" 2>/dev/null)" = ok ] || echo ok >"$k_dir/pki.ca"
+    elif [[ " 35 51 58 60 " == *" $rc "* ]]; then
+        echo fail >"$k_dir/pki.ca"
+        if [ ${#tls_fb[@]} -gt 0 ]; then
+            echo "Certificaat van RzSense niet te controleren met de root van RzPKI (curl $rc); terugval op de vingerafdruk" >&2
+            if [ -n "$seal_n" ]; then seal "$body_file" "$payload_file.enc" || seal_n=""; fi
+            resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${tls_fb[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
+                -w '\n%{http_code}' "${MONITOR_URL%/}/api.php?action=agent")
+            rc=$?
+            h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+        fi
+    fi
 fi
 # Certificaat van RzSense past niet meer bij de vingerafdruk (curl 90), bv. een nieuw certificaat: één keer opnieuw
 # zonder vastzetten, maar alleen versleuteld. Het antwoord moet dan met onze sleutel ondertekend zijn (dat kan
@@ -387,6 +418,8 @@ if [ "$rc" -eq 0 ]; then
             done
             [ ${#p_args[@]} -gt 0 ] && url_pins_put "${p_args[@]}"
         fi
+        # Agent 1.132.0: RzPKI: de root, een verzoek om een sleutel met aanvraag, of het clientcertificaat
+        pki_resp "$resp"
         # Agent 1.124.0: na hoeveel mislukte rapporten de reserve (zolang RESERVE_AFTER niet zelf is ingesteld)
         if [[ "$resp" =~ \"reserve_after\":([0-9]+) ]] && [[ "${BASH_REMATCH[1]}" =~ ^([1-9]|10)$ ]]; then
             echo "${BASH_REMATCH[1]}" >"$t_dir/reserve.after"

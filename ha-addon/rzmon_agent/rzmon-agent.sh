@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.131.0"
+AGENT_VERSION="1.132.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -1052,7 +1052,7 @@ MONITOR_URL_FALLBACK=${MONITOR_URL_FALLBACK%/}
 [ "$MONITOR_URL_FALLBACK" = "$MONITOR_URL" ] && MONITOR_URL_FALLBACK=""
 url_result=$(head -c 500 "$k_dir/url.result" 2>/dev/null | tr -d '\n')
 
-spec_re='^(-|sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)$'
+spec_re='^(-|(ca:[0-9a-f]{64};)?sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?|ca:[0-9a-f]{64})$'   # agent 1.132.0: ca: = RzPKI
 # Reserve-RzSense (agent 1.111.0, RzSense 1.287.0): een tweede RzSense die het werk overneemt als de hoofdserver wegvalt.
 # Alleen RzSense zet dit adres (uit een versleuteld antwoord), in $k_dir/reserve: "adres controle". De agent probeert het
 # pas als het gewone adres en het reserve-adres allebei niet bereikbaar zijn, en alleen versleuteld met zijn eigen sleutel.
@@ -1094,12 +1094,72 @@ url_pins_put() {  # url_pins_put <adres> <controle> […]: deze adressen bijwerk
     fi
     (umask 077; printf '%s%s' "$keep" "$add" | grep -v '^$' | tail -n 6 >"$f.tmp" && mv -f "$f.tmp" "$f")
 }
-# curl-opties voor een adres volgens zijn controle (leeg = geen aanwijzing)
-spec_tls() {  # spec_tls <adres> <controle>: zet s_tls
-    s_tls=()
+# Agent 1.132.0 (RzSense 1.421.0): RzPKI. "ca:<sha256>" = het certificaat van RzSense controleren met de root van RzPKI
+# ($k_dir/pki-ca.pem, uit een versleuteld antwoord, alleen gebruikt als de vingerafdruk klopt). Staan er vingerafdrukken
+# achter ("ca:…;sha256//…"), dan zijn dat de terugval: lukt de controle met de root niet, dan die (en de agent meldt het).
+# Met de root gaat ook het clientcertificaat mee ($k_dir/client.crt en client.key; de sleutel maakt de agent zelf).
+pki_ca_fp() {
+    [ -r "$k_dir/pki-ca.pem" ] || return 0
+    [ -n "${pki_ca_fpv-}" ] || pki_ca_fpv=$(openssl x509 -in "$k_dir/pki-ca.pem" -outform DER 2>/dev/null | openssl dgst -sha256 -r 2>/dev/null | cut -c1-64)
+    printf '%s' "$pki_ca_fpv"
+}
+pki_cli=()
+pki_cli_set() { pki_cli=(); if [ -s "$k_dir/client.crt" ] && [ -s "$k_dir/client.key" ]; then pki_cli=(--cert "$k_dir/client.crt" --key "$k_dir/client.key"); fi; }
+pki_cli_set
+pki_pem() {  # pki_pem <naam> <antwoord>: een PEM-tekst uit het (versleutelde) antwoord, met echte regeleindes
+    [[ "$2" =~ \"$1\":\"(-----BEGIN[^\"]+)\" ]] || return 1
+    local v=${BASH_REMATCH[1]}
+    [ ${#v} -le 12000 ] || return 1
+    v=${v//\\n/$'\n'}; v=${v//\\\//\/}
+    printf '%s\n' "$v"
+}
+pki_resp() {  # pki_resp <antwoord>: root, verzoek om een sleutel, of het clientcertificaat (alleen uit een versleuteld antwoord)
+    local r=$1 v cn a b
+    command -v openssl >/dev/null 2>&1 || return 0
+    # De root van RzPKI: alleen een CA-certificaat; gebruikt wordt hij pas als RzSense dezelfde vingerafdruk noemt (ca:…)
+    if v=$(pki_pem pki_ca "$r") && openssl x509 -noout -text 2>/dev/null <<<"$v" | grep -q 'CA:TRUE'; then
+        (umask 022; openssl x509 -out "$k_dir/pki-ca.pem.tmp" 2>/dev/null <<<"$v" && mv -f "$k_dir/pki-ca.pem.tmp" "$k_dir/pki-ca.pem") \
+            && pki_ca_fpv="" && echo "Root van RzPKI ontvangen (SHA-256 $(pki_ca_fp | cut -c1-16)…)" >&2
+    fi
+    # Verzoek om een sleutel: zelf maken (EC P-256), de sleutel verlaat deze server nooit; de aanvraag gaat naar RzSense
+    if [[ "$r" =~ \"pki_want\":\{\"cn\":\"(rzsense-agent-[0-9]{1,10})\"\} ]] && [ ! -s "$k_dir/client.key.new" ]; then
+        cn=${BASH_REMATCH[1]}
+        if (umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$k_dir/client.key.new" 2>/dev/null \
+            && openssl req -new -key "$k_dir/client.key.new" -subj "/CN=$cn" -sha256 -out "$k_dir/client.csr" 2>/dev/null); then
+            echo "Clientcertificaat (RzPKI): sleutel en aanvraag gemaakt voor $cn" >&2
+        else
+            rm -f "$k_dir/client.key.new" "$k_dir/client.csr"
+        fi
+    fi
+    # Het certificaat: alleen als het bij de wachtende sleutel hoort; dan worden die twee het clientcertificaat
+    if v=$(pki_pem pki_cert "$r") && [ -s "$k_dir/client.key.new" ]; then
+        a=$(openssl x509 -noout -pubkey 2>/dev/null <<<"$v")
+        b=$(openssl pkey -in "$k_dir/client.key.new" -pubout 2>/dev/null)
+        if [ -n "$a" ] && [ "$a" = "$b" ]; then
+            (umask 077; printf '%s' "$v" >"$k_dir/client.crt.tmp" && mv -f "$k_dir/client.key.new" "$k_dir/client.key" && mv -f "$k_dir/client.crt.tmp" "$k_dir/client.crt") \
+                && rm -f "$k_dir/client.csr" && pki_cli_set && echo "Clientcertificaat van RzPKI geïnstalleerd" >&2
+        else
+            echo "Clientcertificaat van RzPKI hoort niet bij de sleutel van deze server; genegeerd" >&2
+        fi
+    fi
+    return 0
+}
+# curl-opties voor een adres volgens zijn controle (leeg = geen aanwijzing); s_tls_fb = terugval bij ca:
+spec_tls() {  # spec_tls <adres> <controle>: zet s_tls (en s_tls_fb)
+    s_tls=(); s_tls_fb=()
     [[ "$1" == https://* ]] || return 0
-    if [[ "$2" == sha256//* ]] && [ "$curl_pins" = 1 ]; then s_tls=(-k --pinnedpubkey "$2")
-    elif [ "$INSECURE" = 1 ]; then s_tls=(-k); fi
+    local sp=$2 ca=""
+    if [[ "$sp" == ca:* ]]; then
+        ca=${sp%%;*}; ca=${ca#ca:}
+        if [[ "$sp" == *";"* ]]; then sp=${sp#*;}; else sp=""; fi
+        if [ "$ca" = "$(pki_ca_fp)" ]; then
+            s_tls=(--cacert "$k_dir/pki-ca.pem" "${pki_cli[@]}")
+            if [[ "$sp" == sha256//* ]] && [ "$curl_pins" = 1 ]; then s_tls_fb=(-k --pinnedpubkey "$sp"); fi
+            return 0
+        fi
+    fi
+    if [[ "$sp" == sha256//* ]] && [ "$curl_pins" = 1 ]; then s_tls=(-k --pinnedpubkey "$sp")
+    elif [ -z "$ca" ] && [ "$INSECURE" = 1 ]; then s_tls=(-k); fi
 }
 
 # Overstappen naar een nieuw adres (opdracht uit een versleuteld antwoord van RzSense): eerst testen met een ondertekend
@@ -1116,7 +1176,7 @@ url_switch() {  # url_switch <nieuw adres> <reserve-adres> [controle nieuw] [con
         printf 'error: deze agent heeft nog geen eigen sleutel (eerst koppelen met een koppelcode)\n' >"$k_dir/url.result"
         return 0
     fi
-    if [[ "$new" == https://* && "$n_spec" == sha256//* && "$curl_pins" != 1 ]]; then
+    if [[ "$new" == https://* && "${n_spec#ca:*;}" == sha256//* && "$curl_pins" != 1 ]]; then
         printf 'error: curl %s op deze server kan het certificaat van RzSense niet vastzetten (7.44 of nieuwer nodig)\n' "$c_ver" >"$k_dir/url.result"
         return 0
     fi
@@ -1128,7 +1188,7 @@ url_switch() {  # url_switch <nieuw adres> <reserve-adres> [controle nieuw] [con
     rip=${code#* }; code=${code%% *}
     [[ "$rip" =~ ^[0-9a-fA-F.:]+$ ]] || rip=
     if [ "$code" = 200 ] && [ -n "$get_n" ] && { { body=$(unseal "$out" "$get_n") && [[ "$body" == *'"ok":true'* ]]; } \
-        || { [[ "$n_spec" == sha256//* ]] && { pull_open "$out" "$get_n" >/dev/null; [[ " 0 5 " == *" $? "* ]]; }; }; }; then   # agent 1.114.0: relay waar RzSense ophaalt
+        || { [[ "${n_spec#ca:*;}" == sha256//* ]] && { pull_open "$out" "$get_n" >/dev/null; [[ " 0 5 " == *" $? "* ]]; }; }; }; then   # agent 1.114.0: relay waar RzSense ophaalt
         if (umask 077; printf '%s\n%s\n%s\n' "$new" "$conf_url" "$fb" >"$url_file.tmp" && mv -f "$url_file.tmp" "$url_file"); then
             url_pins_put "$new" "$n_spec" "$fb" "$f_spec"
             printf 'ok %s%s\n' "$new" "${rip:+ [ip $rip]}" >"$k_dir/url.result"
@@ -1152,7 +1212,7 @@ curl_pins=0
 c_ver=$(curl -V 2>/dev/null | awk 'NR == 1 { print $2 }'); IFS=. read -r c_v1 c_v2 _ <<<"$c_ver"
 { [ "${c_v1:-0}" -gt 7 ] || { [ "${c_v1:-0}" = 7 ] && [ "${c_v2:-0}" -ge 44 ]; }; } 2>/dev/null && curl_pins=1   # sha256-pins: curl 7.44+
 set_tls() {
-    pin=""
+    pin=""; tls_ca=(); tls_fb=()
     # Agent 1.114.0: de agent van een relay waar RzSense ophaalt, levert af bij zijn eigen relay (127.0.0.1): altijd en
     # alleen het certificaat van die relay (RELAY_SELF_PIN van het startscript), wat RzSense ook terugstuurt
     if [ "${RELAY_MODE-}" = 1 ] && [[ "${RELAY_SELF_PIN-}" =~ ^[A-Za-z0-9+/]{43}=$ ]] && [[ "$MONITOR_URL" == https://127.0.0.1:* ]] && [ "$curl_pins" = 1 ]; then
@@ -1162,7 +1222,14 @@ set_tls() {
     u_spec=$(url_spec "$MONITOR_URL")
     if [ -n "$u_spec" ]; then   # agent 1.53.0: RzSense gaf voor dit adres door hoe het gecontroleerd wordt
         spec_tls "$MONITOR_URL" "$u_spec"; tls=("${s_tls[@]}")
-        [[ "$u_spec" == sha256//* ]] && pin=${u_spec#sha256//} && pin=${pin%%;*}
+        # agent 1.132.0: met de root van RzPKI; ging dat de vorige keer mis, dan meteen de terugval (het rapport probeert
+        # de root wel elke keer opnieuw: tls_ca)
+        if [ "${s_tls[0]-}" = --cacert ]; then
+            tls_ca=("${s_tls[@]}"); tls_fb=("${s_tls_fb[@]}")
+            if [ ${#tls_fb[@]} -gt 0 ] && [ "$(cat "$k_dir/pki.ca" 2>/dev/null)" = fail ]; then tls=("${tls_fb[@]}"); fi
+        fi
+        u_pin=${u_spec#ca:*;}
+        [[ "$u_pin" == sha256//* ]] && pin=${u_pin#sha256//} && pin=${pin%%;*}
         return 0
     fi
     [ -r "$k_dir/pin" ] && pin=$(tr -dc 'A-Za-z0-9+/=' <"$k_dir/pin" | head -c 64)
@@ -1522,6 +1589,7 @@ if [ "${STATUS-0}" = 1 ]; then
     sl "Adres:" "$MONITOR_URL"
     [ -n "$MONITOR_URL_FALLBACK" ] && sl "Reserve-adres:" "$MONITOR_URL_FALLBACK (als het gewone adres niet bereikbaar is)"
     if [[ "$MONITOR_URL" != https://* ]]; then sl "Certificaat:" "⚠️ via http: de inhoud is versleuteld, maar niet verborgen dat er verkeer is (zet RzSense op https)"
+    elif [ ${#tls_ca[@]} -gt 0 ]; then sl "Certificaat:" "🏛️ gecontroleerd met de root van RzPKI$( [ ${#tls_fb[@]} -gt 0 ] && echo " (terugval: de vingerafdruk$( [ "$(cat "$k_dir/pki.ca" 2>/dev/null)" = fail ] && echo ", nu in gebruik"))")$( [ ${#pki_cli[@]} -gt 0 ] && echo "; met clientcertificaat")"
     elif [ -n "$pin" ]; then sl "Certificaat:" "🔒 vastgezet (sha256//${pin:0:12}…): alleen dit certificaat wordt geaccepteerd"
     elif [ "${INSECURE-0}" = 1 ]; then sl "Certificaat:" "⚠️ niet gecontroleerd (INSECURE=1, geen vingerafdruk)"
     else sl "Certificaat:" "✔ gewone controle (vertrouwd certificaat)"; fi
@@ -7200,12 +7268,26 @@ if [ -n "$MONITOR_URL_RESERVE" ]; then
     rsv_n=$(tr -dc '0-9' 2>/dev/null <"$t_dir/reserve.fails")
     rsv_json="{\"url\":\"$(json_escape "$MONITOR_URL_RESERVE")\",\"after\":$rsv_after,\"fails\":${rsv_n:-0},\"last\":\"$(tr -dc 'a-z' 2>/dev/null <"$t_dir/reserve.last")\",\"node\":\"$( [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ] && echo reserve || echo primary)\",\"own\":$([ -n "$rsv_conf" ] && echo 1 || echo 0)}"
 fi
-payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${mailq_json:+,\"mailq\":$mailq_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${dclean_json:+,\"dclean\":$dclean_json}${diskscan_json:+,\"diskscan\":$diskscan_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
+# Agent 1.132.0 (RzSense 1.421.0): RzPKI. Hoe het certificaat van RzSense gecontroleerd werd (root of terugval), welke
+# root en welk clientcertificaat de agent heeft, en een wachtende aanvraag (CSR; de sleutel blijft op deze server).
+pki_json=""
+if [ -n "$kid" ] && command -v openssl >/dev/null 2>&1; then
+    pk_ca=$(tr -dc 'a-z' 2>/dev/null <"$k_dir/pki.ca"); [ -n "$pk_ca" ] || pk_ca=none
+    pk_cfp=""; pk_key=""; pk_csr=""
+    [ -s "$k_dir/client.crt" ] && pk_cfp=$(openssl x509 -in "$k_dir/client.crt" -outform DER 2>/dev/null | openssl dgst -sha256 -r 2>/dev/null | cut -c1-64)
+    if [ -s "$k_dir/client.key.new" ] && [ -s "$k_dir/client.csr" ]; then
+        pk_key=$(openssl pkey -in "$k_dir/client.key.new" -pubout -outform DER 2>/dev/null | openssl dgst -sha256 -binary 2>/dev/null | base64 -w0)
+        pk_csr=$(json_escape "$(head -c 6000 "$k_dir/client.csr")")
+    fi
+    pki_json="{\"v\":1,\"ca\":\"$pk_ca\",\"ca_fp\":\"$(pki_ca_fp)\",\"cert_fp\":\"$pk_cfp\",\"key\":\"$pk_key\",\"csr\":\"$pk_csr\"}"
+fi
+payload="{\"agent_version\":\"$AGENT_VERSION\",\"hostname\":\"$(json_escape "$hostname")\",\"boot\":$boot_ts,\"cpu\":{\"pct\":$cpu_pct,\"load\":[$l1,$l5,$l15],\"cores\":$cores},\"mem\":$mem,\"disks\":[${disks%,}],\"ports\":[${ports%,}],\"services\":{${services%,}},\"certs\":[${certs%,}]${podman_json:+,\"podman\":$podman_json}${rt_json:+,\"realtime\":$rt_json}${tools_json:+,\"tools\":$tools_json}${podman_ha:+,\"podman\":$podman_ha}${usb_json:+,\"usb\":$usb_json}${pve_json:+,\"pve\":$pve_json}${truenas_json:+,\"truenas\":$truenas_json},\"svc\":{${svc_detail%,}},\"svc_tests\":{${svc_tests%,}},\"logs\":{${log_results%,}},\"cmd\":{${cmd_results%,}},${auth_json}${iso_json}${weblog_json}${ids_json}\"svc_list\":[${svc_list%,}],\"cert_found\":[${cert_found%,}],${logscan_json:+\"log_scan\":$logscan_json,}${logbrowse_json:+\"log_browse\":$logbrowse_json,}${proxy_json:+\"proxy\":$proxy_json,}${waf_json:+\"waf\":$waf_json,}${av_json:+\"av\":$av_json,}${nids_json:+\"nids\":$nids_json,}\"procs\":{${procs_json%,}},\"proc_list\":[${proc_list%,}],\"cfg\":$(cfg_json),${ha_json:+\"ha\":$ha_json,}\"update\":{\"via\":\"$upd_via\"},\"url\":\"$(json_escape "$MONITOR_URL")\",\"url_fallback\":\"$(json_escape "$MONITOR_URL_FALLBACK")\",\"url_pin\":\"$(url_spec "$MONITOR_URL")\",\"url_fb_pin\":\"$(url_spec "$MONITOR_URL_FALLBACK")\"${url_result:+,\"url_result\":\"$(json_escape "$url_result")\"}${upd_result:+,\"update_result\":\"$(json_escape "$upd_result")\"}${pkgs_json:+,\"packages\":$pkgs_json}${pkg_result:+,\"pkg_result\":$pkg_result}${hb_json:+,\"hb\":[$hb_json]}${heal_json:+,\"heal\":[$heal_json]}${act_json:+,\"act\":[$act_json]}${ransom_json:+,\"ransom\":$ransom_json}${apps_json:+,\"apps\":$apps_json}${ioc_json:+,\"ioc\":$ioc_json}${patch_json:+,\"patch\":$patch_json}${relay_json:+,\"relay\":$relay_json}${ctr_busy:+,\"ctr_busy\":\"$ctr_busy\"}${rchk_json:+,\"rchk\":[$rchk_json]}${mid:+,\"mid\":\"$mid\"}${ha_upd_json:+,\"ha_upd_result\":$ha_upd_json}${sudo_json:+,\"sudo\":[${sudo_json%,}]}${heal_cmds:+,\"heal_cmds\":[$heal_cmds]}${wd_gap:+,\"watchdog\":$wd_gap}${edr_json:+,\"edr\":$edr_json}${time_json:+,\"time\":$time_json}$( [ -r "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" ] && printf ',"update_sig":"%s"' "$(head -c 20 "${CACHE_DIRECTORY:-/var/cache/rzmon-agent}/update.sig" | tr -dc 'a-z_')")${smart_json:+,\"smart\":$smart_json}${ups_json:+,\"ups\":$ups_json}${mailq_json:+,\"mailq\":$mailq_json}${wg_json:+,\"wg\":$wg_json}${diag_json:+,\"diag\":$diag_json}${path_json:+,\"path\":$path_json}${db_json:+,\"db\":$db_json}${iperfs_json:+,\"iperfs\":$iperfs_json}${selftest_json:+,\"selftest\":$selftest_json}${exprobe_json:+,\"exprobe\":$exprobe_json}${nic_json:+,\"nic\":$nic_json}${wifi_json:+,\"wifi\":$wifi_json}${hold_json:+,\"hold\":$hold_json}${rsv_json:+,\"rsv\":$rsv_json}${goauto_json:+,\"goauto\":$goauto_json}${top_json:+,\"top\":$top_json}${zfs_arc:+,\"zfs_arc\":$zfs_arc}${dclean_json:+,\"dclean\":$dclean_json}${diskscan_json:+,\"diskscan\":$diskscan_json}${pki_json:+,\"pki\":$pki_json},\"caps\":[${caps%,}],\"timing\":{\"total\":$run_ms,\"parts\":{${laps%,}}}${backlog:+,\"backlog\":[$backlog]}}"
 
 # Agent 1.66.1: 50 seconden wachten op RzSense (was 20): een druk bezette RzSense verwerkt een groot rapport soms trager;
 # na 20 seconden gaf de agent het op en kreeg hij het antwoord (opdrachten, instellingen, "softwarelijst ontvangen") nooit
 REPORT_WAIT=50
 curl_opts=(-fsS -m "$REPORT_WAIT" -X POST "${tls[@]}")
+[ ${#tls_ca[@]} -gt 0 ] && curl_opts=(-fsS -m "$REPORT_WAIT" -X POST "${tls_ca[@]}")   # agent 1.132.0: het rapport probeert de root van RzPKI elke keer
 # Rapport via een tijdelijk bestand versturen, niet als argument: op sommige systemen (TrueNAS SCALE)
 # wordt curl met een lang argument stil afgebroken en komt er niets aan.
 payload_file=$(mktemp "${TMPDIR:-/tmp}/rzmon-report.XXXXXX") || { echo "Kan geen tijdelijk bestand maken" >&2; exit 1; }
@@ -7367,6 +7449,23 @@ if [ "$rc" != 0 ]; then
         "${MONITOR_URL%/}/api.php?action=agent")
     rc=$?
     h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+fi
+# Agent 1.132.0: met de root van RzPKI. Gelukt = "ok"; een certificaatfout (curl 35, 51, 58, 60) = "fail" en, als RzSense
+# een terugval meegaf, één keer opnieuw met de vingerafdruk. RzSense ziet "fail" in het volgende rapport en meldt het.
+if [ ${#tls_ca[@]} -gt 0 ] && [ "$node_try" = 0 ]; then
+    if [ "$rc" = 0 ]; then
+        [ "$(cat "$k_dir/pki.ca" 2>/dev/null)" = ok ] || echo ok >"$k_dir/pki.ca"
+    elif [[ " 35 51 58 60 " == *" $rc "* ]]; then
+        echo fail >"$k_dir/pki.ca"
+        if [ ${#tls_fb[@]} -gt 0 ]; then
+            echo "Certificaat van RzSense niet te controleren met de root van RzPKI (curl $rc); terugval op de vingerafdruk" >&2
+            if [ -n "$seal_n" ]; then seal "$body_file" "$payload_file.enc" || seal_n=""; fi
+            resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${tls_fb[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
+                -w '\n%{http_code}' "${MONITOR_URL%/}/api.php?action=agent")
+            rc=$?
+            h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
+        fi
+    fi
 fi
 # Certificaat van RzSense past niet meer bij de vingerafdruk (curl 90), bv. een nieuw certificaat: één keer opnieuw
 # zonder vastzetten, maar alleen versleuteld. Het antwoord moet dan met onze sleutel ondertekend zijn (dat kan
@@ -7536,6 +7635,8 @@ if [ "$rc" -eq 0 ]; then
             done
             [ ${#p_args[@]} -gt 0 ] && url_pins_put "${p_args[@]}"
         fi
+        # Agent 1.132.0: RzPKI: de root, een verzoek om een sleutel met aanvraag, of het clientcertificaat
+        pki_resp "$resp"
         # Agent 1.124.0: na hoeveel mislukte rapporten de reserve (zolang RESERVE_AFTER niet zelf is ingesteld)
         if [[ "$resp" =~ \"reserve_after\":([0-9]+) ]] && [[ "${BASH_REMATCH[1]}" =~ ^([1-9]|10)$ ]]; then
             echo "${BASH_REMATCH[1]}" >"$t_dir/reserve.after"

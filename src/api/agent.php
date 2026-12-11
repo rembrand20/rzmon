@@ -273,6 +273,11 @@ if ($action === 'agent_shadow') {
 if ($action === 'agent') {
     $host = agent_host();
     $encrypted = agent_body($host);
+    // 1.421.0: clientcertificaat van RzPKI (mTLS): meten, of weigeren als de server er een heeft en het ontbreekt
+    if (($why = Pki::mtls($host, $_SERVER)) !== null) {
+        q('INSERT INTO agent_log (host_id, ip, reason) VALUES (?, ?, ?)', [$host['id'], mb_substr(client_ip(), 0, 45), mb_substr(t('Geweigerd') . ": $why", 0, 255)]);
+        out(['error' => t('Geweigerd') . ": $why", 'mtls' => true], 403);
+    }
     Reserve::agentArrived($encrypted, $host);   // 1.287.0: op een reserve: overnemen, of 503 (1.403.0: met de naam voor de hartslag)
     $in = input();
     if (!$in) {
@@ -831,12 +836,22 @@ if ($action === 'agent') {
         foreach ([(string) ($in['url'] ?? ''), (string) ($in['url_fallback'] ?? '')] as $u2) {
             $u2 = rtrim($u2, '/');
             if ($u2 !== '' && AgentCrypto::validUrl($u2) && ($s = AgentCrypto::urlSpec($u2, false)) !== null) {
+                // 1.421.0: agent kan RzPKI aan (pki in het rapport): het eigen certificaat met de root controleren
+                if (is_array($in['pki'] ?? null) && str_starts_with($s, 'sha256//') && Relay::pinForUrl($u2) === null && Pki::caOn()) {
+                    $s = Pki::caSpec($s);
+                }
                 $pins[$u2] = $s;
             }
         }
         if ($pins) {
             $resp['url_pins'] = $pins;
         }
+    }
+    // 1.421.0: RzPKI: de root, een verzoek om een sleutel en aanvraag, of het clientcertificaat (alleen versleuteld)
+    try {
+        $resp += Pki::fromAgent($host, $in, $encrypted);
+    } catch (Throwable $e) {
+        error_log('RzSense: RzPKI bij rapport: ' . $e->getMessage());
     }
     // Heartbeats van rzmon-hb op de server (agent 1.52.0); namen zonder check gaan terug naar het log van de agent
     if (!empty($in['hb']) && is_array($in['hb'])) {

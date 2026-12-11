@@ -119,6 +119,29 @@ switch ($action) {
         $r = Certs::delete((int) (input()['id'] ?? 0), (string) $user['username']);
         out($r, $r['ok'] ? 200 : 422);
 
+    // ---------- 1.421.0: RzPKI: certificaten voor de verbinding met de agents ----------
+    case 'pki_info':
+        out(Pki::overview());
+
+    case 'pki_save':
+        $in = input();
+        $confirm('OPSLAAN');
+        $r = Pki::save($in, (string) $user['username']);
+        out($r, $r['ok'] ? 200 : 422);
+
+    case 'pki_test':
+        out(Pki::test());
+
+    case 'pki_server_now':   // het servercertificaat nu aanvragen of vernieuwen
+        $confirm('AANVRAGEN');
+        if (setting('pki_server', '0') !== '1' || !Pki::on()) {
+            out(['error' => t('Zet eerst RzPKI en Servercertificaat aan')], 422);
+        }
+        AgentCommands::audit((string) $user['username'], 'RzPKI: servercertificaat aanvragen', '');
+        $msg = Pki::serverCron(true);
+        $err = (string) ((Pki::state()['server'] ?? [])['err'] ?? '');
+        out($err !== '' ? ['error' => $err] : ['ok' => true, 'msg' => (string) $msg], $err !== '' ? 422 : 200);
+
     case 'le_info':
         out(LetsEncrypt::info());
 

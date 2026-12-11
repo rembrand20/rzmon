@@ -257,7 +257,8 @@ function agent_url_report(array $host, array $in, ?string $agentVersion, bool $e
         q('UPDATE hosts SET agent_fb_at = NULL WHERE id = ?', [$host['id']]);
     }
     // Hoe de agent (1.53.0) zijn adressen controleert: "-" (gewoon) of de vastgezette vingerafdruk(ken)
-    $specOk = static fn($s) => is_string($s) && ($s === '-' || preg_match('~^sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?$~', $s));
+    // 1.421.0: "ca:<sha256>" = met de root van RzPKI (eventueel met de vingerafdrukken erachter als terugval)
+    $specOk = static fn($s) => is_string($s) && ($s === '-' || preg_match('~^(ca:[0-9a-f]{64}(;sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)?|sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)$~', $s));
     if (array_key_exists('url_pin', $in)) {
         q('UPDATE hosts SET agent_url_pin = ?, agent_url_fb_pin = ? WHERE id = ?',
             [$specOk($in['url_pin']) ? $in['url_pin'] : null, $specOk($in['url_fb_pin'] ?? null) ? $in['url_fb_pin'] : null, $host['id']]);

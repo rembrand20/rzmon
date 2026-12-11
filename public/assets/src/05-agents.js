@@ -479,6 +479,7 @@ function rsvText(h) {
 /** Hoe de agent een adres controleert (1.78.0): 📌 eigen certificaat vastgezet, 🔒 geldig certificaat, of niets bekend */
 function specIcon(url, spec) {
   if (!url || !spec) return '';
+  if (spec.startsWith('ca:')) return ` <span title="${esc(spec.includes(';') ? L('Gecontroleerd met de root van RzPKI (terugval: de vingerafdruk)') : L('Gecontroleerd met de root van RzPKI'))}">🏛️</span>`;   // 1.421.0
   if (spec.startsWith('sha256//')) return ` <span title="${esc(L('Alleen het eigen certificaat van RzSense (vastgezet)'))}">📌</span>`;
   return /^https:/.test(url) ? ` <span title="${esc(L('Geldig certificaat (gewone controle)'))}">🔒</span>` : '';
 }

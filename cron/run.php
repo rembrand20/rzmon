@@ -250,6 +250,9 @@ try {
     if ($msg = OwnCert::cron()) {
         echo date('c') . " $msg\n";
     }
+    if ($msg = Pki::cron()) {   // 1.421.0: RzPKI: servercertificaat, clientcertificaten van agents, webserver (mTLS)
+        echo date('c') . " $msg\n";
+    }
     if ($msg = LetsEncrypt::cron()) {   // 1.358.0: Let's Encrypt elke dag laten vernieuwen (certbot doet pas iets 30 dagen vooraf)
         echo date('c') . " $msg\n";
     }

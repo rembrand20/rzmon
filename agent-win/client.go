@@ -30,18 +30,22 @@ var (
 	trCache = map[string]*http.Transport{}
 )
 
-func httpClient(pin string, timeout time.Duration) *http.Client {
+func httpClient(host, pin string, timeout time.Duration) *http.Client {
 	trMu.Lock()
 	defer trMu.Unlock()
-	if tr, ok := trCache[pin]; ok {
+	key := pin
+	if strings.HasPrefix(pin, "ca:") {
+		key = host + "|" + pin // 0.54.0: RzPKI controleert de naam of het IP-adres, dus per adres
+	}
+	if tr, ok := trCache[key]; ok {
 		return &http.Client{Transport: tr, Timeout: timeout}
 	}
-	tr := newTransport(pin)
-	trCache[pin] = tr
+	tr := newTransport(host, pin)
+	trCache[key] = tr
 	return &http.Client{Transport: tr, Timeout: timeout}
 }
 
-func newTransport(pin string) *http.Transport {
+func newTransport(host, pin string) *http.Transport {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.MaxIdleConnsPerHost = 2
 	tr.IdleConnTimeout = 150 * time.Second                                                             // langer dan een ronde: de volgende ronde gebruikt dezelfde verbinding
@@ -54,7 +58,9 @@ func newTransport(pin string) *http.Transport {
 			wants = append(wants, w)
 		}
 	}
-	if len(wants) > 0 {
+	if t := pkiTLS(host, pin); t != nil { // 0.54.0: met de root van RzPKI (en de vingerafdrukken als terugval)
+		tr.TLSClientConfig = t
+	} else if len(wants) > 0 {
 		tr.TLSClientConfig = &tls.Config{
 			InsecureSkipVerify: true, // vervangen door de controle hieronder: alleen dit ene certificaat
 			VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
@@ -107,7 +113,7 @@ func call(base, pin, method, action string, body []byte, hdr map[string]string, 
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
-	r, err := httpClient(pin, timeout).Do(req)
+	r, err := httpClient(req.URL.Hostname(), pin, timeout).Do(req)
 	noteRequest(base, pin, r, err) // 0.41.0
 	if err != nil {
 		return nil, err

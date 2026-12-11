@@ -139,6 +139,9 @@ type runReply struct {
 	GoBack         bool              `json:"go_back"`
 	GoCleanup      bool              `json:"go_cleanup"` // 0.43.0: RzSense vraagt de bash-agent op te ruimen (jouw klik, na de bedenktijd)
 	URLPins        map[string]string `json:"url_pins"`
+	PkiCA          string            `json:"pki_ca"`   // 0.54.0: RzPKI
+	PkiWant        *pkiWant          `json:"pki_want"` // 0.54.0
+	PkiCert        string            `json:"pki_cert"` // 0.54.0
 	EdrYara        string            `json:"edr_yara"` // 0.30.0: nieuwe YARA-regels (base64)
 	EdrKill        [][]int64         `json:"edr_kill"` // processen die RzSense meteen wil laten stoppen: [[pid, starttijd] …]
 	Reserve        *struct {         // 0.38.0: de reserve-RzSense ("" = geen)
@@ -202,7 +205,7 @@ func savePins(c *Config, pins map[string]string) {
 	}
 }
 
-var pinSpecRe = regexp.MustCompile(`^sha256//[A-Za-z0-9+/]{43}=(;sha256//[A-Za-z0-9+/]{43}=)*$`)
+var pinSpecRe = regexp.MustCompile(`^(ca:[0-9a-f]{64}(;sha256//[A-Za-z0-9+/]{43}=)*|sha256//[A-Za-z0-9+/]{43}=(;sha256//[A-Za-z0-9+/]{43}=)*)$`) // 0.54.0: ca: = RzPKI
 
 var sentPkgID string // de uitkomst van het installeren die met dit rapport meeging
 var sentIds idsRun   // 0.29.0: wat er voor het IDS na een aangenomen rapport vastgelegd wordt
@@ -250,6 +253,9 @@ func buildRun(c *Config, t0 time.Time) map[string]any {
 		rep["rsv"] = ri // 0.38.0: wat de agent van de reserve weet
 	}
 	rep["ready"] = takeoverReady(c)
+	if p := pkiReport(c); p != nil { // 0.54.0: RzPKI
+		rep["pki"] = p
+	}
 	rep["cfg"] = cfgReport() // 0.46.0: wat op deze server uit staat (IDS_BLOCK=0 …), zodat RzSense dat laat zien
 	rep["update_last"] = readState("update.last")
 	if auth := collectAuthLinux(); auth != nil { // 0.14.0: logins, sudo en su
@@ -456,6 +462,7 @@ func afterRun(c *Config, r *runReply) {
 		}
 	}
 	savePins(c, r.URLPins)
+	pkiHandle(r.PkiCA, r.PkiWant, r.PkiCert) // 0.54.0
 	if r.TestsRev != "" && r.TestsRev != readState("tests.rev") {
 		dropState("tests.rev") // de volgende ronde haalt de lijst opnieuw op
 	}

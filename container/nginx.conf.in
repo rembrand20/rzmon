@@ -33,6 +33,9 @@ http {
 
     # Gedeeld door de gewone poort en de nooddeur
     map $uri $rz_static { default 0; ~^/assets/.*\.(js|css|svg|png|woff2|json)$ 1; }
+    # 1.421.0: RZ_PKI = dit verzoek kwam binnen op de nooddeur (het eigen certificaat; daar vraagt nginx om een
+    # clientcertificaat van RzPKI als dat aan staat). Niet op de gewone poort en niet op Let's Encrypt.
+    map "$server_port:$server_name" $rz_pki { default ""; "@DOOR_PORT@:" 1; }
 
     # Web (achter je reverse proxy, zoals SWAG): gewone http
     server {
@@ -49,6 +52,8 @@ http {
         ssl_certificate     @DATA@/door/door.crt;
         ssl_certificate_key @DATA@/door/door.key;
         ssl_protocols TLSv1.2 TLSv1.3;
+        # 1.421.0: om een clientcertificaat van RzPKI vragen (mTLS); RzSense maakt dit bestand zelf als het aan staat
+        include @DATA@/pki/nginx-*.conf;
         include /tmp/rzsense-site.conf;
     }
 

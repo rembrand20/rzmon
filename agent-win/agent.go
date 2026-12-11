@@ -16,7 +16,7 @@ import (
 )
 
 // Version: wordt bijgewerkt met tools/bump-version.sh agentwin (gelijk aan agent-win/VERSION)
-const Version = "0.53.0"
+const Version = "0.54.0"
 
 // ---------------------------------------------------------------- koppelen
 
@@ -233,6 +233,9 @@ func buildReport(c *Config, t tests, parts map[string]int) map[string]any {
 		"update":        map[string]any{"via": map[bool]string{true: "winsvc", false: "off"}[c.RemoteUpdate]},
 		"caps":          []string{"windows"},
 	}
+	if p := pkiReport(c); p != nil { // 0.54.0: RzPKI
+		rep["pki"] = p
+	}
 	t0 := time.Now()
 	b := collectBasics()
 	lap("basis", t0)
@@ -413,6 +416,9 @@ type reply struct {
 	Poll         *int      `json:"poll"`          // 0.40.0: hoe vaak snel vragen of er iets klaarstaat (seconden; 0 = niet)
 	ConnTest     bool      `json:"conn_test"`     // 0.42.0: RzSense vraagt de verbinding te testen (knop Nu testen)
 	URLSet       *urlSet   `json:"url_set"`       // fase 4: overstappen naar een ander adres
+	PkiCA        string    `json:"pki_ca"`        // 0.54.0: de root van RzPKI
+	PkiWant      *pkiWant  `json:"pki_want"`      // 0.54.0: maak een sleutel en aanvraag voor een clientcertificaat
+	PkiCert      string    `json:"pki_cert"`      // 0.54.0: het clientcertificaat (met keten)
 	PkgUpgrade   *struct { // fase 4: Windows-updates installeren (patchbeheer)
 		ID   string `json:"id"`
 		Mode string `json:"mode"`
@@ -443,7 +449,7 @@ func handleReply(c *Config, t tests, body []byte) {
 	changed := false
 	for u, spec := range r.URLPins {
 		pin := ""
-		if strings.HasPrefix(spec, "sha256//") {
+		if specRe.MatchString(spec) && (strings.HasPrefix(spec, "sha256//") || strings.HasPrefix(spec, "ca:")) { // 0.54.0: ca: = RzPKI
 			pin = spec
 		}
 		switch strings.TrimRight(u, "/") {
@@ -460,6 +466,7 @@ func handleReply(c *Config, t tests, body []byte) {
 	if changed {
 		_ = c.save()
 	}
+	pkiHandle(r.PkiCA, r.PkiWant, r.PkiCert) // 0.54.0
 	if r.Reserve != nil {
 		setReserve(r.Reserve.URL, r.Reserve.Pin)
 	}

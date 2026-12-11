@@ -259,6 +259,7 @@ if [ "${STATUS-0}" = 1 ]; then
     sl "Adres:" "$MONITOR_URL"
     [ -n "$MONITOR_URL_FALLBACK" ] && sl "Reserve-adres:" "$MONITOR_URL_FALLBACK (als het gewone adres niet bereikbaar is)"
     if [[ "$MONITOR_URL" != https://* ]]; then sl "Certificaat:" "⚠️ via http: de inhoud is versleuteld, maar niet verborgen dat er verkeer is (zet RzSense op https)"
+    elif [ ${#tls_ca[@]} -gt 0 ]; then sl "Certificaat:" "🏛️ gecontroleerd met de root van RzPKI$( [ ${#tls_fb[@]} -gt 0 ] && echo " (terugval: de vingerafdruk$( [ "$(cat "$k_dir/pki.ca" 2>/dev/null)" = fail ] && echo ", nu in gebruik"))")$( [ ${#pki_cli[@]} -gt 0 ] && echo "; met clientcertificaat")"
     elif [ -n "$pin" ]; then sl "Certificaat:" "🔒 vastgezet (sha256//${pin:0:12}…): alleen dit certificaat wordt geaccepteerd"
     elif [ "${INSECURE-0}" = 1 ]; then sl "Certificaat:" "⚠️ niet gecontroleerd (INSECURE=1, geen vingerafdruk)"
     else sl "Certificaat:" "✔ gewone controle (vertrouwd certificaat)"; fi

@@ -102,6 +102,7 @@ func loadBashConfig() (*Config, error) {
 		if len(key) >= 64 && hexKeyRe.MatchString(key[:64]) {
 			c.Key = key[:64]
 			c.extra["key_dir"] = dir
+			pkiAltDir = dir // 0.54.0: de root van RzPKI die de bash-agent kreeg (alleen lezen)
 			// 0.36.2: het adres dat RzSense de bash-agent gaf (bv. https in plaats van http): regel 1 het adres, regel 2 het
 			// adres uit de instellingen waar het voor in de plaats komt, regel 3 het reserve-adres. Alleen lezen; is
 			// MONITOR_URL met de hand gewijzigd, dan gaat dat voor (de bash-agent ruimt het bestand zelf op).
@@ -119,7 +120,7 @@ func loadBashConfig() (*Config, error) {
 			if pins, err := os.ReadFile(filepath.Join(dir, "url.pins")); err == nil {
 				for _, line := range strings.Split(string(pins), "\n") {
 					f := strings.Fields(line)
-					if len(f) < 2 || !strings.HasPrefix(f[1], "sha256//") {
+					if len(f) < 2 || !(strings.HasPrefix(f[1], "sha256//") || strings.HasPrefix(f[1], "ca:") && specRe.MatchString(f[1])) { // 0.54.0: ca: = RzPKI
 						continue
 					}
 					switch strings.TrimRight(f[0], "/") {

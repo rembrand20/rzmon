@@ -72,3 +72,9 @@ func TestTakeoverHold(t *testing.T) {
 		t.Fatalf("een pauze in de toekomst hoort niet te tellen: %v", err)
 	}
 }
+
+func TestPinSpecCA(t *testing.T) {
+	if !pinSpecRe.MatchString("ca:" + strings.Repeat("ab", 32)) {
+		t.Fatal("ca:-spec niet herkend")
+	}
+}

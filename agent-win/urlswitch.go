@@ -16,7 +16,7 @@ import (
 //     als het antwoord met onze eigen sleutel klopt, gaat de agent dat adres gebruiken. De uitkomst gaat mee met het
 //     volgende rapport (url_result).
 
-var specRe = regexp.MustCompile(`^(-|sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?)$`)
+var specRe = regexp.MustCompile(`^(-|(ca:[0-9a-f]{64};)?sha256//[A-Za-z0-9+/=]{40,64}(;sha256//[A-Za-z0-9+/=]{40,64})?|ca:[0-9a-f]{64})$`) // 0.54.0: ca: = RzPKI
 
 // specPin: "-" (gewoon controleren) of de vingerafdruk(ken) → wat httpClient verwacht ("" of "sha256//…")
 func specPin(spec string) string {

@@ -289,6 +289,12 @@ Foutmeldingen bij het installeren:
 - **kan niet downloaden:** het adres klopt niet, of RzSense is niet bereikbaar vanaf die server;
 - **certificaat:** kopieer het commando opnieuw uit RzSense (met `--pin`). Is het certificaat van RzSense vernieuwd, dan past de oude vingerafdruk niet meer.
 
+**RzPKI.** Gebruik je RzPKI voor de certificaten (zie *Toegang en beheer → RzPKI*), dan krijgt de agent de root van RzPKI
+en controleert hij RzSense daarmee; `rzmon-agent --status` toont dan *🏛️ gecontroleerd met de root van RzPKI*. Voor een
+clientcertificaat maakt de agent zelf een sleutel. Alles staat in de sleutelmap van de agent (`/var/lib/rzmon-agent`):
+`pki-ca.pem` (de root), `client.key` en `client.crt`. Gooi je die weg, dan vraagt de agent vanzelf een nieuw
+certificaat aan.
+
 ## Wat de agent kan bewaken
 
 ### Services en de diepere controle
