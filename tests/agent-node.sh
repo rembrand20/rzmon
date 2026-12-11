@@ -11,7 +11,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/t" "$work/k"
 fn() { awk -v n="$1" '$0 ~ "^" n "\\(\\) \\{" {f=1} f{print} f&&/^\}/{exit}' agent/rzmon-agent.sh; }
 bad=""
-sed -n '/^# Agent 1.124.0: de reserve-RzSense pas na een aantal mislukte rapporten/,/^payload=/p' agent/rzmon-agent.sh | sed '$d' >"$work/turn.sh"
+sed -n '/^# Agent 1.124.0: de reserve-RzSense pas na een aantal mislukte rapporten/,/^\(pki_json=""\|payload=\)/p' agent/rzmon-agent.sh | sed '$d' >"$work/turn.sh"
 # shellcheck disable=SC2016  # letterlijke regels uit de agent
 sed -n '/^s_t0=\$(now_ms); fb_used=0; rc=1/,/^# Geweigerd met de algemene sleutel/p' agent/rzmon-agent.sh | sed '$d' >"$work/send.sh"
 if ! grep -q 'node.active' "$work/send.sh" || ! grep -q 'rsv_turn()' "$work/turn.sh"; then
@@ -28,7 +28,7 @@ run() {
         # shellcheck disable=SC2034
         MONITOR_URL_RESERVE=https://reserve.voorbeeld.nl; reserve_spec=-; kid=abc; seal_n=n1; REPORT_WAIT=5; INSECURE=0; curl_pins=1
         # shellcheck disable=SC2034
-        send_file=$work/p; body_file=$work/b; payload_file=$work/p; auth=(-H "X-Agent-Key: abc"); curl_opts=(-fsS -m 5 -X POST)
+        send_file=$work/p; body_file=$work/b; payload_file=$work/p; auth=(-H "X-Agent-Key: abc"); curl_opts=(-fsS -m 5 -X POST); tls_ca=(); tls_fb=()
         now_ms() { echo 0; }
         seal() { seal_n=n2; }
         url_spec() { :; }
