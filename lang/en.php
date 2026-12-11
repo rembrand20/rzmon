@@ -13362,4 +13362,9 @@ return [
     'Tijdens het onderhoud stil gehouden: {list}. Niets van buiten: dat had je meteen gehoord. Alles staat bij IDS, Logs en Meldingen.' => 'Kept quiet during maintenance: {list}. Nothing from outside: you would have heard about that right away. Everything is listed under IDS, Logs and Alerts.',
     '{host} in onderhoud: {n} melding(en) zonder push' => '{host} in maintenance: {n} alert(s) without push',
     'iets van buiten, ransomware of mogelijk gelukt komt wel meteen' => 'anything from outside, ransomware or possibly successful still comes right away',
+    'duurde {d}' => 'lasted {d}',
+    'al {d} open' => 'open for {d}',
+    '{n}× in 7 dagen' => '{n}× in 7 days',
+    'eerste keer in 7 dagen' => 'first time in 7 days',
+    'laagste' => 'lowest',
 ];

@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
 - **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
 - **1.416.0**: **Toegang per server**: een teruggezette back-up laat het adres, de certificaten, https en de Standby-koppeling van een server staan; de Standby neemt alleen gebruikers en de inlog- en buitenregels over.
 - **1.415.0**: **Bereikbaarheid in de terminal**: `--web` toont op welke poorten RzSense luistert, of https met certificaat aan staat en waarheen hij doorstuurt; met `--web poort` en `--web adres` stel je het in.
 - **1.414.0**: **IDS in de ochtendsamenvatting**: één regel met hoeveel meldingen er waren en wat er doorgelaten is.
-- **1.413.0**: **Wat ging er doorheen?** Bovenaan de IDS-pagina in één regel of er de laatste 24 uur iets doorgelaten is, met de belangrijkste meldingen en advies.
+
+## 1.418.0 – 2026-12-11
+### Nieuw
+- **Details van een melding, nieuwe opbouw** (pagina *Meldingen*, klik op een melding). Bovenaan de toestand met de gemeten waarde groot, de drempels en kort wanneer, hoe lang en hoe vaak deze week. Daaronder kaarten: *Het uur eromheen* over de hele breedte, *Bericht*, *Eerdere keren* en *Bezorging* naast elkaar. De knoppen blijven onderaan in beeld.
+- **De grafiek *Het uur eromheen*** toont de drempels met hun waarde, het moment van melding en herstel, en bij aanwijzen de waarde en tijd. Daaronder gemiddeld, hoogste, laagste en nu als kaartjes.
+- **Eerdere keren** als balk van 7 dagen met de dagen eronder; een storing is zo breed als hij duurde, in de kleur van zijn niveau.
+### Opgelost
+- **De tijden onder de grafiek waren uitgerekt** (de tekst stond in de geschaalde grafiek) en bij een brede weergave stond alles in één smalle kolom met veel lege ruimte.
+- **Het bericht stond twee keer** (bovenaan en onder *Bericht*) als er niets meer te lezen was.
+- **Op een telefoon werd de kop van het venster platgedrukt.**
 
 ## 1.417.0 – 2026-12-10
 ### Nieuw

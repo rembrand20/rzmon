@@ -495,6 +495,21 @@ escalatie, ook niet als hij erger wordt.
 - Op de pagina Meldingen kun je een open storing ook als **gezien** markeren. Dat stopt alleen de animatie in de lijst,
   niet de meldingen. Zie [De interface](02-de-interface.md).
 
+## Details van een melding
+
+Klik op de pagina **Meldingen** op een melding voor de details:
+
+- **Bovenaan** de toestand (bijvoorbeeld *Hersteld na 30 min, was Critical*), de gemeten waarde groot met de drempels, en
+  kort wanneer het was, hoe lang het duurde en hoe vaak deze check de laatste 7 dagen aansloeg.
+- **Het uur eromheen**: de grafiek van een half uur voor tot een half uur na de storing, met de drempels, het moment van de
+  melding en van het herstel. Wijs in de grafiek een moment aan voor de waarde en de tijd. Daaronder gemiddeld, hoogste,
+  laagste en nu.
+- **Bericht**: alleen als er meer te lezen is dan bovenaan staat (meerdere meldingen, of een langer bericht).
+- **Eerdere keren**: een balk van 7 dagen met elke storing van deze check (de huidige omlijnd), en de lijst; klik er een aan
+  om die te openen.
+- **Bezorging**: per melding welke kanalen hem kregen.
+- **Onderaan** de knoppen *Bevestigen*, *Stil 1 uur*, *Melden na…*, *AI-advies* en *Naar de check*.
+
 ## Stille uren
 
 In stille uren gaan er **geen meldingen** naar buiten, bijvoorbeeld 's nachts of in het weekend. Je stelt ze in bij
@@ -569,6 +584,8 @@ mee. Met **Opheffen** ben je er eerder vanaf. Op de pagina Stille uren staat wat
 In **🔧 onderhoud** draaien checks gewoon door, maar gaan er geen meldingen uit. Je zet het voor alles, per server of per
 check, met een duur (15 minuten tot een week) of een eindtijd en een optionele reden. Is er na afloop nog iets mis, dan
 krijg je alsnog een melding. Info-meldingen gaan tijdens onderhoud niet naar buiten.
+Staat een server (of alles) in onderhoud, dan krijgen ook IDS- en logmeldingen over wat er op die server zelf gebeurt
+geen push; iets van buiten, ransomware en alles wat *mogelijk gelukt* is wel. Na afloop krijg je één samenvatting.
 
 Hoe je onderhoud plant en hoe afhankelijkheden tussen servers meldingen onderdrukken, staat in
 [Servers en checks](04-servers-en-checks.md).
