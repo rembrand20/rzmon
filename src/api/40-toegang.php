@@ -119,6 +119,10 @@ switch ($action) {
         $r = Certs::delete((int) (input()['id'] ?? 0), (string) $user['username']);
         out($r, $r['ok'] ? 200 : 422);
 
+    case 'certs_cleanup':   // 1.424.0: alle ongebruikte certificaten opruimen
+        $confirm('OPRUIMEN');
+        out(Certs::cleanup((string) $user['username']));
+
     // ---------- 1.421.0: RzPKI: certificaten voor de verbinding met de agents ----------
     case 'pki_info':
         out(Pki::overview());

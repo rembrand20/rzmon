@@ -13476,4 +13476,12 @@ return [
     'Klopt, activeren' => 'Correct, activate',
     'Root actief; de agents controleren RzSense ermee zodra RzSense een certificaat van RzPKI gebruikt' => 'Root active; the agents verify RzSense with it as soon as RzSense uses a certificate from RzPKI',
     'Root actief' => 'Root active',
+    'Ongebruikte opruimen ({n})' => 'Clean up unused ({n})',
+    'Nog {n} op te ruimen (één per minuut)' => '{n} more to clean up (one per minute)',
+    '{n} ongebruikte certificaten opruimen?' => 'Clean up {n} unused certificates?',
+    'Deze certificaten zijn nergens aan gekoppeld. Certificaat en sleutel worden van de server gehaald; dit kan niet ongedaan worden gemaakt. Wat gekoppeld is, blijft.' => 'These certificates are not linked to anything. Certificate and key are removed from the server; this cannot be undone. Whatever is linked stays.',
+    'De hulpdienst ruimt {n} certificaten op, één per minuut' => 'The helper service is cleaning up {n} certificates, one per minute',
+    '{n} certificaten opgeruimd' => '{n} certificates cleaned up',
+    'Het doorstuurprogramma van de relay controleert RzSense met de vingerafdruk; de agents achter de relay controleren de relay met zijn eigen vingerafdruk.' => 'The relay\'s forwarding program verifies RzSense with the fingerprint; the agents behind the relay verify the relay with its own fingerprint.',
+    'vingerafdruk (relay)' => 'fingerprint (relay)',
 ];

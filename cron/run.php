@@ -247,6 +247,9 @@ try {
     if ($msg = Certs::cron()) {   // 1.388.0: eigen certificaten: waarschuwen voordat ze verlopen
         echo date('c') . " $msg\n";
     }
+    if ($msg = Certs::cleanupStep()) {   // 1.424.0: opruimlijst, één per minuut (de hulpdienst doet één verzoek tegelijk)
+        echo date('c') . " $msg\n";
+    }
     if ($msg = OwnCert::cron()) {
         echo date('c') . " $msg\n";
     }

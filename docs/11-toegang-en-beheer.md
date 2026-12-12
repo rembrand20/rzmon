@@ -194,6 +194,9 @@ Alles met certificaten staat bij *Instellingen → Toegang tot RzSense*, in drie
 - **Let's Encrypt** voor je domein, met **🗑 Verwijderen**. De beheerpagina gaat dan terug naar het eigen certificaat
   van RzSense. Het certificaat wordt alleen weggehaald, niet ingetrokken; opnieuw aanvragen kan altijd;
 - je **eigen certificaten**, met **🗑 Verwijderen** zolang ze nergens aan gekoppeld zijn.
+- **🧹 Ongebruikte opruimen** (onder de lijst, alleen als er zijn) haalt in één keer alle eigen certificaten weg die
+  nergens aan gekoppeld zijn; je ziet eerst welke. Met de hulpdienst gaat dat één per minuut. Certificaten die RzSense
+  zelf bij RzPKI aanvroeg en niet meer gebruikt, ruimt hij vanzelf op.
 
 Onder de tabel staat welke **sleuteluitwisseling** https op deze server gebruikt. RzSense test dat één keer per dag zelf,
 met twee verbindingen: één die alleen post-quantum aanbiedt en één die alleen het klassieke X25519 aanbiedt.
@@ -276,6 +279,10 @@ de agents de root (versleuteld) en controleren ze het certificaat van RzSense da
 Manager staat dan 🏛️ bij het adres. Met **Terugval op de vingerafdruk** werkt een agent nog met de vingerafdruk als de
 controle met de root misgaat; je krijgt dan een melding en onderaan de kaart staat *terugval op vingerafdruk*. Zet de
 terugval pas uit als alle agents een tijdje ✔ *root* laten zien.
+
+**Relay.** Een relay blijft RzSense controleren met de vingerafdruk (in de tabel: *vingerafdruk (relay)*): zijn
+doorstuurprogramma kent alleen die controle. De agents achter de relay controleren de relay met zijn eigen vingerafdruk,
+zoals altijd. Wisselt RzSense van certificaat, dan krijgt de relay eerst de nieuwe vingerafdruk, net als de andere agents.
 
 **Clientcertificaat per agent (mTLS).** Elke agent maakt zelf een sleutel (die verlaat de server nooit) en een aanvraag.
 RzSense controleert de aanvraag (de naam `rzsense-agent-<nummer>` en de sleutel), vraagt het certificaat aan bij RzPKI en

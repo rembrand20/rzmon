@@ -410,7 +410,7 @@ final class Pki
     /** Helpt de hulpdienst al ergens mee? (één verzoek tegelijk in cert.request) */
     private static function helperBusy(): bool
     {
-        return Certs::via() === 'helper' && is_file(Installer::HELPER_DIR . '/cert.request');
+        return Certs::helperBusy();
     }
 
     /**
@@ -450,15 +450,26 @@ final class Pki
             $msg = 'RzPKI: servercertificaat gekoppeld aan de agents';
         } else {
             // Oude certificaten van RzPKI opruimen zodra ze nergens meer aan gekoppeld zijn
+            $gone = false;
             foreach ((array) ($sv['old'] ?? []) as $i => $old) {
                 if (!Certs::row((int) $old)) {
                     unset($sv['old'][$i]);
                 } elseif (!Certs::usedBy((int) $old) && !self::helperBusy()) {
                     Certs::delete((int) $old, 'RzPKI');
+                    $gone = true;
                     break;
                 }
             }
             $sv['old'] = array_values((array) ($sv['old'] ?? []));
+            // 1.424.0: ook andere ongebruikte certificaten die RzSense zelf bij RzPKI aanvroeg (label "RzPKI …"), één per ronde
+            if (!$gone && !self::helperBusy()) {
+                foreach (Certs::unused() as $u) {
+                    if (str_starts_with($u['label'], 'RzPKI ') && (string) (Certs::row($u['id'])['created_by'] ?? '') === 'RzPKI') {
+                        Certs::delete($u['id'], 'RzPKI');
+                        break;
+                    }
+                }
+            }
             $why = self::serverNeed($row);
             // 1.423.2: alleen om andere namen hooguit één keer per dag opnieuw aanvragen (nooit meer een lus als RzPKI
             // een naam weglaat of anders schrijft); nieuw of vernieuwen gaat gewoon
@@ -984,13 +995,13 @@ final class Pki
         $sv = (array) ($s['server'] ?? []);
         $row = !empty($sv['cert']) ? Certs::row((int) $sv['cert']) : null;
         $agents = [];
-        foreach (q("SELECT id, name, os, agent_version FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name")->fetchAll() as $h) {
+        foreach (q("SELECT id, name, os, agent_version, relay_on FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name")->fetchAll() as $h) {
             $a = AgentData::get((int) $h['id'], 'pki');
             $c = AgentData::get((int) $h['id'], 'pki_cert') ?? [];
             $m = AgentData::get((int) $h['id'], 'pki_mtls') ?? [];
             $iss = is_array($c['issued'] ?? null) ? $c['issued'] : null;
             $agents[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'os' => (string) $h['os'], 'version' => (string) $h['agent_version'],
-                'can' => $a !== null, 'ca' => (string) ($a['ca'] ?? ''), 'kind' => (string) ($a['kind'] ?? ''),
+                'can' => $a !== null, 'ca' => (string) ($a['ca'] ?? ''), 'kind' => (string) ($a['kind'] ?? ''), 'relay' => (int) ($h['relay_on'] ?? 0) === 1,
                 'cert' => $iss ? ['until' => (int) $iss['until'], 'serial' => (string) $iss['serial'], 'installed' => ($a['have'] ?? '') === $iss['fp']] : null,
                 'pending' => !empty($c['req']) || AgentData::raw((int) $h['id'], 'pki_csr') !== null || ($a['key'] ?? '') !== '',
                 'err' => (string) ($c['err'] ?? ''), 'mtls' => (string) ($m['r'] ?? ''), 'mtls_at' => (int) ($m['at'] ?? 0)];

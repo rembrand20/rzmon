@@ -62,6 +62,7 @@ function renderCerts() {
     <td>${certDay(u.to)} ${certLeft(u.to)}</td>
     <td class="ct-acts">${u.used.length ? '' : `<button type="button" class="btn small-btn danger-txt" data-cert-del="${u.id}" ${['staged', 'deleting'].includes(u.state) ? 'disabled' : ''}>🗑 ${esc(L('Verwijderen'))}</button>`}</td></tr>`));
   const ready = d.uploads.filter((u) => u.state === 'ready');
+  const unused = d.uploads.filter((u) => !u.used.length && !['staged', 'deleting'].includes(u.state));   // 1.424.0
   const optAdmin = [['', L('Automatisch (Let\'s Encrypt als die er is)')], ...(d.le ? [['le', 'Let\'s Encrypt · ' + d.le.domain]] : []), ['own', L('Geen domeincertificaat (alleen het eigen certificaat van RzSense)')],
     ...ready.map((u) => [`up:${u.id}`, u.label + ' · ' + L('geldig tot {d}', { d: certDay(u.to) })])];
   const optAgents = [['own', L('Eigen certificaat van RzSense')], ...ready.map((u) => [`up:${u.id}`, u.label + ' · ' + L('geldig tot {d}', { d: certDay(u.to) })])];
@@ -79,12 +80,16 @@ function renderCerts() {
       <label>${esc(L('Agents en nooddeur'))} <span class="muted small">${esc(L('in twee stappen: eerst de vingerafdruk naar de agents'))}</span>${sel('ct-agents', optAgents, d.agents)}</label>
     </div>
     <div class="ct-foot"><button type="button" class="btn primary" id="ct-add">＋ ${esc(L('Eigen certificaat toevoegen'))}</button>
+      ${unused.length ? `<button type="button" class="btn" id="ct-clean">🧹 ${esc(L('Ongebruikte opruimen ({n})', { n: unused.length }))}</button>` : ''}
+      ${d.cleanup ? `<span class="muted small">⏳ ${esc(L('Nog {n} op te ruimen (één per minuut)', { n: d.cleanup }))}</span>` : ''}
       ${d.via === 'cli' ? `<span class="warn-txt small">${esc(L('Zonder hulpdienst kan dit alleen in de terminal (sudo bash install/install-helper.sh installeert de hulpdienst).'))}</span>` : ''}</div>`;
   $('[data-cert-own]', box).onclick = () => agentCertDialog();
   $$('[data-cert-del]', box).forEach((b) => (b.onclick = () => certDelete(+b.dataset.certDel)));
   const le = $('[data-cert-le-del]', box);
   if (le) le.onclick = () => certLeDelete();
   $('#ct-add').onclick = () => certAddDialog();
+  const cl = $('#ct-clean');
+  if (cl) cl.onclick = () => certCleanup(unused);
   $('#ct-admin').onchange = (e) => certBind('admin', e.target);
   $('#ct-agents').onchange = (e) => certBind('agents', e.target);
 }
@@ -109,6 +114,20 @@ async function certDelete(id) {
     word: 'VERWIJDEREN', danger: true, ok: '🗑 ' + L('Verwijderen') });
   if (pw === null) return;
   try { const r = await api('cert_delete', { id, confirm: pw }); toast(r.pending ? L('De hulpdienst verwijdert het certificaat…') : L('Verwijderd')); } catch (ex) { toast(ex.message, 'err'); }
+  loadCerts();
+}
+
+// 1.424.0: alle certificaten die nergens aan gekoppeld zijn in één keer opruimen
+async function certCleanup(list) {
+  const names = list.slice(0, 8).map((u) => `<li>${esc(u.label)} <span class="muted small">${esc(L('geldig tot {d}', { d: certDay(u.to) }))}</span></li>`).join('');
+  const pw = await askConfirm({ title: L('{n} ongebruikte certificaten opruimen?', { n: list.length }),
+    text: `${esc(L('Deze certificaten zijn nergens aan gekoppeld. Certificaat en sleutel worden van de server gehaald; dit kan niet ongedaan worden gemaakt. Wat gekoppeld is, blijft.'))}<ul class="small">${names}${list.length > 8 ? `<li class="muted">${esc(L('en nog {n}', { n: list.length - 8 }))}</li>` : ''}</ul>`,
+    word: 'OPRUIMEN', danger: true, ok: '🧹 ' + L('Opruimen') });
+  if (pw === null) return;
+  try {
+    const r = await api('certs_cleanup', { confirm: pw });
+    toast(r.pending ? L('De hulpdienst ruimt {n} certificaten op, één per minuut', { n: r.n }) : L('{n} certificaten opgeruimd', { n: r.n }));
+  } catch (ex) { toast(ex.message, 'err'); }
   loadCerts();
 }
 

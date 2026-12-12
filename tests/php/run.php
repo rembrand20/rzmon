@@ -7259,6 +7259,13 @@ $pkNames = array_map(static function (string $n): string {
 }, Pki::serverNames());
 ok(Pki::normName('FDDB:9066:71B7:F0A7:0:0:0:1') === 'fddb:9066:71b7:f0a7::1' && Pki::serverNeed($pkFresh + ['names' => json_encode($pkNames)]) === null
     && Pki::serverNeed($pkFresh + ['names' => '[]']) === (Pki::serverNames() ? 'namen' : null), 'servercertificaat: IPv6 voluit of verkort is dezelfde naam (geen nieuw certificaat elke ronde)');
+// 1.424.0: ongebruikte certificaten opruimen; het servercertificaat van RzPKI (nog te koppelen) en gekoppelde blijven
+$pkExtra = Certs::upload(['label' => 'CI ongebruikt', 'pem' => $leaf . $interPem, 'key' => $kp], 'ci');
+$pkUnused = array_column(Certs::unused(), 'id');
+$pkClean = Certs::via() !== 'helper' ? Certs::cleanup('ci') : ['n' => 0];
+ok(in_array((int) ($pkExtra['id'] ?? 0), $pkUnused, true) && $pkRow && !in_array((int) $pkRow['id'], $pkUnused, true)
+    && ($pkClean['n'] ?? 0) >= 1 && Certs::row((int) ($pkExtra['id'] ?? 0)) === null && Certs::row((int) $pkRow['id']) !== null,
+    'ongebruikte certificaten opruimen: weg, het servercertificaat van RzPKI blijft');
 $GLOBALS['pki_api_fake'] = static fn() => ['code' => 201, 'data' => ['id' => 7, 'status' => 'pending'], 'error' => ''];
 $pkS = Pki::state();
 $pkS['server'] = ['old' => []];

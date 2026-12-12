@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
-- **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
+
+## 1.424.0 – 2026-12-12
+### Nieuw
+- **Ongebruikte certificaten in één keer opruimen.** Bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)* staat **🧹 Ongebruikte opruimen**: je ziet welke certificaten nergens aan gekoppeld zijn en haalt ze met één bevestiging weg (met de hulpdienst één per minuut). Certificaten die RzSense zelf bij RzPKI aanvroeg en niet meer gebruikt, ruimt hij voortaan allemaal vanzelf op, niet alleen het vorige.
+### Opgelost
+- **RzPKI en een relay.** Een relay kreeg de controle met de root van RzPKI, maar zijn doorstuurprogramma kent alleen de vingerafdruk; daardoor kon hij het verkeer van de agents achter hem niet meer doorsturen. Een relay houdt nu de vingerafdruk (in de tabel bij RzPKI: *vingerafdruk (relay)*); bij zijn volgende rapport herstelt dat vanzelf.
 
 ## 1.423.2 – 2026-12-12
 ### Opgelost

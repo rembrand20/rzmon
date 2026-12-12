@@ -16,7 +16,8 @@ const pkiWhen = (t) => (t ? fmtDay(new Date(t * 1000).toISOString().slice(0, 10)
 
 function pkiAgentRows(d) {
   if (!d.agents.length) return `<p class="muted small">${esc(L('Nog geen agents.'))}</p>`;
-  const ca = (a) => !a.can ? `<span class="muted">${esc(L('agent te oud'))}</span>`
+  const ca = (a) => a.relay ? `<span class="muted" title="${esc(L('Het doorstuurprogramma van de relay controleert RzSense met de vingerafdruk; de agents achter de relay controleren de relay met zijn eigen vingerafdruk.'))}">${esc(L('vingerafdruk (relay)'))}</span>`
+    : !a.can ? `<span class="muted">${esc(L('agent te oud'))}</span>`
     : a.ca === 'ok' ? `<span class="good-txt">✔ ${esc(L('root'))}</span>`
       : a.ca === 'fail' ? `<span class="warn-txt">⚠️ ${esc(L('terugval op vingerafdruk'))}</span>` : `<span class="muted">${esc(L('vingerafdruk'))}</span>`;
   const cert = (a) => a.err ? `<span class="bad">${esc(a.err)}</span>`

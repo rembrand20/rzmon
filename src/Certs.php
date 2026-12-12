@@ -298,6 +298,68 @@ final class Certs
         return ['ok' => true];
     }
 
+    /**
+     * 1.424.0: certificaten die nergens aan gekoppeld zijn. Niet: wat de hulpdienst nog neerzet of verwijdert, en het
+     * servercertificaat van RzPKI dat nog gekoppeld moet worden.
+     * @return list<array{id: int, label: string}>
+     */
+    public static function unused(): array
+    {
+        $keep = (int) (((array) (Pki::state()['server'] ?? []))['cert'] ?? 0);
+        $out = [];
+        foreach (q('SELECT id, label, state FROM certs ORDER BY id')->fetchAll() as $r) {
+            $id = (int) $r['id'];
+            if ($id !== $keep && !in_array((string) $r['state'], ['staged', 'deleting'], true) && !self::usedBy($id)) {
+                $out[] = ['id' => $id, 'label' => (string) $r['label']];
+            }
+        }
+        return $out;
+    }
+
+    /** Is de hulpdienst nog bezig met een verzoek? (hij doet er één tegelijk) */
+    public static function helperBusy(): bool
+    {
+        return self::via() === 'helper' && is_file(Installer::HELPER_DIR . '/cert.request');
+    }
+
+    /**
+     * 1.424.0: alle ongebruikte certificaten opruimen. Zonder hulpdienst meteen; met hulpdienst één voor één (cleanupStep,
+     * elke minuut), omdat de hulpdienst één verzoek tegelijk doet.
+     * @return array{ok: bool, n: int, pending: bool}
+     */
+    public static function cleanup(string $by): array
+    {
+        $ids = array_column(self::unused(), 'id');
+        AgentCommands::audit($by, 'Ongebruikte certificaten opruimen', count($ids) . ' certificaten');
+        if (self::via() === 'helper') {
+            save_setting('certs_cleanup', (string) json_encode(['ids' => $ids, 'by' => $by]));
+            self::cleanupStep();
+            return ['ok' => true, 'n' => count($ids), 'pending' => $ids !== []];
+        }
+        $n = 0;
+        foreach ($ids as $id) {
+            $n += !empty(self::delete((int) $id, $by)['ok']) ? 1 : 0;
+        }
+        return ['ok' => true, 'n' => $n, 'pending' => false];
+    }
+
+    /** Elke minuut: het volgende certificaat van de opruimlijst (alleen als het nog steeds ongebruikt is) */
+    public static function cleanupStep(): ?string
+    {
+        $c = json_decode((string) setting('certs_cleanup', ''), true);
+        if (!is_array($c) || empty($c['ids']) || self::helperBusy()) {
+            return null;
+        }
+        $ids = array_values(array_map('intval', (array) $c['ids']));
+        $id = array_shift($ids);
+        save_setting('certs_cleanup', $ids ? (string) json_encode(['ids' => $ids, 'by' => $c['by'] ?? '']) : '');
+        if (!in_array($id, array_column(self::unused(), 'id'), true)) {
+            return null;   // intussen gekoppeld of al weg
+        }
+        $r = self::delete($id, (string) ($c['by'] ?? 'RzSense'));
+        return !empty($r['ok']) ? "Certificaten: ongebruikt certificaat #$id opgeruimd" . ($ids ? ' (nog ' . count($ids) . ')' : '') : null;
+    }
+
     // ------------------------------------------------------------------ koppelen
 
     /** De domeinnaam van de beheerpagina: die van Let's Encrypt, anders het beheeradres */
@@ -556,6 +618,7 @@ final class Certs
             'admin_domain' => self::adminDomain(), 'via' => self::via(), 'last' => json_decode((string) setting('certs_last', ''), true) ?: null,
             'reserve' => Reserve::role() !== '' ? ReserveCert::primaryInfo() : null,
             'pq' => Https::pq(),   // 1.391.0: post-quantum sleuteluitwisseling
+            'cleanup' => count((array) ((json_decode((string) setting('certs_cleanup', ''), true) ?: [])['ids'] ?? [])),   // 1.424.0: nog op te ruimen
         ];
     }
 

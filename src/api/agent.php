@@ -837,7 +837,8 @@ if ($action === 'agent') {
             $u2 = rtrim($u2, '/');
             if ($u2 !== '' && AgentCrypto::validUrl($u2) && ($s = AgentCrypto::urlSpec($u2, false)) !== null) {
                 // 1.421.0: agent kan RzPKI aan (pki in het rapport): het eigen certificaat met de root controleren
-                if (is_array($in['pki'] ?? null) && str_starts_with($s, 'sha256//') && Relay::pinForUrl($u2) === null && Pki::caOn()) {
+                // 1.424.0: niet voor een relay: zijn doorstuurprogramma (relay.py) kent alleen de vingerafdruk
+                if (is_array($in['pki'] ?? null) && str_starts_with($s, 'sha256//') && Relay::pinForUrl($u2) === null && (int) ($host['relay_on'] ?? 0) !== 1 && Pki::caOn()) {
                     $s = Pki::caSpec($s);
                 }
                 $pins[$u2] = $s;
