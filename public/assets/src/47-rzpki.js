@@ -14,12 +14,25 @@ async function loadPki() {
 
 const pkiWhen = (t) => (t ? fmtDay(new Date(t * 1000).toISOString().slice(0, 10)) : '–');
 
+// 1.424.1: niet op de root? Dan laten zien hoe de agent RzSense wél controleert (zijn adres bepaalt dat)
+function pkiVia(v) {
+  const m = {
+    ca: ['good-txt', '✔ ' + L('publiek certificaat'), L('Deze agent rapporteert via een adres met een publiek vertrouwd certificaat (bv. Let\'s Encrypt van je reverse proxy). Hij controleert dat zoals een browser; de root en de vingerafdruk zijn dan niet nodig.')],
+    relay: ['muted', L('vingerafdruk (via relay)'), L('Deze agent rapporteert via een relay en controleert die relay met de vingerafdruk van de relay.')],
+    http: ['warn-txt', '⚠️ ' + L('http, zonder TLS'), L('Deze agent rapporteert via http. De gegevens zijn wel versleuteld, maar het adres heeft geen certificaat. Gebruik liever https.')],
+    other: ['warn-txt', '⚠️ ' + L('onbekend certificaat'), L('Het adres van deze agent geeft een certificaat dat niet van RzSense is en niet publiek vertrouwd. Kijk welk adres de agent gebruikt (MONITOR_URL in /etc/default/rzmon-agent).')],
+    err: ['warn-txt', '⚠️ ' + L('adres niet bereikbaar'), L('RzSense kon het adres van deze agent niet controleren.')],
+  }[v];
+  if (!m) return `<span class="muted" title="${esc(L('De agent controleert het eigen certificaat van RzSense met de vingerafdruk.'))}">${esc(L('vingerafdruk'))}</span>`;
+  return `<span class="${m[0]}" title="${esc(m[2])}">${esc(m[1])}</span>`;
+}
+
 function pkiAgentRows(d) {
   if (!d.agents.length) return `<p class="muted small">${esc(L('Nog geen agents.'))}</p>`;
   const ca = (a) => a.relay ? `<span class="muted" title="${esc(L('Het doorstuurprogramma van de relay controleert RzSense met de vingerafdruk; de agents achter de relay controleren de relay met zijn eigen vingerafdruk.'))}">${esc(L('vingerafdruk (relay)'))}</span>`
     : !a.can ? `<span class="muted">${esc(L('agent te oud'))}</span>`
     : a.ca === 'ok' ? `<span class="good-txt">✔ ${esc(L('root'))}</span>`
-      : a.ca === 'fail' ? `<span class="warn-txt">⚠️ ${esc(L('terugval op vingerafdruk'))}</span>` : `<span class="muted">${esc(L('vingerafdruk'))}</span>`;
+      : a.ca === 'fail' ? `<span class="warn-txt">⚠️ ${esc(L('terugval op vingerafdruk'))}</span>` : pkiVia(a.via);
   const cert = (a) => a.err ? `<span class="bad">${esc(a.err)}</span>`
     : a.pending ? `<span class="muted">⏳ ${esc(L('wordt aangevraagd'))}</span>`
       : a.cert ? `${a.cert.installed ? '✔' : '⏳'} ${esc(L('tot {d}', { d: pkiWhen(a.cert.until) }))}` : '<span class="muted">–</span>';

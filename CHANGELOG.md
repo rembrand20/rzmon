@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 
+## 1.424.1 – 2026-12-12
+### Opgelost
+- **Bovenbalk op de telefoon.** Met de updatepijl, het meldingenlampje en de Active/Standby-chip schoof alles over elkaar: de pijl lag over het logo en de chip onder het zoekicoon. Op een smal scherm blijft het logo nu op zijn plaats en toont de chip alleen de logootjes **A** en **S** (de namen staan in de tooltip en op het dashboard); op een heel smal scherm wordt alles iets kleiner.
+- **RzPKI: hoe controleert een agent RzSense?** In de tabel met agents stond *vingerafdruk* bij elke agent die niet op de root zit, ook als hij via een adres met een publiek certificaat rapporteert (bv. een externe server via je domein met Let's Encrypt). Nu zie je de echte manier: *✔ publiek certificaat*, *vingerafdruk (via relay)*, *⚠️ http, zonder TLS*, *⚠️ onbekend certificaat* of *vingerafdruk*; met de muis erop staat de uitleg.
+
 ## 1.424.0 – 2026-12-12
 ### Nieuw
 - **Ongebruikte certificaten in één keer opruimen.** Bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS)* staat **🧹 Ongebruikte opruimen**: je ziet welke certificaten nergens aan gekoppeld zijn en haalt ze met één bevestiging weg (met de hulpdienst één per minuut). Certificaten die RzSense zelf bij RzPKI aanvroeg en niet meer gebruikt, ruimt hij voortaan allemaal vanzelf op, niet alleen het vorige.

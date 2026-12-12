@@ -7179,6 +7179,12 @@ $pkOwn1 = Pki::ownIsPki() && (int) Pki::state()['own_at'] < time() - 300;
 save_setting('pki_state', (string) json_encode(['own_ok' => false, 'own_at' => time() - 400]));
 Pki::ownIsPki();
 ok($pkOwn1 && (int) Pki::state()['own_at'] >= time() - 5, 'na het wisselen: binnen 5 minuten opnieuw kijken welk certificaat de agents zien');
+// 1.424.1: per agent hoe hij het adres controleert (alleen wat al bekend is, geen verbinding)
+$pkTrust = setting('url_trust', '');
+save_setting('url_trust', (string) json_encode(['https://le.ci.lan' => ['kind' => 'ca', 'at' => time()], 'https://own.ci.lan' => ['kind' => 'own', 'at' => time()]]));
+ok(Pki::via('https://le.ci.lan/') === 'ca' && Pki::via('https://own.ci.lan') === 'own' && Pki::via('http://x.ci.lan') === 'http'
+    && Pki::via('https://nieuw.ci.lan') === '' && Pki::via('') === '', 'RzPKI-overzicht: publiek certificaat, eigen, http of onbekend per agentadres');
+save_setting('url_trust', (string) $pkTrust);
 ok(!Pki::save(['url' => 'http://pki.ci.lan'], 'ci')['ok'] && !Pki::save(['token' => 'geheim'], 'ci')['ok'], 'adres moet https zijn, token begint met rzp_');
 ok(SettingsMeta::isSecret('pki_token'), 'de token is een geheim (niet naar de browser of de export)');
 save_setting('pki_state', (string) json_encode(['inter' => $interPem]));

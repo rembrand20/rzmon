@@ -1198,6 +1198,20 @@ details.adv[open] { padding-bottom: .6rem; }
 @media (max-width: 480px) {
   .app-top .brand:has(> :is(.sb-status, .update-badge):not([hidden])) .rz-word { display: none; }
   .app-top .brand { gap: .45rem; }
+  /* 1.424.1: het schildje krimpt niet (anders viel de updatepijl eroverheen), de Active/Standby-chip alleen met de
+     logootjes A en S (de namen staan in de tooltip en op het dashboard) en geen pijltje bij de avatar */
+  .app-top .brand .rz-logo { flex: none; }
+  .app-top .brand > .update-badge { margin-left: 0; }
+  .app-top .sb-reserve .rs-lbl { display: none; }
+  .app-top .sb-reserve .rs-seg { padding: 2px; gap: 0; }
+  .app-top .acct-caret { display: none; }
+  .app-top .brand > .sb-reserve { align-self: center; }
+}
+@media (max-width: 360px) {
+  .app-top .brand { gap: .3rem; }
+  .app-top .brand .rz-icon { width: 32px; height: 32px; }
+  .app-top .sb-reserve .rs-mini { width: 18px; height: 18px; }
+  .app-top .top-actions { gap: .25rem; }
 }
 
 /* ---------------------------------------------------------------- 1.64.0: beveiligde verbinding, koppelcode */

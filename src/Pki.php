@@ -986,6 +986,25 @@ final class Pki
         return $out ? implode('; ', $out) : null;
     }
 
+    /**
+     * 1.424.1: hoe een agent het adres controleert waarmee hij rapporteert: 'relay' (via een relay), 'ca' (een publiek
+     * vertrouwd certificaat, bv. Let's Encrypt: dan geen vingerafdruk en geen root), 'http', 'own' (het eigen
+     * certificaat van RzSense: vingerafdruk of root), 'other', 'err' of '' (onbekend). Alleen wat al bekend is, geen
+     * nieuwe verbinding.
+     */
+    public static function via(string $url): string
+    {
+        $url = rtrim($url, '/');
+        if ($url === '') {
+            return '';
+        }
+        if (Relay::pinForUrl($url) !== null) {
+            return 'relay';
+        }
+        $k = (string) (AgentCrypto::urlTrust($url, false, false)['kind'] ?? '');
+        return $k === 'unknown' ? '' : $k;
+    }
+
     /** @return array<string, mixed> voor de pagina Certificaten (zonder token en zonder sleutels) */
     public static function overview(): array
     {
@@ -995,13 +1014,14 @@ final class Pki
         $sv = (array) ($s['server'] ?? []);
         $row = !empty($sv['cert']) ? Certs::row((int) $sv['cert']) : null;
         $agents = [];
-        foreach (q("SELECT id, name, os, agent_version, relay_on FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name")->fetchAll() as $h) {
+        foreach (q("SELECT id, name, os, agent_version, relay_on, agent_url FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name")->fetchAll() as $h) {
             $a = AgentData::get((int) $h['id'], 'pki');
             $c = AgentData::get((int) $h['id'], 'pki_cert') ?? [];
             $m = AgentData::get((int) $h['id'], 'pki_mtls') ?? [];
             $iss = is_array($c['issued'] ?? null) ? $c['issued'] : null;
             $agents[] = ['id' => (int) $h['id'], 'name' => (string) $h['name'], 'os' => (string) $h['os'], 'version' => (string) $h['agent_version'],
                 'can' => $a !== null, 'ca' => (string) ($a['ca'] ?? ''), 'kind' => (string) ($a['kind'] ?? ''), 'relay' => (int) ($h['relay_on'] ?? 0) === 1,
+                'via' => self::via((string) ($h['agent_url'] ?? '')),
                 'cert' => $iss ? ['until' => (int) $iss['until'], 'serial' => (string) $iss['serial'], 'installed' => ($a['have'] ?? '') === $iss['fp']] : null,
                 'pending' => !empty($c['req']) || AgentData::raw((int) $h['id'], 'pki_csr') !== null || ($a['key'] ?? '') !== '',
                 'err' => (string) ($c['err'] ?? ''), 'mtls' => (string) ($m['r'] ?? ''), 'mtls_at' => (int) ($m['at'] ?? 0)];

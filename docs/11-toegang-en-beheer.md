@@ -284,6 +284,19 @@ terugval pas uit als alle agents een tijdje ✔ *root* laten zien.
 doorstuurprogramma kent alleen die controle. De agents achter de relay controleren de relay met zijn eigen vingerafdruk,
 zoals altijd. Wisselt RzSense van certificaat, dan krijgt de relay eerst de nieuwe vingerafdruk, net als de andere agents.
 
+**Niet elke agent komt op de root.** De root geldt alleen voor het eigen certificaat van RzSense. In de tabel zie je per
+agent hoe hij RzSense controleert (met de muis erop staat de uitleg):
+
+- ✔ *root*: met de root van RzPKI;
+- ✔ *publiek certificaat*: de agent rapporteert via een adres met een publiek vertrouwd certificaat, bijvoorbeeld een
+  externe server die via je domein en de reverse proxy (Let's Encrypt) binnenkomt. Hij controleert dat zoals een browser;
+  de root is daar niet nodig en wordt ook niet gegeven. Zet je zo'n agent liever op de root, laat hem dan rapporteren via
+  een adres waar RzSense zelf het certificaat geeft (bijvoorbeeld via een VPN naar het IP-adres van RzSense);
+- *vingerafdruk (via relay)*: de agent rapporteert via een relay;
+- *vingerafdruk*: het eigen certificaat, nog niet (of niet meer) met de root;
+- ⚠️ *http, zonder TLS*, *onbekend certificaat* of *adres niet bereikbaar*: kijk welk adres de agent gebruikt
+  (`MONITOR_URL` in `/etc/default/rzmon-agent`).
+
 **Clientcertificaat per agent (mTLS).** Elke agent maakt zelf een sleutel (die verlaat de server nooit) en een aanvraag.
 RzSense controleert de aanvraag (de naam `rzsense-agent-<nummer>` en de sleutel), vraagt het certificaat aan bij RzPKI en
 geeft het bij het volgende rapport terug. De agent gebruikt het alleen als het bij zijn sleutel hoort. Na twee derde van
