@@ -7173,6 +7173,12 @@ ok(Pki::fp(Pki::rootFromUpload(base64_encode($rootPem))) === $r['fp'] && Pki::fp
     && Pki::fp(Pki::rootFromUpload(base64_encode($interPem . "\n" . $rootPem))) === $r['fp'], 'root uploaden: PEM, DER en een bundel met de keten');
 ok($thrown(static fn() => Pki::rootFromUpload(base64_encode($interPem . $interPem))) && $thrown(static fn() => Pki::rootFromUpload('!!'))
     && $thrown(static fn() => Pki::checkRoot(Pki::rootFromUpload(base64_encode('rommel')))), 'root uploaden: geen root, kapot of rommel geweigerd');
+// 1.423.1: "het certificaat van de agents is (nog) niet van RzPKI" maar 5 minuten bewaren, "wel" een uur
+save_setting('pki_state', (string) json_encode(['own_ok' => true, 'own_at' => time() - 400]));
+$pkOwn1 = Pki::ownIsPki() && (int) Pki::state()['own_at'] < time() - 300;
+save_setting('pki_state', (string) json_encode(['own_ok' => false, 'own_at' => time() - 400]));
+Pki::ownIsPki();
+ok($pkOwn1 && (int) Pki::state()['own_at'] >= time() - 5, 'na het wisselen: binnen 5 minuten opnieuw kijken welk certificaat de agents zien');
 ok(!Pki::save(['url' => 'http://pki.ci.lan'], 'ci')['ok'] && !Pki::save(['token' => 'geheim'], 'ci')['ok'], 'adres moet https zijn, token begint met rzp_');
 ok(SettingsMeta::isSecret('pki_token'), 'de token is een geheim (niet naar de browser of de export)');
 save_setting('pki_state', (string) json_encode(['inter' => $interPem]));

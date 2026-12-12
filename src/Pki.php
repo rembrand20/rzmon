@@ -302,6 +302,9 @@ final class Pki
         $s = self::state();
         $s['test'] = $r + ['at' => time()];
         self::saveState($s);
+        if ($r['ok']) {
+            self::ownIsPki(true);   // 1.423.1: meteen opnieuw kijken welk certificaat de agents zien
+        }
         return $r;
     }
 
@@ -388,7 +391,8 @@ final class Pki
     public static function ownIsPki(bool $fresh = false): bool
     {
         $s = self::state();
-        if (!$fresh && (int) ($s['own_at'] ?? 0) > time() - 3600) {
+        // 1.423.1: "nee" maar 5 minuten bewaren (net na het wisselen naar het certificaat van RzPKI), "ja" een uur
+        if (!$fresh && (int) ($s['own_at'] ?? 0) > time() - (!empty($s['own_ok']) ? 3600 : 300)) {
             return !empty($s['own_ok']);
         }
         $ok = false;

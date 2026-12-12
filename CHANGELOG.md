@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 
+## 1.423.1 – 2026-12-12
+### Opgelost
+- **RzPKI: "Het certificaat dat de agents zien is (nog) niet van RzPKI" bleef tot een uur staan** nadat het servercertificaat al gekoppeld was. RzSense kijkt nu binnen 5 minuten opnieuw, en meteen bij **Verbinding testen**; daarna krijgen de agents de root bij hun volgende rapport.
+
 ## 1.423.0 – 2026-12-12
 ### Nieuw
 - **Inloggen op het lokale netwerk vanuit de terminal.** `--web lan-beheerder aan|uit` en `--web lan-zonder-login aan|uit` zetten dezelfde schakelaars als *Instellingen → Toegang tot RzSense → Inloggen*, bijvoorbeeld `docker exec rzsense php install/install.php --web lan-beheerder uit`. Geeft `--web` een ⚠ omdat je thuis zonder inloggen of als beheerder binnenkomt, dan staat het commando om het uit te zetten er nu direct onder.
