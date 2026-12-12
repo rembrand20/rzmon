@@ -7023,6 +7023,21 @@ ok(!WebStatus::setAdmin('http://x')['ok'] && !WebStatus::setAdmin('https://x.nl/
 ok(WebStatus::setAdmin('leeg')['ok'] && setting('admin_url', 'x') === '' && setting('https_only', 'x') === '0' && WebStatus::report()['redirect'] === '',
     'beheeradres leeg: niet meer doorsturen');
 ok(!WebStatus::setPort('9444')['ok'], 'https-poort instellen kan alleen in de container');
+// 1.423.0: --web lan-beheerder / lan-zonder-login aan|uit
+$wsLan = [setting('lan_no_login', '0'), setting('lan_as_admin', '0'), setting('trusted_networks', '')];
+save_setting('lan_no_login', '1');
+save_setting('lan_as_admin', '1');
+save_setting('trusted_networks', '192.168.1.0/24');
+ok(str_contains(WebStatus::text(WebStatus::report()), '--web lan-beheerder uit'), '--web noemt hoe je "als beheerder" uitzet');
+ok(WebStatus::setLan('lan-beheerder', 'uit')['ok'] && setting('lan_as_admin', 'x') === '0' && setting('lan_no_login', 'x') === '1'
+    && lan_user()['role'] === 'readonly', 'lan-beheerder uit: thuis alleen lezen, zonder inloggen blijft');
+ok(!WebStatus::setLan('lan-beheerder', 'misschien')['ok'] && setting('lan_as_admin', 'x') === '0', 'lan-beheerder: alleen aan of uit');
+save_setting('trusted_networks', '');
+save_setting('lan_no_login', '0');
+ok(!WebStatus::setLan('lan-zonder-login', 'aan')['ok'] && setting('lan_no_login', 'x') === '0', 'zonder inloggen aan kan niet zonder lokale netwerken');
+save_setting('lan_no_login', $wsLan[0]);
+save_setting('lan_as_admin', $wsLan[1]);
+save_setting('trusted_networks', $wsLan[2]);
 $wsSrv = @stream_socket_server('tcp://127.0.0.1:0');
 $wsPort = $wsSrv ? (int) substr((string) stream_socket_get_name($wsSrv, false), strrpos((string) stream_socket_get_name($wsSrv, false), ':') + 1) : 0;
 $wsTxt = WebStatus::text(['mode' => 'container', 'web' => ['port' => 8080, 'up' => true], 'door' => ['port' => 8443, 'up' => true],

@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
-- **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
+
+## 1.423.0 – 2026-12-12
+### Nieuw
+- **Inloggen op het lokale netwerk vanuit de terminal.** `--web lan-beheerder aan|uit` en `--web lan-zonder-login aan|uit` zetten dezelfde schakelaars als *Instellingen → Toegang tot RzSense → Inloggen*, bijvoorbeeld `docker exec rzsense php install/install.php --web lan-beheerder uit`. Geeft `--web` een ⚠ omdat je thuis zonder inloggen of als beheerder binnenkomt, dan staat het commando om het uit te zetten er nu direct onder.
 
 ## 1.422.0 – 2026-12-12
 ### Nieuw

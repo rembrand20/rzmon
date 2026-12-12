@@ -181,6 +181,8 @@ final class WebStatus
             if ($r['lan_no_login'] || $r['lan_as_admin']) {
                 $out .= '  ⚠ vanuit de interne netwerken ' . ($r['lan_no_login'] ? 'zonder inloggen' : '') . ($r['lan_no_login'] && $r['lan_as_admin'] ? ' en ' : '')
                     . ($r['lan_as_admin'] ? 'als beheerder' : '') . ": kijk of dat op deze server de bedoeling is\n";
+                $out .= '    uitzetten: ' . ($r['lan_as_admin'] ? '--web lan-beheerder uit' : '') . ($r['lan_no_login'] && $r['lan_as_admin'] ? '   (en eventueel: ' : '')
+                    . ($r['lan_no_login'] ? '--web lan-zonder-login uit' : '') . ($r['lan_no_login'] && $r['lan_as_admin'] ? ')' : '') . "\n";
             }
         }
         $cmd = $r['mode'] === 'container' ? 'docker (of podman) exec rzsense php install/install.php' : 'sudo php ' . (realpath(SM_ROOT) ?: SM_ROOT) . '/install/install.php';
@@ -188,6 +190,8 @@ final class WebStatus
         $out .= "  --web poort <nummer>|standaard   https-poort kiezen en meteen aanzetten\n";
         $out .= "  --web adres <url>|leeg           beheeradres van deze server instellen (leeg: niet doorsturen)\n";
         $out .= "  --web intern <ip>|-<ip>          een IP-adres of netwerk als intern netwerk toelaten (met - ervoor: weghalen)\n";
+        $out .= "  --web lan-zonder-login aan|uit   vanuit je lokale netwerken zonder inloggen binnen (alleen lezen)\n";
+        $out .= "  --web lan-beheerder aan|uit      vanuit je lokale netwerken zonder inloggen als beheerder binnen\n";
         return $out;
     }
 
@@ -255,6 +259,48 @@ final class WebStatus
         $warn = !$remove && (setting('lan_no_login', '0') === '1' || setting('lan_as_admin', '0') === '1')
             ? "\n⚠ Let op: \"zonder inloggen\" of \"als beheerder\" vanuit je lokale netwerken staat aan; dat geldt nu ook voor $net." : '';
         return ['ok' => true, 'message' => ($remove ? "✔ $net is geen intern netwerk meer." : "✔ $net telt nu als intern netwerk (geen Stealth-404 en geen doorsturen).") . $warn];
+    }
+
+    /**
+     * 1.423.0: vanuit de terminal "zonder inloggen" en "als beheerder" op de lokale netwerken aan- of uitzetten
+     * (--web lan-zonder-login aan|uit, --web lan-beheerder aan|uit). Zelfde regels als in Instellingen → Inloggen.
+     * @return array{ok: bool, message: string}
+     */
+    public static function setLan(string $what, string $arg): array
+    {
+        $key = $what === 'lan-beheerder' ? 'lan_as_admin' : 'lan_no_login';
+        $on = match (strtolower(trim($arg))) {
+            'aan', 'on', '1' => true,
+            'uit', 'off', '0' => false,
+            default => null,
+        };
+        if ($on === null) {
+            return ['ok' => false, 'message' => "Gebruik: --web $what aan|uit"];
+        }
+        $name = $key === 'lan_as_admin' ? 'als beheerder binnen vanuit je lokale netwerken' : 'zonder inloggen binnen vanuit je lokale netwerken';
+        if ((setting($key, '0') === '1') === $on) {
+            return ['ok' => true, 'message' => '"' . ucfirst($name) . '" stond al ' . ($on ? 'aan' : 'uit') . '.'];
+        }
+        if ($on && $key === 'lan_no_login' && !parse_list((string) setting('trusted_networks', ''))) {
+            return ['ok' => false, 'message' => 'Er zijn nog geen lokale netwerken. Zet er eerst een bij met: --web intern <netwerk>, bv. 192.168.1.0/24'];
+        }
+        save_setting($key, $on ? '1' : '0');
+        AgentCommands::audit('terminal', 'Inloggen op het lokale netwerk', $key . '=' . ($on ? '1' : '0'));
+        $msg = ($on ? '✔ Aan: ' : '✔ Uit: ') . $name . '.';
+        if (!$on && $key === 'lan_as_admin') {
+            $msg .= setting('lan_no_login', '0') === '1'
+                ? ' Thuis kom je nu binnen met alleen lezen; met Inloggen rechtsboven krijg je de rechten van je eigen account.'
+                : ' Thuis log je gewoon in met je eigen account.';
+        } elseif (!$on) {
+            $msg .= ' Thuis log je nu ook in met je eigen account.';
+        } elseif ($key === 'lan_as_admin') {
+            $msg .= setting('lan_no_login', '0') === '1'
+                ? "\n⚠ Iedereen (en elk apparaat) in je lokale netwerken is nu zonder wachtwoord beheerder."
+                : ' Het werkt pas als ook "zonder inloggen" aan staat (--web lan-zonder-login aan).';
+        } else {
+            $msg .= setting('lan_as_admin', '0') === '1' ? "\n⚠ \"Als beheerder\" staat ook aan: iedereen in je lokale netwerken is nu zonder wachtwoord beheerder." : ' Je komt thuis binnen met alleen lezen.';
+        }
+        return ['ok' => true, 'message' => $msg];
     }
 
     /**

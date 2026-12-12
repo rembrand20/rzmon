@@ -412,6 +412,8 @@ docker exec rzsense php install/install.php --web poort 9444              # http
 docker exec rzsense php install/install.php --web adres https://rzsense.jouwdomein.nl:9444   # beheeradres van deze server
 docker exec rzsense php install/install.php --web adres leeg              # geen beheeradres: niet meer doorsturen
 docker exec rzsense php install/install.php --web intern 203.0.113.7      # dit IP-adres als intern netwerk toelaten (-203.0.113.7: weghalen)
+docker exec rzsense php install/install.php --web lan-beheerder uit       # vanuit je lokale netwerken niet meer meteen beheerder
+docker exec rzsense php install/install.php --web lan-zonder-login uit    # vanuit je lokale netwerken ook gewoon inloggen
 sudo php /var/www/rzmon/install/install.php --web                         # gewone installatie
 ```
 
@@ -419,6 +421,10 @@ sudo php /var/www/rzmon/install/install.php --web                         # gewo
 van buiten verplicht is. Met `--web intern` kom je bijvoorbeeld vanaf thuis op een Standby die in een ander netwerk staat;
 haal het IP-adres daarna weer weg. Staat *zonder inloggen* of *als beheerder* vanuit je lokale netwerken aan, dan geldt dat
 ook voor dat IP-adres.
+
+`--web lan-beheerder aan|uit` en `--web lan-zonder-login aan|uit` zetten dezelfde schakelaars als *Instellingen → Toegang
+tot RzSense → Inloggen* (*Op het lokale netwerk als beheerder inloggen* en *Geen login nodig op het lokale netwerk*). Ze
+gelden per server: op een Standby zet je ze daar apart. Zonder lokale netwerken kan *zonder inloggen* niet aan.
 
 Staat *Beheer alleen via https* aan, dan stuurt RzSense http (en https van buiten je interne netwerken) door naar het
 beheeradres. Staat op een Standby per ongeluk het beheeradres van de hoofdserver (bijvoorbeeld een andere naam voor

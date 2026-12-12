@@ -411,11 +411,12 @@ if (($argv[1] ?? '') === '--web') {
     if ($what === '' || $what === 'status') {
         exit(WebStatus::text(WebStatus::report()));
     }
-    if (in_array($what, ['poort', 'port', 'adres', 'url', 'intern'], true)) {
+    if (in_array($what, ['poort', 'port', 'adres', 'url', 'intern', 'lan-beheerder', 'lan-zonder-login'], true)) {
         $arg = (string) ($argv[3] ?? '');
         $r = match ($what) {
             'poort', 'port' => WebStatus::setPort($arg),
             'intern' => WebStatus::setInternal($arg),
+            'lan-beheerder', 'lan-zonder-login' => WebStatus::setLan($what, $arg),
             default => WebStatus::setAdmin($arg),
         };
         if (!$r['ok']) {
@@ -424,7 +425,7 @@ if (($argv[1] ?? '') === '--web') {
         }
         exit($r['message'] . "\n");
     }
-    fwrite(STDERR, "Gebruik: php install/install.php --web [status] | --web poort <nummer>|standaard | --web adres <https://…>|leeg | --web intern <ip>|-<ip>\n");
+    fwrite(STDERR, "Gebruik: php install/install.php --web [status] | --web poort <nummer>|standaard | --web adres <https://…>|leeg | --web intern <ip>|-<ip> | --web lan-beheerder aan|uit | --web lan-zonder-login aan|uit\n");
     exit(1);
 }
 if (($argv[1] ?? '') === '--acme') {
