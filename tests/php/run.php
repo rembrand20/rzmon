@@ -7152,6 +7152,12 @@ $sv = Pki::save(['url' => 'https://pki.ci.lan', 'token' => 'rzp_' . str_repeat('
 ok(!empty($sv['confirm']) && $sv['confirm']['fp'] === $r['fp'] && Pki::root() === '', 'root: eerst de vingerafdruk laten bevestigen');
 $sv = Pki::save(['root' => $rootPem, 'root_fp' => $r['fp']], 'ci');
 ok($sv['ok'] && Pki::rootFp() === $r['fp'] && Pki::on(), 'root: opgeslagen na bevestigen; koppeling compleet');
+// 1.422.0: de root als bestand: PEM, DER (.cer) of een bundel met de keten (de root eruit gehaald)
+$pkDer = base64_decode((string) preg_replace('/-----[A-Z ]+-----|\s/', '', $rootPem));
+ok(Pki::fp(Pki::rootFromUpload(base64_encode($rootPem))) === $r['fp'] && Pki::fp(Pki::rootFromUpload(base64_encode($pkDer))) === $r['fp']
+    && Pki::fp(Pki::rootFromUpload(base64_encode($interPem . "\n" . $rootPem))) === $r['fp'], 'root uploaden: PEM, DER en een bundel met de keten');
+ok($thrown(static fn() => Pki::rootFromUpload(base64_encode($interPem . $interPem))) && $thrown(static fn() => Pki::rootFromUpload('!!'))
+    && $thrown(static fn() => Pki::checkRoot(Pki::rootFromUpload(base64_encode('rommel')))), 'root uploaden: geen root, kapot of rommel geweigerd');
 ok(!Pki::save(['url' => 'http://pki.ci.lan'], 'ci')['ok'] && !Pki::save(['token' => 'geheim'], 'ci')['ok'], 'adres moet https zijn, token begint met rzp_');
 ok(SettingsMeta::isSecret('pki_token'), 'de token is een geheim (niet naar de browser of de export)');
 save_setting('pki_state', (string) json_encode(['inter' => $interPem]));

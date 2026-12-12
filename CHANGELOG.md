@@ -8,11 +8,15 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 - **1.418.0**: **Details van een melding in een nieuw jasje**: de toestand groot bovenaan, een duidelijke grafiek met drempels en aanwijzen, kaartjes met cijfers en een balk met de storingen van de week.
-- **1.417.0**: **Stil tijdens onderhoud**: staat een server in onderhoud, dan geen push meer voor wat je er zelf doet (sudo, processen, logregels, logins uit je eigen netwerk); iets van buiten komt wel, en na afloop krijg je één samenvatting.
+
+## 1.422.0 – 2026-12-12
+### Nieuw
+- **Rootcertificaat van RzPKI uploaden.** Bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → RzPKI* staat de knop **📤 Rootcertificaat uploaden**: kies het bestand (`.crt`, `.pem`, `.cer` of `.der`; ook een bundel met de hele keten, dan haalt RzSense de root eruit). Je ziet de naam en de vingerafdruk; na **Klopt, activeren** is de root meteen actief. Staan de agents nog niet op controleren met de root, dan kun je dat in hetzelfde venster aanzetten. Plakken kan nog steeds.
 
 ## 1.421.0 – 2026-12-11
 ### Nieuw

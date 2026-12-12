@@ -7480,3 +7480,4 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .pki-form > label:not(.switch) { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
 .pki-tpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .7rem 1.2rem; }
 .pki-tpl label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
+.pki-fp { display: inline-block; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }   /* 1.422.0: lange vingerafdruk in het venster */

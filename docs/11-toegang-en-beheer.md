@@ -255,6 +255,10 @@ daar halen. Dat staat op de kaart **RzPKI**, onder het overzicht bij *Instelling
 3. Plak het **rootcertificaat van RzPKI** en klik op **Opslaan**. RzSense laat de naam en de SHA-256-vingerafdruk zien:
    vergelijk die met RzPKI en bevestig alleen als hij klopt. RzSense haalt de root nooit zelf ongecontroleerd op; alle
    verbindingen met RzPKI controleren het certificaat met deze root.
+   Liever een bestand? Klik op **📤 Rootcertificaat uploaden** en kies het bestand uit RzPKI: `.crt`, `.pem`, `.cer` of
+   `.der`, of een bundel met de hele keten (RzSense haalt de root eruit). Je ziet dezelfde naam en vingerafdruk; na
+   **Klopt, activeren** is de root meteen actief. Staat *Agents controleren RzSense met de root* nog uit, dan kun je dat in
+   hetzelfde venster aanzetten.
 4. **Verbinding testen** laat zien als wie de token werkt, of hij zelf goedkeurt, en of RzPKI dezelfde root gebruikt.
 
 De sjablonen staan standaard op *web* (servercertificaat) en *client* (clientcertificaat); pas ze aan als je in RzPKI

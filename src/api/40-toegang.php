@@ -129,6 +129,20 @@ switch ($action) {
         $r = Pki::save($in, (string) $user['username']);
         out($r, $r['ok'] ? 200 : 422);
 
+    case 'pki_root':   // 1.422.0: de root uploaden (bestand) en actief maken; eerst zonder root_fp: alleen tonen wat erin staat
+        $in = input();
+        try {
+            $r = Pki::checkRoot(Pki::rootFromUpload((string) ($in['file'] ?? '')));
+        } catch (InvalidArgumentException $e) {
+            out(['error' => $e->getMessage()], 422);
+        }
+        if (strtolower((string) ($in['root_fp'] ?? '')) !== $r['fp']) {
+            out(['ok' => true, 'confirm' => ['fp' => $r['fp'], 'subject' => $r['subject'], 'to' => $r['to'], 'same' => $r['fp'] === Pki::rootFp()]]);
+        }
+        $confirm('ACTIVEREN');
+        $sv = Pki::save(['root' => $r['pem'], 'root_fp' => $r['fp']] + (!empty($in['agent_ca']) ? ['agent_ca' => 1] : []), (string) $user['username']);
+        out($sv, $sv['ok'] ? 200 : 422);
+
     case 'pki_test':
         out(Pki::test());
 

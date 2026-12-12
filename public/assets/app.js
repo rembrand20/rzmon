@@ -29152,6 +29152,9 @@ function renderPki() {
       <label>${esc(L('API-token'))} <span class="hint">${esc(L('(RzPKI → Tokens; met "automatisch goedkeuren" gaat het vanzelf)'))}</span><input name="token" type="password" placeholder="${d.token ? '••••••••' : 'rzp_…'}" autocomplete="new-password" spellcheck="false"></label>
       <label>${esc(L('Rootcertificaat van RzPKI'))} <span class="hint">${esc(L('(plakken: -----BEGIN CERTIFICATE----- …; RzSense haalt het nooit zelf op)'))}</span>
         <textarea name="root" rows="${d.root ? 2 : 5}" class="mono" spellcheck="false" placeholder="${esc(d.root ? L('Laat leeg om de huidige root te houden') : '-----BEGIN CERTIFICATE-----')}"></textarea></label>
+      <p class="small"><button type="button" class="btn" id="pki-root-up">📤 ${esc(L('Rootcertificaat uploaden'))}</button>
+        <input type="file" id="pki-root-file" accept=".crt,.pem,.cer,.der,.ca-bundle,application/x-x509-ca-cert,application/pkix-cert" hidden>
+        <span class="hint">${esc(L('(.crt, .pem, .cer of .der; ook een bundel met de keten. Je ziet eerst de vingerafdruk, daarna is hij meteen actief.)'))}</span></p>
       ${d.root ? `<p class="small">🔐 ${esc(d.root.subject)} · ${esc(L('geldig tot {d}', { d: pkiWhen(d.root.to) }))}<br><span class="mono muted">SHA-256 ${esc(d.root.fp.replace(/(..)(?!$)/g, '$1:'))}</span></p>` : ''}
       <div class="pki-tpl"><label>${esc(L('Sjabloon servercertificaat'))}<input name="tpl_server" value="${esc(d.tpl_server)}" spellcheck="false"></label>
         <label>${esc(L('Sjabloon clientcertificaat'))}<input name="tpl_agent" value="${esc(d.tpl_agent)}" spellcheck="false"></label></div>
@@ -29172,6 +29175,8 @@ function renderPki() {
     ${pkiAgentRows(d)}`;
   $('#pki-form').addEventListener('submit', (e) => { e.preventDefault(); pkiSave(); });
   $('#pki-test').onclick = () => pkiTest();
+  $('#pki-root-up').onclick = () => $('#pki-root-file').click();
+  $('#pki-root-file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) pkiRootUpload(f); };
   $('#pki-srv').onclick = () => pkiServerNow();
 }
 
@@ -29189,12 +29194,36 @@ async function pkiSave(rootFp = '', pw = '') {
     if (r.confirm) {
       const fp = r.confirm.fp.replace(/(..)(?!$)/g, '$1:');
       const ok = await askConfirm({ title: L('Is dit de root van jouw RzPKI?'),
-        text: `${esc(L('Vergelijk de vingerafdruk met die in RzPKI (Instellingen → PKI). Klopt hij niet, ga dan niet verder.'))}<br><b>${esc(r.confirm.subject)}</b><br><code class="mono small">SHA-256 ${esc(fp)}</code>`,
+        text: `${esc(L('Vergelijk de vingerafdruk met die in RzPKI (Instellingen → PKI). Klopt hij niet, ga dan niet verder.'))}<br><b>${esc(r.confirm.subject)}</b><br><code class="mono small pki-fp">SHA-256 ${esc(fp)}</code>`,
         word: 'OPSLAAN', ok: '✔ ' + L('Klopt, opslaan') });
       if (ok === null) return;
       return pkiSave(r.confirm.fp, ok);
     }
     toast(L('Opgeslagen'));
+  } catch (ex) { toast(ex.message, 'err'); }
+  loadPki();
+}
+
+// 1.422.0: de root als bestand uploaden en meteen actief maken (na het bevestigen van de vingerafdruk)
+async function pkiRootUpload(file) {
+  if (file.size > 262144) { toast(L('Te groot voor een rootcertificaat'), 'err'); return; }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const b64 = btoa(bin);
+  let r;
+  try { r = await api('pki_root', { file: b64 }); } catch (ex) { toast(ex.message, 'err'); return; }
+  const c = r.confirm, fp = c.fp.replace(/(..)(?!$)/g, '$1:');
+  const act = pkiData && !pkiData.agent_ca
+    ? `<br><label class="switch"><input type="checkbox" id="pki-root-act" checked><span></span> ${esc(L('Agents meteen met deze root laten controleren'))}</label>` : '';
+  const pw = await askConfirm({ title: L('Is dit de root van jouw RzPKI?'),
+    text: `${esc(L('Vergelijk de vingerafdruk met die in RzPKI (Instellingen → PKI). Klopt hij niet, ga dan niet verder.'))}<br><b>${esc(c.subject)}</b> · ${esc(L('geldig tot {d}', { d: pkiWhen(c.to) }))}<br><code class="mono small pki-fp">SHA-256 ${esc(fp)}</code>${c.same ? `<br><span class="muted">${esc(L('Dit is de root die al actief is.'))}</span>` : ''}${act}`,
+    word: 'ACTIVEREN', ok: '✔ ' + L('Klopt, activeren') });
+  if (pw === null) return;
+  const on = act ? !!$('#confirm-dlg #pki-root-act')?.checked : false;
+  try {
+    await api('pki_root', { file: b64, root_fp: c.fp, agent_ca: on ? 1 : 0, confirm: pw });
+    toast(on ? L('Root actief; de agents controleren RzSense ermee zodra RzSense een certificaat van RzPKI gebruikt') : L('Root actief'));
   } catch (ex) { toast(ex.message, 'err'); }
   loadPki();
 }

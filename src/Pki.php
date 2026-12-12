@@ -97,6 +97,43 @@ final class Pki
         return ['pem' => $out, 'fp' => self::fp($out), 'subject' => (string) ((openssl_x509_parse($out) ?: [])['subject']['CN'] ?? $i['subject']), 'to' => $i['to']];
     }
 
+    /**
+     * 1.422.0: de root uit een geüpload bestand (base64 van de bytes): PEM (ook een bundel met de keten: dan de enige
+     * CA die door zichzelf ondertekend is) of DER (.cer/.der). Geeft één PEM-certificaat; checkRoot controleert het verder.
+     */
+    public static function rootFromUpload(string $b64): string
+    {
+        $raw = base64_decode($b64, true);
+        if ($raw === false || $raw === '') {
+            throw new InvalidArgumentException(t('Het certificaat kan niet gelezen worden'));
+        }
+        if (strlen($raw) > 262144) {
+            throw new InvalidArgumentException(t('Te groot voor een rootcertificaat'));
+        }
+        if (str_contains($raw, '-----BEGIN CERTIFICATE-----')) {
+            preg_match_all('/-----BEGIN CERTIFICATE-----[A-Za-z0-9+\/=\s]+-----END CERTIFICATE-----/', $raw, $m);
+            if (count($m[0]) === 1) {
+                return $m[0][0];
+            }
+            $roots = [];
+            foreach ($m[0] as $pem) {
+                $x = openssl_x509_read($pem);
+                if ($x !== false && openssl_x509_verify($x, $x) === 1) {
+                    $i = Certs::info($pem);
+                    if ($i['ca'] && $i['self']) {
+                        $roots[self::fp($pem)] = $pem;
+                    }
+                }
+            }
+            if (count($roots) !== 1) {
+                throw new InvalidArgumentException(t('In het bestand staat geen of meer dan één rootcertificaat'));
+            }
+            return (string) reset($roots);
+        }
+        // DER: binair, één certificaat
+        return "-----BEGIN CERTIFICATE-----\n" . chunk_split(base64_encode($raw), 64, "\n") . "-----END CERTIFICATE-----\n";
+    }
+
     /** @return array<string, mixed> */
     public static function state(): array
     {
