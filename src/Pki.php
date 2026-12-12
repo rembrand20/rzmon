@@ -460,6 +460,14 @@ final class Pki
             }
             $sv['old'] = array_values((array) ($sv['old'] ?? []));
             $why = self::serverNeed($row);
+            // 1.423.2: alleen om andere namen hooguit één keer per dag opnieuw aanvragen (nooit meer een lus als RzPKI
+            // een naam weglaat of anders schrijft); nieuw of vernieuwen gaat gewoon
+            if ($why === 'namen' && !$now && (int) ($sv['names_at'] ?? 0) > time() - 86400) {
+                $why = null;
+            }
+            if ($why === 'namen') {
+                $sv['names_at'] = time();
+            }
             if ($why !== null && ($now || (int) ($sv['fail'] ?? 0) < time() - 3600) && !self::helperBusy()) {
                 $msg = self::serverRequest($sv, $why);
             }
@@ -468,6 +476,14 @@ final class Pki
         $s['server'] = $sv;
         self::saveState($s);
         return $msg;
+    }
+
+    /** Een naam of IP-adres in één vaste schrijfwijze (IPv6 verkort, kleine letters) */
+    public static function normName(mixed $n): string
+    {
+        $n = strtolower(trim((string) $n));
+        $bin = filter_var($n, FILTER_VALIDATE_IP) ? @inet_pton($n) : false;
+        return $bin !== false ? (string) inet_ntop($bin) : $n;
     }
 
     /**
@@ -484,8 +500,10 @@ final class Pki
         if ($to <= 0 || time() >= $from + (int) (($to - $from) * self::RENEW)) {
             return 'vernieuwen';
         }
-        $have = (array) json_decode((string) $row['names'], true);
-        if (array_diff(self::serverNames(), $have)) {
+        // 1.423.2: namen gelijk schrijven: een IPv6-adres staat in het certificaat voluit (fddb:…:0:0:0:1) en bij RzSense
+        // verkort (fddb:…::1); zonder dit vroeg RzSense elke paar minuten een nieuw certificaat aan
+        $have = array_map([self::class, 'normName'], (array) json_decode((string) $row['names'], true));
+        if (array_diff(array_map([self::class, 'normName'], self::serverNames()), $have)) {
             return 'namen';
         }
         return null;

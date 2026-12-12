@@ -7251,6 +7251,14 @@ $pkRow = !empty($pkSv['cert']) ? Certs::row((int) $pkSv['cert']) : null;
 ok($pkRow && str_starts_with((string) $pkRow['label'], 'RzPKI') && $pkRow['state'] === 'ready' && !is_file("$pkDir/pki/server.key"), 'servercertificaat: ontvangen, neergezet als eigen certificaat, wachtende sleutel weg');
 ok(Pki::serverNeed(null) === 'nieuw' && Pki::serverNeed(['not_before' => date('Y-m-d H:i:s', time() - 70 * 86400), 'not_after' => date('Y-m-d H:i:s', time() + 30 * 86400), 'names' => '[]']) === 'vernieuwen',
     'servercertificaat: nieuw als er geen is, vernieuwen na 2/3 van de looptijd');
+// 1.423.2: IPv6 voluit in het certificaat (fddb:…:0:0:0:1) = dezelfde naam als verkort; geen nieuw certificaat elke ronde
+$pkFresh = ['not_before' => date('Y-m-d H:i:s', time() - 86400), 'not_after' => date('Y-m-d H:i:s', time() + 59 * 86400)];
+$pkNames = array_map(static function (string $n): string {
+    $b = filter_var($n, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? inet_pton($n) : false;
+    return $b !== false ? strtoupper(implode(':', array_map(static fn($h) => dechex(hexdec($h)), str_split(bin2hex($b), 4)))) : strtoupper($n);
+}, Pki::serverNames());
+ok(Pki::normName('FDDB:9066:71B7:F0A7:0:0:0:1') === 'fddb:9066:71b7:f0a7::1' && Pki::serverNeed($pkFresh + ['names' => json_encode($pkNames)]) === null
+    && Pki::serverNeed($pkFresh + ['names' => '[]']) === (Pki::serverNames() ? 'namen' : null), 'servercertificaat: IPv6 voluit of verkort is dezelfde naam (geen nieuw certificaat elke ronde)');
 $GLOBALS['pki_api_fake'] = static fn() => ['code' => 201, 'data' => ['id' => 7, 'status' => 'pending'], 'error' => ''];
 $pkS = Pki::state();
 $pkS['server'] = ['old' => []];

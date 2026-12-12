@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
 - **1.419.0**: **Mailwachtrij**: een nieuwe check ziet hoeveel mails er bij Postfix of Axigen in de wachtrij staan en hoe oud de oudste is.
 
+## 1.423.2 – 2026-12-12
+### Opgelost
+- **RzPKI: elke paar minuten een nieuw servercertificaat en een melding "Eigen certificaat in gebruik voor de agents".** Had RzSense een IPv6-adres, dan stond dat in het certificaat voluit (`fddb:…:0:0:0:1`) en bij RzSense verkort (`fddb:…::1`); RzSense dacht dan dat er een naam ontbrak en vroeg steeds opnieuw aan. Nu tellen beide schrijfwijzen als dezelfde naam. Om andere namen vraagt RzSense bovendien hooguit één keer per dag een nieuw certificaat aan; de overbodige certificaten van RzPKI ruimt RzSense vanzelf op.
+
 ## 1.423.1 – 2026-12-12
 ### Opgelost
 - **RzPKI: "Het certificaat dat de agents zien is (nog) niet van RzPKI" bleef tot een uur staan** nadat het servercertificaat al gekoppeld was. RzSense kijkt nu binnen 5 minuten opnieuw, en meteen bij **Verbinding testen**; daarna krijgen de agents de root bij hun volgende rapport.
