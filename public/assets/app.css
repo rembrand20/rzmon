@@ -7103,6 +7103,13 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .ct-table th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600; padding: .4rem .5rem; border-bottom: 1px solid var(--border); }
 .ct-table td { padding: .6rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 .ct-table tr:last-child td { border-bottom: 0; }
+/* 1.426.0: één kaart per taak (agents en nooddeur, beheerpagina) */
+.ct-tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .75rem; margin-bottom: .5rem; }
+.ct-task { border: 1px solid var(--border); border-radius: 12px; padding: .75rem .9rem; min-width: 0; }
+.ct-task-h { font-weight: 600; margin-bottom: .2rem; }
+.ct-task p { margin: .2rem 0 .5rem; }
+.ct-task-row { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; padding: .3rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.ct-task .btn-row { margin-top: .5rem; }
 .ct-table .ct-acts { text-align: right; white-space: nowrap; }
 .ct-table .ct-next td { background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: .88rem; }
 .ct-binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: .8rem 1.2rem; }

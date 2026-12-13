@@ -187,10 +187,26 @@ dan komt elk verzoek binnen met het IP-adres van de proxy. Vertel RzSense welke 
 Alles met certificaten staat bij *Instellingen → Toegang tot RzSense*, in drie onderdelen van het zijmenu:
 **Certificaten (SSL/TLS)** (het overzicht), **Https** en **Let's Encrypt**.
 
-**Overzicht.** Elk certificaat dat RzSense gebruikt, met waarvoor, tot wanneer het geldig is en hoeveel dagen nog:
+**Overzicht.** Bovenaan staan twee kaarten, één per taak. Elke kaart laat zien welk certificaat er nu echt in gebruik is,
+tot wanneer, en wat vernieuwen doet:
 
-- het **eigen certificaat van RzSense**: voor de agents (op het IP-adres) en de nooddeur. Met **🔎 Bekijken en
-  vernieuwen** zie je de vingerafdruk en vernieuw je het. Verwijderen kan niet: het is de nooddeur;
+- **🚪 Agents en nooddeur** (poort 443, https op het IP-adres van RzSense). Hiermee controleren de agents dat ze echt met
+  RzSense praten; het is ook het certificaat van de nooddeur. Je browser vertrouwt het meestal niet, en dat hoeft ook
+  niet. Hier staat één van deze drie:
+  - **🔧 Zelfgemaakt certificaat van RzSense** (zelf ondertekend, 2 jaar geldig). **Vernieuwen** (via **🔎 Details**)
+    maakt een nieuw zelfgemaakt certificaat; agents met een vastgezette vingerafdruk gaan vanzelf mee;
+  - **🏛️ RzPKI-certificaat**, als RzSense zijn certificaat bij RzPKI haalt (zie *RzPKI* hieronder). RzSense vernieuwt
+    het zelf na twee derde van de looptijd; de kaart laat zien wanneer. **🔄 Vernieuwen bij RzPKI** vraagt meteen een
+    nieuw aan bij RzPKI. Het zelfgemaakte certificaat komt er dan niet aan te pas. Lukt vernieuwen niet (RzPKI niet
+    bereikbaar, of de aanvraag wordt niet goedgekeurd), dan gaat RzSense **7 dagen voor het einde** terug naar het
+    zelfgemaakte certificaat, met een melding, zodat geen agent op een verlopen certificaat stuit. Zodra RzPKI weer een
+    certificaat geeft, gebruikt RzSense dat weer;
+  - **📄 Eigen toegevoegd certificaat**: dat vernieuw je door een nieuw toe te voegen en het te koppelen.
+- **🌐 Beheerpagina** (je beheeradres): het certificaat voor je browser, zoals Let's Encrypt.
+
+Daaronder staan **Alle certificaten op deze server**, met waarvoor ze gebruikt worden, tot wanneer ze geldig zijn en hoeveel
+dagen nog:
+
 - **Let's Encrypt** voor je domein, met **🗑 Verwijderen**. De beheerpagina gaat dan terug naar het eigen certificaat
   van RzSense. Het certificaat wordt alleen weggehaald, niet ingetrokken; opnieuw aanvragen kan altijd;
 - je **eigen certificaten**, met **🗑 Verwijderen** zolang ze nergens aan gekoppeld zijn.
@@ -229,10 +245,12 @@ de database en nooit terug in de browser. Op een gewone installatie zet de hulpd
   eigen certificaat, of *Geen domeincertificaat* (alleen het eigen certificaat van RzSense). Een eigen certificaat moet
   op de domeinnaam van het beheeradres passen (een wildcard mag). De webserver krijgt het certificaat en wordt opnieuw
   geladen; keurt hij het af, dan blijft alles zoals het was.
-- **Agents en nooddeur**: het eigen certificaat van RzSense, of een eigen certificaat. Dat gaat in twee stappen, net als
+- **Agents en nooddeur**: het zelfgemaakte certificaat van RzSense, of een eigen certificaat (ook dat van RzPKI). Dat gaat in twee stappen, net als
   vernieuwen: eerst krijgen alle agents de nieuwe vingerafdruk, pas als ze die hebben (of na 7 dagen) wisselt RzSense.
-  Zonder agents met een vastgezet certificaat wisselt RzSense meteen. Kies je weer het eigen certificaat van RzSense,
-  dan maakt RzSense een nieuw (2 jaar geldig).
+  Zonder agents met een vastgezet certificaat wisselt RzSense meteen. Kies je weer het zelfgemaakte certificaat van
+  RzSense, dan maakt RzSense een nieuw (2 jaar geldig). Was het RzPKI-certificaat in gebruik, dan controleren de agents
+  RzSense daarna weer met de vingerafdruk in plaats van de root; bij de volgende vernieuwing door RzPKI koppelt RzSense
+  het RzPKI-certificaat weer, tenzij je het servercertificaat via RzPKI uitzet.
 
 **Verlopen.** RzSense kan een eigen certificaat niet zelf vernieuwen. Je krijgt 30, 14, 7 en 1 dag voordat het verloopt
 een melding: een warning als het in gebruik is, anders een info-melding.

@@ -7305,6 +7305,31 @@ $pkClean = Certs::via() !== 'helper' ? Certs::cleanup('ci') : ['n' => 0];
 ok(in_array((int) ($pkExtra['id'] ?? 0), $pkUnused, true) && $pkRow && !in_array((int) $pkRow['id'], $pkUnused, true)
     && ($pkClean['n'] ?? 0) >= 1 && Certs::row((int) ($pkExtra['id'] ?? 0)) === null && Certs::row((int) $pkRow['id']) !== null,
     'ongebruikte certificaten opruimen: weg, het servercertificaat van RzPKI blijft');
+// 1.426.0: het certificaat van RzPKI voor de agents: herkennen, vernieuwen alleen bij RzPKI, 7 dagen voor het einde terug
+$pkAg = setting('cert_agents', 'own');
+save_setting('cert_agents', 'up:' . (int) ($pkRow['id'] ?? 0));
+$pkTo = (int) strtotime((string) ($pkRow['not_after'] ?? ''));
+$pkInfo = Certs::pkiInfo();
+ok(Pki::agentsRow() !== null && (int) ($pkInfo['id'] ?? 0) === (int) ($pkRow['id'] ?? -1) && ($pkInfo['fallback_at'] ?? 0) === $pkTo - 7 * 86400
+    && ($pkInfo['renew_at'] ?? 0) < $pkTo && Certs::overview()['pki'] !== null, 'RzPKI-certificaat voor de agents herkend, met wanneer het vernieuwd wordt en wanneer de terugval komt');
+ok(Pki::fallbackCron($pkTo - 30 * 86400) === null && setting('cert_agents', '') === 'up:' . (int) ($pkRow['id'] ?? 0), 'terugval: niet zolang het nog meer dan 7 dagen geldig is');
+$pkS = Pki::state();
+$pkS['server'] = ['req' => 99] + (array) ($pkS['server'] ?? []);
+save_setting('pki_state', (string) json_encode($pkS));
+$pkRn1 = Pki::renewNow('ci');
+save_setting('pki_server', '0');
+$pkRn2 = Pki::renewNow('ci');
+save_setting('pki_server', '1');
+unset($pkS['server']['req']);
+save_setting('pki_state', (string) json_encode($pkS));
+ok(empty($pkRn1['ok']) && empty($pkRn2['ok']) && setting('cert_agents', '') === 'up:' . (int) ($pkRow['id'] ?? 0),
+    'vernieuwen bij RzPKI: niet als er al een aanvraag wacht of RzPKI uit staat, en nooit terug naar het zelfgemaakte certificaat');
+if (Certs::via() !== 'helper') {
+    $pkFb = Pki::fallbackCron($pkTo - 3 * 86400);
+    ok($pkFb !== null && setting('cert_agents', '') === 'own' && (int) (Pki::state()['server']['fb_at'] ?? 0) === $pkTo - 3 * 86400
+        && Pki::fallbackCron($pkTo - 3 * 86400 + 60) === null, 'terugval: 7 dagen voor het einde zonder nieuw certificaat terug naar het zelfgemaakte, één keer');
+}
+save_setting('cert_agents', (string) $pkAg);
 $GLOBALS['pki_api_fake'] = static fn() => ['code' => 201, 'data' => ['id' => 7, 'status' => 'pending'], 'error' => ''];
 $pkS = Pki::state();
 $pkS['server'] = ['old' => []];

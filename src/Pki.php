@@ -27,6 +27,8 @@ final class Pki
     /** Vernieuwen na dit deel van de looptijd */
     public const RENEW = 2 / 3;
     private const MAX_PEM = 20000;
+    /** 1.426.0: zoveel dagen voor het einde terug naar het zelfgemaakte certificaat als er geen nieuw van RzPKI is */
+    public const FALLBACK_DAYS = 7;
     private const BEGIN = '# RzSense RzPKI begin (niet zelf wijzigen)';
     private const END = '# RzSense RzPKI einde';
 
@@ -510,6 +512,10 @@ final class Pki
                 }
             }
             $why = self::serverNeed($row);
+            if (!empty($sv['force'])) {   // 1.426.0: "Vernieuwen bij RzPKI" (knop)
+                $why ??= 'vernieuwen';
+                unset($sv['force']);
+            }
             // 1.423.2: alleen om andere namen hooguit één keer per dag opnieuw aanvragen (nooit meer een lus als RzPKI
             // een naam weglaat of anders schrijft); nieuw of vernieuwen gaat gewoon
             if ($why === 'namen' && !$now && (int) ($sv['names_at'] ?? 0) > time() - 86400) {
@@ -526,6 +532,82 @@ final class Pki
         $s['server'] = $sv;
         self::saveState($s);
         return $msg;
+    }
+
+    /**
+     * 1.426.0: het certificaat van RzPKI dat nu voor de agents (poort 443) gekoppeld is, of null
+     * @return array<string, mixed>|null
+     */
+    public static function agentsRow(): ?array
+    {
+        $to = (string) setting('cert_agents', 'own');
+        if (!preg_match('/^up:(\d+)$/', $to, $m)) {
+            return null;
+        }
+        $row = Certs::row((int) $m[1]);
+        return $row && (string) $row['created_by'] === 'RzPKI' && str_starts_with((string) $row['label'], 'RzPKI ') ? $row : null;
+    }
+
+    /**
+     * 1.426.0: "Vernieuwen" terwijl het certificaat van RzPKI in gebruik is: meteen een nieuw aanvragen bij RzPKI (het
+     * zelfgemaakte certificaat blijft erbuiten). Het nieuwe gaat in twee stappen naar de agents, net als normaal.
+     * @return array<string, mixed>
+     */
+    public static function renewNow(string $by): array
+    {
+        if (setting('pki_server', '0') !== '1' || !self::on()) {
+            return ['ok' => false, 'error' => t('Het servercertificaat via RzPKI staat uit')];
+        }
+        if (self::helperBusy()) {
+            return ['ok' => false, 'error' => t('De hulpdienst is nog bezig; probeer het over een minuut opnieuw')];
+        }
+        $s = self::state();
+        if (!empty($s['server']['req'])) {
+            return ['ok' => false, 'error' => t('Er wacht al een aanvraag op goedkeuring in RzPKI')];
+        }
+        $s['server'] = ['force' => 1, 'fail' => 0] + (array) ($s['server'] ?? []);
+        self::saveState($s);
+        $msg = self::serverCron(true);
+        $sv = (array) (self::state()['server'] ?? []);
+        AgentCommands::audit($by, 'RzPKI: servercertificaat vernieuwen', (string) $msg);
+        if (!empty($sv['err'])) {
+            return ['ok' => false, 'error' => (string) $sv['err']];
+        }
+        return ['ok' => true, 'msg' => (string) $msg, 'approval' => !empty($sv['req'])];
+    }
+
+    /**
+     * 1.426.0: verloopt het certificaat van RzPKI voor de agents binnen 7 dagen en is er nog geen nieuw (RzPKI niet
+     * bereikbaar, aanvraag niet goedgekeurd)? Dan terug naar het zelfgemaakte certificaat van RzSense (in twee stappen,
+     * de agents krijgen eerst de vingerafdruk), zodat geen agent op een verlopen certificaat stuit. Komt er later een
+     * nieuw certificaat van RzPKI, dan koppelt RzSense dat weer zoals altijd.
+     */
+    public static function fallbackCron(?int $now = null): ?string
+    {
+        $now ??= time();
+        if (setting('pki_server', '0') !== '1' || Reserve::role() === 'reserve') {
+            return null;
+        }
+        $row = self::agentsRow();
+        $to = $row ? (int) strtotime((string) $row['not_after']) : 0;
+        if (!$row || $to > $now + self::FALLBACK_DAYS * 86400 || OwnCert::next() || self::helperBusy()) {
+            return null;
+        }
+        $s = self::state();
+        $sv = (array) ($s['server'] ?? []);
+        $new = !empty($sv['cert']) && (int) $sv['cert'] !== (int) $row['id'] ? Certs::row((int) $sv['cert']) : null;
+        if (($new && in_array($new['state'], ['ready', 'staged'], true)) || (int) ($sv['fb_at'] ?? 0) > $now - 3600) {
+            return null;   // er komt al een nieuw certificaat van RzPKI, of net geprobeerd
+        }
+        $s['server'] = ['fb_at' => $now] + $sv;
+        self::saveState($s);
+        $b = Certs::bind('agents', 'own', 'RzPKI');
+        $days = max(0, (int) floor(($to - $now) / 86400));
+        Monitor::notifySystem('🔐 ' . t('RzPKI-certificaat verloopt: terug naar het zelfgemaakte certificaat'),
+            t('Het certificaat van RzPKI voor de agents verloopt over {n} dagen ({d}) en RzSense kreeg geen nieuw ({e}). Om de agents verbonden te houden, gaat RzSense terug naar zijn zelfgemaakte certificaat (de agents krijgen eerst de nieuwe vingerafdruk). Zodra RzPKI weer een certificaat geeft, gebruikt RzSense dat weer.',
+                ['n' => $days, 'd' => date('d-m-Y', $to), 'e' => (string) ($sv['err'] ?? '') ?: t('geen antwoord')])
+            . (empty($b['ok']) ? ' ' . t('Terugzetten mislukte: {e}', ['e' => (string) ($b['error'] ?? '')]) : ''), STATUS_WARN, 'system');
+        return 'RzPKI: certificaat verloopt over ' . $days . ' dagen, terug naar het zelfgemaakte certificaat';
     }
 
     /** Een naam of IP-adres in één vaste schrijfwijze (IPv6 verkort, kleine letters) */
@@ -1070,7 +1152,7 @@ final class Pki
         if (self::on() && empty($s['inter']) && (int) ($s['test']['at'] ?? 0) < time() - 3600) {
             self::test();   // het tussencertificaat is nodig om certificaten te controleren
         }
-        $out = array_filter([PkiRevoke::crlCron(), self::webCron(), self::serverCron(), self::agentCron(), PkiRevoke::cron()]);
+        $out = array_filter([PkiRevoke::crlCron(), self::webCron(), self::serverCron(), self::fallbackCron(), self::agentCron(), PkiRevoke::cron()]);
         if (setting('pki_agent_ca', '0') === '1') {
             self::ownIsPki();
         }

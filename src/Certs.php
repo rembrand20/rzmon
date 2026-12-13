@@ -620,7 +620,27 @@ final class Certs
             'reserve' => Reserve::role() !== '' ? ReserveCert::primaryInfo() : null,
             'pq' => Https::pq(),   // 1.391.0: post-quantum sleuteluitwisseling
             'cleanup' => count((array) ((json_decode((string) setting('certs_cleanup', ''), true) ?: [])['ids'] ?? [])),   // 1.424.0: nog op te ruimen
+            'pki' => self::pkiInfo(),
         ];
+    }
+
+    /**
+     * 1.426.0: staat het certificaat van RzPKI op poort 443 (agents en nooddeur)? Dan id, label, tot wanneer, wanneer RzSense
+     * het zelf vernieuwt en vanaf wanneer hij terugvalt op het zelfgemaakte certificaat; anders null
+     * @return array<string, mixed>|null
+     */
+    public static function pkiInfo(): ?array
+    {
+        $row = Pki::agentsRow();
+        if (!$row) {
+            return null;
+        }
+        $from = (int) strtotime((string) $row['not_before']);
+        $to = (int) strtotime((string) $row['not_after']);
+        $sv = (array) (Pki::state()['server'] ?? []);
+        return ['id' => (int) $row['id'], 'label' => (string) $row['label'], 'to' => (string) $row['not_after'], 'issuer' => (string) $row['issuer'],
+            'renew_at' => $from + (int) (($to - $from) * Pki::RENEW), 'fallback_at' => $to - Pki::FALLBACK_DAYS * 86400,
+            'auto' => setting('pki_server', '0') === '1', 'req' => !empty($sv['req']), 'err' => (string) ($sv['err'] ?? '')];
     }
 
     /** Elke dag: een waarschuwing voordat een eigen certificaat verloopt (30, 14, 7 en 1 dag ervoor; één keer per stap) */
@@ -646,8 +666,10 @@ final class Certs
             $used = self::usedBy((int) $r['id']);
             $title = '🔐 ' . t('Eigen certificaat verloopt: {l}', ['l' => $r['label']]);
             $msg = $days < 0 ? t('{l} is verlopen.', ['l' => $r['label']]) : t('{l} verloopt over {n} dagen ({d}).', ['l' => $r['label'], 'n' => $days, 'd' => date('d-m-Y', (int) strtotime((string) $r['not_after']))]);
-            $msg .= ' ' . ($used ? t('Het is in gebruik ({u}). Voeg een nieuw certificaat toe en koppel dat bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS).', ['u' => implode(', ', $used)])
-                : t('Het is nergens aan gekoppeld; je kunt het verwijderen.'));
+            $pkiRow = (string) $r['created_by'] === 'RzPKI' && str_starts_with((string) $r['label'], 'RzPKI ');
+            $msg .= ' ' . ($used && $pkiRow ? t('RzSense vraagt zelf een nieuw aan bij RzPKI. Lukt dat niet, dan gaat RzSense {n} dagen voor het einde terug naar zijn zelfgemaakte certificaat, zodat de agents verbonden blijven. Kijk bij Instellingen → Toegang tot RzSense → RzPKI waarom vernieuwen niet lukt.', ['n' => Pki::FALLBACK_DAYS])
+                : ($used ? t('Het is in gebruik ({u}). Voeg een nieuw certificaat toe en koppel dat bij Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS).', ['u' => implode(', ', $used)])
+                : t('Het is nergens aan gekoppeld; je kunt het verwijderen.')));
             if ($used) {
                 Monitor::notifySystem($title, $msg, STATUS_WARN, 'system');
             } else {

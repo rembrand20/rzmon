@@ -269,13 +269,15 @@ async function agentCertDialog() {
     body: `
       <p class="small" style="margin-top:0"><b>${L('Adres van de agents')}:</b> ${where}</p>
       ${d.agent_cert && !d.own ? certBlock('🌍 ' + L('Certificaat op het adres van de agents'), d.agent_cert) : ''}
-      ${loc.ok === false ? `<div class="cert-box bad"><div class="cert-h">🚪 ${L('Eigen certificaat van RzSense (poort 443)')}</div><div class="small">✘ ${esc(loc.error || '')}</div></div>`
-        : certBlock('🚪 ' + L('Eigen certificaat van RzSense (poort 443)'), loc, `<div class="muted small">${L('Voor agents via https op het IP-adres, en de nooddeur.')}</div>`, true)}
+      ${loc.ok === false ? `<div class="cert-box bad"><div class="cert-h">🚪 ${L('Certificaat op poort 443 (agents en nooddeur)')}</div><div class="small">✘ ${esc(loc.error || '')}</div></div>`
+        : certBlock('🚪 ' + L('Certificaat op poort 443 (agents en nooddeur)'), loc, `<div class="muted small">${d.pki ? L('Van RzPKI ({l}). Voor agents via https op het IP-adres, en de nooddeur.', { l: esc(d.pki.label) }) : L('Zelfgemaakt door RzSense. Voor agents via https op het IP-adres, en de nooddeur.')}</div>`, true)}
       ${pinRow}
       ${nextBox}
       ${d.hosts.length ? `<div class="table-scroll"><table class="vuln-table small"><thead><tr><th>${L('Agent')}</th><th>${L('Versie')}</th><th>📌 ${L('Certificaat')}</th><th>${L('Laatst gekregen')}</th></tr></thead><tbody>${hostRows}</tbody></table></div>` : ''}
       <h3 class="set-sub">🔄 ${L('Vernieuwen')}</h3>
-      <p class="small muted" style="margin-top:0">${L('Een nieuw certificaat met een nieuwe sleutel, {n} jaar geldig. Agents met een vastgezet certificaat gaan vanzelf mee: ze krijgen de nieuwe vingerafdruk in een versleuteld antwoord. Je browser vraagt bij https op het IP-adres opnieuw om "toch doorgaan".', { n: Math.round(d.days / 365) })}</p>
+      ${d.pki ? `<p class="small" style="margin-top:0">🏛️ ${L('Dit certificaat komt van RzPKI. Vernieuwen vraagt meteen een nieuw aan bij RzPKI; het gaat in twee stappen naar de agents. RzSense doet dit ook zelf, rond {d}.', { d: new Date(d.pki.renew_at * 1000).toLocaleDateString(LOCALE) })}</p>
+        <p class="small muted">${L('Terug naar het zelfgemaakte certificaat van RzSense? Kies dat bij Certificaten (SSL/TLS) → Koppelingen → Agents en nooddeur.')}</p>` : ''}
+      <p class="small muted" style="margin-top:0"${d.pki ? ' hidden' : ''}>${L('Een nieuw certificaat met een nieuwe sleutel, {n} jaar geldig. Agents met een vastgezet certificaat gaan vanzelf mee: ze krijgen de nieuwe vingerafdruk in een versleuteld antwoord. Je browser vraagt bij https op het IP-adres opnieuw om "toch doorgaan".', { n: Math.round(d.days / 365) })}</p>
       ${(d.pinned || []).length ? `<p class="small">📌 ${L('{n} agent(s) zetten het eigen certificaat vast. RzSense zet het nieuwe daarom eerst klaar: de agents krijgen de nieuwe vingerafdruk, en pas als ze die allemaal hebben (uiterlijk na {d} dagen) gaat RzSense het nieuwe gebruiken. Zo weigert geen enkele agent het certificaat.', { n: d.pinned.length, d: d.next_days })}</p>` : ''}
       <div class="small"><b>${L('Namen in het nieuwe certificaat')}:</b> <span class="cert-names">${d.names.map((n) => `<span class="lc">${esc(n)}</span>`).join('')}</span></div>
       <label class="small">${L('Extra namen of IP-adressen')} <span class="hint">${L('(één per regel; de rest gaat automatisch)')}</span>
@@ -285,7 +287,8 @@ async function agentCertDialog() {
         : `<p class="small muted">${L('Bestanden')}: <code>${esc(d.paths.cert)}</code> · <code>${esc(d.paths.key)}</code>${d.via === 'helper' ? ' · ' + L('via de hulpdienst') : ''}</p>`}`,
     buttons: [
       { label: '⬇ ' + L('Downloaden (.crt)'), style: 'margin-right:auto', onClick: () => { if (loc.ok) agentCertDownload(); } },
-      ...(canRenew ? [{ label: '🔄 ' + L('Vernieuwen'), cls: 'danger', onClick: () => agentCertRenew(d) }] : []),
+      ...(d.pki ? [{ label: '🔄 ' + L('Vernieuwen bij RzPKI'), onClick: () => pkiCertRenew() }]
+        : canRenew ? [{ label: '🔄 ' + L('Vernieuwen'), cls: 'danger', onClick: () => agentCertRenew(d) }] : []),
       { label: L('Sluiten'), cls: 'primary', submit: true },
     ],
   });
@@ -316,6 +319,19 @@ function agentCertDownload() {
       setTimeout(agentCertDialog, 50);
     },
   });
+}
+
+/** 1.426.0: het certificaat van RzPKI is in gebruik: vernieuwen gaat bij RzPKI (nooit een zelfgemaakt certificaat) */
+async function pkiCertRenew() {
+  const pw = await askConfirm({ title: L('Nieuw certificaat aanvragen bij RzPKI?'),
+    text: L('RzSense vraagt meteen een nieuw certificaat aan bij RzPKI, met dezelfde namen. Eerst krijgen de agents de nieuwe vingerafdruk, daarna wisselt RzSense. Het zelfgemaakte certificaat komt er niet aan te pas.'),
+    word: 'VERNIEUWEN', ok: '🔄 ' + L('Vernieuwen bij RzPKI') });
+  if (pw === null) return;
+  try {
+    const r = await api('agent_cert_renew', { confirm: pw });
+    toast(r.approval ? L('Aangevraagd; de aanvraag wacht op goedkeuring in RzPKI') : L('Aangevraagd bij RzPKI; RzSense zet het nieuwe certificaat klaar'));
+  } catch (ex) { toast(ex.message, 'err'); }
+  loadCerts();
 }
 
 /** Vernieuwen (met vastgezette agents eerst klaarzetten, of meteen), of (what = 'activate') het klaargezette gaan gebruiken */

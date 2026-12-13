@@ -395,6 +395,7 @@ switch ($action) {
             'paths' => OwnCert::paths(), 'via' => OwnCert::via(), 'cli' => OwnCert::cliCommand(),
             'names' => OwnCert::names(), 'extra' => implode("\n", OwnCert::extraNames()), 'days' => OwnCert::DAYS, 'warn_days' => Https::WARN_DAYS,
             'next' => OwnCert::next(), 'pinned' => OwnCert::pinnedAgents(), 'next_days' => OwnCert::NEXT_DAYS,
+            'pki' => Certs::pkiInfo(),   // 1.426.0: het certificaat van RzPKI is in gebruik op poort 443
         ]);
 
     case 'agent_cert_names':
@@ -423,6 +424,12 @@ switch ($action) {
     case 'agent_cert_activate':
         $in = input();
         $confirm($action === 'agent_cert_activate' ? 'WISSELEN' : 'VERNIEUWEN');
+        // 1.426.0: het certificaat van RzPKI is in gebruik voor de agents: vernieuwen gaat dan bij RzPKI (vroeger maakte deze
+        // knop een zelfgemaakt certificaat en zette RzPKI eruit; terug naar zelfgemaakt kan bij Koppelingen → Agents)
+        if ($action === 'agent_cert_renew' && Pki::agentsRow() !== null) {
+            $r = Pki::renewNow((string) $user['username']);
+            out($r + ['pki' => true], $r['ok'] ? 200 : 422);
+        }
         $what = $action === 'agent_cert_activate' ? 'activate' : (!empty($in['now']) || !OwnCert::pinnedAgents() ? 'renew' : 'prepare');
         $via = OwnCert::via();
         if ($via === 'helper') {

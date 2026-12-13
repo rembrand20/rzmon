@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
-- **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
+
+## 1.426.0 – 2026-12-13
+### Nieuw
+- **Certificaten (SSL/TLS): één kaart per taak.** Bovenaan staan nu twee kaarten: **🚪 Agents en nooddeur** (poort 443) en **🌐 Beheerpagina**. Elke kaart laat zien welk certificaat er nu echt staat (🔧 zelfgemaakt, 🏛️ RzPKI of 📄 eigen), tot wanneer het geldig is en wat vernieuwen doet. Het RzPKI-certificaat stond er eerst twee keer, één keer als "Eigen certificaat"; dat is weg. Het zelfgemaakte certificaat heet nu ook zo.
+- **Vernieuwen bij RzPKI.** Is het RzPKI-certificaat in gebruik, dan vraagt **Vernieuwen** meteen een nieuw certificaat aan bij RzPKI. Vroeger maakte die knop een zelfgemaakt certificaat en ging RzPKI eruit; daardoor vielen de agents terug op de vingerafdruk. Terug naar het zelfgemaakte certificaat kan nog steeds, bij Koppelingen → Agents en nooddeur, met een duidelijke waarschuwing.
+- **Terugval 7 dagen voor het einde.** Lukt vernieuwen bij RzPKI niet (RzPKI niet bereikbaar, of de aanvraag wordt niet goedgekeurd), dan gaat RzSense 7 dagen voor het einde terug naar zijn zelfgemaakte certificaat, met een melding. Zo stuit geen agent op een verlopen certificaat. Zodra RzPKI weer een certificaat geeft, gebruikt RzSense dat weer. De waarschuwingen vooraf (30, 14 en 7 dagen) zeggen nu ook dat RzSense zelf vernieuwt.
 
 ## 1.425.3 – 2026-12-13
 ### Opgelost
