@@ -315,12 +315,12 @@ hoort bij één server: na het verwijderen van een server werkt het nergens meer
 intrekken in RzPKI** trekt RzSense het daar ook in, zie hieronder).
 
 **De intrekkingslijst (CRL).** Bij mTLS haalt RzSense elk half uur de CRL's van RzPKI op (die van het tussencertificaat
-en die van de root), controleert of ze echt van jouw RzPKI komen en zet ze in de webserver. Een ingetrokken
-clientcertificaat wordt dan geweigerd, ook als het nog niet verlopen is. Een CRL is een dag geldig; RzPKI maakt hem
-ruim op tijd opnieuw. Kan RzSense hem een tijd niet ophalen en is hij bijna verlopen, dan zet RzSense de controle even
-uit (een verlopen CRL zou alle agents weigeren) en gaat hij verder zodra het weer lukt. Onderaan de kaart staat of de
-webserver de CRL gebruikt, hoeveel certificaten erin staan en tot wanneer hij geldig is. Op een gewone installatie past
-de hulpdienst Apache aan; zonder hulpdienst gebeurt dat alleen als je `--pki-web` uitvoert.
+en die van de root) en controleert of ze echt van jouw RzPKI komen. Meldt een agent zich met een clientcertificaat dat
+op die lijst staat, dan ziet je dat in de kolom mTLS als *ingetrokken*; bij **Controleren** weigert RzSense de agent.
+RzSense controleert dit zelf; de webserver (nginx of Apache) krijgt de CRL niet. De CRL van RzPKI heeft namelijk een
+ander adres dan het adres dat in de certificaten staat, en dan weigert de webserver elk clientcertificaat. Kan RzSense
+de CRL een tijd niet ophalen, dan blijft de laatste goede lijst gelden (intrekken is blijvend). Onderaan de kaart staat
+hoeveel certificaten ingetrokken zijn en wanneer de lijst voor het laatst is bijgewerkt.
 
 **Ongebruikte certificaten intrekken in RzPKI.** Met deze schakelaar (standaard uit) trekt RzSense certificaten in die
 hij **zelf** bij RzPKI aanvroeg en niet meer gebruikt:

@@ -7240,6 +7240,11 @@ save_setting('pki_state', (string) json_encode(Pki::state() + ['web' => ['state'
 ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'NONE']) !== null, 'mTLS controleren: zonder certificaat geweigerd');
 ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'SUCCESS', 'SSL_CLIENT_CERT' => $other]) !== null, 'mTLS controleren: certificaat van iets anders geweigerd');
 ok(Pki::mtls($pkH, $srv) === null && Pki::mtls($pkH, ['SSL_CLIENT_VERIFY' => 'NONE']) === null, 'mTLS controleren: goed certificaat, of niet via de poort van het eigen certificaat: door');
+save_setting('pki_crl', (string) json_encode(['serials' => ['abc', PkiRevoke::serialOf((string) $pkC['issued']['pem'])], 'next' => time() - 60, 'ok_at' => time() - 90000]));
+ok(PkiRevoke::isRevoked(PkiRevoke::serialOf((string) $pkC['issued']['pem'])) && Pki::mtls($pkH, $srv) === t('clientcertificaat is ingetrokken in RzPKI')
+    && (AgentData::get($pkId, 'pki_mtls')['r'] ?? '') === 'revoked', 'mTLS controleren: ingetrokken in RzPKI (ook met een oudere CRL) geweigerd');
+save_setting('pki_crl', '');
+ok(Pki::mtls($pkH, $srv) === null && !PkiRevoke::isRevoked(''), 'mTLS: zonder CRL weer door');
 q("DELETE FROM agent_data WHERE host_id = ? AND metric = 'pki'", [$pkId]);
 ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'NONE']) === null, 'mTLS controleren: pas als de agent het certificaat heeft (geen buitensluiten)');
 // Servercertificaat: aanvragen, als eigen certificaat neerzetten, vernieuwen na 2/3
@@ -7363,7 +7368,7 @@ save_setting('pki_revoke', '0');
 // De CRL: met openssl ondertekend door het tussencertificaat en de root, en zoals nginx hem gebruikt (hele keten)
 $crlDir = sys_get_temp_dir() . '/rzcrl-ci-' . bin2hex(random_bytes(4));
 mkdir($crlDir);
-$crlMake = static function (string $name, string $caPem, $caKey, array $revoked) use ($crlDir): string {
+$crlMake = static function (string $name, string $caPem, $caKey, array $revoked, bool $idp = false) use ($crlDir): string {
     $d = "$crlDir/$name";
     mkdir($d);
     file_put_contents("$d/ca.pem", $caPem);
@@ -7377,42 +7382,34 @@ $crlMake = static function (string $name, string $caPem, $caKey, array $revoked)
     file_put_contents("$d/index.txt", $idx);
     file_put_contents("$d/crlnumber", "01\n");
     file_put_contents("$d/ca.cnf", "[ca]\ndefault_ca = c\n[c]\ndatabase = $d/index.txt\ncrlnumber = $d/crlnumber\ndefault_md = sha256\ndefault_crl_days = 1\n"
-        . "certificate = $d/ca.pem\nprivate_key = $d/ca.key\n");
+        . "certificate = $d/ca.pem\nprivate_key = $d/ca.key\n"
+        // zoals step-ca: een Issuing Distribution Point met een ander adres dan in de certificaten (1.425.1)
+        . ($idp ? "crl_extensions = ext\n[ext]\nissuingDistributionPoint = critical, @idp\n[idp]\nfullname = URI:https://ca.voorbeeld:9000/1.0/crl\n" : ''));
     exec('openssl ca -gencrl -batch -config ' . escapeshellarg("$d/ca.cnf") . ' -out ' . escapeshellarg("$d/crl.pem") . ' 2>&1', $o, $rc);
     return $rc === 0 ? (string) file_get_contents("$d/crl.pem") : '';
 };
 $crlBad = $pkSign(openssl_csr_new(['commonName' => 'ci-ingetrokken'], $pkKey(), ['config' => $pkCnf, 'digest_alg' => 'sha256']), $interPem, $iKey, 'cli');
 $crlGood = $pkSign(openssl_csr_new(['commonName' => 'ci-goed'], $pkKey(), ['config' => $pkCnf, 'digest_alg' => 'sha256']), $interPem, $iKey, 'cli');
-$crlIca = $crlMake('ica', $interPem, $iKey, [PkiRevoke::serialOf($crlBad)]);
+$crlIca = $crlMake('ica', $interPem, $iKey, [PkiRevoke::serialOf($crlBad)], true);
 $crlRoot = $crlMake('root', $rootPem, $rKey, []);
 $crlDer = base64_decode((string) preg_replace('/-----[A-Z0-9 ]+-----|\s/', '', $crlIca));
 $chk = PkiRevoke::checkCrl($crlDer, $rootPem . "\n" . $interPem);
 $chkBad = PkiRevoke::checkCrl($crlDer, $rootPem);
-ok($crlIca !== '' && ($chk['count'] ?? 0) === 1 && ($chk['next'] ?? 0) > time() + 3600 && isset($chkBad['error']), 'CRL: DER omgezet, ondertekend door RzPKI, geldig tot, en een andere CA geweigerd');
+ok($crlIca !== '' && ($chk['serials'] ?? []) === [PkiRevoke::serialOf($crlBad)] && ($chk['next'] ?? 0) > time() + 3600 && isset($chkBad['error']),
+    'CRL (met Issuing Distribution Point, zoals step-ca): DER omgezet, ondertekend door RzPKI, geldig tot, ingetrokken serienummer, en een andere CA geweigerd');
 $GLOBALS['pki_crl_fake'] = static fn(string $path): array => ['code' => 200, 'error' => '', 'body' => $path === '/crl/ica.crl' ? $crlDer : $crlRoot];
 $crlAll = PkiRevoke::fetchCrl();
-file_put_contents("$crlDir/all.pem", (string) ($crlAll['pem'] ?? ''));
-file_put_contents("$crlDir/chain.pem", $rootPem . "\n" . $interPem);
-file_put_contents("$crlDir/bad.pem", $crlBad);
-file_put_contents("$crlDir/good.pem", $crlGood);
-$vf = static function (string $f) use ($crlDir): bool {
-    exec('openssl verify -crl_check_all -CAfile ' . escapeshellarg("$crlDir/chain.pem") . ' -CRLfile ' . escapeshellarg("$crlDir/all.pem") . ' ' . escapeshellarg("$crlDir/$f") . ' 2>&1', $o, $rc);
-    return $rc === 0;
-};
-ok(substr_count((string) ($crlAll['pem'] ?? ''), 'BEGIN X509 CRL') === 2 && $vf('good.pem') && !$vf('bad.pem'),
-    'CRL voor de webserver: tussencertificaat en root samen; een ingetrokken clientcertificaat wordt geweigerd, een goed niet (hele keten, zoals nginx)');
+ok(($crlAll['serials'] ?? null) === [PkiRevoke::serialOf($crlBad)], 'CRL: tussencertificaat en root samen');
+save_setting('pki_crl', '');
+$hashNo = Pki::webHash();
+PkiRevoke::crlCron();
+$crlI = PkiRevoke::crlInfo();
+ok(PkiRevoke::isRevoked(PkiRevoke::serialOf($crlBad)) && !PkiRevoke::isRevoked(PkiRevoke::serialOf($crlGood)) && Pki::webHash() === $hashNo && ($crlI['count'] ?? 0) === 1,
+    'CRL: RzSense kent de ingetrokken serienummers zelf; de webserver krijgt de CRL niet (een CRL met ander bereik weigerde alle agents)');
 $GLOBALS['pki_crl_fake'] = static fn(string $path): array => ['code' => 200, 'error' => '', 'body' => $path === '/crl/ica.crl' ? $crlDer : 'rommel'];
 ok(isset(PkiRevoke::fetchCrl()['error']), 'CRL: kapotte CRL van de root, niet gebruiken');
 unset($GLOBALS['pki_crl_fake']);
-$hashNo = Pki::webHash();
-save_setting('pki_crl', (string) json_encode(['pem' => $crlAll['pem'] ?? '', 'next' => time() + 7200, 'at' => time()]));
-$hashYes = Pki::webHash();
-save_setting('pki_crl', (string) json_encode(['pem' => $crlAll['pem'] ?? '', 'next' => time() + 600, 'at' => time()]));
-ok(Pki::webWanted() && $hashNo !== $hashYes && PkiRevoke::crlPem() === '' && Pki::webHash() === $hashNo,
-    'CRL in de webserver: alleen als hij nog minstens een half uur geldig is (een verlopen CRL zou alle agents weigeren)');
-$apCrl = (string) Pki::apacheBlock($ap, '/b.pem', '/c.pem');
-ok(str_contains($apCrl, "SSLCARevocationFile /c.pem\n") && str_contains($apCrl, 'SSLCARevocationCheck chain no_crl_for_cert_ok') && !str_contains((string) Pki::apacheBlock($ap, '/b.pem'), 'Revocation'),
-    'Apache: de CRL erbij, of niet');
+ok(!str_contains((string) Pki::apacheBlock($ap, '/b.pem'), 'Revocation'), 'Apache: geen CRL in de webserver');
 foreach (array_merge(glob("$crlDir/*/*") ?: [], glob("$crlDir/*.pem") ?: []) as $f) {
     @unlink($f);
 }

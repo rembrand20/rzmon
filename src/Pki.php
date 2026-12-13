@@ -857,6 +857,9 @@ final class Pki
         $known = array_column(array_filter((array) ($c['certs'] ?? []), 'is_array'), 'fp');
         $fp = $verify === 'SUCCESS' && $pem !== '' ? self::fp($pem) : '';
         $res = $fp !== '' ? (in_array($fp, $known, true) ? 'ok' : 'other') : ($verify === '' || $verify === 'NONE' ? 'none' : 'bad');
+        if ($fp !== '' && PkiRevoke::isRevoked(PkiRevoke::serialOf($pem))) {
+            $res = 'revoked';   // 1.425.1: ingetrokken in RzPKI (volgens de CRL)
+        }
         $prev = AgentData::get($id, 'pki_mtls') ?? [];
         if (($prev['r'] ?? '') !== $res || (int) ($prev['at'] ?? 0) < time() - 600) {
             AgentData::put($id, 'pki_mtls', ['r' => $res, 'at' => time(), 'fp' => $fp]);
@@ -869,6 +872,7 @@ final class Pki
         return match ($res) {
             'none' => t('geen clientcertificaat (mTLS verplicht)'),
             'other' => t('clientcertificaat hoort niet bij deze server'),
+            'revoked' => t('clientcertificaat is ingetrokken in RzPKI'),
             default => t('clientcertificaat ongeldig ({v})', ['v' => mb_substr($verify, 0, 60)]),
         };
     }
@@ -890,7 +894,7 @@ final class Pki
     /** Wat de webserver nu hoort te hebben (root, tussencertificaat en de CRL), om te zien of hij bijgewerkt moet worden */
     public static function webHash(): string
     {
-        return self::webWanted() ? hash('sha256', self::bundle() . PkiRevoke::crlPem()) : 'off';
+        return self::webWanted() ? hash('sha256', self::bundle()) : 'off';
     }
 
     /** Elke minuut: de webserver bijwerken als de keuze, de root of de CRL veranderde */
@@ -944,14 +948,12 @@ final class Pki
             if ($want && @file_put_contents("$dir/ca.pem", self::bundle()) === false) {
                 return ['ok' => false, 'error' => t('Kan {f} niet schrijven', ['f' => "$dir/ca.pem"])];
             }
-            // 1.425.0: met de CRL's van RzPKI (tussencertificaat en root: nginx controleert de hele keten)
-            $crl = $want ? PkiRevoke::crlPem() : '';
-            if ($crl !== '' && @file_put_contents("$dir/crl.pem", $crl) === false) {
-                $crl = '';
-            }
+            // 1.425.1: geen CRL in nginx meer. De CRL van RzPKI (step-ca) heeft een Issuing Distribution Point dat niet bij het
+            // CRL-adres in de certificaten past; OpenSSL vond dan geen geldige CRL en nginx weigerde elke agent met een
+            // clientcertificaat. RzSense controleert ingetrokken serienummers nu zelf (Pki::mtls).
+            @unlink("$dir/crl.pem");
             $conf = $want ? "# RzSense: om een clientcertificaat van RzPKI vragen (mTLS); niet zelf wijzigen\n"
-                . "ssl_client_certificate $dir/ca.pem;\nssl_verify_client optional;\nssl_verify_depth 3;\n"
-                . ($crl !== '' ? "ssl_crl $dir/crl.pem;\n" : '') : null;
+                . "ssl_client_certificate $dir/ca.pem;\nssl_verify_client optional;\nssl_verify_depth 3;\n" : null;
             return LetsEncrypt::swap("$dir/nginx-mtls.conf", $conf, ['nginx', '-t', '-q', '-e', '/dev/stderr', '-c', LetsEncrypt::NGINX_MAIN],
                 ['nginx', '-s', 'reload', '-e', '/dev/stderr', '-c', LetsEncrypt::NGINX_MAIN]);
         }
@@ -971,14 +973,8 @@ final class Pki
             }
             @chmod($bundle, 0644);
         }
-        $crlFile = '/etc/pki/rzsense/rzpki-crl.pem';
-        $crl = $want ? PkiRevoke::crlPem() : '';
-        if ($crl !== '' && @file_put_contents($crlFile, $crl) !== false) {
-            @chmod($crlFile, 0644);
-        } else {
-            $crl = '';
-        }
-        $new = self::apacheBlock((string) file_get_contents($file), $want ? $bundle : null, $crl !== '' ? $crlFile : null);
+        @unlink('/etc/pki/rzsense/rzpki-crl.pem');   // 1.425.1: geen CRL meer in de webserver (zie hierboven)
+        $new = self::apacheBlock((string) file_get_contents($file), $want ? $bundle : null);
         if ($new === null) {
             return ['ok' => false, 'error' => t('In {f} staat geen SSLCertificateKeyFile', ['f' => $file])];
         }
@@ -1006,7 +1002,7 @@ final class Pki
      * Het blok van RzPKI in de Apache-vhost zetten (na SSLCertificateKeyFile) of weghalen (bundel null)
      * @return string|null null als er geen SSLCertificateKeyFile is
      */
-    public static function apacheBlock(string $conf, ?string $bundle, ?string $crl = null): ?string
+    public static function apacheBlock(string $conf, ?string $bundle): ?string
     {
         $conf = (string) preg_replace('/^[ \t]*' . preg_quote(self::BEGIN, '/') . '.*?' . preg_quote(self::END, '/') . "[ \t]*\r?\n/ms", '', $conf);
         if ($bundle === null) {
@@ -1017,7 +1013,6 @@ final class Pki
         }
         $in = $m[1][0];
         $block = "$in" . self::BEGIN . "\n{$in}SSLCACertificateFile $bundle\n{$in}SSLVerifyClient optional\n{$in}SSLVerifyDepth 3\n"
-            . ($crl !== null ? "{$in}SSLCARevocationFile $crl\n{$in}SSLCARevocationCheck chain no_crl_for_cert_ok\n" : '')
             . "{$in}SSLOptions +StdEnvVars +ExportCertData\n{$in}SetEnv RZ_PKI 1\n$in" . self::END . "\n";
         $at = (int) $m[0][1] + strlen($m[0][0]);
         return substr($conf, 0, $at) . $block . substr($conf, $at);

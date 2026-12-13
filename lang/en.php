@@ -13518,4 +13518,8 @@ return [
     'opnieuw over {n} min' => 'retry in {n} min',
     'Ongebruikte certificaten intrekken in RzPKI' => 'Revoke unused certificates in RzPKI',
     '(alleen wat RzSense zelf aanvroeg; het servercertificaat 24 uur nadat het niet meer gebruikt wordt. Zet in RzPKI bij de token "Mag eigen certificaten intrekken" aan.)' => '(only what RzSense requested itself; the server certificate 24 hours after it is no longer used. In RzPKI, turn on "May revoke own certificates" for the token.)',
+    'clientcertificaat is ingetrokken in RzPKI' => 'client certificate has been revoked in RzPKI',
+    'RzSense controleert clientcertificaten met de intrekkingslijst (CRL) van RzPKI: {n} ingetrokken, bijgewerkt {d}.' => 'RzSense checks client certificates against the RzPKI revocation list (CRL): {n} revoked, updated {d}.',
+    'De intrekkingslijst (CRL) van RzPKI is niet bijgewerkt' => 'The RzPKI revocation list (CRL) was not updated',
+    'laatste goede: {d}' => 'last good: {d}',
 ];

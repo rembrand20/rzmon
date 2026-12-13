@@ -29166,7 +29166,7 @@ function pkiAgentRows(d) {
   const cert = (a) => a.err ? `<span class="bad">${esc(a.err)}</span>`
     : a.pending ? `<span class="muted">⏳ ${esc(L('wordt aangevraagd'))}</span>`
       : a.cert ? `${a.cert.installed ? '✔' : '⏳'} ${esc(L('tot {d}', { d: pkiWhen(a.cert.until) }))}` : '<span class="muted">–</span>';
-  const mt = { ok: `<span class="good-txt">✔ ${esc(L('goed'))}</span>`, none: `<span class="muted">${esc(L('geen'))}</span>`, other: `<span class="bad">${esc(L('ander certificaat'))}</span>`, bad: `<span class="bad">${esc(L('ongeldig'))}</span>` };
+  const mt = { ok: `<span class="good-txt">✔ ${esc(L('goed'))}</span>`, none: `<span class="muted">${esc(L('geen'))}</span>`, other: `<span class="bad">${esc(L('ander certificaat'))}</span>`, bad: `<span class="bad">${esc(L('ongeldig'))}</span>`, revoked: `<span class="bad">🚫 ${esc(L('ingetrokken'))}</span>` };
   return `<div class="table-scroll"><table class="ct-table"><thead><tr><th>${esc(L('Server'))}</th><th>${esc(L('Certificaat van RzSense'))}</th><th>${esc(L('Clientcertificaat'))}</th><th>mTLS</th></tr></thead><tbody>
     ${d.agents.map((a) => `<tr><td>${esc(a.name)}</td><td>${ca(a)}</td><td>${cert(a)}</td><td>${mt[a.mtls] || '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -29176,9 +29176,9 @@ const pkiStamp = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: 'numeri
 // 1.425.0: intrekken in RzPKI (wachtrij en laatst ingetrokken) en de CRL bij mTLS
 function pkiRevokeInfo(d) {
   const r = d.revoke;
-  const crl = r.crl && d.mtls !== 'off' ? (r.crl.used
-    ? `<p class="small good-txt">✔ ${esc(L('De webserver gebruikt de intrekkingslijst (CRL) van RzPKI: {n} ingetrokken, geldig tot {d}.', { n: r.crl.count, d: pkiStamp(r.crl.next) }))}</p>`
-    : `<p class="small warn-txt">⚠️ ${esc(L('De intrekkingslijst (CRL) van RzPKI wordt nu niet gebruikt'))}${r.crl.err ? ': ' + esc(r.crl.err) : ''}</p>`) : '';
+  const crl = r.crl && d.mtls !== 'off' ? (r.crl.at && !r.crl.err
+    ? `<p class="small good-txt">✔ ${esc(L('RzSense controleert clientcertificaten met de intrekkingslijst (CRL) van RzPKI: {n} ingetrokken, bijgewerkt {d}.', { n: r.crl.count, d: pkiStamp(r.crl.at) }))}</p>`
+    : `<p class="small warn-txt">⚠️ ${esc(L('De intrekkingslijst (CRL) van RzPKI is niet bijgewerkt'))}${r.crl.err ? ': ' + esc(r.crl.err) : ''}${r.crl.at ? ' (' + esc(L('laatste goede: {d}', { d: pkiStamp(r.crl.at) })) + ')' : ''}</p>`) : '';
   if (!r.on && !r.count && !r.log.length) return crl ? `<h3 class="set-sub">🚫 ${esc(L('Intrekken'))}</h3>${crl}` : '';
   const why = (x) => (x.reason === 5 ? L('niet meer in gebruik') : L('vervangen'));
   const wait = (s) => (s >= 3600 ? L('over {n} uur', { n: Math.ceil(s / 3600) }) : s > 0 ? L('over {n} min', { n: Math.ceil(s / 60) }) : L('nu'));

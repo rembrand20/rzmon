@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 
+## 1.425.1 – 2026-12-13
+### Opgelost
+- **Agents konden niet meer verbinden na 1.425.0** als mTLS aan stond (Meten of Controleren). De intrekkingslijst (CRL) van RzPKI ging naar nginx/Apache, maar die lijst heeft een ander adres (Issuing Distribution Point) dan het adres in de certificaten. De webserver vond daardoor geen geldige CRL en weigerde elke agent met een clientcertificaat (fout 400). De CRL gaat niet meer naar de webserver; binnen een minuut na de update zet RzSense de webserver terug en verbinden de agents weer. RzSense controleert ingetrokken clientcertificaten nu zelf: in de kolom mTLS staat dan *ingetrokken*, en bij Controleren wordt zo'n agent geweigerd.
+
 ## 1.425.0 – 2026-12-13
 ### Nieuw
 - **Ongebruikte certificaten intrekken in RzPKI.** Bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → RzPKI* staat de schakelaar **Ongebruikte certificaten intrekken in RzPKI** (standaard uit). RzSense trekt dan alleen in wat hij zelf aanvroeg:

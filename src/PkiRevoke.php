@@ -16,9 +16,9 @@ declare(strict_types=1);
  * wacht de hele wachtrij een uur.
  *
  * CRL bij mTLS: elk half uur de CRL's van RzPKI ophalen (tussencertificaat en root, met controle van het certificaat
- * van RzPKI), met openssl controleren tegen de bevestigde root, en in de webserver zetten. Een verlopen CRL laat de
- * webserver alle clientcertificaten weigeren; daarom gebruikt RzSense hem alleen als hij nog minstens een half uur
- * geldig is, en anders even niet (de webserver werkt dan zonder intrekkingslijst, zoals voorheen).
+ * van RzPKI) en met openssl controleren tegen de bevestigde root. 1.425.1: de ingetrokken serienummers controleert
+ * RzSense zelf (Pki::mtls), niet de webserver: de CRL van step-ca heeft een Issuing Distribution Point dat niet bij het
+ * CRL-adres in de certificaten past, en dan weigerde nginx (OpenSSL: "different CRL scope") elk clientcertificaat.
  */
 final class PkiRevoke
 {
@@ -29,7 +29,6 @@ final class PkiRevoke
     private const MAX_LOG = 20;
     /** Zo vaak de CRL ophalen, en hoe lang hij nog minstens geldig moet zijn om hem te gebruiken */
     private const CRL_EVERY = 1800;
-    private const CRL_MARGIN = 1800;
 
     public static function on(): bool
     {
@@ -257,13 +256,10 @@ final class PkiRevoke
         }
     }
 
-    /**
-     * De CRL's (PEM) voor de webserver, of '' als er geen bruikbare is (te oud, of niet op te halen)
-     */
-    public static function crlPem(?int $now = null): string
+    /** Is dit serienummer ingetrokken volgens de laatste goede CRL? (intrekken is blijvend: een oudere lijst is nooit te ruim) */
+    public static function isRevoked(string $serial): bool
     {
-        $c = self::crl();
-        return !empty($c['pem']) && (int) ($c['next'] ?? 0) > ($now ?? time()) + self::CRL_MARGIN && Pki::webWanted() ? (string) $c['pem'] : '';
+        return $serial !== '' && in_array($serial, (array) (self::crl()['serials'] ?? []), true);
     }
 
     /** @return array<string, mixed>|null */
@@ -273,8 +269,8 @@ final class PkiRevoke
         if (!$c) {
             return null;
         }
-        return ['at' => (int) ($c['ok_at'] ?? 0), 'next' => (int) ($c['next'] ?? 0), 'count' => (int) ($c['count'] ?? 0), 'err' => (string) ($c['err'] ?? ''),
-            'used' => self::crlPem() !== ''];
+        return ['at' => (int) ($c['ok_at'] ?? 0), 'next' => (int) ($c['next'] ?? 0), 'count' => count((array) ($c['serials'] ?? [])), 'err' => (string) ($c['err'] ?? ''),
+            'used' => !empty($c['ok_at']) && (int) ($c['next'] ?? 0) > time()];
     }
 
     /**
@@ -295,7 +291,7 @@ final class PkiRevoke
         if (isset($r['error'])) {
             $c['err'] = (string) $r['error'];
         } else {
-            $c = ['pem' => $r['pem'], 'next' => $r['next'], 'count' => $r['count'], 'at' => time(), 'ok_at' => time(), 'err' => ''];
+            $c = ['serials' => $r['serials'], 'next' => $r['next'], 'at' => time(), 'ok_at' => time(), 'err' => ''];
         }
         save_setting('pki_crl', (string) json_encode($c, JSON_UNESCAPED_SLASHES));
         return isset($r['error']) ? 'RzPKI CRL: ' . $r['error'] : null;
@@ -304,7 +300,7 @@ final class PkiRevoke
     /**
      * De CRL van het tussencertificaat (de certificaten van RzPKI) en die van de root (het tussencertificaat zelf)
      * ophalen en controleren
-     * @return array{pem: string, next: int, count: int}|array{error: string}
+     * @return array{serials: list<string>, next: int}|array{error: string}
      */
     public static function fetchCrl(): array
     {
@@ -314,9 +310,8 @@ final class PkiRevoke
         if ($inter === '') {
             return ['error' => t('Het tussencertificaat van RzPKI is nog niet bekend (Verbinding testen)')];
         }
-        $pem = '';
+        $serials = [];
         $next = PHP_INT_MAX;
-        $count = 0;
         foreach (['/crl/ica.crl' => Pki::root() . "\n" . $inter, '/crl/root.crl' => Pki::root()] as $path => $ca) {
             $r = $get($path);
             if ($r['error'] !== '') {
@@ -326,16 +321,15 @@ final class PkiRevoke
             if (isset($chk['error'])) {
                 return ['error' => basename($path) . ': ' . $chk['error']];
             }
-            $pem .= $chk['pem'];
+            $serials = array_merge($serials, $chk['serials']);
             $next = min($next, $chk['next']);
-            $count += $chk['count'];
         }
-        return ['pem' => $pem, 'next' => $next, 'count' => $count];
+        return ['serials' => array_values(array_unique($serials)), 'next' => $next];
     }
 
     /**
      * Een CRL (DER of PEM) controleren met openssl: ondertekend door de CA, en hoe lang nog geldig
-     * @return array{pem: string, next: int, count: int}|array{error: string}
+     * @return array{serials: list<string>, next: int}|array{error: string}
      */
     public static function checkCrl(string $body, string $ca): array
     {
@@ -373,8 +367,9 @@ final class PkiRevoke
         if ($next <= time()) {
             return ['error' => t('CRL is verlopen')];
         }
-        // alleen de CRL zelf (zonder tekst) naar de webserver
-        $clean = preg_match('/-----BEGIN X509 CRL-----.+?-----END X509 CRL-----/s', $pem, $mm) ? $mm[0] . "\n" : $pem;
-        return ['pem' => $clean, 'next' => $next, 'count' => substr_count($out, 'Serial Number:')];
+        // de ingetrokken serienummers (RzSense controleert ze zelf bij mTLS)
+        preg_match_all('/Serial Number:\s*([0-9A-Fa-f:]+)/', $out, $mm);
+        $serials = array_values(array_filter(array_map(static fn(string $x): string => self::serial(str_replace(':', '', $x)), $mm[1])));
+        return ['serials' => $serials, 'next' => $next];
     }
 }
