@@ -14,6 +14,12 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 
+## 1.427.1 – 2026-12-13
+### Opgelost
+- **🔐 Certificaat: agents bleven op ⏳ "krijgt het nieuwe bij zijn volgende rapport" staan**, terwijl ze het huidige certificaat al hadden en gewoon verbonden waren. De Go-agent op Linux meldde niet hoe hij RzSense controleert; RzSense bleef dan tonen wat de bash-agent vóór de overstap meldde (een oude vingerafdruk). Die oude melding wordt nu genegeerd, en de nieuwe Go-agent meldt het zelf.
+- De kolom **Laatst gekregen** heet nu **Vingerafdruk gekregen**: het is het moment waarop de agent voor het laatst een nieuwe vingerafdruk kreeg, niet zijn laatste rapport.
+- Nieuwe Go-agent 0.54.1.
+
 ## 1.427.0 – 2026-12-13
 ### Nieuw
 - **Certificaten (SSL/TLS): wie gebruikt welk certificaat.** Op elke kaart staat nu **Gebruikt door**: welke agents dat certificaat echt gebruiken (via het IP-adres op poort 443, of via je beheeradres of proxy met een publiek certificaat). Agents via http of een relay staan apart, met wat dat betekent.

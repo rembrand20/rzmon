@@ -262,6 +262,10 @@ function agent_url_report(array $host, array $in, ?string $agentVersion, bool $e
     if (array_key_exists('url_pin', $in)) {
         q('UPDATE hosts SET agent_url_pin = ?, agent_url_fb_pin = ? WHERE id = ?',
             [$specOk($in['url_pin']) ? $in['url_pin'] : null, $specOk($in['url_fb_pin'] ?? null) ? $in['url_fb_pin'] : null, $host['id']]);
+    } elseif (!empty($in['go']) && ($in['os'] ?? '') === 'linux') {
+        // 1.427.1: de Go-agent op Linux vóór 0.54.1 meldt niet hoe hij controleert; dan niet blijven tonen wat de bash-agent
+        // vóór de overstap meldde (een oude vingerafdruk gaf ⏳ "krijgt het nieuwe" terwijl de agent het al had)
+        q('UPDATE hosts SET agent_url_pin = NULL, agent_url_fb_pin = NULL WHERE id = ? AND (agent_url_pin IS NOT NULL OR agent_url_fb_pin IS NOT NULL)', [$host['id']]);
     }
     $h = q('SELECT agent_url_want, agent_url_want_fb, agent_url_status FROM hosts WHERE id = ?', [$host['id']])->fetch();
     $result = trim((string) ($in['url_result'] ?? ''));

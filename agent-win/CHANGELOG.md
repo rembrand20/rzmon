@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.54.1 – 2026-12-13
+- **Linux: de controle van het adres gaat weer mee in het rapport** (`url_pin`, `url_fb_pin`), net als bij de bash-agent en de Windows-agent. Zonder dit toonde RzSense bij 🔐 Certificaat een oude vingerafdruk en ⏳ "krijgt het nieuwe", terwijl de agent het huidige certificaat al had. Ook de controle van het reserve-adres wordt nu bijgehouden.
+
 ## 0.54.0 – 2026-12-11
 - **RzPKI**, net als de bash-agent 1.132.0: het certificaat van RzSense controleren met de root van RzPKI (op naam of IP-adres, met de vingerafdruk als terugval als RzSense die meegeeft), en een eigen clientcertificaat (mTLS): de sleutel maakt de agent zelf en die verlaat de server nooit.
 

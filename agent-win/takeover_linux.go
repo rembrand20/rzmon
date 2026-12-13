@@ -191,8 +191,11 @@ func savePins(c *Config, pins map[string]string) {
 			continue
 		}
 		lines = append(lines, u+" "+spec)
+		v := map[bool]string{true: "", false: spec}[spec == "system"]
 		if u == c.URL {
-			c.Pin = map[bool]string{true: "", false: spec}[spec == "system"]
+			c.Pin = v
+		} else {
+			c.PinFallback = v // 0.54.1: ook het reserve-adres, voor het rapport (url_fb_pin)
 		}
 	}
 	text := strings.Join(lines, "\n") + "\n"
@@ -248,6 +251,12 @@ func buildRun(c *Config, t0 time.Time) map[string]any {
 	rep["arch"] = goArch()
 	rep["url"] = c.URL
 	rep["url_fallback"] = c.URLFallback
+	// 0.54.1: hoe de agent elk adres controleert (vingerafdruk, root van RzPKI of gewoon), net als de bash-agent en de
+	// Windows-agent. Zonder dit bleef RzSense tonen wat de bash-agent voor de overstap meldde.
+	rep["url_pin"] = pinSpec(c.Pin)
+	if c.URLFallback != "" {
+		rep["url_fb_pin"] = pinSpec(c.PinFallback)
+	}
 	rep["update"] = map[string]any{"via": "go"}
 	if ri := reserveInfo(c); ri != nil {
 		rep["rsv"] = ri // 0.38.0: wat de agent van de reserve weet

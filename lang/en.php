@@ -13584,4 +13584,5 @@ return [
     '🔁 {n} agents via een relay (de relay heeft een eigen certificaat)' => '🔁 {n} agents via a relay (the relay has its own certificate)',
     '❔ {n} agents: route nog onbekend' => '❔ {n} agents: route not known yet',
     '{n} agents via je beheeradres of proxy (een publiek certificaat)' => '{n} agents via your admin address or proxy (a public certificate)',
+    'Vingerafdruk gekregen' => 'Fingerprint received',
 ];

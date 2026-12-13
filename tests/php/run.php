@@ -5356,6 +5356,14 @@ $w6h = q('SELECT * FROM hosts WHERE id = ?', [$w6])->fetch();
 $w6u = agent_url_report($w6h, ['url' => 'https://oud.voorbeeld', 'os' => 'windows'], AgentCrypto::capVersion('0.6.0', 'windows'), true);
 $w6o = agent_url_report($w6h, ['url' => 'https://oud.voorbeeld', 'os' => 'windows'], AgentCrypto::capVersion('0.5.0', 'windows'), true);
 ok(($w6u['url'] ?? '') === 'https://nieuw.voorbeeld' && $w6o === null, 'Windows-agent 0.6.0 krijgt de opdracht om over te stappen, 0.5.0 niet');
+// 1.427.1: Go-agent op Linux zonder url_pin (vóór 0.54.1): de oude melding van de bash-agent gaat weg; met url_pin bewaard
+$oldPin = 'sha256//' . str_repeat('A', 43) . '=';
+q('UPDATE hosts SET agent_url_want = NULL, agent_url_pin = ? WHERE id = ?', [$oldPin, $w6]);
+agent_url_report($w6h, ['url' => 'https://oud.voorbeeld', 'os' => 'linux', 'go' => 1], AgentCrypto::capVersion('0.54.0', 'linux'), true);
+$gp1 = q('SELECT agent_url_pin FROM hosts WHERE id = ?', [$w6])->fetchColumn();
+agent_url_report($w6h, ['url' => 'https://oud.voorbeeld', 'os' => 'linux', 'go' => 1, 'url_pin' => $oldPin], AgentCrypto::capVersion('0.54.1', 'linux'), true);
+$gp2 = q('SELECT agent_url_pin FROM hosts WHERE id = ?', [$w6])->fetchColumn();
+ok($gp1 === null && $gp2 === $oldPin, 'Go-agent op Linux: zonder url_pin geen oude vingerafdruk, met url_pin bewaard');
 q('DELETE FROM hosts WHERE id = ?', [$w6]);
 
 // 1.319.0: levensteken van de bewaker bij "agent stil": de server leeft, en waarom de agent niet rapporteert

@@ -15182,7 +15182,7 @@ async function agentCertDialog() {
         : certBlock('🚪 ' + L('Certificaat op poort 443 (agents en nooddeur)'), loc, `<div class="muted small">${d.pki ? L('Van RzPKI ({l}). Voor agents via https op het IP-adres, en de nooddeur.', { l: esc(d.pki.label) }) : L('Zelfgemaakt door RzSense. Voor agents via https op het IP-adres, en de nooddeur.')}</div>`, true)}
       ${pinRow}
       ${nextBox}
-      ${d.hosts.length ? `<div class="table-scroll"><table class="vuln-table small"><thead><tr><th>${L('Agent')}</th><th>${L('Versie')}</th><th>📌 ${L('Certificaat')}</th><th>${L('Laatst gekregen')}</th></tr></thead><tbody>${hostRows}</tbody></table></div>` : ''}
+      ${d.hosts.length ? `<div class="table-scroll"><table class="vuln-table small"><thead><tr><th>${L('Agent')}</th><th>${L('Versie')}</th><th>📌 ${L('Certificaat')}</th><th>${L('Vingerafdruk gekregen')}</th></tr></thead><tbody>${hostRows}</tbody></table></div>` : ''}
       <h3 class="set-sub">🔄 ${L('Vernieuwen')}</h3>
       ${d.pki ? `<p class="small" style="margin-top:0">🏛️ ${L('Dit certificaat komt van RzPKI. Vernieuwen vraagt meteen een nieuw aan bij RzPKI; het gaat in twee stappen naar de agents. RzSense doet dit ook zelf, rond {d}.', { d: new Date(d.pki.renew_at * 1000).toLocaleDateString(LOCALE) })}</p>
         <p class="small muted">${L('Terug naar het zelfgemaakte certificaat van RzSense? Kies dat bij Certificaten (SSL/TLS) → Koppelingen → Agents en nooddeur.')}</p>` : ''}
