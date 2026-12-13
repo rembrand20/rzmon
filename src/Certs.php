@@ -285,6 +285,7 @@ final class Certs
         if (self::usedBy($id)) {
             return ['ok' => false, 'error' => t('Dit certificaat is nog gekoppeld. Kies eerst een ander certificaat bij Koppelingen.')];
         }
+        PkiRevoke::certDeleted($id, $r);   // 1.425.0: van RzPKI? Dan over 24 uur ook daar intrekken (als dat aan staat)
         if (self::via() === 'helper') {
             if (!self::ask('cert_delete', $by, ['id' => $id])) {
                 return ['ok' => false, 'error' => t('Kan geen verzoek neerzetten in {dir}', ['dir' => Installer::HELPER_DIR])];

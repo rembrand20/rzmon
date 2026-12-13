@@ -193,7 +193,7 @@ final class Pki
                 save_setting("pki_$k", preg_match('/^[a-z0-9_-]{1,40}$/i', $v) ? $v : $def);
             }
         }
-        foreach (['server', 'agent_ca', 'fallback'] as $k) {
+        foreach (['server', 'agent_ca', 'fallback', 'revoke'] as $k) {
             if (isset($in[$k])) {
                 save_setting("pki_$k", !empty($in[$k]) ? '1' : '0');
             }
@@ -202,7 +202,7 @@ final class Pki
             save_setting('pki_mtls', in_array($in['mtls'], ['off', 'measure', 'enforce'], true) ? (string) $in['mtls'] : 'off');
         }
         AgentCommands::audit($by, 'RzPKI: instellingen', 'server=' . setting('pki_server', '0') . ' agents=' . setting('pki_agent_ca', '0')
-            . ' terugval=' . setting('pki_fallback', '1') . ' mtls=' . setting('pki_mtls', 'off'));
+            . ' terugval=' . setting('pki_fallback', '1') . ' mtls=' . setting('pki_mtls', 'off') . ' intrekken=' . setting('pki_revoke', '0'));
         return ['ok' => true];
     }
 
@@ -269,6 +269,34 @@ final class Pki
         $d = is_array($d) ? $d : [];
         $msg = $code >= 200 && $code < 300 ? '' : 'HTTP ' . $code . (isset($d['error']) ? ': ' . mb_substr((string) $d['error'], 0, 300) : '');
         return ['code' => $code, 'data' => $d, 'error' => $msg];
+    }
+
+    /**
+     * 1.425.0: een openbaar bestand van RzPKI ophalen (de CRL), met dezelfde controle van het certificaat als de API
+     * @return array{code: int, body: string, error: string}
+     */
+    public static function raw(string $path): array
+    {
+        if (!self::on()) {
+            return ['code' => 0, 'body' => '', 'error' => t('RzPKI is nog niet ingesteld (adres, token en root)')];
+        }
+        $ca = self::caBundle();
+        try {
+            $ch = curl_init(self::url() . $path);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_USERAGENT => 'RzSense/' . RZMON_VERSION, CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_CAINFO => $ca, CURLOPT_MAXFILESIZE => 2_000_000]);
+            $raw = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $err = curl_error($ch);
+            curl_close($ch);
+        } finally {
+            @unlink($ca);
+        }
+        if ($raw === false) {
+            return ['code' => 0, 'body' => '', 'error' => t('Geen verbinding met RzPKI: {e}', ['e' => $err])];
+        }
+        return ['code' => $code, 'body' => (string) $raw, 'error' => $code === 200 ? '' : 'HTTP ' . $code];
     }
 
     /**
@@ -609,6 +637,8 @@ final class Pki
             $sv['old'] = array_values(array_unique(array_merge((array) ($sv['old'] ?? []), [(int) $sv['cert']])));
         }
         $sv['cert'] = (int) $up['id'];
+        // 1.425.0: het serienummer bewaren, om het later in RzPKI in te trekken (alleen de laatste 10)
+        $sv['serials'] = array_slice(array_replace((array) ($sv['serials'] ?? []), [(string) $up['id'] => PkiRevoke::serialOf($cert)]), -10, null, true);
         $sv['bound'] = 0;
         $sv['err'] = '';
         $sv['fail'] = 0;
@@ -788,6 +818,9 @@ final class Pki
                     'serial' => (string) ((openssl_x509_parse($cert) ?: [])['serialNumberHex'] ?? ''), 'at' => time()];
                 $certs = array_values(array_filter((array) ($c['certs'] ?? []), static fn($x) => is_array($x) && (int) ($x['until'] ?? 0) > time() && $x['fp'] !== $iss['fp']));
                 array_unshift($certs, ['fp' => $iss['fp'], 'until' => $iss['until'], 'serial' => $iss['serial']]);
+                if (is_array($c['issued'] ?? null)) {
+                    PkiRevoke::agentReplaced($hostId, $c['issued'], $iss['fp']);   // 1.425.0: het vorige intrekken
+                }
                 $c = array_merge($c, ['issued' => $iss, 'certs' => array_slice($certs, 0, 3), 'req' => null, 'req_pin' => '', 'err' => '', 'err_at' => 0]);
             }
         } else {
@@ -854,11 +887,17 @@ final class Pki
         return setting('pki_mtls', 'off') !== 'off' && self::root() !== '' && !empty(self::state()['inter']);
     }
 
-    /** Elke minuut: de webserver bijwerken als de keuze of de root veranderde */
+    /** Wat de webserver nu hoort te hebben (root, tussencertificaat en de CRL), om te zien of hij bijgewerkt moet worden */
+    public static function webHash(): string
+    {
+        return self::webWanted() ? hash('sha256', self::bundle() . PkiRevoke::crlPem()) : 'off';
+    }
+
+    /** Elke minuut: de webserver bijwerken als de keuze, de root of de CRL veranderde */
     public static function webCron(): ?string
     {
         $want = self::webWanted();
-        $hash = $want ? hash('sha256', self::bundle()) : 'off';
+        $hash = self::webHash();
         $s = self::state();
         $w = (array) ($s['web'] ?? []);
         if (($w['hash'] ?? ($want ? '' : 'off')) === $hash && ($w['state'] ?? '') !== 'pending') {
@@ -905,8 +944,14 @@ final class Pki
             if ($want && @file_put_contents("$dir/ca.pem", self::bundle()) === false) {
                 return ['ok' => false, 'error' => t('Kan {f} niet schrijven', ['f' => "$dir/ca.pem"])];
             }
+            // 1.425.0: met de CRL's van RzPKI (tussencertificaat en root: nginx controleert de hele keten)
+            $crl = $want ? PkiRevoke::crlPem() : '';
+            if ($crl !== '' && @file_put_contents("$dir/crl.pem", $crl) === false) {
+                $crl = '';
+            }
             $conf = $want ? "# RzSense: om een clientcertificaat van RzPKI vragen (mTLS); niet zelf wijzigen\n"
-                . "ssl_client_certificate $dir/ca.pem;\nssl_verify_client optional;\nssl_verify_depth 3;\n" : null;
+                . "ssl_client_certificate $dir/ca.pem;\nssl_verify_client optional;\nssl_verify_depth 3;\n"
+                . ($crl !== '' ? "ssl_crl $dir/crl.pem;\n" : '') : null;
             return LetsEncrypt::swap("$dir/nginx-mtls.conf", $conf, ['nginx', '-t', '-q', '-e', '/dev/stderr', '-c', LetsEncrypt::NGINX_MAIN],
                 ['nginx', '-s', 'reload', '-e', '/dev/stderr', '-c', LetsEncrypt::NGINX_MAIN]);
         }
@@ -926,7 +971,14 @@ final class Pki
             }
             @chmod($bundle, 0644);
         }
-        $new = self::apacheBlock((string) file_get_contents($file), $want ? $bundle : null);
+        $crlFile = '/etc/pki/rzsense/rzpki-crl.pem';
+        $crl = $want ? PkiRevoke::crlPem() : '';
+        if ($crl !== '' && @file_put_contents($crlFile, $crl) !== false) {
+            @chmod($crlFile, 0644);
+        } else {
+            $crl = '';
+        }
+        $new = self::apacheBlock((string) file_get_contents($file), $want ? $bundle : null, $crl !== '' ? $crlFile : null);
         if ($new === null) {
             return ['ok' => false, 'error' => t('In {f} staat geen SSLCertificateKeyFile', ['f' => $file])];
         }
@@ -944,7 +996,7 @@ final class Pki
         $want = self::webWanted();
         $s = self::state();
         $s['web'] = ['state' => !empty($r['ok']) ? ($want ? 'ok' : 'off') : 'error', 'error' => (string) ($r['error'] ?? ''),
-            'hash' => $want ? hash('sha256', self::bundle()) : 'off', 'at' => time(), 'fail' => empty($r['ok']) ? time() : 0];
+            'hash' => self::webHash(), 'at' => time(), 'fail' => empty($r['ok']) ? time() : 0];
         self::saveState($s);
         AgentCommands::audit($by, 'RzPKI: webserver', $want ? 'om clientcertificaat vragen' : 'niet meer om clientcertificaat vragen');
         return $r;
@@ -954,7 +1006,7 @@ final class Pki
      * Het blok van RzPKI in de Apache-vhost zetten (na SSLCertificateKeyFile) of weghalen (bundel null)
      * @return string|null null als er geen SSLCertificateKeyFile is
      */
-    public static function apacheBlock(string $conf, ?string $bundle): ?string
+    public static function apacheBlock(string $conf, ?string $bundle, ?string $crl = null): ?string
     {
         $conf = (string) preg_replace('/^[ \t]*' . preg_quote(self::BEGIN, '/') . '.*?' . preg_quote(self::END, '/') . "[ \t]*\r?\n/ms", '', $conf);
         if ($bundle === null) {
@@ -965,6 +1017,7 @@ final class Pki
         }
         $in = $m[1][0];
         $block = "$in" . self::BEGIN . "\n{$in}SSLCACertificateFile $bundle\n{$in}SSLVerifyClient optional\n{$in}SSLVerifyDepth 3\n"
+            . ($crl !== null ? "{$in}SSLCARevocationFile $crl\n{$in}SSLCARevocationCheck chain no_crl_for_cert_ok\n" : '')
             . "{$in}SSLOptions +StdEnvVars +ExportCertData\n{$in}SetEnv RZ_PKI 1\n$in" . self::END . "\n";
         $at = (int) $m[0][1] + strlen($m[0][0]);
         return substr($conf, 0, $at) . $block . substr($conf, $at);
@@ -979,7 +1032,7 @@ final class Pki
         if (self::on() && empty($s['inter']) && (int) ($s['test']['at'] ?? 0) < time() - 3600) {
             self::test();   // het tussencertificaat is nodig om certificaten te controleren
         }
-        $out = array_filter([self::webCron(), self::serverCron(), self::agentCron()]);
+        $out = array_filter([PkiRevoke::crlCron(), self::webCron(), self::serverCron(), self::agentCron(), PkiRevoke::cron()]);
         if (setting('pki_agent_ca', '0') === '1') {
             self::ownIsPki();
         }
@@ -1034,7 +1087,7 @@ final class Pki
             'mtls' => (string) setting('pki_mtls', 'off'), 'test' => $s['test'] ?? null, 'own_ok' => !empty($s['own_ok']),
             'srv' => ['cert' => $row ? ['id' => (int) $row['id'], 'label' => (string) $row['label'], 'to' => (string) $row['not_after'], 'state' => (string) $row['state'],
                 'bound' => setting('cert_agents', 'own') === 'up:' . (int) $row['id']] : null, 'req' => (int) ($sv['req'] ?? 0), 'err' => (string) ($sv['err'] ?? '')],
-            'web' => $s['web'] ?? null, 'container' => rz_container(), 'agents' => $agents,
+            'web' => $s['web'] ?? null, 'container' => rz_container(), 'agents' => $agents, 'revoke' => PkiRevoke::overview(),
         ];
     }
 }

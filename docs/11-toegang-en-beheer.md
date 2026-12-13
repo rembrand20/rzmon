@@ -311,8 +311,34 @@ De webserver vraagt dan om een clientcertificaat op de poort van het eigen certi
 nooddeur). Op een gewone installatie past de hulpdienst Apache aan, met een test vooraf; zonder hulpdienst:
 `sudo php /var/www/rzmon/install/install.php --renew-cert --pki-web`. Verbindingen via je reverse proxy (het
 beheeradres) of via een relay komen niet met een clientcertificaat binnen; daar geldt de controle niet. Een certificaat
-hoort bij één server: na het verwijderen van een server werkt het nergens meer. Wil je het ook in RzPKI ongeldig maken,
-trek het daar dan in.
+hoort bij één server: na het verwijderen van een server werkt het nergens meer (en met **Ongebruikte certificaten
+intrekken in RzPKI** trekt RzSense het daar ook in, zie hieronder).
+
+**De intrekkingslijst (CRL).** Bij mTLS haalt RzSense elk half uur de CRL's van RzPKI op (die van het tussencertificaat
+en die van de root), controleert of ze echt van jouw RzPKI komen en zet ze in de webserver. Een ingetrokken
+clientcertificaat wordt dan geweigerd, ook als het nog niet verlopen is. Een CRL is een dag geldig; RzPKI maakt hem
+ruim op tijd opnieuw. Kan RzSense hem een tijd niet ophalen en is hij bijna verlopen, dan zet RzSense de controle even
+uit (een verlopen CRL zou alle agents weigeren) en gaat hij verder zodra het weer lukt. Onderaan de kaart staat of de
+webserver de CRL gebruikt, hoeveel certificaten erin staan en tot wanneer hij geldig is. Op een gewone installatie past
+de hulpdienst Apache aan; zonder hulpdienst gebeurt dat alleen als je `--pki-web` uitvoert.
+
+**Ongebruikte certificaten intrekken in RzPKI.** Met deze schakelaar (standaard uit) trekt RzSense certificaten in die
+hij **zelf** bij RzPKI aanvroeg en niet meer gebruikt:
+
+- het **servercertificaat**, 24 uur nadat het hier verwijderd is (nergens meer gekoppeld), en alleen als de agents en
+  de Standby het niet meer gebruiken (reden *Vervangen*);
+- het vorige **clientcertificaat** van een agent, zodra de agent laat zien dat hij het nieuwe gebruikt (reden
+  *Vervangen*);
+- de clientcertificaten van een **verwijderde server** (reden *Niet meer in gebruik*).
+
+Al verlopen certificaten trekt RzSense niet in: dat maakt de CRL alleen langer. Hij doet er één per minuut; lukt het
+niet, dan probeert hij het een uur later opnieuw. Onderaan de kaart, bij **🚫 Intrekken**, zie je wat nog wacht (en
+waarom) en wat het laatst is ingetrokken.
+
+Zet hiervoor in RzPKI bij **API-tokens** voor de token van RzSense **Mag eigen certificaten intrekken** aan. Zo'n token
+kan alleen certificaten intrekken die met hetzelfde account zijn aangevraagd, en alleen met de reden *Vervangen* of
+*Niet meer in gebruik*; *Sleutel gecompromitteerd* en andermans certificaten blijven handwerk in RzPKI. Staat het recht
+uit, dan zie je op de kaart de melding van RzPKI en wacht RzSense een uur.
 
 Onderaan de kaart staat per agent hoe het certificaat van RzSense gecontroleerd wordt, tot wanneer zijn clientcertificaat
 geldig is en wat mTLS zag. Staat er *agent te oud*, werk die agent dan bij.

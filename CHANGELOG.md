@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
-- **1.420.0**: **Bevestigd = server groen**: heeft een server alleen bevestigde storingen, dan is hij weer groen met een label *✔ 1 bevestigd*; de check zelf blijft rood. Wordt de storing erger, dan vervalt de bevestiging.
+
+## 1.425.0 – 2026-12-13
+### Nieuw
+- **Ongebruikte certificaten intrekken in RzPKI.** Bij *Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → RzPKI* staat de schakelaar **Ongebruikte certificaten intrekken in RzPKI** (standaard uit). RzSense trekt dan alleen in wat hij zelf aanvroeg:
+  - het **servercertificaat** 24 uur nadat het nergens meer gebruikt wordt (niet zolang de agents of de Standby het nog gebruiken);
+  - het vorige **clientcertificaat** van een agent, zodra die het nieuwe gebruikt;
+  - de clientcertificaten van een **verwijderde server**.
+
+  Al verlopen certificaten laat hij met rust. Op de kaart zie je wat wacht en wat ingetrokken is. Hiervoor is **RzPKI met de nieuwe API** nodig: zet in RzPKI bij *API-tokens* voor de token van RzSense **Mag eigen certificaten intrekken** aan.
+- **mTLS met de intrekkingslijst (CRL).** Staat het clientcertificaat per agent aan, dan haalt RzSense elk half uur de CRL's van RzPKI op, controleert ze en zet ze in de webserver. Een ingetrokken clientcertificaat wordt dan geweigerd, ook als het nog niet verlopen is. Is de CRL bijna verlopen en niet te vernieuwen, dan werkt de webserver even zonder (een verlopen CRL zou alle agents weigeren); dat zie je op de kaart.
 
 ## 1.424.1 – 2026-12-12
 ### Opgelost

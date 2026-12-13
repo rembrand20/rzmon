@@ -7149,7 +7149,8 @@ $rootPem = $pkSign(openssl_csr_new(['commonName' => 'CI Root'], $rKey, ['config'
 $iKey = $pkKey();
 $interPem = $pkSign(openssl_csr_new(['commonName' => 'CI Inter'], $iKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), $rootPem, $rKey, 'ca');
 $pkOld = [];
-foreach (['pki_url', 'pki_token', 'pki_root', 'pki_state', 'pki_mtls', 'pki_agent_ca', 'pki_fallback', 'pki_server'] as $k) {
+foreach (['pki_url', 'pki_token', 'pki_root', 'pki_state', 'pki_mtls', 'pki_agent_ca', 'pki_fallback', 'pki_server', 'pki_revoke', 'pki_revoke_q', 'pki_revoke_log',
+    'pki_revoke_pause', 'pki_revoke_err', 'pki_crl', 'reserve_cert_pin'] as $k) {
     $pkOld[$k] = setting($k, null);
 }
 $r = Pki::checkRoot($rootPem);
@@ -7278,6 +7279,147 @@ $pkS['server'] = ['old' => []];
 save_setting('pki_state', (string) json_encode($pkS));
 Pki::serverCron(true);
 ok((int) (Pki::state()['server']['req'] ?? 0) === 7 && is_file("$pkDir/pki/server.key") && (fileperms("$pkDir/pki/server.key") & 0777) === 0600, 'wacht op goedkeuring in RzPKI: de sleutel wacht (alleen voor RzSense leesbaar)');
+// 1.425.0: ongebruikte certificaten die RzSense zelf aanvroeg intrekken in RzPKI
+foreach (['pki_revoke_q', 'pki_revoke_log', 'pki_revoke_err'] as $k) {
+    save_setting($k, '');
+}
+save_setting('pki_revoke_pause', '0');
+save_setting('pki_revoke', '0');
+$rvCalls = [];
+$rvCode = 200;
+$GLOBALS['pki_api_fake'] = static function (string $m, string $path, ?array $body) use (&$rvCalls, &$rvCode): array {
+    $rvCalls[] = [$m, $path, $body];
+    return ['code' => $rvCode, 'data' => $rvCode === 200 ? ['status' => 'revoked'] : [], 'error' => $rvCode === 200 ? '' : "HTTP $rvCode"];
+};
+ok(PkiRevoke::serial('00AbC1') === 'abc1' && PkiRevoke::serial('xyz') === '', 'intrekken: serienummer zoals RzPKI hem schrijft');
+PkiRevoke::add('00AA01', 4, 'ci', time() + 86400, time());
+PkiRevoke::add('aa01', 5, 'ci dubbel', time() + 86400, time());
+PkiRevoke::add('bb02', 4, 'ci verlopen', time() - 10, time());
+$rvQ = PkiRevoke::queue();
+ok(count($rvQ) === 1 && $rvQ[0]['serial'] === 'aa01' && (int) $rvQ[0]['reason'] === 5, 'intrekken: één keer per serienummer, verlopen niet, "server verwijderd" wint');
+ok(PkiRevoke::cron() === null && $rvCalls === [], 'intrekken: schakelaar uit, niets naar RzPKI');
+save_setting('pki_revoke', '1');
+PkiRevoke::cron();
+$rvLog = json_decode((string) setting('pki_revoke_log', ''), true);
+ok(count($rvCalls) === 1 && $rvCalls[0][1] === '/api/v1/certs/aa01/revoke' && $rvCalls[0][2] === ['reason' => 5] && PkiRevoke::queue() === []
+    && ($rvLog[0]['st'] ?? '') === 'revoked', 'intrekken: via de API van RzPKI, uit de wachtrij en in het logboekje');
+// het servercertificaat pas na 24 uur, en niet zolang de agents of de Standby het gebruiken
+$rvCalls = [];
+save_setting('reserve_cert_pin', 'CIPIN');
+PkiRevoke::add('cc03', 4, 'ci server', time() + 30 * 86400, time() + PkiRevoke::WAIT, ['pin' => 'ANDERS']);
+PkiRevoke::add('dd04', 4, 'ci Standby', time() + 30 * 86400, time(), ['pin' => 'CIPIN']);
+PkiRevoke::cron();
+ok($rvCalls === [] && count(PkiRevoke::queue()) === 2, 'intrekken: servercertificaat wacht 24 uur, en niet zolang de Standby het gebruikt');
+PkiRevoke::cron(time() + PkiRevoke::WAIT + 60);
+ok(count($rvCalls) === 1 && $rvCalls[0][1] === '/api/v1/certs/cc03/revoke', 'intrekken: na 24 uur wel');
+save_setting('pki_revoke_q', '');
+// zonder het recht in RzPKI: de wachtrij wacht een uur; niet gevonden: overslaan
+$rvCalls = [];
+$rvCode = 403;
+PkiRevoke::add('ee05', 4, 'ci', time() + 86400, time());
+PkiRevoke::cron();
+PkiRevoke::cron();
+ok(count($rvCalls) === 1 && count(PkiRevoke::queue()) === 1 && (int) setting('pki_revoke_pause', '0') > time() && setting('pki_revoke_err', '') !== '',
+    'intrekken: token zonder het recht, de wachtrij wacht een uur (met de fout op de kaart)');
+save_setting('pki_revoke_pause', '0');
+$rvCode = 404;
+PkiRevoke::cron();
+ok(PkiRevoke::queue() === [] && (json_decode((string) setting('pki_revoke_log', ''), true)[0]['st'] ?? '') === 'skip', 'intrekken: niet gevonden in RzPKI, overgeslagen');
+$rvCode = 200;
+// een agent krijgt een nieuw clientcertificaat: het vorige pas intrekken als hij het nieuwe gebruikt
+$rvCalls = [];
+$bKey = $pkKey();
+openssl_csr_export(openssl_csr_new(['commonName' => 'rzsense-agent-' . $pkId], $bKey, ['config' => $pkCnf, 'digest_alg' => 'sha256']), $bCsr);
+$bCert = $pkSign($bCsr, $interPem, $iKey, 'cli');
+$rvOldSerial = (string) ((AgentData::get($pkId, 'pki_cert') ?? [])['issued']['serial'] ?? '');
+Pki::agentResult($pkId, ['code' => 200, 'data' => ['status' => 'issued', 'certificate' => $bCert, 'chain' => $interPem], 'error' => ''], Pki::pin($bCsr));
+$rvQ = PkiRevoke::queue();
+ok($rvOldSerial !== '' && count($rvQ) === 1 && $rvQ[0]['serial'] === PkiRevoke::serial($rvOldSerial) && $rvQ[0]['wait_fp'] === Pki::fp($bCert),
+    'agent vernieuwd: het vorige clientcertificaat staat klaar om in te trekken');
+AgentData::put($pkId, 'pki', ['have' => 'iets anders']);
+PkiRevoke::cron();
+$rvWait = $rvCalls === [];
+AgentData::put($pkId, 'pki', ['have' => Pki::fp($bCert)]);
+PkiRevoke::cron();
+ok($rvWait && count($rvCalls) === 1 && PkiRevoke::queue() === [], 'agent vernieuwd: pas intrekken als de agent het nieuwe gebruikt');
+// server verwijderd: zijn clientcertificaten (reden 5)
+PkiRevoke::hostDeleted($pkId, 'ci');
+$rvQ = PkiRevoke::queue();
+ok(count($rvQ) >= 1 && in_array(PkiRevoke::serialOf($bCert), array_column($rvQ, 'serial'), true) && array_unique(array_column($rvQ, 'reason')) === [5],
+    'server verwijderd: zijn clientcertificaten gaan in de wachtrij (niet meer in gebruik)');
+save_setting('pki_revoke_q', '');
+// servercertificaat verwijderd: alleen wat RzSense zelf bij RzPKI aanvroeg, over 24 uur
+$pkS = Pki::state();
+$pkS['server'] = ['serials' => ['99901' => 'ff06']];
+save_setting('pki_state', (string) json_encode($pkS));
+PkiRevoke::certDeleted(99901, ['created_by' => 'ci', 'label' => 'RzPKI x', 'not_after' => date('Y-m-d H:i:s', time() + 86400)]);
+$rvNone = PkiRevoke::queue() === [];
+PkiRevoke::certDeleted(99901, ['created_by' => 'RzPKI', 'label' => 'RzPKI x', 'not_after' => date('Y-m-d H:i:s', time() + 86400), 'pin' => 'P']);
+$rvQ = PkiRevoke::queue();
+ok($rvNone && count($rvQ) === 1 && $rvQ[0]['serial'] === 'ff06' && (int) $rvQ[0]['nb'] >= time() + PkiRevoke::WAIT - 5 && $rvQ[0]['pin'] === 'P',
+    'servercertificaat verwijderd: alleen dat van RzPKI, en pas over 24 uur');
+save_setting('pki_revoke_q', '');
+save_setting('pki_revoke', '0');
+// De CRL: met openssl ondertekend door het tussencertificaat en de root, en zoals nginx hem gebruikt (hele keten)
+$crlDir = sys_get_temp_dir() . '/rzcrl-ci-' . bin2hex(random_bytes(4));
+mkdir($crlDir);
+$crlMake = static function (string $name, string $caPem, $caKey, array $revoked) use ($crlDir): string {
+    $d = "$crlDir/$name";
+    mkdir($d);
+    file_put_contents("$d/ca.pem", $caPem);
+    openssl_pkey_export($caKey, $k);
+    file_put_contents("$d/ca.key", $k);
+    $idx = '';
+    foreach ($revoked as $sn) {
+        $sn = strtoupper($sn);
+        $idx .= "R\t301231000000Z\t" . gmdate('ymdHis') . "Z\t" . (strlen($sn) % 2 ? "0$sn" : $sn) . "\tunknown\t/CN=x\n";
+    }
+    file_put_contents("$d/index.txt", $idx);
+    file_put_contents("$d/crlnumber", "01\n");
+    file_put_contents("$d/ca.cnf", "[ca]\ndefault_ca = c\n[c]\ndatabase = $d/index.txt\ncrlnumber = $d/crlnumber\ndefault_md = sha256\ndefault_crl_days = 1\n"
+        . "certificate = $d/ca.pem\nprivate_key = $d/ca.key\n");
+    exec('openssl ca -gencrl -batch -config ' . escapeshellarg("$d/ca.cnf") . ' -out ' . escapeshellarg("$d/crl.pem") . ' 2>&1', $o, $rc);
+    return $rc === 0 ? (string) file_get_contents("$d/crl.pem") : '';
+};
+$crlBad = $pkSign(openssl_csr_new(['commonName' => 'ci-ingetrokken'], $pkKey(), ['config' => $pkCnf, 'digest_alg' => 'sha256']), $interPem, $iKey, 'cli');
+$crlGood = $pkSign(openssl_csr_new(['commonName' => 'ci-goed'], $pkKey(), ['config' => $pkCnf, 'digest_alg' => 'sha256']), $interPem, $iKey, 'cli');
+$crlIca = $crlMake('ica', $interPem, $iKey, [PkiRevoke::serialOf($crlBad)]);
+$crlRoot = $crlMake('root', $rootPem, $rKey, []);
+$crlDer = base64_decode((string) preg_replace('/-----[A-Z0-9 ]+-----|\s/', '', $crlIca));
+$chk = PkiRevoke::checkCrl($crlDer, $rootPem . "\n" . $interPem);
+$chkBad = PkiRevoke::checkCrl($crlDer, $rootPem);
+ok($crlIca !== '' && ($chk['count'] ?? 0) === 1 && ($chk['next'] ?? 0) > time() + 3600 && isset($chkBad['error']), 'CRL: DER omgezet, ondertekend door RzPKI, geldig tot, en een andere CA geweigerd');
+$GLOBALS['pki_crl_fake'] = static fn(string $path): array => ['code' => 200, 'error' => '', 'body' => $path === '/crl/ica.crl' ? $crlDer : $crlRoot];
+$crlAll = PkiRevoke::fetchCrl();
+file_put_contents("$crlDir/all.pem", (string) ($crlAll['pem'] ?? ''));
+file_put_contents("$crlDir/chain.pem", $rootPem . "\n" . $interPem);
+file_put_contents("$crlDir/bad.pem", $crlBad);
+file_put_contents("$crlDir/good.pem", $crlGood);
+$vf = static function (string $f) use ($crlDir): bool {
+    exec('openssl verify -crl_check_all -CAfile ' . escapeshellarg("$crlDir/chain.pem") . ' -CRLfile ' . escapeshellarg("$crlDir/all.pem") . ' ' . escapeshellarg("$crlDir/$f") . ' 2>&1', $o, $rc);
+    return $rc === 0;
+};
+ok(substr_count((string) ($crlAll['pem'] ?? ''), 'BEGIN X509 CRL') === 2 && $vf('good.pem') && !$vf('bad.pem'),
+    'CRL voor de webserver: tussencertificaat en root samen; een ingetrokken clientcertificaat wordt geweigerd, een goed niet (hele keten, zoals nginx)');
+$GLOBALS['pki_crl_fake'] = static fn(string $path): array => ['code' => 200, 'error' => '', 'body' => $path === '/crl/ica.crl' ? $crlDer : 'rommel'];
+ok(isset(PkiRevoke::fetchCrl()['error']), 'CRL: kapotte CRL van de root, niet gebruiken');
+unset($GLOBALS['pki_crl_fake']);
+$hashNo = Pki::webHash();
+save_setting('pki_crl', (string) json_encode(['pem' => $crlAll['pem'] ?? '', 'next' => time() + 7200, 'at' => time()]));
+$hashYes = Pki::webHash();
+save_setting('pki_crl', (string) json_encode(['pem' => $crlAll['pem'] ?? '', 'next' => time() + 600, 'at' => time()]));
+ok(Pki::webWanted() && $hashNo !== $hashYes && PkiRevoke::crlPem() === '' && Pki::webHash() === $hashNo,
+    'CRL in de webserver: alleen als hij nog minstens een half uur geldig is (een verlopen CRL zou alle agents weigeren)');
+$apCrl = (string) Pki::apacheBlock($ap, '/b.pem', '/c.pem');
+ok(str_contains($apCrl, "SSLCARevocationFile /c.pem\n") && str_contains($apCrl, 'SSLCARevocationCheck chain no_crl_for_cert_ok') && !str_contains((string) Pki::apacheBlock($ap, '/b.pem'), 'Revocation'),
+    'Apache: de CRL erbij, of niet');
+foreach (array_merge(glob("$crlDir/*/*") ?: [], glob("$crlDir/*.pem") ?: []) as $f) {
+    @unlink($f);
+}
+foreach (glob("$crlDir/*", GLOB_ONLYDIR) ?: [] as $f) {
+    @rmdir($f);
+}
+@rmdir($crlDir);
 if ($pkRow) {
     Certs::delete((int) $pkRow['id'], 'ci');
 }

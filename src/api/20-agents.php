@@ -692,6 +692,7 @@ switch ($action) {
         if ($row = ChangeLog::hostRow($id, true)) {
             ChangeLog::record('host', $id, 'delete', (string) $row['name'], $row, null);
         }
+        PkiRevoke::hostDeleted($id, is_array($row) ? (string) $row['name'] : "#$id");   // 1.425.0: zijn clientcertificaten intrekken in RzPKI
         q('DELETE FROM hosts WHERE id = ?', [$id]);
         out(['ok' => true]);
 

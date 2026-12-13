@@ -7495,3 +7495,4 @@ body.lay-cc #tab-settings [data-pgrid="set"] { display: grid; grid-template-colu
 .pki-tpl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .7rem 1.2rem; }
 .pki-tpl label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; }
 .pki-fp { display: inline-block; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }   /* 1.422.0: lange vingerafdruk in het venster */
+.pki-rv { margin: .2rem 0 .6rem; padding-left: 1.2rem; } .pki-rv .mono { overflow-wrap: anywhere; }   /* 1.425.0: wachtrij en log van het intrekken */

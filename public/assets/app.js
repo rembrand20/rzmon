@@ -29171,6 +29171,24 @@ function pkiAgentRows(d) {
     ${d.agents.map((a) => `<tr><td>${esc(a.name)}</td><td>${ca(a)}</td><td>${cert(a)}</td><td>${mt[a.mtls] || '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+const pkiStamp = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// 1.425.0: intrekken in RzPKI (wachtrij en laatst ingetrokken) en de CRL bij mTLS
+function pkiRevokeInfo(d) {
+  const r = d.revoke;
+  const crl = r.crl && d.mtls !== 'off' ? (r.crl.used
+    ? `<p class="small good-txt">✔ ${esc(L('De webserver gebruikt de intrekkingslijst (CRL) van RzPKI: {n} ingetrokken, geldig tot {d}.', { n: r.crl.count, d: pkiStamp(r.crl.next) }))}</p>`
+    : `<p class="small warn-txt">⚠️ ${esc(L('De intrekkingslijst (CRL) van RzPKI wordt nu niet gebruikt'))}${r.crl.err ? ': ' + esc(r.crl.err) : ''}</p>`) : '';
+  if (!r.on && !r.count && !r.log.length) return crl ? `<h3 class="set-sub">🚫 ${esc(L('Intrekken'))}</h3>${crl}` : '';
+  const why = (x) => (x.reason === 5 ? L('niet meer in gebruik') : L('vervangen'));
+  const wait = (s) => (s >= 3600 ? L('over {n} uur', { n: Math.ceil(s / 3600) }) : s > 0 ? L('over {n} min', { n: Math.ceil(s / 60) }) : L('nu'));
+  const st = { revoked: '✔ ' + L('ingetrokken'), expired: L('al verlopen'), skip: L('niet gevonden in RzPKI') };
+  const q = r.count ? `<p class="small">⏳ ${esc(L('Wacht op intrekken ({n}):', { n: r.count }))}</p><ul class="small pki-rv">${r.queue.map((x) => `<li>${esc(x.what)} · <span class="mono">${esc(x.serial)}</span> · ${esc(why(x))} · ${esc(r.on ? wait(x.wait) : L('schakelaar staat uit'))}${x.tries ? ' · ' + esc(L('{n}× mislukt', { n: x.tries })) : ''}</li>`).join('')}</ul>` : '';
+  const log = r.log.length ? `<details class="small"><summary>${esc(L('Laatst ingetrokken'))}</summary><ul class="pki-rv">${r.log.map((x) => `<li>${esc(pkiStamp(x.at))} · ${esc(x.what)} · <span class="mono">${esc(x.serial)}</span> · ${esc(st[x.st] || x.st)}</li>`).join('')}</ul></details>` : '';
+  const err = r.err ? `<p class="small bad">⚠️ ${esc(r.err)}${r.pause ? ' · ' + esc(L('opnieuw over {n} min', { n: Math.ceil(r.pause / 60) })) : ''}</p>` : '';
+  return `<h3 class="set-sub">🚫 ${esc(L('Intrekken'))}</h3>${err}${q}${log}${crl}`;
+}
+
 function renderPki() {
   const d = pkiData, box = $('#pki-box');
   const sw = (name, on, label, hint) => `<label class="switch"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><span></span> <span><b>${esc(label)}</b> <span class="hint">${esc(hint)}</span></span></label>`;
@@ -29196,6 +29214,7 @@ function renderPki() {
       ${sw('fallback', d.fallback, L('Terugval op de vingerafdruk'), L('(tijdelijk: als de controle met de root mislukt, werkt de agent toch en meldt hij het)'))}
       <label>${esc(L('Clientcertificaat per agent (mTLS)'))}<select name="mtls">
         ${[['off', L('Uit')], ['measure', L('Meten: aanvragen en bekijken, niet weigeren')], ['enforce', L('Controleren: weigeren zonder het juiste certificaat')]].map(([v, l]) => `<option value="${v}" ${d.mtls === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      ${sw('revoke', d.revoke.on, L('Ongebruikte certificaten intrekken in RzPKI'), L('(alleen wat RzSense zelf aanvroeg; het servercertificaat 24 uur nadat het niet meer gebruikt wordt. Zet in RzPKI bij de token "Mag eigen certificaten intrekken" aan.)'))}
       <div class="ct-foot"><button type="submit" class="btn primary">💾 ${esc(L('Opslaan'))}</button>
         <button type="button" class="btn" id="pki-test" ${d.on ? '' : 'disabled'}>🔌 ${esc(L('Verbinding testen'))}</button>
         <button type="button" class="btn" id="pki-srv" ${d.on && d.server ? '' : 'disabled'}>📜 ${esc(L('Servercertificaat nu aanvragen'))}</button></div>
@@ -29205,7 +29224,8 @@ function renderPki() {
     ${d.agent_ca ? `<p class="small ${d.own_ok ? 'good-txt' : 'warn-txt'}">${d.own_ok ? '✔ ' + esc(L('Het certificaat dat de agents zien is van RzPKI: ze controleren het met de root.')) : '⏳ ' + esc(L('Het certificaat dat de agents zien is (nog) niet van RzPKI: ze blijven de vingerafdruk gebruiken.'))}</p>` : ''}
     ${web ? `<p class="small">🔒 ${esc(web)}</p>` : ''}
     <h3 class="set-sub">🖥️ ${esc(L('Agents'))}</h3>
-    ${pkiAgentRows(d)}`;
+    ${pkiAgentRows(d)}
+    ${pkiRevokeInfo(d)}`;
   $('#pki-form').addEventListener('submit', (e) => { e.preventDefault(); pkiSave(); });
   $('#pki-test').onclick = () => pkiTest();
   $('#pki-root-up').onclick = () => $('#pki-root-file').click();
@@ -29217,7 +29237,7 @@ async function pkiSave(rootFp = '', pw = '') {
   const f = $('#pki-form');
   const v = (n) => f.elements[n].value;
   const body = { url: v('url'), token: v('token'), root: v('root'), tpl_server: v('tpl_server'), tpl_agent: v('tpl_agent'),
-    server: f.elements.server.checked ? 1 : 0, agent_ca: f.elements.agent_ca.checked ? 1 : 0, fallback: f.elements.fallback.checked ? 1 : 0, mtls: v('mtls'), root_fp: rootFp };
+    server: f.elements.server.checked ? 1 : 0, agent_ca: f.elements.agent_ca.checked ? 1 : 0, fallback: f.elements.fallback.checked ? 1 : 0, mtls: v('mtls'), revoke: f.elements.revoke.checked ? 1 : 0, root_fp: rootFp };
   if (!pw) {
     pw = await askConfirm({ title: L('RzPKI-instellingen opslaan?'), text: esc(L('Agents en webserver gaan de nieuwe keuzes bij hun volgende rapport of binnen een paar minuten gebruiken.')), word: 'OPSLAAN', ok: '💾 ' + L('Opslaan') });
     if (pw === null) return;
