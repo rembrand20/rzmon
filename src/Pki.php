@@ -419,8 +419,9 @@ final class Pki
     public static function ownIsPki(bool $fresh = false): bool
     {
         $s = self::state();
-        // 1.423.1: "nee" maar 5 minuten bewaren (net na het wisselen naar het certificaat van RzPKI), "ja" een uur
-        if (!$fresh && (int) ($s['own_at'] ?? 0) > time() - (!empty($s['own_ok']) ? 3600 : 300)) {
+        // 1.425.2: "ja" en "nee" allebei maar 5 minuten bewaren (was "ja" een uur: na een wissel terug naar het eigen
+        // certificaat stuurde RzSense de agents dan nog een uur naar de root, en vielen ze terug op de vingerafdruk)
+        if (!$fresh && (int) ($s['own_at'] ?? 0) > time() - 300) {
             return !empty($s['own_ok']);
         }
         $ok = false;
@@ -433,6 +434,16 @@ final class Pki
         $s['own_at'] = time();
         self::saveState($s);
         return $ok;
+    }
+
+    /** 1.425.2: het certificaat op de poort van de agents is net gewisseld: de volgende keer opnieuw kijken */
+    public static function forgetOwn(): void
+    {
+        $s = self::state();
+        if (isset($s['own_at'])) {
+            unset($s['own_at']);
+            self::saveState($s);
+        }
     }
 
     /** Helpt de hulpdienst al ergens mee? (één verzoek tegelijk in cert.request) */

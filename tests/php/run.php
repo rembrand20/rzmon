@@ -7174,12 +7174,19 @@ ok(Pki::fp(Pki::rootFromUpload(base64_encode($rootPem))) === $r['fp'] && Pki::fp
     && Pki::fp(Pki::rootFromUpload(base64_encode($interPem . "\n" . $rootPem))) === $r['fp'], 'root uploaden: PEM, DER en een bundel met de keten');
 ok($thrown(static fn() => Pki::rootFromUpload(base64_encode($interPem . $interPem))) && $thrown(static fn() => Pki::rootFromUpload('!!'))
     && $thrown(static fn() => Pki::checkRoot(Pki::rootFromUpload(base64_encode('rommel')))), 'root uploaden: geen root, kapot of rommel geweigerd');
-// 1.423.1: "het certificaat van de agents is (nog) niet van RzPKI" maar 5 minuten bewaren, "wel" een uur
+// 1.425.2: "het certificaat van de agents is (niet) van RzPKI" allebei maar 5 minuten bewaren, en meteen opnieuw na een wissel
+save_setting('pki_state', (string) json_encode(['own_ok' => true, 'own_at' => time() - 200]));
+$pkOwn1 = Pki::ownIsPki() && (int) Pki::state()['own_at'] < time() - 100;
 save_setting('pki_state', (string) json_encode(['own_ok' => true, 'own_at' => time() - 400]));
-$pkOwn1 = Pki::ownIsPki() && (int) Pki::state()['own_at'] < time() - 300;
+Pki::ownIsPki();
+$pkOwn2 = (int) Pki::state()['own_at'] >= time() - 5;
 save_setting('pki_state', (string) json_encode(['own_ok' => false, 'own_at' => time() - 400]));
 Pki::ownIsPki();
-ok($pkOwn1 && (int) Pki::state()['own_at'] >= time() - 5, 'na het wisselen: binnen 5 minuten opnieuw kijken welk certificaat de agents zien');
+$pkOwn3 = (int) Pki::state()['own_at'] >= time() - 5;
+save_setting('pki_state', (string) json_encode(['own_ok' => true, 'own_at' => time() - 10]));
+Pki::forgetOwn();
+ok($pkOwn1 && $pkOwn2 && $pkOwn3 && !isset(Pki::state()['own_at']) && Pki::state()['own_ok'] === true,
+    'na het wisselen: binnen 5 minuten opnieuw kijken welk certificaat de agents zien ("ja" én "nee"), en meteen na een nieuw certificaat');
 // 1.424.1: per agent hoe hij het adres controleert (alleen wat al bekend is, geen verbinding)
 $pkTrust = setting('url_trust', '');
 save_setting('url_trust', (string) json_encode(['https://le.ci.lan' => ['kind' => 'ca', 'at' => time()], 'https://own.ci.lan' => ['kind' => 'own', 'at' => time()]]));

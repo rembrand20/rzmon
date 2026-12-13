@@ -240,6 +240,7 @@ final class OwnCert
         usleep(1500000);   // de webserver even de tijd geven (herladen gaat op de achtergrond)
         save_setting('agent_pin_at', '0');   // vingerafdruk voor de agents opnieuw bepalen
         save_setting('own_pin_cache', '');
+        Pki::forgetOwn();   // 1.425.2: of het certificaat van RzPKI is, opnieuw bepalen
         // 1.375.0: gedeeld certificaat (reserve) onthouden; op de hoofdserver de kopie voor de reserve bijwerken
         if ($shared) {
             @file_put_contents($p['cert'] . '.shared', date('c') . "\n");
