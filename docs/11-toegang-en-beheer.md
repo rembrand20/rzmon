@@ -203,6 +203,24 @@ tot wanneer, en wat vernieuwen doet:
     certificaat geeft, gebruikt RzSense dat weer;
   - **📄 Eigen toegevoegd certificaat**: dat vernieuw je door een nieuw toe te voegen en het te koppelen.
 - **🌐 Beheerpagina** (je beheeradres): het certificaat voor je browser, zoals Let's Encrypt.
+- **🔑 Clientcertificaten van de agents** (alleen als mTLS aan staat, zie *RzPKI*): hoeveel agents een eigen
+  certificaat van RzPKI hebben, hoeveel als goed gemeten zijn en wanneer het eerste verloopt.
+
+Op elke kaart staat **Gebruikt door**: welke agents dat certificaat echt gebruiken (klik om de namen te zien). Agents
+via het IP-adres gebruiken het certificaat op poort 443; agents via je beheeradres of je proxy (zoals SWAG) zien een
+publiek certificaat. Onder de kaarten staan de agents die geen certificaat van RzSense gebruiken: via http (de berichten
+zijn wel versleuteld met de eigen sleutel van de agent) of via een relay (die heeft een eigen certificaat).
+
+Op de kaart van poort 443 staat ook:
+
+- **Controle**: of de agents het certificaat met de root van RzPKI controleren, of de vingerafdruk vastzetten;
+- **🔧 Zelfgemaakt**: als er een ander certificaat in gebruik is, staat hier dat het zelfgemaakte certificaat *niet in
+  gebruik* is. RzSense maakt het opnieuw als terugval of als je het kiest;
+- **Standby**: of de Standby een kopie van dit certificaat gebruikt of een eigen certificaat heeft.
+
+Is RzPKI gekoppeld, dan staat onder de kaarten de **🏛️ root van RzPKI** (naam, geldig tot, begin van de vingerafdruk).
+Daarmee controleren de agents RzSense en controleert de webserver de clientcertificaten. RzSense heeft alleen het
+openbare deel.
 
 Daaronder staan **Alle certificaten op deze server**, met waarvoor ze gebruikt worden, tot wanneer ze geldig zijn en hoeveel
 dagen nog:

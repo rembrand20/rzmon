@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
 - **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
-- **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
+
+## 1.427.0 – 2026-12-13
+### Nieuw
+- **Certificaten (SSL/TLS): wie gebruikt welk certificaat.** Op elke kaart staat nu **Gebruikt door**: welke agents dat certificaat echt gebruiken (via het IP-adres op poort 443, of via je beheeradres of proxy met een publiek certificaat). Agents via http of een relay staan apart, met wat dat betekent.
+- Op de kaart van poort 443 staat ook of de agents het certificaat met de root van RzPKI controleren of de vingerafdruk vastzetten, dat het **zelfgemaakte certificaat niet in gebruik** is (en wanneer RzSense het opnieuw maakt), en of de **Standby** een kopie gebruikt of een eigen certificaat heeft.
+- Nieuwe kaart **🔑 Clientcertificaten van de agents** (mTLS): hoeveel agents er een hebben, hoeveel als goed gemeten zijn en wanneer het eerste verloopt. Daaronder staat de **root van RzPKI** met waarvoor die gebruikt wordt.
 
 ## 1.426.0 – 2026-12-13
 ### Nieuw

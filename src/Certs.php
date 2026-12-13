@@ -621,7 +621,34 @@ final class Certs
             'pq' => Https::pq(),   // 1.391.0: post-quantum sleuteluitwisseling
             'cleanup' => count((array) ((json_decode((string) setting('certs_cleanup', ''), true) ?: [])['ids'] ?? [])),   // 1.424.0: nog op te ruimen
             'pki' => self::pkiInfo(),
+            'more' => self::usage(),   // 1.427.0
         ];
+    }
+
+    /**
+     * 1.427.0: wie welk certificaat echt gebruikt: per agent de route (via het IP-adres = poort 443, via je proxy = een
+     * publiek certificaat, http, relay), de Standby, de root van RzPKI en de clientcertificaten (mTLS)
+     * @return array<string, mixed>
+     */
+    public static function usage(): array
+    {
+        $routes = [];
+        foreach (q("SELECT name, agent_url, relay_on FROM hosts WHERE mode = 'agent' AND enabled = 1 ORDER BY name")->fetchAll() as $h) {
+            $via = (int) ($h['relay_on'] ?? 0) === 1 ? 'relay' : Pki::via((string) ($h['agent_url'] ?? ''));
+            $routes[] = ['name' => (string) $h['name'], 'via' => in_array($via, ['own', 'ca', 'http', 'relay'], true) ? $via : 'other'];
+        }
+        $role = Reserve::role();
+        $standby = $role === 'primary' ? ['role' => 'primary', 'share' => !empty(ReserveCert::primaryInfo()['share'])]
+            : ($role === 'reserve' ? ['role' => 'reserve', 'share' => ReserveCert::shared()] : null);
+        $pki = Pki::on() ? Pki::overview() : null;
+        $mtls = null;
+        if ($pki && ($pki['mtls'] ?? 'off') !== 'off') {
+            $with = array_values(array_filter((array) $pki['agents'], static fn($a) => !empty($a['cert']['installed'])));
+            $mtls = ['mode' => (string) $pki['mtls'], 'total' => count((array) $pki['agents']), 'with' => count($with),
+                'ok' => count(array_filter((array) $pki['agents'], static fn($a) => ($a['mtls'] ?? '') === 'ok')),
+                'first' => $with ? min(array_map(static fn($a) => (int) $a['cert']['until'], $with)) : 0];
+        }
+        return ['routes' => $routes, 'standby' => $standby, 'root' => $pki['root'] ?? null, 'agent_ca' => $pki ? !empty($pki['agent_ca']) : false, 'mtls' => $mtls];
     }
 
     /**

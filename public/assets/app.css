@@ -7110,6 +7110,11 @@ label.check-row input[type=checkbox], label.check-row input[type=radio] { width:
 .ct-task p { margin: .2rem 0 .5rem; }
 .ct-task-row { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; padding: .3rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .ct-task .btn-row { margin-top: .5rem; }
+.ct-who summary { cursor: pointer; }
+.ct-who > span { display: block; margin-top: .2rem; }
+.ct-nocert { margin: .25rem 0 .5rem; }
+.ct-nocert .ct-who { padding: .15rem 0; }
+.ct-root { margin: .5rem 0; overflow-wrap: anywhere; }
 .ct-table .ct-acts { text-align: right; white-space: nowrap; }
 .ct-table .ct-next td { background: color-mix(in srgb, var(--primary) 8%, transparent); font-size: .88rem; }
 .ct-binds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: .8rem 1.2rem; }

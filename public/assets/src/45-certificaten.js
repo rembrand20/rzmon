@@ -52,20 +52,50 @@ function renderCerts() {
       : esc(L('Vernieuwen maakt een nieuw zelfgemaakt certificaat; agents met een vastgezette vingerafdruk gaan vanzelf mee.'));
   const adminCur = d.admin === 'own' || (d.admin === '' && !d.le) ? null : d.admin === 'le' || d.admin === '' ? (d.le ? { label: 'Let\'s Encrypt · ' + d.le.domain, to: d.le.to } : null)
     : d.uploads.find((u) => `up:${u.id}` === d.admin) || null;
+  // 1.427.0: wie welk certificaat echt gebruikt
+  const m = d.more || { routes: [] };
+  const by = (v) => m.routes.filter((r) => r.via === v).map((r) => r.name);
+  const who = (list, text) => (list.length ? `<details class="ct-who"><summary>${esc(L(text, { n: list.length }))}</summary><span class="muted small">${esc(list.join(', '))}</span></details>` : '');
+  const ownWho = who(by('own'), '{n} agents via het IP-adres');
+  const selfLine = d.pki || d.own.custom ? `<div class="ct-task-row"><span class="muted small">🔧 ${esc(L('Zelfgemaakt'))}</span><span class="small muted">${esc(d.pki
+    ? L('Niet in gebruik. RzSense maakt het opnieuw als terugval ({n} dagen voor het einde van het RzPKI-certificaat) of als je het kiest bij Koppelingen.', { n: 7 })
+    : L('Niet in gebruik. RzSense maakt het opnieuw als je het kiest bij Koppelingen.'))}</span></div>` : '';
+  const checkLine = `<div class="ct-task-row"><span class="muted small">${esc(L('Controle'))}</span><span class="small">${m.agent_ca && d.pki && m.root
+    ? esc(L('De agents controleren dit certificaat met de root van RzPKI ({c}, geldig tot {d}).', { c: m.root.subject, d: day(m.root.to) }))
+    : esc(L('De agents zetten de vingerafdruk van dit certificaat vast.'))}</span></div>`;
+  const sbLine = m.standby ? `<div class="ct-task-row"><span class="muted small">${esc(L('Standby'))}</span><span class="small">${esc(m.standby.role === 'primary'
+    ? (m.standby.share ? L('De Standby gebruikt een kopie van dit certificaat.') : L('De Standby heeft een eigen certificaat.'))
+    : (m.standby.share ? L('Dit is een kopie van het certificaat van de Active.') : L('Deze Standby heeft een eigen certificaat.')))}</span></div>` : '';
+  const noCert = [who(by('http'), '🔓 {n} agents via http (geen certificaat; de berichten zijn wel versleuteld)'),
+    who(by('relay'), '🔁 {n} agents via een relay (de relay heeft een eigen certificaat)'), who(by('other'), '❔ {n} agents: route nog onbekend')].filter(Boolean).join('');
+  const mt = m.mtls ? `<div class="ct-task"><div class="ct-task-h">🔑 ${esc(L('Clientcertificaten van de agents'))} <span class="muted small">mTLS · ${esc(m.mtls.mode === 'enforce' ? L('Controleren') : L('Meten'))}</span></div>
+      <p class="small muted">${esc(L('Elke agent laat met een eigen certificaat van RzPKI zien wie hij is. De sleutel blijft op de agent. Alleen voor agents via het IP-adres (poort 443).'))}</p>
+      <div class="ct-task-row"><span class="muted small">${esc(L('In gebruik'))}</span><span>${esc(L('{n} van {t} agents hebben er een', { n: m.mtls.with, t: m.mtls.total }))} <span class="muted small">· ${esc(L('{n} gemeten als goed', { n: m.mtls.ok }))}</span></span></div>
+      ${m.mtls.first ? `<div class="ct-task-row"><span class="muted small">${esc(L('Geldig tot'))}</span><span>${esc(L('eerste verloopt {d}', { d: day(m.mtls.first) }))} <span class="muted small">· ${esc(L('RzSense vernieuwt ze zelf'))}</span></span></div>` : ''}
+      <p class="small muted">${esc(L('Per agent: zie de kaart RzPKI.'))}</p></div>` : '';
+  const rootBox = m.root ? `<p class="small ct-root">🏛️ <b>${esc(L('Root van RzPKI'))}</b>: ${esc(m.root.subject)} · ${esc(L('geldig tot {d}', { d: day(m.root.to) }))} · <code class="small">${esc(String(m.root.fp).slice(0, 16))}…</code><br>
+    <span class="muted">${esc(L('Hiermee controleren de agents RzSense (als dat aan staat) en controleert de webserver de clientcertificaten. De root zelf staat in RzPKI; RzSense heeft alleen het openbare deel.'))}</span></p>` : '';
   const tasks = `<div class="ct-tasks">
     <div class="ct-task"><div class="ct-task-h">🚪 ${esc(L('Agents en nooddeur'))} <span class="muted small">${esc(L('poort 443, https op het IP-adres van RzSense'))}</span></div>
       <p class="small muted">${esc(L('Hiermee controleren de agents dat ze echt met RzSense praten, en het is het certificaat van de nooddeur. Je browser vertrouwt het meestal niet; dat hoeft ook niet.'))}</p>
       <div class="ct-task-row"><span class="muted small">${esc(L('In gebruik'))}</span><span>${ownKind}<div class="muted small">${names(d.own.names)}</div></span></div>
       <div class="ct-task-row"><span class="muted small">${esc(L('Geldig tot'))}</span><span>${certDay(d.own.to)} ${certLeft(d.own.to)}${d.own.pinned ? ` <span class="muted small">· ${esc(L('{n} agents vastgezet', { n: d.own.pinned }))}</span>` : ''}</span></div>
+      <div class="ct-task-row"><span class="muted small">${esc(L('Gebruikt door'))}</span><span class="small">${ownWho || esc(L('nog geen agents via het IP-adres'))}<div class="muted">${esc(L('en de nooddeur (https op het IP-adres)'))}</div></span></div>
+      ${checkLine}
       <div class="ct-task-row"><span class="muted small">${esc(L('Vernieuwen'))}</span><span class="small">${ownRenew}</span></div>
+      ${selfLine}${sbLine}
       ${d.own.next ? `<p class="small">⏳ ${esc(L('Nieuw certificaat klaargezet voor de agents: RzSense wisselt zodra alle agents de nieuwe vingerafdruk hebben (uiterlijk {d}).', { d: day(d.own.next.deadline) }))}</p>` : ''}
       <div class="btn-row"><button type="button" class="btn small-btn" data-cert-own>🔎 ${esc(L('Details'))}</button>
         ${d.pki ? `<button type="button" class="btn small-btn" data-cert-pki-renew>🔄 ${esc(L('Vernieuwen bij RzPKI'))}</button>` : ''}</div></div>
     <div class="ct-task"><div class="ct-task-h">🌐 ${esc(L('Beheerpagina'))} <span class="muted small">${esc(d.admin_domain || L('(nog geen beheeradres)'))}</span></div>
       <p class="small muted">${esc(L('Voor je browser, op je beheeradres. Dit moet een certificaat zijn dat je browser vertrouwt, zoals Let\'s Encrypt.'))}</p>
       <div class="ct-task-row"><span class="muted small">${esc(L('In gebruik'))}</span><span>${adminCur ? esc(adminCur.label) : `<span class="muted">${esc(L('geen domeincertificaat (alleen via je reverse proxy)'))}</span>`}</span></div>
-      ${adminCur ? `<div class="ct-task-row"><span class="muted small">${esc(L('Geldig tot'))}</span><span>${certDay(adminCur.to)} ${certLeft(adminCur.to)}</span></div>` : ''}</div>
-  </div>`;
+      ${adminCur ? `<div class="ct-task-row"><span class="muted small">${esc(L('Geldig tot'))}</span><span>${certDay(adminCur.to)} ${certLeft(adminCur.to)}</span></div>` : ''}
+      <div class="ct-task-row"><span class="muted small">${esc(L('Gebruikt door'))}</span><span class="small">${esc(L('je browser'))}${by('ca').length ? who(by('ca'), '{n} agents via je beheeradres of proxy (een publiek certificaat)') : ''}</span></div></div>
+    ${mt}
+  </div>
+  ${noCert ? `<div class="ct-nocert small">${noCert}</div>` : ''}
+  ${rootBox}`;
   if (d.le) {
     rows.push(`<tr><td><b>Let's Encrypt</b><div class="muted small">${esc(d.le.domain)}</div></td>
       <td>${esc(d.admin === '' || d.admin === 'le' ? L('beheerpagina') : L('niet gekoppeld'))}</td>

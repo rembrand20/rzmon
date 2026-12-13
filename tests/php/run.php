@@ -7312,6 +7312,11 @@ $pkTo = (int) strtotime((string) ($pkRow['not_after'] ?? ''));
 $pkInfo = Certs::pkiInfo();
 ok(Pki::agentsRow() !== null && (int) ($pkInfo['id'] ?? 0) === (int) ($pkRow['id'] ?? -1) && ($pkInfo['fallback_at'] ?? 0) === $pkTo - 7 * 86400
     && ($pkInfo['renew_at'] ?? 0) < $pkTo && Certs::overview()['pki'] !== null, 'RzPKI-certificaat voor de agents herkend, met wanneer het vernieuwd wordt en wanneer de terugval komt');
+// 1.427.0: wie welk certificaat gebruikt (routes per agent, Standby, root, mTLS)
+$pkUse = Certs::usage();
+ok(is_array($pkUse['routes']) && array_diff(array_column($pkUse['routes'], 'via'), ['own', 'ca', 'http', 'relay', 'other']) === []
+    && in_array($pkH['name'] ?? '', array_column($pkUse['routes'], 'name'), true) && ($pkUse['root']['fp'] ?? '') === Pki::rootFp(),
+    'certificaten: per agent de route (IP-adres, proxy, http, relay), en de root van RzPKI');
 ok(Pki::fallbackCron($pkTo - 30 * 86400) === null && setting('cert_agents', '') === 'up:' . (int) ($pkRow['id'] ?? 0), 'terugval: niet zolang het nog meer dan 7 dagen geldig is');
 $pkS = Pki::state();
 $pkS['server'] = ['req' => 99] + (array) ($pkS['server'] ?? []);
