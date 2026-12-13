@@ -13522,4 +13522,5 @@ return [
     'RzSense controleert clientcertificaten met de intrekkingslijst (CRL) van RzPKI: {n} ingetrokken, bijgewerkt {d}.' => 'RzSense checks client certificates against the RzPKI revocation list (CRL): {n} revoked, updated {d}.',
     'De intrekkingslijst (CRL) van RzPKI is niet bijgewerkt' => 'The RzPKI revocation list (CRL) was not updated',
     'laatste goede: {d}' => 'last good: {d}',
+    'Niet meer gemeten: de agent rapporteert niet via de poort met het eigen certificaat, of mTLS staat uit' => 'No longer measured: the agent does not report through the port with the own certificate, or mTLS is off',
 ];

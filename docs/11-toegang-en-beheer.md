@@ -309,7 +309,8 @@ de looptijd gaat het opnieuw. Kies:
 
 De webserver vraagt dan om een clientcertificaat op de poort van het eigen certificaat (443, in de container de
 nooddeur). Op een gewone installatie past de hulpdienst Apache aan, met een test vooraf; zonder hulpdienst:
-`sudo php /var/www/rzmon/install/install.php --renew-cert --pki-web`. Verbindingen via je reverse proxy (het
+`sudo php /var/www/rzmon/install/install.php --renew-cert --pki-web`. Elke 10 minuten kijkt RzSense of de webserver
+nog echt om het certificaat vraagt; is de instelling verdwenen, dan zet hij hem terug. Verbindingen via je reverse proxy (het
 beheeradres) of via een relay komen niet met een clientcertificaat binnen; daar geldt de controle niet. Een certificaat
 hoort bij één server: na het verwijderen van een server werkt het nergens meer (en met **Ongebruikte certificaten
 intrekken in RzPKI** trekt RzSense het daar ook in, zie hieronder).
@@ -341,7 +342,8 @@ kan alleen certificaten intrekken die met hetzelfde account zijn aangevraagd, en
 uit, dan zie je op de kaart de melding van RzPKI en wacht RzSense een uur.
 
 Onderaan de kaart staat per agent hoe het certificaat van RzSense gecontroleerd wordt, tot wanneer zijn clientcertificaat
-geldig is en wat mTLS zag. Staat er *agent te oud*, werk die agent dan bij.
+geldig is en wat mTLS zag. Is een meting al een tijd niet bijgewerkt, dan staat eronder hoe oud hij is (de agent
+rapporteert dan niet via de poort van het eigen certificaat). Staat er *agent te oud*, werk die agent dan bij.
 
 ## Beheer via https
 

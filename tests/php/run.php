@@ -7254,6 +7254,26 @@ save_setting('pki_crl', '');
 ok(Pki::mtls($pkH, $srv) === null && !PkiRevoke::isRevoked(''), 'mTLS: zonder CRL weer door');
 q("DELETE FROM agent_data WHERE host_id = ? AND metric = 'pki'", [$pkId]);
 ok(Pki::mtls($pkH, ['RZ_PKI' => '1', 'SSL_CLIENT_VERIFY' => 'NONE']) === null, 'mTLS controleren: pas als de agent het certificaat heeft (geen buitensluiten)');
+// 1.425.3: staat het blok echt nog in de webserver? Zo niet, dan opnieuw instellen (ook als RzSense dacht dat het klopte)
+$pkWf = (string) tempnam(sys_get_temp_dir(), 'rzweb');
+$GLOBALS['pki_web_file'] = $pkWf;
+$pkSt = Pki::state();
+file_put_contents($pkWf, "<VirtualHost *:443>\n    SSLCertificateKeyFile /x.key\n    # RzSense RzPKI begin (niet zelf wijzigen)\n    # RzSense RzPKI einde\n</VirtualHost>\n");
+save_setting('pki_state', (string) json_encode(['web' => ['state' => 'ok', 'hash' => Pki::webHash(), 'at' => time(), 'chk' => 0]] + $pkSt));
+$pkW1 = Pki::webPresent() === true && Pki::webCron() === null && (Pki::state()['web']['state'] ?? '') === 'ok' && (int) (Pki::state()['web']['chk'] ?? 0) >= time() - 5;
+file_put_contents($pkWf, "<VirtualHost *:443>\n    SSLCertificateKeyFile /x.key\n</VirtualHost>\n");
+$pkW2 = Pki::webPresent() === false && Pki::webCron() === null && (Pki::state()['web']['state'] ?? '') === 'ok';   // net nagekeken: pas over 10 minuten weer
+save_setting('pki_state', (string) json_encode(['web' => ['state' => 'ok', 'hash' => Pki::webHash(), 'at' => time(), 'chk' => time() - 700]] + $pkSt));
+if (!rz_container()) {
+    Pki::webCron();
+}
+$pkW3 = rz_container() || (Pki::state()['web']['state'] ?? '') !== 'ok';
+$GLOBALS['pki_web_file'] = $pkWf . '-weg';
+$pkW4 = Pki::webPresent() === null;
+unset($GLOBALS['pki_web_file']);
+@unlink($pkWf);
+save_setting('pki_state', (string) json_encode($pkSt));
+ok($pkW1 && $pkW2 && $pkW3 && $pkW4, 'webserver: elke 10 minuten nakijken of het blok er echt staat, en opnieuw instellen als het weg is (onleesbaar: niets doen)');
 // Servercertificaat: aanvragen, als eigen certificaat neerzetten, vernieuwen na 2/3
 $pkDir = sys_get_temp_dir() . '/rzpki-ci-' . bin2hex(random_bytes(4));
 $GLOBALS['sm_config']['certs_dir'] = "$pkDir/certs";

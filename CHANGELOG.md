@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.422.0**: **Root uploaden**: het rootcertificaat van RzPKI kies je nu als bestand (ook DER of een bundel met de keten) en zet je met één bevestiging actief.
 - **1.421.0**: **RzPKI**: RzSense haalt zijn certificaat bij je eigen RzPKI, de agents controleren RzSense met de root, en elke agent kan een eigen clientcertificaat krijgen (mTLS).
 
+## 1.425.3 – 2026-12-13
+### Opgelost
+- **RzPKI mTLS: Apache vroeg soms niet meer om een clientcertificaat**, terwijl de RzPKI-kaart zei dat het wel zo was. De agents bleven dan op mTLS "geen" staan. RzSense kijkt nu elke 10 minuten of de instelling echt nog in de webserver staat, en zet hem terug als hij weg is.
+- In de kolom mTLS staat nu hoe oud een meting is, als hij al een tijd niet meer is bijgewerkt.
+
 ## 1.425.2 – 2026-12-13
 ### Opgelost
 - **RzPKI: na een certificaatwissel bleef de status te lang oud.** Ging het certificaat voor de agents terug naar het eigen certificaat van RzSense, dan stuurde RzSense de agents nog tot een uur naar de root van RzPKI. Ze vielen dan terug op de vingerafdruk ("terugval op vingerafdruk" in de RzPKI-kaart). RzSense kijkt nu na elke wissel meteen opnieuw, en anders elke 5 minuten.

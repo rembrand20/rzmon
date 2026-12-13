@@ -916,12 +916,24 @@ final class Pki
         $s = self::state();
         $w = (array) ($s['web'] ?? []);
         if (($w['hash'] ?? ($want ? '' : 'off')) === $hash && ($w['state'] ?? '') !== 'pending') {
-            return null;
+            // 1.425.3: elke 10 minuten nakijken of de webserver het echt nog heeft (het blok kon uit Apache verdwijnen
+            // terwijl RzSense dacht dat het er stond); zo niet, dan opnieuw instellen
+            if (in_array($w['state'] ?? '', ['ok', 'off'], true) && (int) ($w['chk'] ?? 0) < time() - 600) {
+                $s['web']['chk'] = time();
+                self::saveState($s);
+                $has = self::webPresent();
+                if ($has === null || $has === $want) {
+                    return null;
+                }
+                $w['fail'] = 0;
+            } else {
+                return null;
+            }
         }
         if (($w['state'] ?? '') === 'pending' && (int) ($w['at'] ?? 0) > time() - 300) {
             return null;   // de hulpdienst is bezig
         }
-        if ((int) ($w['fail'] ?? 0) > time() - 3600 && ($w['hash'] ?? '') === $hash) {
+        if ((int) ($w['fail'] ?? 0) > time() - 3600 && ($w['hash'] ?? '') === $hash && ($w['state'] ?? '') === 'error') {
             return null;
         }
         if (rz_container()) {
@@ -942,6 +954,26 @@ final class Pki
             'hash' => $hash, 'at' => time(), 'fail' => empty($r['ok']) ? time() : 0];
         self::saveState($s);
         return !empty($r['ok']) ? null : 'RzPKI webserver: ' . ($r['error'] ?? '');
+    }
+
+    /**
+     * 1.425.3: vraagt de webserver nu echt om een clientcertificaat? true/false, of null als RzSense dat niet kan zien
+     * (het bestand is niet te lezen of niet gevonden)
+     */
+    public static function webPresent(): ?bool
+    {
+        if (isset($GLOBALS['pki_web_file'])) {   // tests
+            $file = (string) $GLOBALS['pki_web_file'];
+        } elseif (rz_container()) {
+            return is_file(self::dir() . '/nginx-mtls.conf');
+        } else {
+            $file = (string) (OwnCert::paths()['from'] ?? '');
+            if ($file === '' || $file === 'config.php') {
+                return null;
+            }
+        }
+        $conf = is_readable($file) ? @file_get_contents($file) : false;
+        return $conf === false ? null : str_contains($conf, self::BEGIN);
     }
 
     /**

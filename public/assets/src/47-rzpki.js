@@ -38,7 +38,7 @@ function pkiAgentRows(d) {
       : a.cert ? `${a.cert.installed ? '✔' : '⏳'} ${esc(L('tot {d}', { d: pkiWhen(a.cert.until) }))}` : '<span class="muted">–</span>';
   const mt = { ok: `<span class="good-txt">✔ ${esc(L('goed'))}</span>`, none: `<span class="muted">${esc(L('geen'))}</span>`, other: `<span class="bad">${esc(L('ander certificaat'))}</span>`, bad: `<span class="bad">${esc(L('ongeldig'))}</span>`, revoked: `<span class="bad">🚫 ${esc(L('ingetrokken'))}</span>` };
   return `<div class="table-scroll"><table class="ct-table"><thead><tr><th>${esc(L('Server'))}</th><th>${esc(L('Certificaat van RzSense'))}</th><th>${esc(L('Clientcertificaat'))}</th><th>mTLS</th></tr></thead><tbody>
-    ${d.agents.map((a) => `<tr><td>${esc(a.name)}</td><td>${ca(a)}</td><td>${cert(a)}</td><td>${mt[a.mtls] || '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    ${d.agents.map((a) => `<tr><td>${esc(a.name)}</td><td>${ca(a)}</td><td>${cert(a)}</td><td>${mt[a.mtls] || '<span class="muted">–</span>'}${a.mtls && a.mtls_at && a.mtls_at < Date.now() / 1000 - 1200 ? `<br><span class="muted small" title="${esc(L('Niet meer gemeten: de agent rapporteert niet via de poort met het eigen certificaat, of mTLS staat uit'))}">${esc(ago(new Date(a.mtls_at * 1000).toISOString()))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 const pkiStamp = (t) => new Date(t * 1000).toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
