@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.54.2 – 2026-12-14
+- **Linux: een RzSense-container op deze server wordt weer bijgewerkt** (bv. de Standby), net als door de bash-agent. Na het overnemen van de bash-agent sloeg de Go-agent die stap over, waardoor de Standby op zijn oude versie bleef staan.
+
 ## 0.54.1 – 2026-12-13
 - **Linux: de controle van het adres gaat weer mee in het rapport** (`url_pin`, `url_fb_pin`), net als bij de bash-agent en de Windows-agent. Zonder dit toonde RzSense bij 🔐 Certificaat een oude vingerafdruk en ⏳ "krijgt het nieuwe", terwijl de agent het huidige certificaat al had. Ook de controle van het reserve-adres wordt nu bijgehouden.
 

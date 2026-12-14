@@ -151,6 +151,15 @@ final class Updater
             if (self::agentHelper() !== null) {
                 return is_writable(self::DIR) ? null : t('RzSense kan niet schrijven in {dir}', ['dir' => self::DIR]);   // 1.385.0: via de agent
             }
+            // 1.427.2: zeggen waarom de agent op deze server het niet doet (geen agent, te lang stil, of geen quadlet/compose)
+            $f = self::DIR . '/update.agent';
+            $at = (int) @filemtime($f);
+            if ($at > 0 && $at >= time() - 900) {
+                return t('RzSense draait als container zonder quadlet of compose: de agent op deze server kan hem niet opnieuw starten');
+            }
+            if ($at > 0) {
+                return t('de agent op deze server heeft zich sinds {t} niet meer gemeld voor het bijwerken van de container (werk de agent bij)', ['t' => date('d-m H:i', $at)]);
+            }
             return t('RzSense draait als container: bijwerken doe je met een nieuwe image');   // 1.281.0
         }
         if (!is_dir(SM_ROOT . '/.git')) {

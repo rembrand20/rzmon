@@ -14,6 +14,12 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 - **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
 
+## 1.427.2 – 2026-12-14
+### Opgelost
+- **De Standby werkte zich niet meer bij** ("De Standby kan zich niet zelf bijwerken … draait als container"). Een RzSense-container wordt bijgewerkt door de agent op dezelfde server. Na de overstap van de bash-agent naar de Go-agent deed de Go-agent op Linux dat niet meer, waardoor de Standby op zijn oude versie bleef. De nieuwe Go-agent doet het weer elke ronde.
+- De melding op de Standby zegt nu waarom het niet lukt: de agent op die server heeft zich sinds een bepaald moment niet meer gemeld (werk de agent bij), of de container draait zonder quadlet of compose.
+- Nieuwe Go-agent 0.54.2.
+
 ## 1.427.1 – 2026-12-13
 ### Opgelost
 - **🔐 Certificaat: agents bleven op ⏳ "krijgt het nieuwe bij zijn volgende rapport" staan**, terwijl ze het huidige certificaat al hadden en gewoon verbonden waren. De Go-agent op Linux meldde niet hoe hij RzSense controleert; RzSense bleef dan tonen wat de bash-agent vóór de overstap meldde (een oude vingerafdruk). Die oude melding wordt nu genegeerd, en de nieuwe Go-agent meldt het zelf.

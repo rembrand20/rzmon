@@ -13585,4 +13585,6 @@ return [
     '❔ {n} agents: route nog onbekend' => '❔ {n} agents: route not known yet',
     '{n} agents via je beheeradres of proxy (een publiek certificaat)' => '{n} agents via your admin address or proxy (a public certificate)',
     'Vingerafdruk gekregen' => 'Fingerprint received',
+    'RzSense draait als container zonder quadlet of compose: de agent op deze server kan hem niet opnieuw starten' => 'RzSense runs as a container without quadlet or compose: the agent on this server cannot restart it',
+    'de agent op deze server heeft zich sinds {t} niet meer gemeld voor het bijwerken van de container (werk de agent bij)' => 'the agent on this server has not checked in for updating the container since {t} (update the agent)',
 ];

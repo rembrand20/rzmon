@@ -602,6 +602,9 @@ func cmdRun(quiet bool) int {
 		backToBash("geen instellingen of sleutel meer gevonden", true)
 		return 1
 	}
+	// 0.54.2: een RzSense-container op deze server (bv. de Standby) bijwerken als die dat vraagt, net als de bash-agent
+	// (81-rzsense-bijwerken.sh) elke ronde doet. Dit ontbrak na het overnemen: de Standby bleef dan op zijn oude versie.
+	rzsenseSelf()
 	r, err := runOnce(c)
 	if err != nil {
 		// 0.22.0: tijdens een aangekondigde update van RzSense telt een mislukt rapport niet mee voor de terugval, en de
