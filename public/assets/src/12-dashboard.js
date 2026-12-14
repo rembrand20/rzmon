@@ -227,7 +227,9 @@ let ccSeenSaved = false, ccEdit = false, ccAtk = null, ccAtkAt = 0, ccDrag = nul
 const ccNowStr = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
 
 /** De kaarten: sleutel, breedte (van 12), titel en of hij er is (alleen-lezen ziet geen analyse, CVE's of netwerk) */
+// 1.428.0: de vierde waarde 'cyber' = alleen in de lay-out Cyber (de ringen en de wereldbol, bovenaan)
 const CC_W = [
+  ['cyrings', 12, () => L('Status in ringen'), 'cyber'], ['cyglobe', 12, () => L('Dreigingen & wereldbol'), 'cyber'],
   ['overview', 12, () => L('Overzicht')], ['security', 12, () => L('Beveiliging in één oogopslag')], ['toppers', 12, () => L('De toppers')],
   ['advice', 12, () => L('Advies')], ['now', 4, () => L('Nu doen')], ['attacks', 4, () => L('Live aanvallen')], ['logins', 4, () => L('Wie logt er in')],
   ['monitoring', 12, () => L('Monitoring')], ['servers', 12, () => L('Servers')],
@@ -235,7 +237,7 @@ const CC_W = [
   ['resources', 6, () => L('Resourcegebruik · 24 uur')], ['vulns', 6, () => L('Kwetsbaarheden (CVE)')], ['timeline', 12, () => L('Laatste gebeurtenissen')],
 ];
 function ccLayout() {
-  const l = PREFS.dash_layout || {}, keys = CC_W.map((w) => w[0]);
+  const l = PREFS.dash_layout || {}, keys = CC_W.filter((w) => !w[3] || isCyber()).map((w) => w[0]);
   const order = (l.order || []).filter((k) => keys.includes(k));
   keys.forEach((k) => { if (!order.includes(k)) order.splice(keys.indexOf(k), 0, k); });   // nieuwe kaarten op hun standaardplek
   return { order, hide: (l.hide || []).filter((k) => keys.includes(k)) };
@@ -290,7 +292,7 @@ function renderCC() {
   const name = ($('.acct-name') || {}).textContent || '';
   const hr = new Date().getHours();
   const hi = hr < 6 ? L('Goedenacht') : hr < 12 ? L('Goedemorgen') : hr < 18 ? L('Goedemiddag') : L('Goedenavond');
-  $('.hm-title').textContent = 'Bloxzz';
+  $('.hm-title').textContent = isCyber() ? 'Cyber' : 'Bloxzz';
   const s = c.seen;
   const seenTxt = s ? (s.crit || s.alerts || s.blocks || s.logins
     ? L('Sinds je laatste bezoek ({t})', { t: ccTime(s.at) }) + ': ' + [s.crit ? L('{n} nieuwe kritieke meldingen', { n: s.crit }) : '', s.alerts ? L('{n} meldingen', { n: s.alerts }) : '',
@@ -301,7 +303,7 @@ function renderCC() {
   if (!ccSeenSaved && !prefsLocal) { ccSeenSaved = true; setTimeout(() => savePref('dash_seen', ccNowStr()), 4000); }
   if (!ccSeenSaved && prefsLocal) { ccSeenSaved = true; savePref('dash_seen', ccNowStr()); }
   const lay = ccLayout(), m = afMotion({ live: { motion: c.motion ?? 2 } });
-  const R = { overview: ccOverview, security: ccSecurity, toppers: ccToppers, advice: advCard, now: ccNow, attacks: ccAttacks, logins: ccLogins, monitoring: ccMonitoring, servers: ccServers,
+  const R = { cyrings: cyRings, cyglobe: cyGlobeCard, overview: ccOverview, security: ccSecurity, toppers: ccToppers, advice: advCard, now: ccNow, attacks: ccAttacks, logins: ccLogins, monitoring: ccMonitoring, servers: ccServers,
     idschart: () => (d.full ? hmIdsChart(d) : ''), avail: () => (d.full ? hmAvailChart(d) : ''), net: () => (d.net ? hmNetCard(d.net) : ''), resources: () => hmResChart(d.resources),
     vulns: () => (d.vulns ? hmVulnCard(d.vulns) : ''), timeline: () => hmTimeline(d.events) };
   const html = [];
@@ -321,7 +323,9 @@ function renderCC() {
       <button type="button" class="btn small-btn" data-cc-reset>${esc(L('Standaardindeling'))}</button><button type="button" class="btn small-btn primary" data-cc-edit>${esc(L('Klaar'))}</button></div>` : ''}
     <div class="cc-grid">${html.join('')}</div></div>`;
   ccWire();
-  if (lay.order.includes('attacks') && !lay.hide.includes('attacks')) ccAtkLoad();
+  const shown = (k) => lay.order.includes(k) && !lay.hide.includes(k);
+  if (shown('attacks') || (isCyber() && shown('cyglobe'))) ccAtkLoad();
+  if (isCyber() && shown('cyglobe')) cyGlobeStart(c);   // 1.428.0
 }
 
 function ccWire() {

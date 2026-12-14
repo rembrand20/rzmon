@@ -1827,15 +1827,18 @@ function hostSparks(h, mini = false) {
 // met kaarten die je kunt slepen, smaller of breder maken en verbergen (✎ Indeling, per pagina en per account).
 // 1.332.0: twee lay-outs. De sleutels blijven zoals ze opgeslagen zijn: blox = L1nes (de standaard), cc = Bloxzz.
 // Wie Compact of de oude L1nes had gekozen, krijgt L1nes.
-const LAYOUTS = ['blox', 'cc'];
+// 1.428.0: derde lay-out Cyber (sleutel cyber), de standaard voor wie nog niets koos. Cyber bouwt op Bloxzz (kaarten,
+// indeling per pagina): isCC() geldt voor allebei, isCyber() voor de eigen stijl en de kaarten van het dashboard.
+const LAYOUTS = ['blox', 'cc', 'cyber'];
 function layoutPref() {
   if (LAYOUTS.includes(PREFS.layout)) return PREFS.layout;
   let l = null;
   try { l = localStorage.getItem('rzmon-layout'); } catch (e) { /* geen opslag */ }
   if (LAYOUTS.includes(l) && l !== 'cc') return PREFS.dash === 'cc' ? 'cc' : l;
-  return PREFS.dash === 'cc' ? 'cc' : 'blox';   // wie het Command center al gebruikte, krijgt CC
+  return PREFS.dash === 'cc' ? 'cc' : 'cyber';   // wie het Command center al gebruikte, houdt Bloxzz
 }
-const isCC = () => layoutPref() === 'cc';
+const isCyber = () => layoutPref() === 'cyber';
+const isCC = () => layoutPref() === 'cc' || isCyber();
 let pgEdit = null;   // pagina waarvan de indeling open staat
 const PG_W = { 3: '¼', 4: '⅓', 6: '½', 9: '¾', 12: '1' };
 /** Sleutel voor de opslag: de instellingen per onderdeel (bv. set_ids) */
@@ -1890,6 +1893,7 @@ function pgTools(page) {
 const PG_PAGES = ['mon', 'alerts', 'ids', 'inc', 'vuln', 'net', 'an', 'set', 'acct', 'am'];   // 1.159.0: IDS t/m Analyse; 1.160.0: instellingen (per onderdeel), Mijn account en Agent Manager
 function applyLayout() {
   document.body.classList.toggle('lay-cc', isCC());
+  document.body.classList.toggle('lay-cyber', isCyber());   // 1.428.0
   document.body.classList.toggle('lay-def', layoutPref() === 'blox');   // 1.322.0: Default (vroeger Blox): de stille stijl
   PG_PAGES.forEach((p) => { pgApply(p); pgTools(p); });
 }
@@ -2219,7 +2223,7 @@ function setLayout(v) {
   if (!LAYOUTS.includes(v) || v === layoutPref()) return;
   savePref('layout', v);
   try { localStorage.setItem('rzmon-layout', v); } catch (e) {}
-  if (v !== 'cc') { pgEdit = null; if (document.body.classList.contains('tv')) ccTv(false); }
+  if (v === 'blox') { pgEdit = null; if (document.body.classList.contains('tv')) ccTv(false); }
   applyLayout();
   showViewPrefs();
   render();

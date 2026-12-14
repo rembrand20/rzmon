@@ -13587,4 +13587,13 @@ return [
     'Vingerafdruk gekregen' => 'Fingerprint received',
     'RzSense draait als container zonder quadlet of compose: de agent op deze server kan hem niet opnieuw starten' => 'RzSense runs as a container without quadlet or compose: the agent on this server cannot restart it',
     'de agent op deze server heeft zich sinds {t} niet meer gemeld voor het bijwerken van de container (werk de agent bij)' => 'the agent on this server has not checked in for updating the container since {t} (update the agent)',
+    'Kaarten met ringen, een draaiende wereldbol en een gloeiende rand; de standaard' => 'Cards with rings, a rotating globe and a glowing edge; the default',
+    'Status in ringen' => 'Status in rings',
+    'Dreigingen & wereldbol' => 'Threats & globe',
+    'Aanvalspogingen' => 'Attack attempts',
+    'Kritieke incidenten' => 'Critical incidents',
+    'Nieuwe incidenten' => 'New incidents',
+    'Wereldbol met de landen waar aanvallen vandaan komen' => 'Globe with the countries attacks come from',
+    'Waar aanvallen vandaan komen' => 'Where attacks come from',
+    'Geen aanvallen van buiten in deze periode.' => 'No attacks from outside in this period.',
 ];

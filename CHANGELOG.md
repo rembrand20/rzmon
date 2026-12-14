@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 - **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
 - **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
-- **1.423.0**: **`--web lan-beheerder uit`**: thuis zonder inloggen of als beheerder binnenkomen zet je nu ook vanuit de terminal aan of uit.
+
+## 1.428.0 – 2026-12-14
+### Nieuw
+- **⬡ Lay-out Cyber**, naast L1nes en Bloxzz (accountmenu of *Mijn account → Weergave*). Cyber werkt zoals Bloxzz (kaarten, indeling per pagina, TV-modus) met een eigen stijl: elke kaart heeft een rand die van paars via blauw naar rood verloopt, en in de zijbalk licht het onderdeel waar je bent op.
+- Bovenaan het dashboard van Cyber staan twee nieuwe kaarten: **Status in ringen** (servers, checks, aanvalspogingen en kwetsbaarheden als ringen, klikbaar) en **Dreigingen & wereldbol**: de incidenten en blokkades, een **draaiende wereldbol** met een kloppende stip op elk land waar aanvallen vandaan komen, en die landen met hun aandeel. De bol staat stil bij *Beweging: Stil* of *minder beweging* op je apparaat, en pauzeert als het tabblad niet in beeld is.
+- **Cyber is de standaard** voor wie nog nooit een lay-out koos, en **Schemer (Dusk)** voor wie nog nooit iets koos bij *Licht/donker*. Licht en Donker werken gewoon, ook met Cyber. Een eerdere keuze (ook *Auto*, L1nes of Bloxzz) blijft staan.
 
 ## 1.427.2 – 2026-12-14
 ### Opgelost

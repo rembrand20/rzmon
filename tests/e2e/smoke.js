@@ -7,7 +7,8 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   const b = await chromium.launch();
   const pg = await (await b.newContext({ locale: 'nl-NL', viewport: { width: 1280, height: 900 } })).newPage();
   // 1.323.0: op een verse database opent de wizard Aan de slag vanzelf; die test staat apart hieronder, de rest zonder
-  await pg.addInitScript(() => { try { sessionStorage.setItem('rzs-wz-later', '1'); } catch (e) { /* geen opslag */ } });
+  // 1.428.0: Cyber is de standaard; dit rondje test L1nes (de strook met cijfers), Cyber apart hieronder
+  await pg.addInitScript(() => { try { sessionStorage.setItem('rzs-wz-later', '1'); localStorage.setItem('rzmon-layout', 'blox'); } catch (e) { /* geen opslag */ } });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message + (e.stack ? ' @ ' + String(e.stack).split('\n').slice(1, 4).map((s) => s.trim()).join(' < ') : '')));
   pg.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) errs.push('console: ' + m.text()); });
   await pg.goto(BASE + '/?login=1');
@@ -18,6 +19,16 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   console.log('✔ ingelogd, dashboard geladen');
   await pg.waitForSelector('#home .hd-strip .hd-num', { timeout: 60000 });   // 1.134.0: het Dashboard is de startpagina; 1.322.0: in Default de strook met cijfers
   console.log('✔ Dashboard (startpagina) geladen');
+  // 1.428.0: lay-out Cyber: de ringen en de wereldbol staan bovenaan, daarna terug naar L1nes
+  await pg.evaluate(() => setLayout('cyber'));
+  await pg.waitForSelector('#home .cy-rings .cy-donut', { timeout: 60000 });
+  await pg.waitForSelector('#home #cy-globe', { timeout: 60000 });
+  await pg.waitForTimeout(1500);
+  const cyOk = await pg.evaluate(() => document.body.classList.contains('lay-cyber') && document.body.classList.contains('lay-cc') && $('.hm-title').textContent === 'Cyber');
+  if (!cyOk) errs.push('Cyber: body.lay-cyber/lay-cc of de titel ontbreekt');
+  await pg.evaluate(() => setLayout('blox'));
+  await pg.waitForSelector('#home .hd-strip .hd-num', { timeout: 60000 });
+  console.log('✔ Lay-out Cyber (ringen en wereldbol) en terug naar L1nes');
   for (const tab of await pg.$$eval('.main-tabs .tab', (t) => t.filter((x) => x.offsetParent !== null).map((x) => x.dataset.tab))) {   // 1.194.0: alleen zichtbare tabs (mDS is er alleen op een telefoon)
     await pg.click(`.main-tabs .tab[data-tab="${tab}"]`);
     await pg.waitForTimeout(1500);

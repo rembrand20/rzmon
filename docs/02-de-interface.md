@@ -153,8 +153,9 @@ TELEFOON*), de titel met de hoofdschakelaar rechts, de velden naast elkaar en on
 ## Het dashboard
 
 Het **Dashboard** is de pagina waarop RzSense opent: monitoring, beveiliging, kwetsbaarheden en netwerk op één plek,
-onder de titel *Zo staat het ervoor*. Welk dashboard je ziet, hangt af van je lay-out: met *L1nes* (de standaard) het rustige
-dashboard, met *Bloxzz* het live dashboard met tegels (zie [Lay-out](#lay-out)).
+onder de titel *Zo staat het ervoor*. Welk dashboard je ziet, hangt af van je lay-out: met *Cyber* (de standaard) het
+live dashboard met ringen en een draaiende wereldbol, met *Bloxzz* het live dashboard met tegels en met *L1nes* het
+rustige dashboard (zie [Lay-out](#lay-out)).
 
 ### Het rustige dashboard (L1nes)
 
@@ -271,9 +272,25 @@ haal je een kaart weg; in de indeling blijft hij vaag staan, zodat je hem met **
 letters. Uitzetten met **✕ TV-modus uit** rechtsonder of met **Esc**. Dit wordt per apparaat onthouden: de tablet aan de
 muur blijft in TV-modus, je laptop niet.
 
+### Het dashboard van Cyber
+
+De lay-out **Cyber** is Bloxzz met een eigen stijl: elke kaart heeft een rand die van paars naar blauw naar rood
+verloopt, en bovenaan het dashboard staan twee extra kaarten:
+
+- **Status in ringen**: vier ringen voor de servers en de checks (in orde, aandacht, storing, onbekend), de
+  aanvalspogingen (SSH, web en uitgaand, met hoeveel er is tegengehouden) en de kwetsbaarheden (kritiek, hoog, middel,
+  laag). Klik op een ring voor de pagina erachter.
+- **Dreigingen & wereldbol**: links de kritieke en nieuwe incidenten, de IDS- en SSH-blokkades en hoeveel er is
+  tegengehouden; in het midden een draaiende wereldbol met een rode, kloppende stip op elk land waar aanvallen vandaan
+  komen; rechts die landen met hun aandeel.
+
+Daaronder volgen dezelfde kaarten als bij Bloxzz, en met **✎ Indeling** verplaats of verberg je ook de twee nieuwe.
+De bol draait niet als *Beweging* op *Stil* staat of als je apparaat *minder beweging* vraagt, en hij pauzeert als het
+tabblad niet in beeld is. De kleuren volgen Schemer, Licht en Donker.
+
 ### Kaarten indelen op andere pagina's
 
-In de lay-out Bloxzz kun je ook op andere pagina's de kaarten indelen: Monitoring, Meldingen, IDS, Incidenten,
+In de lay-outs Bloxzz en Cyber kun je ook op andere pagina's de kaarten indelen: Monitoring, Meldingen, IDS, Incidenten,
 Kwetsbaarheden, Netwerk, Analyse, de Instellingen, Mijn account en de Agent Manager. Rechtsboven staan **● Live**,
 **✎ Indeling** en **▣ TV-modus**. Met *Indeling*:
 
@@ -885,15 +902,17 @@ De lay-out is hoe de pagina's zijn opgebouwd. Kies hem hier of in het accountmen
 
 | Lay-out | Dashboard | Monitoring |
 |---|---|---|
-| ☰ **L1nes** (standaard) | rustig: één zin, de kerncijfers, *Aandacht nodig* en de servers | servers als rustige rijen |
+| ⬡ **Cyber** (standaard) | live dashboard met ringen, een draaiende wereldbol en de tegels van Bloxzz | tegels met een verlopende rand, met versleepbare kaarten op elke pagina |
+| ☰ **L1nes** | rustig: één zin, de kerncijfers, *Aandacht nodig* en de servers | servers als rustige rijen |
 | ◈ **Bloxzz** | live dashboard met tegels | tegels, met versleepbare kaarten op elke pagina |
 
 Bij **Grootte** kies je *Small* (compact, meer in beeld) of *Large* (meer informatie). Dat geldt per lay-out, apart voor
 je telefoon en je computer.
 
 **L1nes** is de rustigste lay-out: weinig kleur, dunne randen, geen schaduw, en in de zijbalk een licht vlakje achter
-het onderdeel waar je bent. Elk thema werkt met beide lay-outs; Liquid Glass, @S en Neo houden hun eigen stijl. Had je
+het onderdeel waar je bent. Elk thema werkt met elke lay-out; Liquid Glass, @S en Neo houden hun eigen stijl. Had je
 eerder *Default*, *Compact* of de oude *L1nes*, dan heb je nu vanzelf L1nes; had je *CC*, dan heb je Bloxzz.
+Wie nog nooit een lay-out koos, krijgt **Cyber**; een eerder gekozen lay-out blijft gewoon staan.
 
 ### Thema en licht/donker
 
@@ -917,6 +936,9 @@ Bij **Licht/donker** kies je:
   nachts Schemer. RzSense wisselt vanzelf, ook als de pagina openstaat.
 
 *Auto* weet niet hoe laat het donker wordt; wil je Schemer, kies dan *Dagritme*.
+
+Wie nog nooit iets koos bij *Licht/donker*, krijgt **Schemer** (in het Engels *Dusk*). Een eerdere keuze, ook *Auto*,
+blijft staan.
 
 ### Paginabreedte
 
