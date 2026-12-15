@@ -14,6 +14,11 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 - **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
 
+## 1.428.1 – 2026-12-15
+### Opgelost
+- **`rzmon-hb`: No such file or directory** op servers waar de bash-agent is opgeruimd. De link `/usr/local/bin/rzmon-hb` wees naar het script van de bash-agent, dat bij het opruimen weg was; heartbeats van je eigen scripts en cronjobs kwamen daardoor niet meer binnen. De nieuwe Go-agent doet `rzmon-hb` zelf en herstelt de link vanzelf.
+- Nieuwe Go-agent 0.55.0.
+
 ## 1.428.0 – 2026-12-14
 ### Nieuw
 - **⬡ Lay-out Cyber**, naast L1nes en Bloxzz (accountmenu of *Mijn account → Weergave*). Cyber werkt zoals Bloxzz (kaarten, indeling per pagina, TV-modus) met een eigen stijl: elke kaart heeft een rand die van paars via blauw naar rood verloopt, en in de zijbalk licht het onderdeel waar je bent op.

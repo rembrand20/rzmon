@@ -17,7 +17,8 @@ package main
 //     (rzsense-fallback): er is geen bash-agent meer om op terug te vallen.
 //
 // Blijft staan: /var/cache/rzmon-agent (de stand die de Go-agent ook gebruikt: logins, updates, IDS) en rzmon-hb met zijn
-// wachtrij (/var/spool/rzmon-agent), want die gebruiken je eigen scripts.
+// wachtrij (/var/spool/rzmon-agent), want die gebruiken je eigen scripts. 0.55.0: rzmon-hb was een link naar het script
+// van de bash-agent; hij wijst nu naar rzsense, dat rzmon-hb zelf afhandelt (hb_linux.go).
 //
 // Gaat er iets mis vóór stap 3, dan verandert er niets aan de bash-agent: de eigen instellingen gaan weer weg.
 
@@ -143,9 +144,13 @@ func cleanupBash() (string, error) {
 		gone = append(gone, keyDir)
 	}
 	_ = systemctlDo("daemon-reload")
+	relinked := hbRelink(setupBin) // 0.55.0: rzmon-hb wees naar het script dat net weg is
 	writeState("mode", "active")
 	dropState("bash.watch")
 	msg := fmt.Sprintf("bash-agent opgeruimd: %d bestanden weg, instellingen in %s, reservekopie %s", len(gone), own, backup)
+	if relinked != "" {
+		msg += "; " + relinked
+	}
 	writeState("cleanup.last", time.Now().Format("2006-01-02 15:04:05")+" ✔ "+msg)
 	return msg, nil
 }

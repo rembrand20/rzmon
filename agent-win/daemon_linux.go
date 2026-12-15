@@ -436,6 +436,9 @@ func cmdDaemon() int {
 	if active, _ := systemctlActive(shadowTimer); active {
 		_, _ = run(30*time.Second, "systemctl", "disable", "--now", shadowTimer)
 	}
+	if m := hbRelink(setupBin); m != "" { // 0.55.0: een kapotte rzmon-hb (na het opruimen van de bash-agent) herstellen
+		logf("rzmon-hb: %s", m)
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
 	host, _ := os.Hostname()

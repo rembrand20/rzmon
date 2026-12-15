@@ -457,6 +457,10 @@ rzmon-hb backup-db fail "schijf vol"     # mislukt, met reden
 In een cronjob gebruik je het volledige pad `/usr/local/bin/rzmon-hb`, want cron kent `/usr/local/bin` vaak niet. Klopt
 de naam niet, dan staat in het logboek van de agent *RzSense heeft geen heartbeat-check met de naam …*.
 
+Met de Go-agent (`rzsense`) werkt `rzmon-hb` hetzelfde: het is dan een link naar `/usr/local/bin/rzsense`, en
+`rzsense hb backup-db ok` doet hetzelfde. Ruimt RzSense de bash-agent op, dan wijst `rzmon-hb` vanzelf naar `rzsense`;
+was hij al kapot (*No such file or directory*), dan herstelt de Go-agent hem zodra hij opnieuw start.
+
 Op **TrueNAS** staat `rzmon-hb` niet in `/usr/local/bin` (dat verdwijnt bij een update). Gebruik daar:
 
 ```bash

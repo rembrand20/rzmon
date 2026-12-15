@@ -29,6 +29,9 @@ import (
 
 // cliLinux: op Linux handelt dit alle opdrachten af (geeft altijd true)
 func cliLinux(args []string) bool {
+	if isHbCall(args) { // 0.55.0: gestart als rzmon-hb (scripts en cronjobs, ook zonder root)
+		os.Exit(cmdHb(args[1:]))
+	}
 	if os.Getenv("RZSENSE_DATA") == "" {
 		os.Setenv("RZSENSE_DATA", "/var/lib/rzsense")
 	}
@@ -52,6 +55,8 @@ func cliLinux(args []string) bool {
 	switch cmd {
 	case "version", "--version", "-v":
 		fmt.Println("rzsense " + Version)
+	case "hb": // 0.55.0: rzsense hb NAAM [ok|start|fail] [bericht] [--value GETAL], hetzelfde als rzmon-hb
+		os.Exit(cmdHb(rest))
 	case "collect":
 		b, _ := json.MarshalIndent(coreCollect(2*time.Second), "", "  ")
 		fmt.Println(string(b))
