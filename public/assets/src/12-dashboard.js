@@ -78,7 +78,7 @@ function renderStandby() {
   const vers = r.other_version && r.other_version !== r.version ? `${r.version} / ${r.other_version}` : r.version;
   box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Active en Standby')}</b>
       <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
-      <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
+      <span class="lp-sp"></span><a class="btn small-btn need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
     <div class="rs-pair">${hNode}<div class="rs-link" aria-hidden="true"><span class="rs-flow"></span><small>${esc(L('kopie {t}', { t: when(r.snap_at) }))}</small></div>${rNode}</div>
     <div class="rs-stats">${stat(L('Laatste kopie'), when(r.snap_at))}${stat(L('Volledige kopie'), when(r.full_at))}
       ${stat(L('Versie'), vers, r.other_version && r.other_version !== r.version)}
@@ -258,7 +258,7 @@ const ccTime = (at) => { const t = new Date(String(at).replace(' ', 'T')); retur
   ? t.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : t.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + t.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }); };
 const ccCard = (key, inner, cls = '') => `<section class="cc-card ${cls}" aria-label="${esc((CC_W.find((w) => w[0] === key) || [0, 0, () => key])[2]())}">${inner}</section>`;
 const ccHead = (title, right = '') => `<div class="cc-h"><span class="cc-hl">${esc(title)}</span>${right}</div>`;
-const ccGo = (go, label) => `<button type="button" class="cc-link" data-hm-go="${esc(go)}">${esc(label)} →</button>`;
+const ccGo = (go, label) => `<button type="button" class="btn small-btn" data-hm-go="${esc(go)}">${esc(label)} →</button>`;
 
 /** 1.157.2: live-lampje zoals op Monitoring: ● Live · laatste check … (lampje grijs als de live-verbinding wegvalt) */
 function livePill() {
@@ -421,14 +421,14 @@ function ccToppers(d, c) {
   const blk = (x, title) => (x ? `<div class="cc-card cc-top crit">${ccHead(title)}${ip(x)}
       <span class="cc-mu small">${esc(L('{n} pogingen tegengehouden', { n: hmNum(x.hits) }))}${x.users.length ? ' · ' + esc(x.users.join(', ')) : x.reason ? ' · ' + esc(x.reason) : ''}</span>
       <span class="small"><span class="cc-ok">⛔ ${esc(L('geblokkeerd op {list} sinds {t}', { list: x.on.join(', '), t: ccTime(x.at) }))}</span>${x.not_on.length ? ` · <span class="cc-wa">${esc(L('nog niet op {list}', { list: x.not_on.join(', ') }))}</span>` : ''}</span>
-      ${x.not_on.length && isAdmin() ? `<button type="button" class="cc-link" data-hm-go="block:${esc(x.ip)}">${esc(L('Overal blokkeren'))} →</button>` : ''}</div>`
+      ${x.not_on.length && isAdmin() ? `<button type="button" class="btn small-btn" data-hm-go="block:${esc(x.ip)}">${esc(L('Overal blokkeren'))} →</button>` : ''}</div>`
     : `<div class="cc-card cc-top">${ccHead(title)}<span class="cc-mu small">${esc(L('Geen actieve blokkade'))}</span></div>`);
   const a = t.attacker, h = t.host, cs = t.countries || [];
   return `<div class="cc-tops">
     ${blk(t.ssh_block, L('Top SSH-blokkade'))}${blk(t.ids_block, L('Top IDS-blokkade'))}
     ${a ? `<div class="cc-card cc-top ${a.blocked ? '' : 'warn'}">${ccHead(L('Grootste aanvaller'))}${ip(a)}<span class="cc-mu small">${esc(a.title)}</span>
       <span class="small">${a.blocked ? `<span class="cc-ok">⛔ ${esc(L('geblokkeerd'))}</span>` : `<span class="cc-wa">● ${esc(L('nog niet geblokkeerd'))}</span>`} · ${esc(L('{n} pogingen', { n: hmNum(a.hits) }))}${a.hosts > 1 ? ' · ' + esc(L('{n} servers', { n: a.hosts })) : ''}</span>
-      ${!a.blocked && isAdmin() && a.cc !== 'LAN' ? `<button type="button" class="cc-link" data-hm-go="block:${esc(a.ip)}">${esc(L('Blokkeren'))} →</button>` : ''}</div>`
+      ${!a.blocked && isAdmin() && a.cc !== 'LAN' ? `<button type="button" class="btn small-btn" data-hm-go="block:${esc(a.ip)}">${esc(L('Blokkeren'))} →</button>` : ''}</div>`
       : `<div class="cc-card cc-top">${ccHead(L('Grootste aanvaller'))}<span class="cc-mu small">${esc(L('Geen aanvallen in deze periode.'))}</span></div>`}
     ${h ? `<button type="button" class="cc-card cc-top" data-hm-go="ids/map">${ccHead(L('Meest aangevallen'))}<b class="cc-name">${esc(h.name)}</b>
       <span class="cc-mu small">${esc(L('{n} pogingen · {i} bronnen', { n: hmNum(h.hits), i: h.ips }))}${h.svc.length ? ' · ' + esc(h.svc.slice(0, 3).join(', ')) : ''}</span>

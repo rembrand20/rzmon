@@ -92,7 +92,7 @@ function shDetail(x) {
         <line x1="${X0}" x2="${W - 8}" y1="${yT(x.crit).toFixed(1)}" y2="${yT(x.crit).toFixed(1)}" class="sh-crit"></line>
         <line x1="${X0}" x2="${W - 8}" y1="${yT(x.warn).toFixed(1)}" y2="${yT(x.warn).toFixed(1)}" class="sh-warn"></line>
         <polyline class="sh-tline" points="${tline}"></polyline></svg></figure>` : ''}
-    <p class="small"><a href="#" data-sh-check="${x.id}">${L('Check openen')} →</a></p></div>`;
+    <p class="small"><a class="btn small-btn" href="#" data-sh-check="${x.id}">${L('Check openen')} →</a></p></div>`;
 }
 
 /** Shelly's op het netwerk zoeken en toevoegen */

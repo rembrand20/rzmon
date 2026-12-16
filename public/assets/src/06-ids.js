@@ -147,7 +147,7 @@ function idsSelBar() {
   bar.innerHTML = `<b>${L('{n} gekozen', { n: IDS_SEL.size })}</b>
     <button type="button" class="btn small-btn primary" data-ids="handle" data-many="${ids}">✔ ${L('Afhandelen')}</button>
     <button type="button" class="btn small-btn" data-ids="normal" data-many="${ids}" title="${esc(L('Afhandelen en dit voortaan niet meer melden'))}">${L('Dit is normaal')}</button>
-    <button type="button" class="linkbtn" data-ids-sel-clear>${L('Keuze wissen')}</button>`;
+    <button type="button" class="btn small-btn" data-ids-sel-clear>${L('Keuze wissen')}</button>`;
 }
 document.addEventListener('change', (e) => {
   const c = e.target.closest && e.target.closest('#ids-incidents .ids-sel');
@@ -871,7 +871,7 @@ function actChips(p) {
 function explainHtml(x) {
   return `<table class="kv-table small explain"><tbody>
     ${x.outcome ? `<tr><th>${L('Status')}</th><td>${outcomePill(x.outcome)}${x.outcome.warn ? `<div class="small warn-txt">⚠️ ${esc(x.outcome.warn)}</div>` : ''}</td></tr>` : ''}
-    ${x.why ? `<tr><th>${L('Waarom')}</th><td>${esc(x.why)}${x.card ? ` <a href="#settings/prot" class="small" data-goto="settings/prot" data-prot-card="${esc(x.card.id)}">🛡️ ${esc(x.card.title)}</a>` : ''}</td></tr>` : ''}
+    ${x.why ? `<tr><th>${L('Waarom')}</th><td>${esc(x.why)}${x.card ? ` <a href="#settings/prot" class="btn small-btn" data-goto="settings/prot" data-prot-card="${esc(x.card.id)}">🛡️ ${esc(x.card.title)}</a>` : ''}</td></tr>` : ''}
     ${x.trigger ? `<tr><th>${L('Trigger')}</th><td>${esc(x.trigger)}</td></tr>` : ''}
     <tr><th>${L('Actie')}</th><td>${x.actions.map((a) => `<div class="act-line ${a.ok === true ? 'ok' : a.ok === false ? 'bad' : ''}">${a.icon} ${esc(a.text)}${a.ok === true ? ' ✔' : a.ok === false ? ' ✘' : ''}</div>`).join('')}</td></tr>
   </tbody></table>`;
@@ -886,9 +886,9 @@ function renderProt() {
   const block = d.mode === 'block';
   if ($('#it-n-prot')) $('#it-n-prot').textContent = d.attention || '';
   withMorph(() => {
-    $('#prot-mode').innerHTML = !d.enabled ? `<div class="prot-mode off">⚠️ ${L('Het IDS staat uit: er wordt niets bewaakt.')} <a href="#settings/ids" data-goto="settings/ids">${L('Aanzetten')}</a></div>`
+    $('#prot-mode').innerHTML = !d.enabled ? `<div class="prot-mode off">⚠️ ${L('Het IDS staat uit: er wordt niets bewaakt.')} <a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('Aanzetten')}</a></div>`
       : `<div class="prot-mode ${block ? 'block' : 'learn'}">${block ? '⛔ ' + L('Modus Blokkeren: RzSense voert de acties hieronder zelf uit.') : '🎓 ' + L('Modus Leren: alles wordt alleen gemeld, RzSense grijpt nergens in.')}
-        <a href="#settings/ids" data-goto="settings/ids" class="need-admin">${block ? L('Naar Leren') : L('Overschakelen naar Blokkeren')}</a>
+        <a href="#settings/ids" data-goto="settings/ids" class="btn small-btn need-admin">${block ? L('Naar Leren') : L('Overschakelen naar Blokkeren')}</a>
         <br><span class="small muted">${L('{on} van {n} onderdelen aan', { on: d.on, n: d.total })}${d.attention ? ` · <span class="warn-txt">${L('{n} aandachtspunt(en)', { n: d.attention })}</span>` : ''}</span></div>`;
     $('#prot-cards').innerHTML = Object.entries(d.groups).map(([g, [icon, name]]) => `<h3 class="set-sub">${icon} ${esc(name)}</h3><div class="prot-grid">
       ${d.cards.filter((c) => c.g === g).map((c) => `<div class="prot-card ${c.toggle && !c.toggle.on ? 'off' : ''}" data-key="${esc(c.id)}" id="prot-${esc(c.id)}">
@@ -1285,7 +1285,7 @@ function renderIdsPass(d) {
     <ul class="ids-pass-l">${shown.map(([i, k]) => `<li>${outcomePill(outcomeOf(i, d.prot || {}) || { k }, true)}
       <button type="button" class="linklike" data-inc="${i.id}">${esc(i.title)}</button>
       <span class="muted small">${esc(i.host_name)}${i.ip ? ` · <code>${esc(i.ip)}</code>` : ''} · ${esc(ago(i.created_at))}</span></li>`).join('')}</ul>
-    ${s.pass.length > 3 ? `<button type="button" class="linkbtn small" data-ids-pass-all>${idsPassAll ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: n0(Math.min(20, s.pass.length)) })}</button>` : ''}
+    ${s.pass.length > 3 ? `<button type="button" class="btn small-btn" data-ids-pass-all>${idsPassAll ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: n0(Math.min(20, s.pass.length)) })}</button>` : ''}
     <p class="ids-pass-a small">💡 ${esc(advice)}</p>`;
 }
 function renderIdsChart() {
@@ -1357,7 +1357,7 @@ function idsWeekSvg(h) {
   const bars = days.map(([day, xs, c], k) => `<rect class="${c ? 'c' : xs.length ? 'w' : 'z'}" x="${k * 14 + 1}" y="${xs.length ? 26 - Math.max(3, xs.length / max * 24) : 24}" width="11" height="${xs.length ? Math.max(3, xs.length / max * 24) : 2}" rx="2"><title>${esc(day)}: ${xs.length}</title></rect>`).join('');
   return `<svg class="ic-spark" viewBox="0 0 98 26" role="img" aria-label="${esc(L('Incidenten per dag, 7 dagen'))}">${bars}</svg>`;
 }
-const idsRebase = (h) => (h.baseline_until ? ` <button type="button" class="linkbtn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : '');
+const idsRebase = (h) => (h.baseline_until ? ` <button type="button" class="btn small-btn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : '');
 /** 1.165.0 CC en Blox (B): wat nu aandacht vraagt, in gewone zinnen, met een knop */
 function idsTodo(d) {
   const items = [];
@@ -1410,7 +1410,7 @@ function renderIds() {
   const sc = $('#ids-srvchips');
   sc.hidden = busyHosts.length < 1;
   sc.innerHTML = busyHosts.length ? `<span class="out-lbl">${esc(L('Servers'))}</span>` + busyHosts.map((h) => `<button type="button" class="dchip ${+idsHost === +h.id ? 'on' : ''}" data-ihost="${h.id}" title="${esc(L('Alleen de incidenten van {s}', { s: h.name }))}">🖥️ ${esc(h.name)}${h.open[2] ? ` <b class="danger-txt">🔴 ${h.open[2]}</b>` : ''}${h.open[1] ? ` <b class="warn-txt">🟠 ${h.open[1]}</b>` : ''}</button>`).join('')
-    + (idsHost ? ` <button type="button" class="linkbtn" data-ihost="0">✕ ${esc(L('alle servers'))}</button>` : '') : '';
+    + (idsHost ? ` <button type="button" class="btn small-btn" data-ihost="0">✕ ${esc(L('alle servers'))}</button>` : '') : '';
   const lastRep = d.hosts.map((h) => h.last_report).filter(Boolean).sort().pop();
   $('#ids-last').textContent = lastRep ? L('IDS-rapport {ago}', { ago: ago(lastRep) }) : '';
   // Kerncijfers
@@ -1427,8 +1427,8 @@ function renderIds() {
   $('#ids-kpis').innerHTML = `
     ${modern ? idsScoreTile(d, open, o2) : `<div class="kpi kpi-main ${!d.enabled ? 'warn' : ''}"><div class="kpi-txt"><div class="kpi-lbl">${L('Modus')}</div>
       ${d.enabled ? `<div class="ids-mode"><span class="${d.mode !== 'block' ? 'on' : ''}">🎓 ${L('Leren')}</span><span class="${d.mode === 'block' ? 'on bad' : ''}">⛔ ${L('Blokkeren')}</span></div>
-        <div class="kpi-sub">${d.mode === 'block' ? L('brute force wordt gemeld én geblokkeerd') : L('alles wordt gemeld, er wordt niets geblokkeerd')} · <a href="#settings/ids" data-goto="settings/ids">${L('instellingen')}</a></div>`
-        : `<div class="kpi-state">${L('IDS staat uit')}</div><div class="kpi-sub"><a href="#settings/ids" data-goto="settings/ids">${L('aanzetten')}</a></div>`}</div></div>`}
+        <div class="kpi-sub">${d.mode === 'block' ? L('brute force wordt gemeld én geblokkeerd') : L('alles wordt gemeld, er wordt niets geblokkeerd')} · <a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('instellingen')}</a></div>`
+        : `<div class="kpi-state">${L('IDS staat uit')}</div><div class="kpi-sub"><a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('aanzetten')}</a></div>`}</div></div>`}
     <div class="kpi ${missing && d.enabled ? 'warn' : ''}"><div class="kpi-lbl">${L('Servers bewaakt')}</div><div class="kpi-val">${watched.length}<small>/${real.length}</small></div>
       <div class="kpi-sub">${missing && d.enabled ? L('{name}: nog geen IDS-rapport', { name: esc(missing.name) }) : real.length ? L('allemaal') : L('nog geen servers met agent')}</div></div>
     <div class="kpi ${o2 ? 'bad' : open.length ? 'warn' : ''}"><div class="kpi-lbl">${L('Open incidenten')}</div><div class="kpi-val">${open.length}</div>
@@ -1451,7 +1451,7 @@ function renderIds() {
     const sec = idsSecChip(h);
     return `<div class="srv-row"><span class="ok-ic">🖥️</span>
       <span class="ok-nm"><strong>${esc(h.name)}</strong><small>${h.last_report ? L('IDS-rapport {ago}', { ago: ago(h.last_report) }) : d.enabled ? L('nog geen IDS-rapport (agent 1.35.0+)') : ''}</small></span>
-      <span class="srv-st small">${sec} ${st}${h.baseline_until ? ` <button type="button" class="linkbtn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : ''}</span>
+      <span class="srv-st small">${sec} ${st}${h.baseline_until ? ` <button type="button" class="btn small-btn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : ''}</span>
       <span class="srv-n">${n ? `<b class="${h.open[2] ? 'danger-txt' : 'warn-txt'}">● ${L('{n} open', { n })}</b>` : `<b class="good-txt">● ${L('geen incidenten')}</b>`}</span></div>`;
   };
   const busy = (h) => !h.ha && (h.open[1] + h.open[2] > 0 || !!h.iso);
@@ -1590,7 +1590,7 @@ async function hostSecDialog(hostId) {
       ${xpHtml(L('Zet het account op slot en stopt al zijn processen.'), L('Het account op deze server gaat op slot (geen wachtwoord, geen SSH-sleutel) en al zijn processen worden gestopt, bijvoorbeeld als een gebruiker is overgenomen. Root kan niet.'))}
       <div class="inline-row"><input id="ul-name" placeholder="${esc(L('gebruikersnaam'))}" class="mono" autocomplete="off"> <button type="button" class="btn danger" data-ulock>🔒 ${L('Vergrendelen')}</button></div>
       ${locks.length ? `<ul class="small">${locks.map((u) => `<li><code>${esc(u.username)}</code> · ${L('door {by}', { by: esc(u.created_by || '?') })} · ${u.done_at ? esc(u.result || '') : L('wacht op de agent')}
-        <button type="button" class="linkbtn" data-uunlock="${esc(u.username)}">${L('vrijgeven')}</button></li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn small-btn" data-uunlock="${esc(u.username)}">${L('vrijgeven')}</button></li>`).join('')}</ul>` : ''}
       </div>`,
     buttons: [{ label: L('Sluiten'), onClick: () => $('#modal').close() }],
   });
@@ -1877,7 +1877,7 @@ function renderAttackMap() {
   box.innerHTML = html.join('');
 }
 const afEmpty = (filtered) => `<div class="card am-empty">${amSvg('stop', 'am-ic big')}<div><b>${L('Geen aanvallen in deze periode')}</b>
-  <p class="muted small">${filtered ? L('Met deze filters is er niets te zien.') + ` <a href="#" data-am-clear>${L('Filters wissen')}</a>` : L('Er zijn geen incidenten met een IP-adres; zodra iemand je servers aanvalt, zie je het hier.')}</p></div></div>`;
+  <p class="muted small">${filtered ? L('Met deze filters is er niets te zien.') + ` <a class="btn small-btn" href="#" data-am-clear>${L('Filters wissen')}</a>` : L('Er zijn geen incidenten met een IP-adres; zodra iemand je servers aanvalt, zie je het hier.')}</p></div></div>`;
 
 /** 1.153.0: hoeveel beweging (instelling af_motion: 0 = stil, 1 = rustig, 2 = vol); "minder beweging" van het apparaat telt als stil */
 function afMotion(d) {
@@ -2496,7 +2496,7 @@ async function amDetail(ip) {
       <div class="seg af-ptabs" role="tablist">${[['ov', L('Overzicht')], ['ev', L('Gebeurtenissen') + ` (${d.rows.length}${d.truncated ? '+' : ''})`], ['tl', L('Tijdlijn van het IP')], ['ip', L('Over het IP-adres')]]
         .map(([k, l], n) => `<button type="button" class="seg-btn ${n ? '' : 'active'}" data-ptab="${k}" role="tab">${esc(l)}</button>`).join('')}</div>
       <div data-ppane="ov">${bands}<div class="af-2col">${afChart(d)}${afExplain(d.explain)}</div>
-        ${d.rows.length ? `<h3>${L('Laatste gebeurtenissen')}</h3>${afEventsTable(d.rows, 6)}${d.rows.length > 6 ? `<button type="button" class="linkbtn" data-ptab-go="ev">${L('Alle {n} gebeurtenissen', { n: d.rows.length })}</button>` : ''}` : ''}
+        ${d.rows.length ? `<h3>${L('Laatste gebeurtenissen')}</h3>${afEventsTable(d.rows, 6)}${d.rows.length > 6 ? `<button type="button" class="btn small-btn" data-ptab-go="ev">${L('Alle {n} gebeurtenissen', { n: d.rows.length })}</button>` : ''}` : ''}
         ${afBlockBox(d)}
         ${d.incidents.length ? `<h3>${L('Meldingen')}</h3><ul class="af-incs">${d.incidents.map((i) => `<li><button type="button" class="linkbtn" data-am-inc="${i.id}">${esc(i.title)}</button>
           <span class="muted small">${esc(i.host)} · ${esc(fmtDateTime(i.last))}${i.hits > 1 ? ' · ' + i.hits + '×' : ''} · ${i.observed ? L('waargenomen') : L('afgeleid')}${i.status !== 'open' ? ' · ✔' : ''}</span></li>`).join('')}</ul>` : ''}</div>
@@ -2640,7 +2640,7 @@ async function fillIpInfo(box, ip, fresh = false) {
       d.events ? L('{n} gebeurtenissen sinds {t}', { n: d.events, t: esc(fmtDateTime(d.first)) }) : L('nog niet eerder gezien'), d.hosts.length ? L('servers: {list}', { list: esc(d.hosts.join(', ')) }) : ''].filter(Boolean).join(' · ')],
   ].filter(([, v]) => v !== '');
   box.innerHTML = `<table class="kv-table small">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>
-    <p class="muted small">${d.cached_at ? L('Opgezocht {t}', { t: esc(fmtDateTime(d.cached_at)) }) + ' · ' : ''}<button type="button" class="linkbtn need-admin" data-ip-fresh>${L('opnieuw opzoeken')}</button></p>`;
+    <p class="muted small">${d.cached_at ? L('Opgezocht {t}', { t: esc(fmtDateTime(d.cached_at)) }) + ' · ' : ''}<button type="button" class="btn small-btn need-admin" data-ip-fresh>${L('opnieuw opzoeken')}</button></p>`;
   const fb = $('[data-ip-fresh]', box);
   if (fb) fb.onclick = () => fillIpInfo(box, ip, true);
 }
@@ -2944,7 +2944,7 @@ function idsRow(i, group = null, nav = null) {
       <small>${esc(i.detail)}${i.ip ? ` · IP <code>${esc(i.ip)}</code>${ccTag(i.cc)}` : ''}${done ? ` · ✔ ${L('afgehandeld door {who}', { who: esc(i.handled_by || '?') })}` : ''}</small></span>
     <span class="m-sv">${esc(i.host_name)}</span>
     <span class="m-t" title="${esc(i.created_at)}">${esc(i.created_at.slice(11, 16))}</span>
-    <span class="ids-actions need-admin">${done ? `<button type="button" class="linkbtn" data-ids="reopen" data-id="${i.id}">↺ ${L('heropenen')}</button>`
+    <span class="ids-actions need-admin">${done ? `<button type="button" class="btn small-btn" data-ids="reopen" data-id="${i.id}">↺ ${L('heropenen')}</button>`
       : many ? `<button type="button" class="btn small-btn" data-ids="handle" data-many="${many}" title="${esc(L('Alle {n} afhandelen', { n: many.split(',').length }))}">${okLabel} (${many.split(',').length})</button>`
       : `<button type="button" class="btn small-btn" data-ids="handle" data-id="${i.id}">${okLabel}</button>
          ${release || `<button type="button" class="btn small-btn" data-ids="normal" data-id="${i.id}" title="${normal[1]}">${normal[0]}</button>`}`}
@@ -3039,7 +3039,7 @@ function sortAlerts(list) {
 function alertBlock(a) {
   if (!a.ip || !isAdmin() || !(a.kind === 'sec' || (a.detail || '').includes('"loginfail"'))) return '';
   return a.blocked ? ` <span class="muted small" title="${esc(a.ip)}">⛔ ${L('geblokkeerd')}</span>`
-    : !isIpAddr(a.ip) ? '' : ` <button type="button" class="linkbtn" data-block-ip="${esc(a.ip)}" title="${esc(L('{ip} blokkeren', { ip: a.ip }))}">⛔ ${L('blokkeren')}</button>`;
+    : !isIpAddr(a.ip) ? '' : ` <button type="button" class="btn small-btn" data-block-ip="${esc(a.ip)}" title="${esc(L('{ip} blokkeren', { ip: a.ip }))}">⛔ ${L('blokkeren')}</button>`;
 }
 
 const alertBundles = new Set();   // uitgeklapte bundels
@@ -3127,9 +3127,9 @@ function renderAlertTop(d) {
       <div class="kpi-sub">${L('gisteren {n}', { n: nY })}${diff !== null && diff !== 0 ? ` · <b class="${diff > 0 ? 'danger-txt' : 'good-txt'}">${diff > 0 ? '+' : ''}${diff}%</b>` : ''}</div></div>
       ${hours.length > 1 ? `<svg class="kpi-spark kpi-spark-big" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${path}L100,26L0,26Z" fill="var(--primary)" opacity=".14"/><path d="${path}" fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` : ''}</div>
     <div class="kpi ${open ? 'bad' : ''}"><div class="kpi-lbl">${L('Nu open')}</div><div class="kpi-val">${open}</div>
-      <div class="kpi-sub">${open ? L('storingen') + ' · ' : ''}<button type="button" class="linkbtn" data-go="dashboard">${L('naar het dashboard')}</button></div></div>
+      <div class="kpi-sub">${open ? L('storingen') + ' · ' : ''}<button type="button" class="btn small-btn" data-go="dashboard">${L('naar het dashboard')}</button></div></div>
     <div class="kpi ${failed.length ? 'bad' : ''}"><div class="kpi-lbl">${L('Niet verzonden 24 u')}</div><div class="kpi-val">${failed.length}</div>
-      <div class="kpi-sub" title="${esc(topReason ? topReason[0] : '')}">${topReason ? esc(topReason[0]) : L('alles verzonden')}${failed.length && isAdmin() ? ` · <button type="button" class="linkbtn" data-go="settings/channels">${L('kanalen')}</button>` : ''}</div></div>
+      <div class="kpi-sub" title="${esc(topReason ? topReason[0] : '')}">${topReason ? esc(topReason[0]) : L('alles verzonden')}${failed.length && isAdmin() ? ` · <button type="button" class="btn small-btn" data-go="settings/channels">${L('kanalen')}</button>` : ''}</div></div>
     <div class="kpi"><div class="kpi-lbl">${L('Drukste server 24 u')}</div><div class="kpi-val kpi-val-txt">${busy ? esc(busy[0]) : '–'}</div>
       <div class="kpi-sub">${busy ? (busy[1] === 1 ? L('1 melding') : L('{n} meldingen', { n: busy[1] })) : L('geen meldingen')}</div></div>
     <div class="kpi"><div class="kpi-lbl">${L('Laatste melding')}</div><div class="kpi-val kpi-val-txt">${lastA ? esc(lastA.created_at.startsWith(d.today) ? lastA.created_at.slice(11, 16) : fmtDateTime(lastA.created_at)) : '–'}</div>

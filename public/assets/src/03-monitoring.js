@@ -2390,9 +2390,48 @@ function savedFlag(el, ok, why) {
   f.textContent = ok ? '✔ ' + L('opgeslagen') : '✘ ' + L('niet opgeslagen');
   f.title = why || '';
   f.classList.toggle('bad', !ok);
-  f.classList.remove('fade'); void f.offsetWidth; f.classList.add('show');
+  f.classList.remove('fade', 'kept'); void f.offsetWidth; f.classList.add('show');
   clearTimeout(f._t);
-  if (ok) f._t = setTimeout(() => f.classList.add('fade'), 2200);
+  if (ok) f._t = setTimeout(() => { f.textContent = '✔'; f.title = L('opgeslagen'); f.classList.add('kept'); }, 2200);   // 1.429.0: het vinkje blijft staan
+}
+
+/**
+ * 1.429.0: velden die zichzelf opslaan, overal in RzSense. Schakelaars en keuzelijsten meteen, tekst- en getalvelden zodra
+ * je ze verlaat of op Enter drukt; alleen als de waarde echt anders is. Daarna ✔ (of ✘ met de reden) naast het veld.
+ * save(el) doet de aanroep naar de server (en gooit bij een fout). Wachtwoorden, bestanden en [data-no-auto] slaan
+ * nooit vanzelf op. Mag vaker aangeroepen worden op hetzelfde vak (na opnieuw opbouwen): de laatste save geldt.
+ */
+const autoIsBox = (el) => el.type === 'checkbox' || el.type === 'radio';
+const autoVal = (el) => (autoIsBox(el) ? String(el.checked) : el.value);
+const autoDef = (el) => (autoIsBox(el) ? String(el.defaultChecked) : el.tagName === 'SELECT' ? (([...el.options].find((o) => o.defaultSelected) || el.options[0] || {}).value ?? '') : el.defaultValue);
+function autoKeep(el) {
+  if (autoIsBox(el)) el.defaultChecked = el.checked;
+  else if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.defaultSelected = o.selected; });
+  else el.defaultValue = el.value;
+}
+function autoSave(box, save) {
+  if (!box) return;
+  box._autoSave = save;
+  if (box._autoWired) return;
+  box._autoWired = true;
+  const field = (t) => t && t.matches && t.matches('input, select, textarea') && !t.matches('[type=password], [type=file], [type=button], [type=submit], [data-no-auto], [data-no-auto] *');
+  const run = async (el) => {
+    if (!field(el) || autoVal(el) === autoDef(el) || el.dataset.autoBusy) return;
+    if (el.checkValidity && !el.checkValidity()) { savedFlag(el, false, el.validationMessage); return; }
+    el.dataset.autoBusy = '1';
+    try {
+      if (await box._autoSave(el) === false) return;   // niets opgeslagen (bv. eerst bevestigen)
+      autoKeep(el);
+      savedFlag(el, true);
+    } catch (ex) {
+      savedFlag(el, false, ex.message);
+      toast(ex.message, 'err');
+    } finally { delete el.dataset.autoBusy; }
+  };
+  box.addEventListener('change', (e) => run(e.target));
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && field(e.target) && e.target.tagName === 'INPUT' && !autoIsBox(e.target)) { e.preventDefault(); run(e.target); }
+  });
 }
 
 function setAutosaveState(st, why) {

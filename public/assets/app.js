@@ -637,7 +637,7 @@ function fxRender(page) {
   if (s.period) chips.push(['period', '', `${L('Periode')}: ${fxPeriodLabel(s)}`]);
   def.fields.forEach((f) => (s[f.k] || []).forEach((v) => chips.push([f.k, v, `${f.label()}: ${f.fmt ? f.fmt(v) : v}`])));
   $('.fx-chips', wrap).innerHTML = chips.length ? chips.map(([k, v, l]) => `<button type="button" class="fx-chip" data-fx-del="${esc(k)}" data-v="${esc(v)}" title="${esc(L('Filter weghalen'))}">${esc(l)} <span aria-hidden="true">✕</span></button>`).join('')
-    + `<button type="button" class="linkbtn" data-fx-clear>${L('Alles wissen')}</button>` : '';
+    + `<button type="button" class="btn small-btn" data-fx-clear>${L('Alles wissen')}</button>` : '';
   const panel = $('.fx-panel', wrap);
   if (fxPanelOpen === page) fxPanel(page, panel); else panel.hidden = true;
 }
@@ -4694,9 +4694,48 @@ function savedFlag(el, ok, why) {
   f.textContent = ok ? '✔ ' + L('opgeslagen') : '✘ ' + L('niet opgeslagen');
   f.title = why || '';
   f.classList.toggle('bad', !ok);
-  f.classList.remove('fade'); void f.offsetWidth; f.classList.add('show');
+  f.classList.remove('fade', 'kept'); void f.offsetWidth; f.classList.add('show');
   clearTimeout(f._t);
-  if (ok) f._t = setTimeout(() => f.classList.add('fade'), 2200);
+  if (ok) f._t = setTimeout(() => { f.textContent = '✔'; f.title = L('opgeslagen'); f.classList.add('kept'); }, 2200);   // 1.429.0: het vinkje blijft staan
+}
+
+/**
+ * 1.429.0: velden die zichzelf opslaan, overal in RzSense. Schakelaars en keuzelijsten meteen, tekst- en getalvelden zodra
+ * je ze verlaat of op Enter drukt; alleen als de waarde echt anders is. Daarna ✔ (of ✘ met de reden) naast het veld.
+ * save(el) doet de aanroep naar de server (en gooit bij een fout). Wachtwoorden, bestanden en [data-no-auto] slaan
+ * nooit vanzelf op. Mag vaker aangeroepen worden op hetzelfde vak (na opnieuw opbouwen): de laatste save geldt.
+ */
+const autoIsBox = (el) => el.type === 'checkbox' || el.type === 'radio';
+const autoVal = (el) => (autoIsBox(el) ? String(el.checked) : el.value);
+const autoDef = (el) => (autoIsBox(el) ? String(el.defaultChecked) : el.tagName === 'SELECT' ? (([...el.options].find((o) => o.defaultSelected) || el.options[0] || {}).value ?? '') : el.defaultValue);
+function autoKeep(el) {
+  if (autoIsBox(el)) el.defaultChecked = el.checked;
+  else if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.defaultSelected = o.selected; });
+  else el.defaultValue = el.value;
+}
+function autoSave(box, save) {
+  if (!box) return;
+  box._autoSave = save;
+  if (box._autoWired) return;
+  box._autoWired = true;
+  const field = (t) => t && t.matches && t.matches('input, select, textarea') && !t.matches('[type=password], [type=file], [type=button], [type=submit], [data-no-auto], [data-no-auto] *');
+  const run = async (el) => {
+    if (!field(el) || autoVal(el) === autoDef(el) || el.dataset.autoBusy) return;
+    if (el.checkValidity && !el.checkValidity()) { savedFlag(el, false, el.validationMessage); return; }
+    el.dataset.autoBusy = '1';
+    try {
+      if (await box._autoSave(el) === false) return;   // niets opgeslagen (bv. eerst bevestigen)
+      autoKeep(el);
+      savedFlag(el, true);
+    } catch (ex) {
+      savedFlag(el, false, ex.message);
+      toast(ex.message, 'err');
+    } finally { delete el.dataset.autoBusy; }
+  };
+  box.addEventListener('change', (e) => run(e.target));
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && field(e.target) && e.target.tagName === 'INPUT' && !autoIsBox(e.target)) { e.preventDefault(); run(e.target); }
+  });
 }
 
 function setAutosaveState(st, why) {
@@ -6003,11 +6042,18 @@ async function loadStatusPage() {
         <button type="button" class="seg-btn ${link === 'external' ? 'active' : ''}" data-link="external" ${d.url_ext ? '' : 'disabled'}
           title="${esc(d.url_ext ? L('Link met het externe adres, voor buiten je netwerk') : L('Vul eerst de externe URL in (Instellingen → Server en PHP)'))}">🌐 ${L('Extern')}</button></div></div>
     <div class="copy-line"><pre class="code" id="sp-url">${esc(url())}</pre><button type="button" class="btn" id="sp-copy">${L('Kopieer')}</button></div>
-    <p class="hint">${d.url_ext ? '' : `${L('Wil je de link ook buiten je netwerk gebruiken? Vul dan de externe URL in.')} <a href="#" data-goto-set="server">${L('Naar Server en PHP')}</a> `}${d.has_base ? '' : L('Tip: vul bij Instellingen → Server en PHP het adres van RzSense in (Basis-URL). ')}${L('Een nieuwe link maken? Dan werkt de oude meteen niet meer.')}
-      <button type="button" class="btn small-btn" id="sp-new">↻ ${L('Nieuwe link')}</button> <a href="${esc(url())}" target="_blank" rel="noopener" class="btn small-btn" id="sp-open">${L('Openen')} ↗</a></p>
-    <div class="btn-row" style="margin-top:.8rem"><button type="button" class="btn primary" id="sp-save">${L('Opslaan')}</button></div>`;
+    <p class="hint">${d.url_ext ? '' : `${L('Wil je de link ook buiten je netwerk gebruiken? Vul dan de externe URL in.')} <a class="btn small-btn" href="#" data-goto-set="server">${L('Naar Server en PHP')}</a> `}${d.has_base ? '' : L('Tip: vul bij Instellingen → Server en PHP het adres van RzSense in (Basis-URL). ')}${L('Een nieuwe link maken? Dan werkt de oude meteen niet meer.')}
+      <button type="button" class="btn small-btn" id="sp-new">↻ ${L('Nieuwe link')}</button> <a href="${esc(url())}" target="_blank" rel="noopener" class="btn small-btn" id="sp-open">${L('Openen')} ↗</a></p>`;
   const rows = $('#sp-rows');
-  rows.addEventListener('click', (e) => { if (e.target.closest('.sp-del')) e.target.closest('.sp-row').remove(); });
+  // 1.429.0: alles slaat zichzelf op (ook een onderdeel weghalen)
+  const spSave = () => api('status_save', { on: $('#sp-on').checked, title: $('#sp-title').value, note: $('#sp-note').value,
+    items: $$('.sp-row', rows).map((r) => ({ label: $('.sp-label', r).value.trim(), checks: $$('.sp-checks input:checked', r).map((i) => +i.value) })).filter((x) => x.label) });
+  autoSave(el, spSave);
+  rows.addEventListener('click', async (e) => {
+    if (!e.target.closest('.sp-del')) return;
+    e.target.closest('.sp-row').remove();
+    try { await spSave(); savedFlag($('#sp-add'), true); } catch (ex) { toast(ex.message, 'err'); }
+  });
   rows.addEventListener('change', (e) => {
     const d = e.target.closest('.sp-checks');
     if (d) $('summary', d).textContent = sum($$('input:checked', d).map((i) => +i.value));
@@ -6028,11 +6074,6 @@ async function loadStatusPage() {
   $('#sp-new').onclick = async () => {
     if (!confirm(L('Nieuwe link maken? De oude link werkt dan meteen niet meer.'))) return;
     try { await api('status_token_new', {}); loadStatusPage(); } catch (ex) { toast(ex.message, 'err'); }
-  };
-  $('#sp-save').onclick = async () => {
-    const items = $$('.sp-row', rows).map((r) => ({ label: $('.sp-label', r).value.trim(), checks: $$('.sp-checks input:checked', r).map((i) => +i.value) })).filter((x) => x.label);
-    try { await api('status_save', { on: $('#sp-on').checked, title: $('#sp-title').value, note: $('#sp-note').value, items }); toast(L('Opgeslagen')); loadStatusPage(); }
-    catch (ex) { toast(ex.message, 'err'); }
   };
 }
 
@@ -11148,28 +11189,31 @@ async function amRansom(h, body) {
     ${amRow('🪤 ' + L('Lokaasbestanden'), L('twee bestanden per map die niemand aanraakt; wordt er een gewijzigd of weggehaald, dan meteen alarm'), amSw('rs-canary', d.canary))}
     ${amRow('📸 ' + L('Snapshot bij alarm'), L('meteen een ZFS-snapshot (of btrfs, alleen-lezen) van die map, hooguit één per half uur'), amSw('rs-snap', d.snap))}
     ${amRow('⛔ ' + L('Processen stoppen bij alarm'), L('stopt wat er in die map schrijft (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Aanzetten vraagt je wachtwoord.'), amSw('rs-kill', d.kill))}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="rs-save">${L('Opslaan')}</button></div>`;
+    <p class="muted small">${L('Wijzigingen slaan zichzelf op; de agent pakt ze binnen een minuut op.')}</p>`;
   $('#rs-add', box).onclick = () => {
     const v = $('#rs-new', box).value.trim();
     if (!v.startsWith('/')) return toast(L('Een map begint met /'), 'err');
     $('.rs-list', box).insertAdjacentHTML('beforeend', row([v, null]).replace('type="checkbox"', 'type="checkbox" checked'));
     $('#rs-new', box).value = '';
+    save().then(() => savedFlag($('#rs-add', box), true), (ex) => toast(ex.message, 'err'));   // 1.429.0: meteen opslaan
   };
   const send = async (data, reopen) => {
     await api('ransom_save', data);
     toast(data.paths.length ? L('Opgeslagen; de agent pakt het binnen een minuut op') : L('Ransomware-bewaking uit voor deze server'));
     if (reopen) agentInstructions(findHost(h.id)); else amRansom(h, body);
   };
-  const save = () => {
+  const save = async () => {
     const data = { host_id: h.id, paths: $$('[data-rs-p]', box).filter((x) => x.checked).map((x) => x.dataset.rsP),
       canary: $('#rs-canary', box).checked, snap: $('#rs-snap', box).checked, kill: $('#rs-kill', box).checked };
     if (data.kill && !d.kill) {   // processen laten stoppen: eerst bevestigen (wachtwoord), daarna terug naar de Agent Manager
-      return modal({ title: L('Processen laten stoppen'), body: `<p>${L('Bij een alarm stopt de agent de processen die in de map schrijven (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
+      $('#rs-kill', box).checked = false;   // pas aan na bevestigen
+      modal({ title: L('Processen laten stoppen'), body: `<p>${L('Bij een alarm stopt de agent de processen die in de map schrijven (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
         buttons: [{ label: L('Bevestigen'), cls: 'primary', submit: true }], onSubmit: (f) => send({ ...data, confirm: f.confirm }, true) });
+      return false;
     }
-    send(data, false).catch((ex) => toast(ex.message, 'err'));
+    await api('ransom_save', data);
   };
-  $('#rs-save', box).onclick = save;
+  autoSave(box, save);   // 1.429.0: slaat zichzelf op
 }
 // ---------------------------------------------------------------- Alerts
 /** Bericht zonder "[niet verzonden: …]" aan het eind; de reden apart (die staat bij het rode kanaal-icoon) */
@@ -11320,7 +11364,7 @@ function idsSelBar() {
   bar.innerHTML = `<b>${L('{n} gekozen', { n: IDS_SEL.size })}</b>
     <button type="button" class="btn small-btn primary" data-ids="handle" data-many="${ids}">✔ ${L('Afhandelen')}</button>
     <button type="button" class="btn small-btn" data-ids="normal" data-many="${ids}" title="${esc(L('Afhandelen en dit voortaan niet meer melden'))}">${L('Dit is normaal')}</button>
-    <button type="button" class="linkbtn" data-ids-sel-clear>${L('Keuze wissen')}</button>`;
+    <button type="button" class="btn small-btn" data-ids-sel-clear>${L('Keuze wissen')}</button>`;
 }
 document.addEventListener('change', (e) => {
   const c = e.target.closest && e.target.closest('#ids-incidents .ids-sel');
@@ -12044,7 +12088,7 @@ function actChips(p) {
 function explainHtml(x) {
   return `<table class="kv-table small explain"><tbody>
     ${x.outcome ? `<tr><th>${L('Status')}</th><td>${outcomePill(x.outcome)}${x.outcome.warn ? `<div class="small warn-txt">⚠️ ${esc(x.outcome.warn)}</div>` : ''}</td></tr>` : ''}
-    ${x.why ? `<tr><th>${L('Waarom')}</th><td>${esc(x.why)}${x.card ? ` <a href="#settings/prot" class="small" data-goto="settings/prot" data-prot-card="${esc(x.card.id)}">🛡️ ${esc(x.card.title)}</a>` : ''}</td></tr>` : ''}
+    ${x.why ? `<tr><th>${L('Waarom')}</th><td>${esc(x.why)}${x.card ? ` <a href="#settings/prot" class="btn small-btn" data-goto="settings/prot" data-prot-card="${esc(x.card.id)}">🛡️ ${esc(x.card.title)}</a>` : ''}</td></tr>` : ''}
     ${x.trigger ? `<tr><th>${L('Trigger')}</th><td>${esc(x.trigger)}</td></tr>` : ''}
     <tr><th>${L('Actie')}</th><td>${x.actions.map((a) => `<div class="act-line ${a.ok === true ? 'ok' : a.ok === false ? 'bad' : ''}">${a.icon} ${esc(a.text)}${a.ok === true ? ' ✔' : a.ok === false ? ' ✘' : ''}</div>`).join('')}</td></tr>
   </tbody></table>`;
@@ -12059,9 +12103,9 @@ function renderProt() {
   const block = d.mode === 'block';
   if ($('#it-n-prot')) $('#it-n-prot').textContent = d.attention || '';
   withMorph(() => {
-    $('#prot-mode').innerHTML = !d.enabled ? `<div class="prot-mode off">⚠️ ${L('Het IDS staat uit: er wordt niets bewaakt.')} <a href="#settings/ids" data-goto="settings/ids">${L('Aanzetten')}</a></div>`
+    $('#prot-mode').innerHTML = !d.enabled ? `<div class="prot-mode off">⚠️ ${L('Het IDS staat uit: er wordt niets bewaakt.')} <a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('Aanzetten')}</a></div>`
       : `<div class="prot-mode ${block ? 'block' : 'learn'}">${block ? '⛔ ' + L('Modus Blokkeren: RzSense voert de acties hieronder zelf uit.') : '🎓 ' + L('Modus Leren: alles wordt alleen gemeld, RzSense grijpt nergens in.')}
-        <a href="#settings/ids" data-goto="settings/ids" class="need-admin">${block ? L('Naar Leren') : L('Overschakelen naar Blokkeren')}</a>
+        <a href="#settings/ids" data-goto="settings/ids" class="btn small-btn need-admin">${block ? L('Naar Leren') : L('Overschakelen naar Blokkeren')}</a>
         <br><span class="small muted">${L('{on} van {n} onderdelen aan', { on: d.on, n: d.total })}${d.attention ? ` · <span class="warn-txt">${L('{n} aandachtspunt(en)', { n: d.attention })}</span>` : ''}</span></div>`;
     $('#prot-cards').innerHTML = Object.entries(d.groups).map(([g, [icon, name]]) => `<h3 class="set-sub">${icon} ${esc(name)}</h3><div class="prot-grid">
       ${d.cards.filter((c) => c.g === g).map((c) => `<div class="prot-card ${c.toggle && !c.toggle.on ? 'off' : ''}" data-key="${esc(c.id)}" id="prot-${esc(c.id)}">
@@ -12458,7 +12502,7 @@ function renderIdsPass(d) {
     <ul class="ids-pass-l">${shown.map(([i, k]) => `<li>${outcomePill(outcomeOf(i, d.prot || {}) || { k }, true)}
       <button type="button" class="linklike" data-inc="${i.id}">${esc(i.title)}</button>
       <span class="muted small">${esc(i.host_name)}${i.ip ? ` · <code>${esc(i.ip)}</code>` : ''} · ${esc(ago(i.created_at))}</span></li>`).join('')}</ul>
-    ${s.pass.length > 3 ? `<button type="button" class="linkbtn small" data-ids-pass-all>${idsPassAll ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: n0(Math.min(20, s.pass.length)) })}</button>` : ''}
+    ${s.pass.length > 3 ? `<button type="button" class="btn small-btn" data-ids-pass-all>${idsPassAll ? '▴ ' + L('Minder tonen') : '▾ ' + L('Alle {n} tonen', { n: n0(Math.min(20, s.pass.length)) })}</button>` : ''}
     <p class="ids-pass-a small">💡 ${esc(advice)}</p>`;
 }
 function renderIdsChart() {
@@ -12530,7 +12574,7 @@ function idsWeekSvg(h) {
   const bars = days.map(([day, xs, c], k) => `<rect class="${c ? 'c' : xs.length ? 'w' : 'z'}" x="${k * 14 + 1}" y="${xs.length ? 26 - Math.max(3, xs.length / max * 24) : 24}" width="11" height="${xs.length ? Math.max(3, xs.length / max * 24) : 2}" rx="2"><title>${esc(day)}: ${xs.length}</title></rect>`).join('');
   return `<svg class="ic-spark" viewBox="0 0 98 26" role="img" aria-label="${esc(L('Incidenten per dag, 7 dagen'))}">${bars}</svg>`;
 }
-const idsRebase = (h) => (h.baseline_until ? ` <button type="button" class="linkbtn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : '');
+const idsRebase = (h) => (h.baseline_until ? ` <button type="button" class="btn small-btn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : '');
 /** 1.165.0 CC en Blox (B): wat nu aandacht vraagt, in gewone zinnen, met een knop */
 function idsTodo(d) {
   const items = [];
@@ -12583,7 +12627,7 @@ function renderIds() {
   const sc = $('#ids-srvchips');
   sc.hidden = busyHosts.length < 1;
   sc.innerHTML = busyHosts.length ? `<span class="out-lbl">${esc(L('Servers'))}</span>` + busyHosts.map((h) => `<button type="button" class="dchip ${+idsHost === +h.id ? 'on' : ''}" data-ihost="${h.id}" title="${esc(L('Alleen de incidenten van {s}', { s: h.name }))}">🖥️ ${esc(h.name)}${h.open[2] ? ` <b class="danger-txt">🔴 ${h.open[2]}</b>` : ''}${h.open[1] ? ` <b class="warn-txt">🟠 ${h.open[1]}</b>` : ''}</button>`).join('')
-    + (idsHost ? ` <button type="button" class="linkbtn" data-ihost="0">✕ ${esc(L('alle servers'))}</button>` : '') : '';
+    + (idsHost ? ` <button type="button" class="btn small-btn" data-ihost="0">✕ ${esc(L('alle servers'))}</button>` : '') : '';
   const lastRep = d.hosts.map((h) => h.last_report).filter(Boolean).sort().pop();
   $('#ids-last').textContent = lastRep ? L('IDS-rapport {ago}', { ago: ago(lastRep) }) : '';
   // Kerncijfers
@@ -12600,8 +12644,8 @@ function renderIds() {
   $('#ids-kpis').innerHTML = `
     ${modern ? idsScoreTile(d, open, o2) : `<div class="kpi kpi-main ${!d.enabled ? 'warn' : ''}"><div class="kpi-txt"><div class="kpi-lbl">${L('Modus')}</div>
       ${d.enabled ? `<div class="ids-mode"><span class="${d.mode !== 'block' ? 'on' : ''}">🎓 ${L('Leren')}</span><span class="${d.mode === 'block' ? 'on bad' : ''}">⛔ ${L('Blokkeren')}</span></div>
-        <div class="kpi-sub">${d.mode === 'block' ? L('brute force wordt gemeld én geblokkeerd') : L('alles wordt gemeld, er wordt niets geblokkeerd')} · <a href="#settings/ids" data-goto="settings/ids">${L('instellingen')}</a></div>`
-        : `<div class="kpi-state">${L('IDS staat uit')}</div><div class="kpi-sub"><a href="#settings/ids" data-goto="settings/ids">${L('aanzetten')}</a></div>`}</div></div>`}
+        <div class="kpi-sub">${d.mode === 'block' ? L('brute force wordt gemeld én geblokkeerd') : L('alles wordt gemeld, er wordt niets geblokkeerd')} · <a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('instellingen')}</a></div>`
+        : `<div class="kpi-state">${L('IDS staat uit')}</div><div class="kpi-sub"><a class="btn small-btn" href="#settings/ids" data-goto="settings/ids">${L('aanzetten')}</a></div>`}</div></div>`}
     <div class="kpi ${missing && d.enabled ? 'warn' : ''}"><div class="kpi-lbl">${L('Servers bewaakt')}</div><div class="kpi-val">${watched.length}<small>/${real.length}</small></div>
       <div class="kpi-sub">${missing && d.enabled ? L('{name}: nog geen IDS-rapport', { name: esc(missing.name) }) : real.length ? L('allemaal') : L('nog geen servers met agent')}</div></div>
     <div class="kpi ${o2 ? 'bad' : open.length ? 'warn' : ''}"><div class="kpi-lbl">${L('Open incidenten')}</div><div class="kpi-val">${open.length}</div>
@@ -12624,7 +12668,7 @@ function renderIds() {
     const sec = idsSecChip(h);
     return `<div class="srv-row"><span class="ok-ic">🖥️</span>
       <span class="ok-nm"><strong>${esc(h.name)}</strong><small>${h.last_report ? L('IDS-rapport {ago}', { ago: ago(h.last_report) }) : d.enabled ? L('nog geen IDS-rapport (agent 1.35.0+)') : ''}</small></span>
-      <span class="srv-st small">${sec} ${st}${h.baseline_until ? ` <button type="button" class="linkbtn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : ''}</span>
+      <span class="srv-st small">${sec} ${st}${h.baseline_until ? ` <button type="button" class="btn small-btn need-admin" data-rebase="${h.id}" title="${L('Alles wat er nu is als normaal vastleggen')}">↺ ${L('basismeting opnieuw')}</button>` : ''}</span>
       <span class="srv-n">${n ? `<b class="${h.open[2] ? 'danger-txt' : 'warn-txt'}">● ${L('{n} open', { n })}</b>` : `<b class="good-txt">● ${L('geen incidenten')}</b>`}</span></div>`;
   };
   const busy = (h) => !h.ha && (h.open[1] + h.open[2] > 0 || !!h.iso);
@@ -12763,7 +12807,7 @@ async function hostSecDialog(hostId) {
       ${xpHtml(L('Zet het account op slot en stopt al zijn processen.'), L('Het account op deze server gaat op slot (geen wachtwoord, geen SSH-sleutel) en al zijn processen worden gestopt, bijvoorbeeld als een gebruiker is overgenomen. Root kan niet.'))}
       <div class="inline-row"><input id="ul-name" placeholder="${esc(L('gebruikersnaam'))}" class="mono" autocomplete="off"> <button type="button" class="btn danger" data-ulock>🔒 ${L('Vergrendelen')}</button></div>
       ${locks.length ? `<ul class="small">${locks.map((u) => `<li><code>${esc(u.username)}</code> · ${L('door {by}', { by: esc(u.created_by || '?') })} · ${u.done_at ? esc(u.result || '') : L('wacht op de agent')}
-        <button type="button" class="linkbtn" data-uunlock="${esc(u.username)}">${L('vrijgeven')}</button></li>`).join('')}</ul>` : ''}
+        <button type="button" class="btn small-btn" data-uunlock="${esc(u.username)}">${L('vrijgeven')}</button></li>`).join('')}</ul>` : ''}
       </div>`,
     buttons: [{ label: L('Sluiten'), onClick: () => $('#modal').close() }],
   });
@@ -13050,7 +13094,7 @@ function renderAttackMap() {
   box.innerHTML = html.join('');
 }
 const afEmpty = (filtered) => `<div class="card am-empty">${amSvg('stop', 'am-ic big')}<div><b>${L('Geen aanvallen in deze periode')}</b>
-  <p class="muted small">${filtered ? L('Met deze filters is er niets te zien.') + ` <a href="#" data-am-clear>${L('Filters wissen')}</a>` : L('Er zijn geen incidenten met een IP-adres; zodra iemand je servers aanvalt, zie je het hier.')}</p></div></div>`;
+  <p class="muted small">${filtered ? L('Met deze filters is er niets te zien.') + ` <a class="btn small-btn" href="#" data-am-clear>${L('Filters wissen')}</a>` : L('Er zijn geen incidenten met een IP-adres; zodra iemand je servers aanvalt, zie je het hier.')}</p></div></div>`;
 
 /** 1.153.0: hoeveel beweging (instelling af_motion: 0 = stil, 1 = rustig, 2 = vol); "minder beweging" van het apparaat telt als stil */
 function afMotion(d) {
@@ -13669,7 +13713,7 @@ async function amDetail(ip) {
       <div class="seg af-ptabs" role="tablist">${[['ov', L('Overzicht')], ['ev', L('Gebeurtenissen') + ` (${d.rows.length}${d.truncated ? '+' : ''})`], ['tl', L('Tijdlijn van het IP')], ['ip', L('Over het IP-adres')]]
         .map(([k, l], n) => `<button type="button" class="seg-btn ${n ? '' : 'active'}" data-ptab="${k}" role="tab">${esc(l)}</button>`).join('')}</div>
       <div data-ppane="ov">${bands}<div class="af-2col">${afChart(d)}${afExplain(d.explain)}</div>
-        ${d.rows.length ? `<h3>${L('Laatste gebeurtenissen')}</h3>${afEventsTable(d.rows, 6)}${d.rows.length > 6 ? `<button type="button" class="linkbtn" data-ptab-go="ev">${L('Alle {n} gebeurtenissen', { n: d.rows.length })}</button>` : ''}` : ''}
+        ${d.rows.length ? `<h3>${L('Laatste gebeurtenissen')}</h3>${afEventsTable(d.rows, 6)}${d.rows.length > 6 ? `<button type="button" class="btn small-btn" data-ptab-go="ev">${L('Alle {n} gebeurtenissen', { n: d.rows.length })}</button>` : ''}` : ''}
         ${afBlockBox(d)}
         ${d.incidents.length ? `<h3>${L('Meldingen')}</h3><ul class="af-incs">${d.incidents.map((i) => `<li><button type="button" class="linkbtn" data-am-inc="${i.id}">${esc(i.title)}</button>
           <span class="muted small">${esc(i.host)} · ${esc(fmtDateTime(i.last))}${i.hits > 1 ? ' · ' + i.hits + '×' : ''} · ${i.observed ? L('waargenomen') : L('afgeleid')}${i.status !== 'open' ? ' · ✔' : ''}</span></li>`).join('')}</ul>` : ''}</div>
@@ -13813,7 +13857,7 @@ async function fillIpInfo(box, ip, fresh = false) {
       d.events ? L('{n} gebeurtenissen sinds {t}', { n: d.events, t: esc(fmtDateTime(d.first)) }) : L('nog niet eerder gezien'), d.hosts.length ? L('servers: {list}', { list: esc(d.hosts.join(', ')) }) : ''].filter(Boolean).join(' · ')],
   ].filter(([, v]) => v !== '');
   box.innerHTML = `<table class="kv-table small">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>
-    <p class="muted small">${d.cached_at ? L('Opgezocht {t}', { t: esc(fmtDateTime(d.cached_at)) }) + ' · ' : ''}<button type="button" class="linkbtn need-admin" data-ip-fresh>${L('opnieuw opzoeken')}</button></p>`;
+    <p class="muted small">${d.cached_at ? L('Opgezocht {t}', { t: esc(fmtDateTime(d.cached_at)) }) + ' · ' : ''}<button type="button" class="btn small-btn need-admin" data-ip-fresh>${L('opnieuw opzoeken')}</button></p>`;
   const fb = $('[data-ip-fresh]', box);
   if (fb) fb.onclick = () => fillIpInfo(box, ip, true);
 }
@@ -14117,7 +14161,7 @@ function idsRow(i, group = null, nav = null) {
       <small>${esc(i.detail)}${i.ip ? ` · IP <code>${esc(i.ip)}</code>${ccTag(i.cc)}` : ''}${done ? ` · ✔ ${L('afgehandeld door {who}', { who: esc(i.handled_by || '?') })}` : ''}</small></span>
     <span class="m-sv">${esc(i.host_name)}</span>
     <span class="m-t" title="${esc(i.created_at)}">${esc(i.created_at.slice(11, 16))}</span>
-    <span class="ids-actions need-admin">${done ? `<button type="button" class="linkbtn" data-ids="reopen" data-id="${i.id}">↺ ${L('heropenen')}</button>`
+    <span class="ids-actions need-admin">${done ? `<button type="button" class="btn small-btn" data-ids="reopen" data-id="${i.id}">↺ ${L('heropenen')}</button>`
       : many ? `<button type="button" class="btn small-btn" data-ids="handle" data-many="${many}" title="${esc(L('Alle {n} afhandelen', { n: many.split(',').length }))}">${okLabel} (${many.split(',').length})</button>`
       : `<button type="button" class="btn small-btn" data-ids="handle" data-id="${i.id}">${okLabel}</button>
          ${release || `<button type="button" class="btn small-btn" data-ids="normal" data-id="${i.id}" title="${normal[1]}">${normal[0]}</button>`}`}
@@ -14212,7 +14256,7 @@ function sortAlerts(list) {
 function alertBlock(a) {
   if (!a.ip || !isAdmin() || !(a.kind === 'sec' || (a.detail || '').includes('"loginfail"'))) return '';
   return a.blocked ? ` <span class="muted small" title="${esc(a.ip)}">⛔ ${L('geblokkeerd')}</span>`
-    : !isIpAddr(a.ip) ? '' : ` <button type="button" class="linkbtn" data-block-ip="${esc(a.ip)}" title="${esc(L('{ip} blokkeren', { ip: a.ip }))}">⛔ ${L('blokkeren')}</button>`;
+    : !isIpAddr(a.ip) ? '' : ` <button type="button" class="btn small-btn" data-block-ip="${esc(a.ip)}" title="${esc(L('{ip} blokkeren', { ip: a.ip }))}">⛔ ${L('blokkeren')}</button>`;
 }
 
 const alertBundles = new Set();   // uitgeklapte bundels
@@ -14300,9 +14344,9 @@ function renderAlertTop(d) {
       <div class="kpi-sub">${L('gisteren {n}', { n: nY })}${diff !== null && diff !== 0 ? ` · <b class="${diff > 0 ? 'danger-txt' : 'good-txt'}">${diff > 0 ? '+' : ''}${diff}%</b>` : ''}</div></div>
       ${hours.length > 1 ? `<svg class="kpi-spark kpi-spark-big" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${path}L100,26L0,26Z" fill="var(--primary)" opacity=".14"/><path d="${path}" fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>` : ''}</div>
     <div class="kpi ${open ? 'bad' : ''}"><div class="kpi-lbl">${L('Nu open')}</div><div class="kpi-val">${open}</div>
-      <div class="kpi-sub">${open ? L('storingen') + ' · ' : ''}<button type="button" class="linkbtn" data-go="dashboard">${L('naar het dashboard')}</button></div></div>
+      <div class="kpi-sub">${open ? L('storingen') + ' · ' : ''}<button type="button" class="btn small-btn" data-go="dashboard">${L('naar het dashboard')}</button></div></div>
     <div class="kpi ${failed.length ? 'bad' : ''}"><div class="kpi-lbl">${L('Niet verzonden 24 u')}</div><div class="kpi-val">${failed.length}</div>
-      <div class="kpi-sub" title="${esc(topReason ? topReason[0] : '')}">${topReason ? esc(topReason[0]) : L('alles verzonden')}${failed.length && isAdmin() ? ` · <button type="button" class="linkbtn" data-go="settings/channels">${L('kanalen')}</button>` : ''}</div></div>
+      <div class="kpi-sub" title="${esc(topReason ? topReason[0] : '')}">${topReason ? esc(topReason[0]) : L('alles verzonden')}${failed.length && isAdmin() ? ` · <button type="button" class="btn small-btn" data-go="settings/channels">${L('kanalen')}</button>` : ''}</div></div>
     <div class="kpi"><div class="kpi-lbl">${L('Drukste server 24 u')}</div><div class="kpi-val kpi-val-txt">${busy ? esc(busy[0]) : '–'}</div>
       <div class="kpi-sub">${busy ? (busy[1] === 1 ? L('1 melding') : L('{n} meldingen', { n: busy[1] })) : L('geen meldingen')}</div></div>
     <div class="kpi"><div class="kpi-lbl">${L('Laatste melding')}</div><div class="kpi-val kpi-val-txt">${lastA ? esc(lastA.created_at.startsWith(d.today) ? lastA.created_at.slice(11, 16) : fmtDateTime(lastA.created_at)) : '–'}</div>
@@ -15088,7 +15132,7 @@ async function loadHibp() {
   smartList($('#hibp-domain'), { kind: 'domain', single: true, sources: SL_SRC.domains });
   $('#hibp-key').value = '';
   $('#hibp-key').placeholder = h.has_key ? L('ingevuld (laat leeg om te houden)') : L('nog geen sleutel');
-  $('#hibp-key-state').innerHTML = h.has_key ? `<span class="good-txt">✔ ${L('ingevuld')}</span> <a href="#" id="hibp-key-del">${L('verwijderen')}</a>` : '';
+  $('#hibp-key-state').innerHTML = h.has_key ? `<span class="good-txt">✔ ${L('ingevuld')}</span> <a class="btn small-btn" href="#" id="hibp-key-del">${L('verwijderen')}</a>` : '';
   const s = h.summary;
   $('#hibp-status').innerHTML = !h.enabled ? L('Staat uit: er gaat niets naar Have I Been Pwned.')
     : [h.has_key ? L('{n} adressen; {r} verzoeken per minuut', { n: h.count, r: h.rpm }) + (h.xon ? ' · ' + L('ook via XposedOrNot') : '')
@@ -17575,7 +17619,7 @@ async function loadUsers() {
       $('#pw-reset-info').innerHTML = (r.unavailable
         ? `<span class="warn-txt">⚠️ ${L('Wachtwoord vergeten werkt nu niet: {reason}.', { reason: esc(r.unavailable) })}</span> `
         : '🔑 ' + L('Wachtwoord vergeten werkt voor accounts met een e-mailadres.') + ' ')
-        + `<a href="#" id="pw-reset-log">${L('Logboek bekijken ({n})', { n: r.log.length })}</a>`;
+        + `<a class="btn small-btn" href="#" id="pw-reset-log">${L('Logboek bekijken ({n})', { n: r.log.length })}</a>`;
       $('#pw-reset-log').onclick = (e) => { e.preventDefault(); pwResetLog(r.log); };
     }).catch(() => {});
   }
@@ -17847,7 +17891,7 @@ async function discoverDialog(h) {
       ${groups.length ? groups.map(([k, list]) => `<h3 class="set-sub">${DISCOVER_KIND[k]()}</h3>
         ${list.map((i) => `<label class="switch"><input type="checkbox" data-dk="${esc(i.key)}" ${k === 'port' ? '' : 'checked'}><span></span> <span><b>${esc(i.label)}</b></span></label>`).join('')}`).join('')
         : `<p class="muted">${L('Alles wordt al bewaakt.')}</p>`}
-      ${d.ignored ? `<p class="small muted">${L('{n} genegeerd.', { n: d.ignored })} <a href="#" id="dk-unignore">${L('Weer tonen')}</a></p>` : ''}`,
+      ${d.ignored ? `<p class="small muted">${L('{n} genegeerd.', { n: d.ignored })} <a class="btn small-btn" href="#" id="dk-unignore">${L('Weer tonen')}</a></p>` : ''}`,
     buttons: groups.length ? [{ label: '🙈 ' + L('Gekozen negeren'), style: 'margin-right:auto', onClick: async () => {
       const keys = $$('#modal-body [data-dk]').filter((x) => x.checked).map((x) => x.dataset.dk);
       if (!keys.length) return toast(L('Niets gekozen'), 'err');
@@ -18354,7 +18398,7 @@ async function loadConn() {
   const keyLast = i.api_keys.map((k) => k.last_used).filter(Boolean).sort().pop();
   const hbLast = i.heartbeats.map((h) => h.last).filter(Boolean).sort().pop();
   const line = (icon, what, count, when, go, goLabel) => `<div class="conn-row"><span class="conn-ic">${icon}</span><div class="conn-txt"><b>${what}</b>: ${count}
-      <div class="muted small">${when}</div></div>${go ? `<a href="#${go}" data-goto="${go}" class="small nowrap">${goLabel} →</a>` : ''}</div>`;
+      <div class="muted small">${when}</div></div>${go ? `<a href="#${go}" data-goto="${go}" class="btn small-btn">${goLabel} →</a>` : ''}</div>`;
   box.innerHTML = `<h3 class="set-sub">⬇️ ${L('Binnenkomend')}</h3>
     ${line('🖥️', L('Agents'), i.agents.length ? L('{n} actief', { n: i.agents.length - stale }) + (stale ? ` · <span class="bad">${L('{n} stil', { n: stale })}</span>` : '') : L('geen'),
       L('Starten elke 30 s en sturen een rapport als hun ritme om is (standaard {t}, per server in te stellen in de Agent Manager). Met realtime gaat er bij een login, een gestopte service of een gewijzigd bestand meteen een rapport uit.', { t: fmtInterval(i.agent_tick) })
@@ -18653,17 +18697,14 @@ async function loadSetupInfo() {
       <div class="row2"><label>memory_limit <span class="hint">${L('nu')} ${esc(d.php_now.memory_limit)}</span><input name="memory_limit" value="${esc(d.php.memory_limit || '')}" placeholder="${esc(L('bv. 256M'))}"></label>
         <label>max_execution_time <span class="hint">${L('sec')}</span><input name="max_execution_time" value="${esc(d.php.max_execution_time || '')}" placeholder="${esc(L('bv. 120'))}"></label></div>
       <label class="switch"><input type="checkbox" name="display_errors" ${d.php.display_errors === '1' ? 'checked' : ''}><span></span> ${L('display_errors (PHP-fouten op het scherm tonen)')}</label>
-      <p class="hint">${L('Deze PHP-waarden past RzSense zelf toe (via <code>ini_set</code>). Leeg = waarde uit php.ini. Zet display_errors alleen aan bij het debuggen.')}</p>
-      <button class="btn primary">${L('Opslaan')}</button></form>`;
-  $('#server-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = e.target;
-    try {
-      const r = await api('setup_app_save', { timezone: f.timezone.value, base_url: f.base_url.value, external_url: f.external_url.value, ping_bin: f.ping_bin.value,
-        memory_limit: f.memory_limit.value, max_execution_time: f.max_execution_time.value, display_errors: f.display_errors.checked });
-      configSaved(r);   // 1.168.0: eventueel via de hulpdienst
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+      <p class="hint">${L('Deze PHP-waarden past RzSense zelf toe (via <code>ini_set</code>). Leeg = waarde uit php.ini. Zet display_errors alleen aan bij het debuggen.')}</p></form>`;
+  $('#server-form').onsubmit = (e) => e.preventDefault();
+  autoSave($('#server-form'), async () => {   // 1.429.0: slaat zichzelf op
+    const f = $('#server-form');
+    const r = await api('setup_app_save', { timezone: f.timezone.value, base_url: f.base_url.value, external_url: f.external_url.value, ping_bin: f.ping_bin.value,
+      memory_limit: f.memory_limit.value, max_execution_time: f.max_execution_time.value, display_errors: f.display_errors.checked });
+    configSaved(r);   // 1.168.0: eventueel via de hulpdienst
+  });
   const db = d.db;
   $('#dbconn-body').innerHTML = `<form id="dbconn-form">
       <div class="row3"><label>${L('Host')}<input name="db_host" value="${esc(db.host)}" required></label>
@@ -19586,7 +19627,7 @@ function iaCard(a) {
     const adm = ['upgrade', 'ids_block', 'set', 'block', 'ids_on'].includes(x.k) ? ' need-admin' : '';
     return `<button type="button" class="btn small-btn${adm} ${i === 0 && adm ? 'primary' : ''}" data-ia-act="${i}">${esc(lbl)}</button>`;
   }).join('');
-  const cmds = (a.cmds || []).map(([l, c]) => `<div class="ia-cmd"><span class="small muted">${esc(l)}</span><pre>${esc(c)}</pre><button type="button" class="linkbtn small" data-ia-copy>${esc(L('Kopiëren'))}</button></div>`).join('');
+  const cmds = (a.cmds || []).map(([l, c]) => `<div class="ia-cmd"><span class="small muted">${esc(l)}</span><pre>${esc(c)}</pre><button type="button" class="btn small-btn" data-ia-copy>${esc(L('Kopiëren'))}</button></div>`).join('');
   const st = a.status ? `<span class="cc-tag ${a.status === 'done' ? 'ok' : ''}">${esc(IA_ST[a.status]())}</span>` : '';
   const stBtns = a.status === 'later' || a.status === 'na' ? `<button type="button" class="btn small-btn" data-ia-st="open">${esc(L('Weer tonen'))}</button>`
     : `<button type="button" class="btn small-btn" data-ia-st="done">✔ ${esc(L('Ik heb het gedaan'))}</button><button type="button" class="btn small-btn" data-ia-st="later">${esc(L('Later (7 dagen)'))}</button>
@@ -20535,7 +20576,7 @@ function renderNetNow() {
     ? `<div class="v-banner">ℹ️ <span>${L('De netwerkscan staat uit.')} ${isAdmin() ? L('Zet hem aan bij <a href="#settings/netscan" data-goto="settings/netscan">Instellingen → Netwerk → Netwerkscan</a>.') : L('Een beheerder kan hem aanzetten.')}</span></div>`
     : !nets.scan.length ? `<div class="v-banner">⚠️ <span>${L('Geen netwerk om te scannen: zet je netwerk (bv. 192.168.1.0/24) bij <a href="#settings/access" data-goto="settings/access">Toegang → Lokale netwerken</a>.')}</span></div>`
     : st.sweep_error ? `<div class="v-banner">⚠️ <span>${esc(st.sweep_error)}</span></div>`
-    : st.links_error ? `<div class="v-banner">⚠️ <span>${esc(st.links_error)}</span> ${isAdmin() ? `<a href="#settings/netlinks" data-goto="settings/netlinks">${L('Instellingen')}</a>` : ''}</div>`
+    : st.links_error ? `<div class="v-banner">⚠️ <span>${esc(st.links_error)}</span> ${isAdmin() ? `<a class="btn small-btn" href="#settings/netlinks" data-goto="settings/netlinks">${L('Instellingen')}</a>` : ''}</div>`
     : !st.sweep_at ? `<div class="v-banner">⏳ <span>${L('Nog niet gescand. De eerste scan volgt binnen een minuut, of start hem nu.')}</span> <button type="button" class="btn need-admin" data-net-scan>🔍 ${L('Nu scannen')}</button></div>` : '';
   $('#net-kpis').innerHTML = `
     <div class="kpi kpi-main"><div class="kpi-txt"><div class="kpi-lbl">${L('Apparaten')}</div><div class="kpi-val">${cnt.online}<small>/${cnt.all}</small></div>
@@ -21608,7 +21649,7 @@ function renderStandby() {
   const vers = r.other_version && r.other_version !== r.version ? `${r.version} / ${r.other_version}` : r.version;
   box.innerHTML = `<div class="rs-card ${cls}"><div class="rs-card-h"><span class="rs-badge">🛟</span><b>${L('Active en Standby')}</b>
       <span class="lf-tag ${{ s0: 'ok', s1: 'wait', s2: 'bad' }[cls]}">${esc(txt)}</span>
-      <span class="lp-sp"></span><a class="small need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
+      <span class="lp-sp"></span><a class="btn small-btn need-admin" href="#settings/reserve" data-goto="settings/reserve">${L('Instellingen')} →</a></div>
     <div class="rs-pair">${hNode}<div class="rs-link" aria-hidden="true"><span class="rs-flow"></span><small>${esc(L('kopie {t}', { t: when(r.snap_at) }))}</small></div>${rNode}</div>
     <div class="rs-stats">${stat(L('Laatste kopie'), when(r.snap_at))}${stat(L('Volledige kopie'), when(r.full_at))}
       ${stat(L('Versie'), vers, r.other_version && r.other_version !== r.version)}
@@ -21788,7 +21829,7 @@ const ccTime = (at) => { const t = new Date(String(at).replace(' ', 'T')); retur
   ? t.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : t.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + t.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }); };
 const ccCard = (key, inner, cls = '') => `<section class="cc-card ${cls}" aria-label="${esc((CC_W.find((w) => w[0] === key) || [0, 0, () => key])[2]())}">${inner}</section>`;
 const ccHead = (title, right = '') => `<div class="cc-h"><span class="cc-hl">${esc(title)}</span>${right}</div>`;
-const ccGo = (go, label) => `<button type="button" class="cc-link" data-hm-go="${esc(go)}">${esc(label)} →</button>`;
+const ccGo = (go, label) => `<button type="button" class="btn small-btn" data-hm-go="${esc(go)}">${esc(label)} →</button>`;
 
 /** 1.157.2: live-lampje zoals op Monitoring: ● Live · laatste check … (lampje grijs als de live-verbinding wegvalt) */
 function livePill() {
@@ -21951,14 +21992,14 @@ function ccToppers(d, c) {
   const blk = (x, title) => (x ? `<div class="cc-card cc-top crit">${ccHead(title)}${ip(x)}
       <span class="cc-mu small">${esc(L('{n} pogingen tegengehouden', { n: hmNum(x.hits) }))}${x.users.length ? ' · ' + esc(x.users.join(', ')) : x.reason ? ' · ' + esc(x.reason) : ''}</span>
       <span class="small"><span class="cc-ok">⛔ ${esc(L('geblokkeerd op {list} sinds {t}', { list: x.on.join(', '), t: ccTime(x.at) }))}</span>${x.not_on.length ? ` · <span class="cc-wa">${esc(L('nog niet op {list}', { list: x.not_on.join(', ') }))}</span>` : ''}</span>
-      ${x.not_on.length && isAdmin() ? `<button type="button" class="cc-link" data-hm-go="block:${esc(x.ip)}">${esc(L('Overal blokkeren'))} →</button>` : ''}</div>`
+      ${x.not_on.length && isAdmin() ? `<button type="button" class="btn small-btn" data-hm-go="block:${esc(x.ip)}">${esc(L('Overal blokkeren'))} →</button>` : ''}</div>`
     : `<div class="cc-card cc-top">${ccHead(title)}<span class="cc-mu small">${esc(L('Geen actieve blokkade'))}</span></div>`);
   const a = t.attacker, h = t.host, cs = t.countries || [];
   return `<div class="cc-tops">
     ${blk(t.ssh_block, L('Top SSH-blokkade'))}${blk(t.ids_block, L('Top IDS-blokkade'))}
     ${a ? `<div class="cc-card cc-top ${a.blocked ? '' : 'warn'}">${ccHead(L('Grootste aanvaller'))}${ip(a)}<span class="cc-mu small">${esc(a.title)}</span>
       <span class="small">${a.blocked ? `<span class="cc-ok">⛔ ${esc(L('geblokkeerd'))}</span>` : `<span class="cc-wa">● ${esc(L('nog niet geblokkeerd'))}</span>`} · ${esc(L('{n} pogingen', { n: hmNum(a.hits) }))}${a.hosts > 1 ? ' · ' + esc(L('{n} servers', { n: a.hosts })) : ''}</span>
-      ${!a.blocked && isAdmin() && a.cc !== 'LAN' ? `<button type="button" class="cc-link" data-hm-go="block:${esc(a.ip)}">${esc(L('Blokkeren'))} →</button>` : ''}</div>`
+      ${!a.blocked && isAdmin() && a.cc !== 'LAN' ? `<button type="button" class="btn small-btn" data-hm-go="block:${esc(a.ip)}">${esc(L('Blokkeren'))} →</button>` : ''}</div>`
       : `<div class="cc-card cc-top">${ccHead(L('Grootste aanvaller'))}<span class="cc-mu small">${esc(L('Geen aanvallen in deze periode.'))}</span></div>`}
     ${h ? `<button type="button" class="cc-card cc-top" data-hm-go="ids/map">${ccHead(L('Meest aangevallen'))}<b class="cc-name">${esc(h.name)}</b>
       <span class="cc-mu small">${esc(L('{n} pogingen · {i} bronnen', { n: hmNum(h.hits), i: h.ips }))}${h.svc.length ? ' · ' + esc(h.svc.slice(0, 3).join(', ')) : ''}</span>
@@ -22616,7 +22657,7 @@ async function amApps(h, body) {
     <div class="app-sum">${['new', 'block', 'ok', 'learn', 'pkg'].map((s) => `<span class="app-sum-b">${appChip(s)} <b>${c[s] || 0}</b></span>`).join('')}</div>
     ${d.rows.length ? `<div class="table-scroll"><table class="vuln-table small"><tbody>${d.rows.slice(0, 30).map((r, i) => `<tr><td>${appChip(r.status)}</td><td><code>${esc(r.path)}</code><br><span class="muted">${esc(r.user || '')} · ${agoSpan(r.last)}</span></td>
       <td class="nowrap">${r.status !== 'ok' ? `<button type="button" class="btn small-btn" data-ap-do="allow" data-i="${i}">✔</button>` : ''} ${r.status !== 'block' ? `<button type="button" class="btn small-btn danger" data-ap-do="block" data-i="${i}">⛔</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="ap-save">${L('Opslaan')}</button> <a class="btn small-btn" href="#ids/apps" data-goto="ids/apps">${L('Alle programma\'s')} →</a></div>`;
+    <div class="btn-row"><a class="btn small-btn" href="#ids/apps" data-goto="ids/apps">${L('Alle programma\'s')} →</a></div>`;
   box.onclick = (e) => {
     const b = e.target.closest('[data-ap-do]');
     if (b) appDecide(b.dataset.apDo, { ...d.rows[+b.dataset.i], host_id: h.id, host: h.name }, () => agentInstructions(findHost(h.id)));
@@ -22626,14 +22667,16 @@ async function amApps(h, body) {
     toast(L('Opgeslagen; de agent pakt het binnen een minuut op'));
     if (reopen) agentInstructions(findHost(h.id)); else amApps(h, body);
   };
-  $('#ap-save', box).onclick = () => {
+  autoSave(box, async () => {   // 1.429.0: slaat zichzelf op
     const data = { host_id: h.id, on: $('#ap-on', box).checked, kill: $('#ap-kill', box).checked };
     if (data.kill && !d.kill) {
-      return modal({ title: L('Geblokkeerde programma\'s stoppen'), body: `<p>${L('De agent stopt een programma dat je blokkeerde zodra het draait (alleen dat proces, op PID). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
+      $('#ap-kill', box).checked = false;   // pas aan na bevestigen
+      modal({ title: L('Geblokkeerde programma\'s stoppen'), body: `<p>${L('De agent stopt een programma dat je blokkeerde zodra het draait (alleen dat proces, op PID). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
         buttons: [{ label: L('Bevestigen'), cls: 'primary', submit: true }], onSubmit: (f) => send({ ...data, confirm: f.confirm }, true) });
+      return false;
     }
-    send(data, false).catch((ex) => toast(ex.message, 'err'));
-  };
+    await api('apps_host_save', data);
+  });
 }
 
 // ---------------------------------------------------------------- Instellingen → IDS en EDR → Programma's
@@ -22802,22 +22845,16 @@ async function amPatch(h, body) {
     ${amRow('🤖 ' + L('Wanneer'), d.self ? L('dit is de RzSense-server zelf: alleen met de hand') : L('met de hand, in het vaste onderhoudsvenster van deze server, of elke dag om een tijd'),
     `<select id="pt-mode" ${d.self ? 'disabled' : ''}>${['manual', 'window', 'auto'].map((m) => `<option value="${m}" ${d.mode === m ? 'selected' : ''}>${esc(PATCH_MODE[m]())}</option>`).join('')}</select> <input id="pt-time" type="time" value="${esc(d.time)}" ${d.mode === 'auto' ? '' : 'hidden'} aria-label="${esc(L('Tijd'))}">`)}
     <p class="muted small" id="pt-win" ${d.mode === 'window' ? '' : 'hidden'}>${d.windows.length ? '🗓️ ' + d.windows.map((w) => esc(`${w.dow ? ['', L('ma'), L('di'), L('wo'), L('do'), L('vr'), L('za'), L('zo')][w.dow] : L('elke dag')} ${w.start} (${w.minutes} min)`)).join(', ')
-    : `⚠ ${L('Deze server heeft nog geen vast onderhoudsvenster.')} <a href="#settings/advice" data-goto="settings/advice">${L('Instellen')} →</a>`}</p>
+    : `⚠ ${L('Deze server heeft nog geen vast onderhoudsvenster.')} <a class="btn small-btn" href="#settings/advice" data-goto="settings/advice">${L('Instellen')} →</a>`}</p>
     ${ha ? `<p class="muted small">${L('Home Assistant: Core en add-ons, altijd met een back-up vooraf. Het OS niet (dat herstart alles).')}</p>`
     : `${amRow('🛡 ' + L('Wat'), L('alleen beveiligingsupdates is het veiligst; alles neemt ook nieuwe versies mee'),
       `<select id="pt-scope"><option value="security" ${d.scope === 'security' ? 'selected' : ''}>${L('alleen beveiligingsupdates')}</option><option value="all" ${d.scope === 'all' ? 'selected' : ''}>${L('alle updates')}</option></select>`)}`}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="pt-save">${L('Opslaan')}</button>
+    <div class="btn-row">
       ${!d.blocked && (ha ? d.avail : d.sec) ? `<button type="button" class="btn small-btn" id="pt-now">⬆ ${ha ? L('Nu bijwerken') : L('Beveiligingsupdates nu')}</button>` : ''}
       <a class="btn small-btn" href="#vulns/patch" data-goto="vulns/patch">${L('Alle servers')} →</a></div>
     ${d.blocked && d.agent_ok ? `<p class="muted small">${esc(d.blocked)}</p>` : ''}`;
   $('#pt-mode', box).onchange = (e) => { $('#pt-time', box).hidden = e.target.value !== 'auto'; $('#pt-win', box).hidden = e.target.value !== 'window'; };
-  $('#pt-save', box).onclick = async () => {
-    try {
-      await api('patch_save', { host_id: h.id, mode: $('#pt-mode', box).value, time: $('#pt-time', box).value, scope: ha ? 'security' : $('#pt-scope', box).value });
-      toast(L('Opgeslagen'));
-      amPatch(h, body);
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+  autoSave(box, () => api('patch_save', { host_id: h.id, mode: $('#pt-mode', box).value, time: $('#pt-time', box).value, scope: ha ? 'security' : $('#pt-scope', box).value }));   // 1.429.0
   if ($('#pt-now', box)) $('#pt-now', box).onclick = () => patchNow(d, 'security', () => amPatch(h, body));
 }
 
@@ -22938,8 +22975,7 @@ function nis2SetHtml(d) {
     <label class="switch"><input type="checkbox" id="nis2s-on" ${d.on ? 'checked' : ''}><span></span> ${L('<b>NIS2-overzicht</b> en meldtermijnen')}</label>
     <label>${L('Organisatie')} <span class="hint">${L('(voor het rapport)')}</span><input id="nis2s-org" maxlength="120" value="${esc(d.org || '')}"></label>
     <label>${L('CSIRT')} <span class="hint">${L('(waar je meldt, bv. het NCSC of het CSIRT van je sector)')}</span><input id="nis2s-csirt" maxlength="200" value="${esc(d.csirt || '')}"></label>
-    <p class="small muted">${L('Het rapport automatisch versturen (bijvoorbeeld elk kwartaal naar je directie of adviseur) stel je in bij Rapporten.')} <a href="#settings/reports" data-goto="settings/reports">${L('Naar Rapporten')} →</a></p>
-    <div class="btn-row"><button type="button" class="btn primary" data-comp-save>${L('Opslaan')}</button></div></div>`;
+    <p class="small muted">${L('Het rapport automatisch versturen (bijvoorbeeld elk kwartaal naar je directie of adviseur) stel je in bij Rapporten.')} <a class="btn small-btn" href="#settings/reports" data-goto="settings/reports">${L('Naar Rapporten')} →</a></p></div>`;
 }
 
 async function loadNis2() {
@@ -22953,17 +22989,13 @@ async function loadNis2() {
   box.onclick = async (e) => {
     const t = e.target.closest('[data-comp]');
     if (t) { compTab = t.dataset.comp === 'set' ? 'set' : 'nis2'; loadNis2(); return; }
-    if (e.target.closest('[data-comp-save]')) {
-      try {
-        await api('settings_save', { nis2_on: $('#nis2s-on').checked ? '1' : '0', nis2_org: $('#nis2s-org').value.trim(), nis2_csirt: $('#nis2s-csirt').value.trim() });
-        toast(L('Opgeslagen'));
-        loadNis2();
-      } catch (ex) { toast(ex.message, 'err'); }
-      return;
-    }
     nis2Click(e, box);
   };
-  if (compTab === 'set' && isAdmin()) { box.innerHTML = compBar + nis2SetHtml(d); return; }
+  if (compTab === 'set' && isAdmin()) {
+    box.innerHTML = compBar + nis2SetHtml(d);
+    autoSave($('.nis2-set', box), () => api('settings_save', { nis2_on: $('#nis2s-on').checked ? '1' : '0', nis2_org: $('#nis2s-org').value.trim(), nis2_csirt: $('#nis2s-csirt').value.trim() }));   // 1.429.0
+    return;
+  }
   const cnt = (s) => d.measures.filter((m) => m.status === s || (s === 'ok' && m.status === 'manual')).length;
   const step = (i, w, label) => `<div class="nis2-step ${i[w] ? 'done' : ''}"><b>${label}</b><br>${i[w] ? `✔ ${L('verstuurd')} ${agoSpan(i[w])}` : `${L('uiterlijk {d}', { d: esc(fmtDateTime(i[w + '_due'])) })}<br>${nis2Left(i[w + '_due'])}`}
     <label class="small need-admin"><input type="checkbox" data-nis2-sent="${w}" data-id="${i.id}" ${i[w] ? 'checked' : ''}> ${L('verstuurd')}</label></div>`;
@@ -22975,20 +23007,20 @@ async function loadNis2() {
     <div class="nis2-list">${d.measures.map((m) => { const [ic, lbl, c] = NIS2_ST[m.status]; return `<details class="nis2-m nis2-${c}" data-code="${esc(m.code)}">
       <summary><span class="${c}">${ic}</span> <b>${m.code.toUpperCase()}. ${esc(m.title)}</b> <span class="muted small">${esc(lbl())}</span></summary>
       <p class="muted small">${esc(m.desc)}</p>
-      <ul class="nis2-ev">${m.evidence.map((e) => `<li>${e.ok === true ? '<span class="ok">✔</span>' : e.ok === false ? '<span class="bad">✘</span>' : '<span class="muted">•</span>'} ${esc(e.text)}${e.go ? ` <a href="#${esc(e.go)}" data-goto="${esc(e.go)}" class="small">${L('bekijken')} →</a>` : ''}</li>`).join('')}</ul>
+      <ul class="nis2-ev">${m.evidence.map((e) => `<li>${e.ok === true ? '<span class="ok">✔</span>' : e.ok === false ? '<span class="bad">✘</span>' : '<span class="muted">•</span>'} ${esc(e.text)}${e.go ? ` <a href="#${esc(e.go)}" data-goto="${esc(e.go)}" class="btn small-btn">${L('bekijken')} →</a>` : ''}</li>`).join('')}</ul>
       <label class="small">${L('Notitie')} <span class="hint">${L('(wat je verder geregeld hebt: beleid, afspraken, wie, wanneer)')}</span><textarea rows="3" data-nis2-note="${m.code}" class="need-admin-input">${esc(m.note)}</textarea></label>
-      <div class="btn-row need-admin"><label class="switch small"><input type="checkbox" data-nis2-manual="${m.code}" ${m.manual ? 'checked' : ''}><span></span> ${L('Zelf als geregeld markeren')}</label>
-        <button type="button" class="btn small-btn" data-nis2-save="${m.code}">${L('Opslaan')}</button>${m.by ? ` <span class="muted small">${esc(m.by)} · ${agoSpan(m.at)}</span>` : ''}</div></details>`; }).join('')}</div>
+      <div class="btn-row need-admin"><label class="switch small"><input type="checkbox" data-nis2-manual="${m.code}" ${m.manual ? 'checked' : ''}><span></span> ${L('Zelf als geregeld markeren')}</label>${m.by ? ` <span class="muted small">${esc(m.by)} · ${agoSpan(m.at)}</span>` : ''}</div></details>`; }).join('')}</div>
     <h3 class="set-sub">${L('Significante incidenten en meldtermijnen (art. 23)')}</h3>
     ${d.csirt ? `<p class="small">${L('Melden bij: {c}', { c: `<b>${esc(d.csirt)}</b>` })}</p>` : ''}
     ${d.incidents.length ? d.incidents.map((i) => `<div class="nis2-inc"><div><b>${esc(i.title)}</b> <span class="muted small">${esc(i.host || '')} · ${L('bekend sinds {d}', { d: esc(fmtDateTime(i.at)) })}</span>
-        <button type="button" class="linkish small need-admin" data-nis2-unmark="${i.id}">${L('niet significant')}</button></div>
+        <button type="button" class="btn small-btn need-admin" data-nis2-unmark="${i.id}">${L('niet significant')}</button></div>
       <div class="nis2-steps">${step(i, 'warn', L('Vroegtijdige waarschuwing (24 uur)'))}${step(i, 'notify', L('Incidentmelding (72 uur)'))}${step(i, 'final', L('Eindverslag (een maand)'))}</div></div>`).join('')
     : `<p class="muted small">${L('Geen significante incidenten.')}</p>`}
     <div class="btn-row need-admin">${d.recent.length ? `<select id="nis2-pick" aria-label="${esc(L('Incident'))}"><option value="">${L('Incident van de laatste 30 dagen…')}</option>${d.recent.map((r) => `<option value="${r.id}">${esc(fmtDateTime(r.at))} · ${esc(r.title.slice(0, 80))}${r.host ? ' · ' + esc(r.host) : ''}</option>`).join('')}</select>
       <button type="button" class="btn small-btn" id="nis2-mark">⚠ ${L('Als significant markeren')}</button>` : `<span class="muted small">${L('Geen incidenten van de laatste 30 dagen om te markeren (Incidenten).')}</span>`}</div>
     <p class="muted small">${L('Dit is geen juridisch advies en geen certificering: het laat zien wat RzSense technisch ziet. Of je onder NIS2 valt en wat significant is, bepaal je zelf (of met je adviseur).')}</p>`;
   box.insertAdjacentHTML('afterbegin', compBar);
+  $$('.nis2-m', box).forEach(nis2Auto);
   box.onchange = async (e) => {
     const c = e.target.closest('[data-nis2-sent]');
     if (!c) return;
@@ -23001,6 +23033,12 @@ function nis2Panel(code, o = {}) {
   if (!det) return;
   const html = det.outerHTML.replace(/^<details class="/, '<details open class="in-panel-d ');
   panelFrom(html, { title: ($('summary b', det) || {}).textContent || code, ref: 'n2:' + code, push: !!o.push, onClick: (e) => nis2Click(e, $('#modal-body')) });
+  $$('#modal-body .nis2-m').forEach(nis2Auto);
+}
+/** 1.429.0: de notitie en "zelf als geregeld" van een maatregel slaan zichzelf op */
+function nis2Auto(m) {
+  const c = m.dataset.code;
+  autoSave(m, () => api('nis2_note', { code: c, note: $(`[data-nis2-note="${c}"]`, m).value, manual: $(`[data-nis2-manual="${c}"]`, m).checked }));
 }
 DETAIL_OPEN.n2 = (code, o) => nis2Panel(code, o);
 async function nis2Click(e, box) {
@@ -24875,10 +24913,10 @@ async function loadProxy() {
   const proxies = d.servers.filter((s) => s.role);
   const badge = $('#proxy-badge');
   if (badge) { const n = proxies.filter((s) => s.report && s.report.state === 'error').length; badge.textContent = n || ''; badge.hidden = !n; }
-  const head = !d.on ? `<div class="callout">⏸ ${L('De bescherming staat uit voor alle servers.')} <a href="#settings/proxy" data-goto="settings/proxy">${L('Aanzetten in de beheerportal')} →</a></div>` : '';
+  const head = !d.on ? `<div class="callout">⏸ ${L('De bescherming staat uit voor alle servers.')} <a class="btn small-btn" href="#settings/proxy" data-goto="settings/proxy">${L('Aanzetten in de beheerportal')} →</a></div>` : '';
   if (!proxies.length) {
     $('#pxs-box').hidden = true;
-    box.innerHTML = head + `<div class="callout">${L('Nog geen server met de rol reverse proxy.')} <a href="#settings/proxy" data-goto="settings/proxy">${L('Kies de server in de beheerportal')} →</a></div>`;
+    box.innerHTML = head + `<div class="callout">${L('Nog geen server met de rol reverse proxy.')} <a class="btn small-btn" href="#settings/proxy" data-goto="settings/proxy">${L('Kies de server in de beheerportal')} →</a></div>`;
     return;
   }
   const nSites = proxies.reduce((a, s) => a + (s.sites || []).length, 0);
@@ -24906,7 +24944,7 @@ async function loadProxy() {
     else if (pxTab === 'waf') inner = wafPanel(s, d.waf);
     else if (pxTab === 'vp') inner = sites.length ? vpPanel(s) : `<p class="muted small">${L('Nog geen sites.')}</p>`;
     else if (pxTab === 'av') inner = avPanel(s);
-    else if (pxTab === 'nids') inner = `<div class="waf-box">${nidsLine(s)} <p class="small"><a href="#ids" data-goto="ids">${L('De meldingen staan bij IDS')} →</a></p></div>`;
+    else if (pxTab === 'nids') inner = `<div class="waf-box">${nidsLine(s)} <p class="small"><a class="btn small-btn" href="#ids" data-goto="ids">${L('De meldingen staan bij IDS')} →</a></p></div>`;
     return `<section class="px-srv" data-px-host="${s.id}">${srvHead(s)}${inner}</section>`;
   }).join('');
   const anyDev = proxies.some((s) => (s.sites || []).some((x) => x.devices && !x.rz));
@@ -25279,7 +25317,7 @@ function avPanel(s) {
       <select data-av-site aria-label="${esc(L('Site'))}"><option value="">${esc(L('Site (optioneel)'))}</option>${siteOpts}</select>
       <input type="text" class="mono" data-av-path placeholder="/srv/nextcloud/data" aria-label="${esc(L('Map'))}">
       <button type="button" class="btn small-btn primary" data-av-add>＋ ${L('Toevoegen')}</button></div>
-    <p class="small">${nFound ? `🦠 <b>${L('{n} vondsten', { n: nFound })}</b>${nQ ? ' · ' + L('{n} in quarantaine', { n: nQ }) : ''} · <a href="#ids" data-to-idscat="malware">${L('Bekijken en afhandelen bij IDS')} →</a>` : `<span class="muted">${L('Nog niets gevonden.')}</span>`}</p></div>`;
+    <p class="small">${nFound ? `🦠 <b>${L('{n} vondsten', { n: nFound })}</b>${nQ ? ' · ' + L('{n} in quarantaine', { n: nQ }) : ''} · <a class="btn small-btn" href="#ids" data-to-idscat="malware">${L('Bekijken en afhandelen bij IDS')} →</a>` : `<span class="muted">${L('Nog niets gevonden.')}</span>`}</p></div>`;
 }
 
 /** Per site: wat de WAF de laatste 14 dagen zag, en wat hij bij elke stand van de slider tegengehouden had */
@@ -25430,7 +25468,7 @@ function avSettings(d) {
     return `<div class="px-srv"><div class="px-h"><b>${esc(s.name)}</b> <span class="lf-tag ${cls}">${txt}</span>
       <span class="muted small">${a.sigs ? esc(a.sigs) : ''}${a.mem ? ' · ' + L('{n} MB vrij', { n: a.mem }) : ''} · ${L('{n} mappen', { n: (a.dirs || []).length })}${a.quarantine ? ' · ' + L('{n} in quarantaine', { n: a.quarantine }) : ''}</span></div>
       ${a.msg ? `<p class="small muted">${esc(avMsg(a.msg))}</p>` : ''}
-      ${!(a.dirs || []).length ? `<p class="small">${L('Kies de uploadmappen per site op de pagina Reverse proxy.')} <a href="#proxy" data-goto="proxy">${L('Naar Reverse proxy')} →</a></p>` : ''}</div>`;
+      ${!(a.dirs || []).length ? `<p class="small">${L('Kies de uploadmappen per site op de pagina Reverse proxy.')} <a class="btn small-btn" href="#proxy" data-goto="proxy">${L('Naar Reverse proxy')} →</a></p>` : ''}</div>`;
   }).join('');
 }
 
@@ -25449,7 +25487,7 @@ function pxaAutoSync() {
 function pxaSettings(d) {
   pxaAutoSync();
   const n = $('#proxy-ai-note');
-  if (n) n.innerHTML = d.ai && !d.ai.ai_on ? `<div class="callout small">⚠️ ${L('AI-advies staat uit. Zet het eerst aan en kies een model.')} <a href="#settings/ai" data-goto="settings/ai">${L('Naar AI-advies')} →</a></div>` : '';
+  if (n) n.innerHTML = d.ai && !d.ai.ai_on ? `<div class="callout small">⚠️ ${L('AI-advies staat uit. Zet het eerst aan en kies een model.')} <a class="btn small-btn" href="#settings/ai" data-goto="settings/ai">${L('Naar AI-advies')} →</a></div>` : '';
 }
 
 /** Beheerportal: de WAF-slider en per proxyserver de stand en wat je één keer in SWAG zet */
@@ -25496,7 +25534,7 @@ function pxAccessBox(a) {
   const c = a && a.check;
   if (!c) return '';
   return `<div class="callout small ${c.status === 'warn' ? '' : 'px-access-ok'}">${c.status === 'warn' ? '⚠️' : '📱'} ${esc(c.text)}
-    <a href="#settings/outside" data-goto="settings/outside">${L('Toegestane apparaten')} →</a></div>`;
+    <a class="btn small-btn" href="#settings/outside" data-goto="settings/outside">${L('Toegestane apparaten')} →</a></div>`;
 }
 // ---------------------------------------------------------------- 1.261.0: mobielvriendelijk
 // Op een telefoon (smaller dan 700 px) worden tabellen die niet passen kaartjes: elke rij een kaartje, elke cel een regel
@@ -26039,7 +26077,7 @@ async function loadRelaySet() {
       ${d.relays.map((r) => `<tr data-relay="${r.id}">
         <td><b>${esc(r.name)}</b><br><span class="muted">${r.kind === 'agent' ? '🐧 ' + (r.of_name ? esc(L('losse agent op {s}', { s: r.of_name })) : esc(L('losse agent'))) : r.kind === 'container' ? '📦 ' + esc(L('container')) : ''}
           ${r.relay_ver ? ' · ' + esc(r.relay_ver) : ' · ' + L('nog niet gemeld')}</span>
-          ${r.outdated && r.kind === 'agent' ? `<br><button type="button" class="linkish small need-admin" data-relay-upd="${r.id}">⬆ ${L('Bijwerken naar {v}', { v: esc(relayData.latest) })}</button>` : ''}
+          ${r.outdated && r.kind === 'agent' ? `<br><button type="button" class="btn small-btn need-admin" data-relay-upd="${r.id}">⬆ ${L('Bijwerken naar {v}', { v: esc(relayData.latest) })}</button>` : ''}
           ${r.outdated && r.kind === 'container' ? `<br><span class="warn-txt small">⬆ ${esc(L('nieuwe image: podman pull'))}</span>` : ''}
           ${r.update_status && r.kind === 'agent' ? `<br><span class="muted small">${esc(r.update_status)}</span>` : ''}</td>
         <td>${!r.paired ? `<span class="warn-txt">⏳ ${L('nog niet gekoppeld')}</span>` : r.down ? `<b class="danger-txt">🔴 ${L('weg')}</b>` : `<span class="good-txt">🟢 ${L('online')}</span>`}
@@ -26767,20 +26805,19 @@ function rsPrimary(d) {
     ${rsRow(L('Laatste contact'), `${late ? '⚠ ' : '✔ '}${rsWhen(d.seen)}`)}
     ${rsBeat(d)}
     ${rsCertPrimary(d.cert)}
-    ${rsRow(L('Adres voor de agents'), `<span class="rs-agent-url"><input id="rs-agent-url" type="url" spellcheck="false" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}">
-      <button type="button" class="btn small-btn" id="rs-agent-save">${L('Opslaan')}</button></span>
+    ${rsRow(L('Adres voor de agents'), `<div class="rs-agent-box"><span class="rs-agent-url"><label><input id="rs-agent-url" type="url" spellcheck="false" aria-label="${esc(L('Adres voor de agents'))}" value="${esc(d.agent_url)}" placeholder="${esc((d.cert && d.cert.agent_url) || d.reserve_url || 'https://reserve.voorbeeld.nl')}"></label></span>
       <label class="small rs-after">${L('Overstappen na')}<input id="rs-agent-after" type="number" min="1" max="10" value="${esc(String(d.after || 3))}">${L('mislukte rapporten achter elkaar')}</label>
       <span class="muted small">${L('Tot dan bewaart de agent zijn metingen en stuurt hij ze later mee.')}</span>
       <label class="small rs-after">${L('Overnemen na')}<input id="rs-takeover-min" type="number" min="1" max="30" value="${esc(String(d.takeover_min || 5))}">${L('minuten zonder Active')}</label>
       <label class="small rs-ext">${L('Extern adres (voor agents buiten je lokale netwerk)')}<input id="rs-agent-url-ext" type="url" spellcheck="false" value="${esc(d.agent_url_ext || '')}" placeholder="https://reserve.jouwdomein.nl"></label>
       ${d.agent_url_ext && d.agent_url_ext.replace(/\/+$/, '') === String(d.agent_url || (d.cert && d.cert.agent_url) || '').replace(/\/+$/, '') ? `<span class="small warn-txt">ℹ️ ${L('Het externe adres is hetzelfde als het adres hierboven, dus het doet niets extra. Laat het leeg, of zet hierboven het lokale adres van de Standby (bv. https://192.168.1.11:9444): dan vinden de agents in je netwerk de Standby ook als internet of de DNS van buiten weg is.')}</span><br>` : ''}
-      <br><span class="muted small">${L('Leeg = automatisch: het adres dat de Standby zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
-      ${L('{n} agent(s) kennen de Standby', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span>`)}
+      <span class="muted small rs-ext">${L('Leeg = automatisch: het adres dat de Standby zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
+      ${L('{n} agent(s) kennen de Standby', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span></div>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Bij de Standby'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
-    ${rsRow(L('Inloggen op de Standby'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
-      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de Standby inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de Standby niet gebruiken als de Active weg is.')} <a href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
+    ${rsRow(L('Inloggen op de Standby'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a class="btn small-btn" href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`
+      : `<span class="warn-txt">⚠ ${L('Geen beheerder mag op de Standby inloggen.')}</span> ${L('Zet bij een account 🛟 aan (Gebruikers), anders kun je de Standby niet gebruiken als de Active weg is.')} <a class="btn small-btn" href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`)}
     ${rsPeriods(st.periods)}${rsHistIn(d.hist_in)}
     ${d.build_error ? `<p class="form-error">${esc(d.build_error)}</p>` : ''}${st.apply_error ? `<p class="form-error">${L('Standby')}: ${esc(st.apply_error)}</p>` : ''}
     <div class="btn-row">${d.handover ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven')}</button>` : `<button type="button" class="btn" id="rs-take" title="${esc(L('Bijvoorbeeld voor gepland onderhoud aan deze server'))}">🛟 ${L('Overdragen aan de Standby')}</button>`}
@@ -26835,11 +26872,8 @@ function rsEvents(box, d) {
     pair.disabled = false;
     loadReserveSet();
   };
-  const asv = $('#rs-agent-save', box);
-  if (asv) asv.onclick = async () => {
-    try { await api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), url_ext: ($('#rs-agent-url-ext', box) || { value: '' }).value.trim(), after: +$('#rs-agent-after', box).value || 3, takeover_min: +(($('#rs-takeover-min', box) || {}).value) || 5 }); toast(L('Opgeslagen: de agents krijgen het adres bij hun volgende rapport')); } catch (ex) { toast(ex.message, 'err'); }
-    loadReserveSet();
-  };
+  // 1.429.0: slaat zichzelf op (de agents krijgen het adres bij hun volgende rapport)
+  autoSave($('.rs-agent-box', box), () => api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), url_ext: ($('#rs-agent-url-ext', box) || { value: '' }).value.trim(), after: +$('#rs-agent-after', box).value || 3, takeover_min: +(($('#rs-takeover-min', box) || {}).value) || 5 }));
   const now = $('#rs-now', box);
   if (now) now.onclick = async () => {
     now.disabled = true;
@@ -26922,9 +26956,9 @@ async function loadExposure(where = 'set') {
       ${sw('exposure_notify', d.notify, L('Melden als er iets nieuws open staat'))}
       <label>${L('Hoe vaak')}<select data-exp-set="exposure_hours">${[1, 3, 6, 12, 24, 72, 168].map((h) => `<option value="${h}" ${d.hours === h ? 'selected' : ''}>${h === 168 ? L('elke week') : h === 1 ? L('elk uur') : L('elke {n} uur', { n: h })}</option>`).join('')}</select></label>
       <label>${L('Poorten (vanuit RzSense)')} <span class="muted small">${L('leeg = de {n} bekendste; of bv. 1-1024, 8000-8999 (hooguit 2000)', { n: d.n_top })}</span>
-        <span class="rs-agent-url"><input data-exp-ports value="${esc(d.ports)}" class="mono" placeholder="22, 80, 443, 8000-8999"><button type="button" class="btn small-btn" data-exp-ports-save>${L('Opslaan')}</button></span></label>
+        <input data-exp-ports value="${esc(d.ports)}" class="mono" placeholder="22, 80, 443, 8000-8999"></label>
     </div>`;
-  const results = `${!d.on ? `<div class="callout small">${L('Van buitenaf bekijken staat uit.')} <a href="#settings/exposure" data-goto="settings/exposure">${L('Aanzetten bij Instellingen → Web en buitenkant → Van buitenaf')} →</a></div>` : ''}
+  const results = `${!d.on ? `<div class="callout small">${L('Van buitenaf bekijken staat uit.')} <a class="btn small-btn" href="#settings/exposure" data-goto="settings/exposure">${L('Aanzetten bij Instellingen → Web en buitenkant → Van buitenaf')} →</a></div>` : ''}
     <div class="btn-row"><button type="button" class="btn primary" data-exp-run ${d.on ? '' : 'disabled'}>🔍 ${L('Nu bekijken')}</button>
       <span class="muted small">${d.last_run ? L('Laatst: {t}', { t: esc(ago(d.last_run)) }) : L('Nog niet bekeken')}${d.self || d.probe ? ' · ' + L('{n} poorten', { n: d.n_ports }) : ''}${expProbeState(d)}</span></div>
     ${d.error ? `<p class="warn-txt small">⚠ ${esc(d.error)}</p>` : ''}
@@ -26937,14 +26971,14 @@ async function loadExposure(where = 'set') {
       ${(i.tags || []).map((t) => `<span class="u-tag">${esc(t)}</span>`).join(' ')}
       ${(i.cpes || []).length ? `<br><span class="muted">${L('Software')}:</span> ${(i.cpes || []).slice(0, 12).map((c) => `<code>${esc(c)}</code>`).join(' ')}` : ''}
       ${(i.vulns || []).length ? `<br><span class="bad">🐞 ${L('{n} bekende kwetsbaarheden', { n: i.vulns.length })}:</span> ${(i.vulns || []).slice(0, 20).map((v) => `<code>${esc(v)}</code>`).join(' ')}` : ''}</p>`).join('')}` : ''}
-    <p class="small muted">${L('Bronnen, doelen en hoe vaak stel je in bij Instellingen → Web en buitenkant → Van buitenaf.')} <a href="#settings/exposure" data-goto="settings/exposure">${L('Instellingen')} →</a></p>`;
+    <p class="small muted">${L('Bronnen, doelen en hoe vaak stel je in bij Instellingen → Web en buitenkant → Van buitenaf.')} <a class="btn small-btn" href="#settings/exposure" data-goto="settings/exposure">${L('Instellingen')} →</a></p>`;
   const targets = `
     <h3 class="set-sub">${L('Doelen')}</h3>
     <div class="table-scroll"><table class="vuln-table small"><tbody>${d.targets.map((t) => `<tr><td class="mono">${esc(t.value)}</td><td class="muted small">${t.source === 'auto' ? L('automatisch') : L('zelf toegevoegd')}${t.note ? ' · ' + esc(t.note) : ''}</td>
       <td>${t.id ? `<button type="button" class="btn small-btn danger" data-exp-del="${t.id}" title="${esc(L('Verwijderen'))}">✕</button>` : ''}</td></tr>`).join('') || `<tr><td class="muted">${L('Nog geen doelen')}</td></tr>`}</tbody></table></div>
     <div class="rs-agent-url" style="margin-top:.5rem"><input data-exp-new placeholder="${esc(L('openbaar IP-adres of domein, bv. thuis.voorbeeld.nl'))}" spellcheck="false">
       <button type="button" class="btn small-btn" data-exp-add>＋ ${L('Doel toevoegen')}</button></div>
-    <p class="small">${L('Wat er open staat, zie je bij Netwerk → Van buitenaf.')} <a href="#net/ext" data-goto="net/ext">${L('Bekijken')} →</a></p>`;
+    <p class="small">${L('Wat er open staat, zie je bij Netwerk → Van buitenaf.')} <a class="btn small-btn" href="#net/ext" data-goto="net/ext">${L('Bekijken')} →</a></p>`;
   box.innerHTML = where === 'page' ? results : sets + targets;
   expEvents(box, where);
 }
@@ -26961,8 +26995,8 @@ function expProbeState(d) {
 function expEvents(box, where = 'set') {
   const save = async (data) => { try { await api('exposure_save', data); } catch (ex) { toast(ex.message, 'err'); } loadExposure(where); };
   box.querySelectorAll('[data-exp-set]').forEach((el) => (el.onchange = () => save({ [el.dataset.expSet]: el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value })));
-  const ps = $('[data-exp-ports-save]', box);
-  if (ps) ps.onclick = () => save({ exposure_ports: $('[data-exp-ports]', box).value });
+  const pi = $('[data-exp-ports]', box);
+  if (pi) autoSave(pi.closest('label'), () => api('exposure_save', { exposure_ports: pi.value }));   // 1.429.0
   const run = $('[data-exp-run]', box);
   if (run) run.onclick = async () => {
     run.disabled = true;
@@ -27386,24 +27420,29 @@ async function loadSecCh() {
     <div class="row2 secch-ha" ${d.ha ? '' : 'hidden'}>
       <label>${L('Adres van Home Assistant')}<input data-sc="ha_url" value="${esc(d.ha_url)}" placeholder="https://homeassistant.local:8123"></label>
       <label>${L('Telefoon (notify-actie)')}<input data-sc="ha_service" value="${esc(d.ha_service)}" placeholder="mobile_app_iphone_van_jan"></label>
-      <label>${L('Langlevend toegangstoken')}<input data-sc="ha_token" type="password" autocomplete="off" placeholder="${esc(d.ha_token ? L('ingesteld (leeg laten = houden)') : L('plak hier het token'))}"></label>
+      <label>${L('Langlevend toegangstoken')}<span class="rs-agent-url"><input data-sc="ha_token" type="password" autocomplete="off" placeholder="${esc(d.ha_token ? L('ingesteld (leeg laten = houden)') : L('plak hier het token'))}"><button type="button" class="btn small-btn" id="secch-token">💾 ${L('Token opslaan')}</button></span></label>
     </div>
     <p class="muted small secch-ha" ${d.ha ? '' : 'hidden'}>${L('Token maken: in Home Assistant je profiel → Beveiliging → Langlevende toegangstokens. De naam van de telefoon staat bij Ontwikkelaarshulpmiddelen → Acties (notify.mobile_app_…). Het token blijft op de server van RzSense.')}</p>
     <h3 class="small" style="margin:1rem 0 .4rem">${L('Bevestigen en stille uren')}</h3>
     <p class="small">${L('Bevestigen (<b>Ik kijk ernaar</b>) doe je bovenaan de pagina IDS of in de Pushover-app; dan stopt het overal. De knop in de melding opent alleen RzSense. Na een uur stopt het herhalen; het incident blijft open bij IDS.')}</p>
     ${sw('night', d.night, L("'s Nachts (23:00–07:00) alleen het ergste"), L('Isolatie die op je wacht, ransomware en malware. De rest komt als gewone melding.'))}
     ${d.last ? `<p class="muted small">${L('Laatste keer')}: ${esc(fmtDateTime(d.last.created_at))} · ${esc(d.last.title)}${d.last.ack_at ? ' · ' + esc(L('bevestigd door {u}', { u: d.last.ack_by })) : ''}</p>` : ''}
-    <div class="btn-row"><button type="button" class="btn primary" id="secch-save">${L('Opslaan')}</button>
-      <button type="button" class="btn" id="secch-test">${L('Proefmelding sturen')}</button></div>`;
+    <div class="btn-row"><button type="button" class="btn" id="secch-test">${L('Proefmelding sturen')}</button></div>`;
   box.addEventListener('change', (e) => {
     if (e.target.dataset.sc === 'ha') $$('.secch-ha', box).forEach((x) => { x.hidden = !e.target.checked; });
   }, { signal: secChAC() });
-  $('#secch-save', box).onclick = async () => {
+  const secSave = () => {
     const v = (n) => $(`[data-sc="${n}"]`, box);
     const body = { mode: v('mode').value, kinds: $$('[data-sk-kind]', box).filter((x) => x.checked).map((x) => x.dataset.skKind),
       ha_url: v('ha_url').value, ha_service: v('ha_service').value, ha_token: v('ha_token').value };
     ['on', 'classic', 'web', 'mail', 'ha', 'night'].forEach((k) => { body[k] = v(k).checked; });
-    try { await api('sec_ch_save', body); toast(L('Opgeslagen')); loadSecCh(); } catch (ex) { toast(ex.message, 'err'); }
+    return api('sec_ch_save', body);
+  };
+  autoSave(box, secSave);   // 1.429.0: slaat zichzelf op; het token (geheim) met zijn eigen knop
+  $('#secch-token', box).onclick = async (e) => {
+    const t = $('[data-sc="ha_token"]', box);
+    if (!t.value.trim()) { toast(L('Plak eerst het token'), 'err'); return; }
+    try { await secSave(); t.value = ''; t.placeholder = L('ingesteld (leeg laten = houden)'); savedFlag(e.currentTarget, true); } catch (ex) { toast(ex.message, 'err'); }
   };
   $('#secch-test', box).onclick = async () => {
     try {
@@ -27524,7 +27563,7 @@ function shDetail(x) {
         <line x1="${X0}" x2="${W - 8}" y1="${yT(x.crit).toFixed(1)}" y2="${yT(x.crit).toFixed(1)}" class="sh-crit"></line>
         <line x1="${X0}" x2="${W - 8}" y1="${yT(x.warn).toFixed(1)}" y2="${yT(x.warn).toFixed(1)}" class="sh-warn"></line>
         <polyline class="sh-tline" points="${tline}"></polyline></svg></figure>` : ''}
-    <p class="small"><a href="#" data-sh-check="${x.id}">${L('Check openen')} →</a></p></div>`;
+    <p class="small"><a class="btn small-btn" href="#" data-sh-check="${x.id}">${L('Check openen')} →</a></p></div>`;
 }
 
 /** Shelly's op het netwerk zoeken en toevoegen */
@@ -28171,7 +28210,7 @@ function advCard(d) {
     ${a.top.length ? `<ul class="cc-list">${a.top.map((x) => `<li><button type="button" class="cc-row" data-adv-all><i class="cc-bar ${x.sev === 2 ? 'crit' : x.sev === 1 ? 'warn' : 'cy'}"></i>
       <span><b>${esc(x.title)}</b><small class="cc-mu">${esc([x.sub, ADV_SRC[x.src]().toLowerCase()].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>`
     : `<p class="cc-mu">${esc(L('Geen advies: RzSense heeft niets gevonden om te verbeteren'))}</p>`}
-    ${a.n ? `<button type="button" class="cc-link" data-adv-all>${esc(L('Alles bekijken'))} →</button>` : ''}`);
+    ${a.n ? `<button type="button" class="btn small-btn" data-adv-all>${esc(L('Alles bekijken'))} →</button>` : ''}`);
 }
 
 const advFind = (id) => [...(advAll || []), ...((hmData && hmData.advice && hmData.advice.top) || [])].find((x) => x.id === id);
@@ -28307,19 +28346,13 @@ async function loadScreenSet() {
     <h3 class="small" style="margin:1rem 0 .3rem">${esc(L('Geheime link'))}</h3>
     <div class="copy-line"><pre class="code" id="scr-url">${esc(url)}</pre><button type="button" class="btn" id="scr-copy">${esc(L('Kopieer'))}</button></div>
     <p class="hint"><button type="button" class="btn small-btn" id="scr-new">↻ ${esc(L('Nieuwe link'))}</button> <a href="${esc(url)}" target="_blank" rel="noopener" class="btn small-btn">${esc(L('Openen'))} ↗</a>
-      ${d.on ? '' : esc(L('De link werkt pas als de schermlink aan staat.'))}</p>
-    <div class="btn-row" style="margin-top:.8rem"><button type="button" class="btn primary" id="scr-save">${esc(L('Opslaan'))}</button></div>`;
+      ${d.on ? '' : esc(L('De link werkt pas als de schermlink aan staat.'))}</p>`;
   $('#scr-copy').onclick = () => { navigator.clipboard?.writeText($('#scr-url').textContent); toast(L('Gekopieerd')); };
   $('#scr-new').onclick = async () => {
     if (!confirm(L('Nieuwe link maken? De oude link werkt dan meteen niet meer.'))) return;
     try { await api('screen_token_new', {}); loadScreenSet(); } catch (ex) { toast(ex.message, 'err'); }
   };
-  $('#scr-save').onclick = async () => {
-    try {
-      await api('screen_save', { on: $('#scr-on').checked, lan_only: $('#scr-lan').checked, rotate: +$('#scr-rot').value || 0, views: $$('[data-scr-view]:checked', el).map((i) => i.dataset.scrView) });
-      toast(L('Opgeslagen')); loadScreenSet();
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+  autoSave(el, () => api('screen_save', { on: $('#scr-on').checked, lan_only: $('#scr-lan').checked, rotate: +$('#scr-rot').value || 0, views: $$('[data-scr-view]:checked', el).map((i) => i.dataset.scrView) }));   // 1.429.0
 }
 // ---------------------------------------------------------------- 1.339.0: Agent Manager → Go-agent (proef)
 // De nieuwe agent (Go, het commando rzsense) draait op een Linux-server náást de bash-agent en stuurt elke minuut zijn
@@ -29190,19 +29223,12 @@ function agentConfRender(hostId, c) {
     ${xpHtml(L('Gewone instellingen van de agent, hier in plaats van op de server.'),
       L('<b>Wat kan hier:</b> certificaten, containers, diepere service-controle en logins. <b>Wat niet:</b> de grenzen, zoals <code>IDS_BLOCK</code>, <code>COMMANDS</code>, <code>HEAL</code> en <code>LOG_DIRS_MAX</code>. Die blijven op de server, zodat niemand ze via RzSense ruimer kan zetten. <b>Op de server wint:</b> staat een regel in het instellingenbestand op de server, dan geldt die. <b>Veilig:</b> de waarden gaan alleen versleuteld naar de agent, die ze zelf nog eens controleert. Leeg = de standaard van de agent.'))}
     <div class="ac-grid">${rows}</div>
-    <div class="btn-row"><button type="button" class="btn small-btn primary" id="ac-save">💾 ${L('Opslaan')}</button>
-      <span class="muted small">${L('De agent gebruikt het bij zijn volgende rapport.')}</span></div></details>`;
-  $('#ac-save', box).addEventListener('click', async () => {
+    <p class="muted small">${L('Wijzigingen slaan zichzelf op; de agent gebruikt ze bij zijn volgende rapport.')}</p></details>`;
+  autoSave(box, () => {   // 1.429.0: slaat zichzelf op
     const conf = {};
     box.querySelectorAll('[data-ac]').forEach((el) => { conf[el.dataset.ac] = el.value.trim(); });
-    try {
-      const r = await api('agent_conf_save', { host_id: hostId, conf });
-      toast(L('Opgeslagen; de agent gebruikt het bij zijn volgende rapport'));
-      agentConfRender(hostId, r.conf);
-      const d = $('#agent-conf details');
-      if (d) d.open = true;
-    } catch (ex) { toast(ex.message, 'err'); }
-  }, { signal: modalSignal() });
+    return api('agent_conf_save', { host_id: hostId, conf });
+  });
 }
 // ---------------------------------------------------------------- 1.421.0: RzPKI (certificaten voor de agents)
 // Instellingen → Toegang tot RzSense → Certificaten (SSL/TLS) → RzPKI: het adres en de API-token van RzPKI, de root

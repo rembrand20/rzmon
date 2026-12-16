@@ -82,10 +82,10 @@ async function loadProxy() {
   const proxies = d.servers.filter((s) => s.role);
   const badge = $('#proxy-badge');
   if (badge) { const n = proxies.filter((s) => s.report && s.report.state === 'error').length; badge.textContent = n || ''; badge.hidden = !n; }
-  const head = !d.on ? `<div class="callout">⏸ ${L('De bescherming staat uit voor alle servers.')} <a href="#settings/proxy" data-goto="settings/proxy">${L('Aanzetten in de beheerportal')} →</a></div>` : '';
+  const head = !d.on ? `<div class="callout">⏸ ${L('De bescherming staat uit voor alle servers.')} <a class="btn small-btn" href="#settings/proxy" data-goto="settings/proxy">${L('Aanzetten in de beheerportal')} →</a></div>` : '';
   if (!proxies.length) {
     $('#pxs-box').hidden = true;
-    box.innerHTML = head + `<div class="callout">${L('Nog geen server met de rol reverse proxy.')} <a href="#settings/proxy" data-goto="settings/proxy">${L('Kies de server in de beheerportal')} →</a></div>`;
+    box.innerHTML = head + `<div class="callout">${L('Nog geen server met de rol reverse proxy.')} <a class="btn small-btn" href="#settings/proxy" data-goto="settings/proxy">${L('Kies de server in de beheerportal')} →</a></div>`;
     return;
   }
   const nSites = proxies.reduce((a, s) => a + (s.sites || []).length, 0);
@@ -113,7 +113,7 @@ async function loadProxy() {
     else if (pxTab === 'waf') inner = wafPanel(s, d.waf);
     else if (pxTab === 'vp') inner = sites.length ? vpPanel(s) : `<p class="muted small">${L('Nog geen sites.')}</p>`;
     else if (pxTab === 'av') inner = avPanel(s);
-    else if (pxTab === 'nids') inner = `<div class="waf-box">${nidsLine(s)} <p class="small"><a href="#ids" data-goto="ids">${L('De meldingen staan bij IDS')} →</a></p></div>`;
+    else if (pxTab === 'nids') inner = `<div class="waf-box">${nidsLine(s)} <p class="small"><a class="btn small-btn" href="#ids" data-goto="ids">${L('De meldingen staan bij IDS')} →</a></p></div>`;
     return `<section class="px-srv" data-px-host="${s.id}">${srvHead(s)}${inner}</section>`;
   }).join('');
   const anyDev = proxies.some((s) => (s.sites || []).some((x) => x.devices && !x.rz));
@@ -486,7 +486,7 @@ function avPanel(s) {
       <select data-av-site aria-label="${esc(L('Site'))}"><option value="">${esc(L('Site (optioneel)'))}</option>${siteOpts}</select>
       <input type="text" class="mono" data-av-path placeholder="/srv/nextcloud/data" aria-label="${esc(L('Map'))}">
       <button type="button" class="btn small-btn primary" data-av-add>＋ ${L('Toevoegen')}</button></div>
-    <p class="small">${nFound ? `🦠 <b>${L('{n} vondsten', { n: nFound })}</b>${nQ ? ' · ' + L('{n} in quarantaine', { n: nQ }) : ''} · <a href="#ids" data-to-idscat="malware">${L('Bekijken en afhandelen bij IDS')} →</a>` : `<span class="muted">${L('Nog niets gevonden.')}</span>`}</p></div>`;
+    <p class="small">${nFound ? `🦠 <b>${L('{n} vondsten', { n: nFound })}</b>${nQ ? ' · ' + L('{n} in quarantaine', { n: nQ }) : ''} · <a class="btn small-btn" href="#ids" data-to-idscat="malware">${L('Bekijken en afhandelen bij IDS')} →</a>` : `<span class="muted">${L('Nog niets gevonden.')}</span>`}</p></div>`;
 }
 
 /** Per site: wat de WAF de laatste 14 dagen zag, en wat hij bij elke stand van de slider tegengehouden had */
@@ -637,7 +637,7 @@ function avSettings(d) {
     return `<div class="px-srv"><div class="px-h"><b>${esc(s.name)}</b> <span class="lf-tag ${cls}">${txt}</span>
       <span class="muted small">${a.sigs ? esc(a.sigs) : ''}${a.mem ? ' · ' + L('{n} MB vrij', { n: a.mem }) : ''} · ${L('{n} mappen', { n: (a.dirs || []).length })}${a.quarantine ? ' · ' + L('{n} in quarantaine', { n: a.quarantine }) : ''}</span></div>
       ${a.msg ? `<p class="small muted">${esc(avMsg(a.msg))}</p>` : ''}
-      ${!(a.dirs || []).length ? `<p class="small">${L('Kies de uploadmappen per site op de pagina Reverse proxy.')} <a href="#proxy" data-goto="proxy">${L('Naar Reverse proxy')} →</a></p>` : ''}</div>`;
+      ${!(a.dirs || []).length ? `<p class="small">${L('Kies de uploadmappen per site op de pagina Reverse proxy.')} <a class="btn small-btn" href="#proxy" data-goto="proxy">${L('Naar Reverse proxy')} →</a></p>` : ''}</div>`;
   }).join('');
 }
 
@@ -656,7 +656,7 @@ function pxaAutoSync() {
 function pxaSettings(d) {
   pxaAutoSync();
   const n = $('#proxy-ai-note');
-  if (n) n.innerHTML = d.ai && !d.ai.ai_on ? `<div class="callout small">⚠️ ${L('AI-advies staat uit. Zet het eerst aan en kies een model.')} <a href="#settings/ai" data-goto="settings/ai">${L('Naar AI-advies')} →</a></div>` : '';
+  if (n) n.innerHTML = d.ai && !d.ai.ai_on ? `<div class="callout small">⚠️ ${L('AI-advies staat uit. Zet het eerst aan en kies een model.')} <a class="btn small-btn" href="#settings/ai" data-goto="settings/ai">${L('Naar AI-advies')} →</a></div>` : '';
 }
 
 /** Beheerportal: de WAF-slider en per proxyserver de stand en wat je één keer in SWAG zet */
@@ -703,5 +703,5 @@ function pxAccessBox(a) {
   const c = a && a.check;
   if (!c) return '';
   return `<div class="callout small ${c.status === 'warn' ? '' : 'px-access-ok'}">${c.status === 'warn' ? '⚠️' : '📱'} ${esc(c.text)}
-    <a href="#settings/outside" data-goto="settings/outside">${L('Toegestane apparaten')} →</a></div>`;
+    <a class="btn small-btn" href="#settings/outside" data-goto="settings/outside">${L('Toegestane apparaten')} →</a></div>`;
 }

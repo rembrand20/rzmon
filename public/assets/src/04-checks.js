@@ -573,11 +573,18 @@ async function loadStatusPage() {
         <button type="button" class="seg-btn ${link === 'external' ? 'active' : ''}" data-link="external" ${d.url_ext ? '' : 'disabled'}
           title="${esc(d.url_ext ? L('Link met het externe adres, voor buiten je netwerk') : L('Vul eerst de externe URL in (Instellingen → Server en PHP)'))}">🌐 ${L('Extern')}</button></div></div>
     <div class="copy-line"><pre class="code" id="sp-url">${esc(url())}</pre><button type="button" class="btn" id="sp-copy">${L('Kopieer')}</button></div>
-    <p class="hint">${d.url_ext ? '' : `${L('Wil je de link ook buiten je netwerk gebruiken? Vul dan de externe URL in.')} <a href="#" data-goto-set="server">${L('Naar Server en PHP')}</a> `}${d.has_base ? '' : L('Tip: vul bij Instellingen → Server en PHP het adres van RzSense in (Basis-URL). ')}${L('Een nieuwe link maken? Dan werkt de oude meteen niet meer.')}
-      <button type="button" class="btn small-btn" id="sp-new">↻ ${L('Nieuwe link')}</button> <a href="${esc(url())}" target="_blank" rel="noopener" class="btn small-btn" id="sp-open">${L('Openen')} ↗</a></p>
-    <div class="btn-row" style="margin-top:.8rem"><button type="button" class="btn primary" id="sp-save">${L('Opslaan')}</button></div>`;
+    <p class="hint">${d.url_ext ? '' : `${L('Wil je de link ook buiten je netwerk gebruiken? Vul dan de externe URL in.')} <a class="btn small-btn" href="#" data-goto-set="server">${L('Naar Server en PHP')}</a> `}${d.has_base ? '' : L('Tip: vul bij Instellingen → Server en PHP het adres van RzSense in (Basis-URL). ')}${L('Een nieuwe link maken? Dan werkt de oude meteen niet meer.')}
+      <button type="button" class="btn small-btn" id="sp-new">↻ ${L('Nieuwe link')}</button> <a href="${esc(url())}" target="_blank" rel="noopener" class="btn small-btn" id="sp-open">${L('Openen')} ↗</a></p>`;
   const rows = $('#sp-rows');
-  rows.addEventListener('click', (e) => { if (e.target.closest('.sp-del')) e.target.closest('.sp-row').remove(); });
+  // 1.429.0: alles slaat zichzelf op (ook een onderdeel weghalen)
+  const spSave = () => api('status_save', { on: $('#sp-on').checked, title: $('#sp-title').value, note: $('#sp-note').value,
+    items: $$('.sp-row', rows).map((r) => ({ label: $('.sp-label', r).value.trim(), checks: $$('.sp-checks input:checked', r).map((i) => +i.value) })).filter((x) => x.label) });
+  autoSave(el, spSave);
+  rows.addEventListener('click', async (e) => {
+    if (!e.target.closest('.sp-del')) return;
+    e.target.closest('.sp-row').remove();
+    try { await spSave(); savedFlag($('#sp-add'), true); } catch (ex) { toast(ex.message, 'err'); }
+  });
   rows.addEventListener('change', (e) => {
     const d = e.target.closest('.sp-checks');
     if (d) $('summary', d).textContent = sum($$('input:checked', d).map((i) => +i.value));
@@ -598,11 +605,6 @@ async function loadStatusPage() {
   $('#sp-new').onclick = async () => {
     if (!confirm(L('Nieuwe link maken? De oude link werkt dan meteen niet meer.'))) return;
     try { await api('status_token_new', {}); loadStatusPage(); } catch (ex) { toast(ex.message, 'err'); }
-  };
-  $('#sp-save').onclick = async () => {
-    const items = $$('.sp-row', rows).map((r) => ({ label: $('.sp-label', r).value.trim(), checks: $$('.sp-checks input:checked', r).map((i) => +i.value) })).filter((x) => x.label);
-    try { await api('status_save', { on: $('#sp-on').checked, title: $('#sp-title').value, note: $('#sp-note').value, items }); toast(L('Opgeslagen')); loadStatusPage(); }
-    catch (ex) { toast(ex.message, 'err'); }
   };
 }
 

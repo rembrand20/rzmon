@@ -72,17 +72,11 @@ async function loadScreenSet() {
     <h3 class="small" style="margin:1rem 0 .3rem">${esc(L('Geheime link'))}</h3>
     <div class="copy-line"><pre class="code" id="scr-url">${esc(url)}</pre><button type="button" class="btn" id="scr-copy">${esc(L('Kopieer'))}</button></div>
     <p class="hint"><button type="button" class="btn small-btn" id="scr-new">↻ ${esc(L('Nieuwe link'))}</button> <a href="${esc(url)}" target="_blank" rel="noopener" class="btn small-btn">${esc(L('Openen'))} ↗</a>
-      ${d.on ? '' : esc(L('De link werkt pas als de schermlink aan staat.'))}</p>
-    <div class="btn-row" style="margin-top:.8rem"><button type="button" class="btn primary" id="scr-save">${esc(L('Opslaan'))}</button></div>`;
+      ${d.on ? '' : esc(L('De link werkt pas als de schermlink aan staat.'))}</p>`;
   $('#scr-copy').onclick = () => { navigator.clipboard?.writeText($('#scr-url').textContent); toast(L('Gekopieerd')); };
   $('#scr-new').onclick = async () => {
     if (!confirm(L('Nieuwe link maken? De oude link werkt dan meteen niet meer.'))) return;
     try { await api('screen_token_new', {}); loadScreenSet(); } catch (ex) { toast(ex.message, 'err'); }
   };
-  $('#scr-save').onclick = async () => {
-    try {
-      await api('screen_save', { on: $('#scr-on').checked, lan_only: $('#scr-lan').checked, rotate: +$('#scr-rot').value || 0, views: $$('[data-scr-view]:checked', el).map((i) => i.dataset.scrView) });
-      toast(L('Opgeslagen')); loadScreenSet();
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+  autoSave(el, () => api('screen_save', { on: $('#scr-on').checked, lan_only: $('#scr-lan').checked, rotate: +$('#scr-rot').value || 0, views: $$('[data-scr-view]:checked', el).map((i) => i.dataset.scrView) }));   // 1.429.0
 }

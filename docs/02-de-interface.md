@@ -303,6 +303,25 @@ Dit wordt per pagina onthouden, voor je account. In de Instellingen heeft elk on
 elke kaart altijd over de hele breedte, dus kies je alleen de volgorde en wat je ziet. Op een telefoon staan de kaarten
 onder elkaar, in jouw volgorde.
 
+## Velden die zichzelf opslaan
+
+Op de meeste pagina's hoef je niet meer op *Opslaan* te klikken. Zodra je een veld verlaat, een vinkje zet of een keuze
+maakt, slaat RzSense het meteen op. Achter het veld verschijnt kort **✔ opgeslagen** en daarna blijft er een klein **✔**
+staan. Lukt het niet (bijvoorbeeld een ongeldig adres), dan zie je **✘** met de reden en blijft je oude waarde gelden.
+In een tekstveld kun je ook op **Enter** drukken.
+
+Een *Opslaan*-knop blijft er waar dat veiliger is:
+
+- in vensters waarin je iets nieuws maakt of iets met *Annuleren* kunt afbreken;
+- bij wachtwoorden, tokens en sleutels (bijvoorbeeld SNMP, RzPKI, de databaseverbinding en het token van het
+  beveiligingskanaal): die sla je pas op als je zelf op de knop drukt.
+
+Zet je iets aan wat eerst een bevestiging vraagt (zoals *processen stoppen* bij ransomware of programma's), dan vraagt
+RzSense dat eerst; pas daarna wordt het opgeslagen.
+
+Een verwijzing naar een andere pagina (zoals **Gebruikers →** op de kaart *Standby*) is een klein knopje. Alleen
+verwijzingen midden in een zin en links naar een andere website zijn gewone, onderstreepte links.
+
 ## Het kruimelpad en het detailpaneel
 
 **Kruimelpad.** Bovenaan elke pagina staat waar je bent, bijvoorbeeld *🏠 › Netwerk › Paden* of *🏠 ›

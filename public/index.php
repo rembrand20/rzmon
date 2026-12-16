@@ -1252,7 +1252,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
               <label class="ai-sub"><?= th('Bewaren (uren)') ?><input type="number" name="ai_cache_hours" min="1" max="72"></label>
               <label class="switch"><input type="checkbox" name="ai_fallback"><span></span> <?= t('<b>🏠 Terugvallen op Ollama</b>: is de cloud onbereikbaar, het tegoed op of de daglimiet of het budget bereikt, dan gaat de vraag naar Ollama (vul daarvoor het adres en een model van Ollama in).') ?></label>
               <label class="switch"><input type="checkbox" name="ai_notify"><span></span> <?= t('<b>🔔 Samenvatting in de melding</b>: bij automatisch advies een korte melding met de waarschijnlijke oorzaak (kanalen: Meldingen en rapporten → Wat krijg ik waar → Systeem).') ?></label>
-              <p class="small muted"><?= t('<b>📅 Weekoverzicht</b>: één keer per week in gewone taal wat er speelde, wat terugkwam en waar je eens naar moet kijken.') ?> <?= th('Aan of uit, de dag en de kanalen stel je in bij Rapporten.') ?> <a href="#settings/reports" data-goto="settings/reports"><?= th('Naar Rapporten') ?></a></p>
+              <p class="small muted"><?= t('<b>📅 Weekoverzicht</b>: één keer per week in gewone taal wat er speelde, wat terugkwam en waar je eens naar moet kijken.') ?> <?= th('Aan of uit, de dag en de kanalen stel je in bij Rapporten.') ?> <a class="btn small-btn" href="#settings/reports" data-goto="settings/reports"><?= th('Naar Rapporten') ?></a></p>
               <div class="btn-row ai-sub"><button type="button" class="btn small-btn" id="ai-week-open">📅 <?= th('Weekoverzicht bekijken') ?></button></div>
               <label class="switch"><input type="checkbox" name="ai_triage"><span></span> <?= t('<b>🏷️ Oordeel bij IDS-incidenten</b>: nieuwe IDS-incidenten krijgen een label <i>lijkt onschuldig</i>, <i>verdacht</i> of <i>lijkt echt</i> met de reden. Alleen een label: de AI handelt nooit iets af. Slim: eerst jouw eigen keuzes (👤), dan regels (⚙️) en eerdere oordelen over dezelfde soort (♻️); alleen wat dan nog onzeker is, gaat naar de AI (🤖), één vraag per soort.') ?></label>
               <div class="lock-row ai-sub"><?= th('Hooguit') ?> <input type="number" name="ai_triage_max" min="0" max="500" class="num-in"> <?= th('AI-vragen voor oordelen per dag (0 = alleen regels en eerdere oordelen)') ?></div>
@@ -1304,7 +1304,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <label><?= th('Negeren') ?> <span class="muted small"><?= th('(gebruikers en/of IP-adressen of netwerken, gescheiden door spaties)') ?></span>
             <textarea name="auth_ignore" rows="2" placeholder="<?= th('bv. ansible backup 192.168.2.5 10.0.0.0/8') ?>"></textarea></label>
           <h3 class="set-sub"><?= th('📬 Wekelijks overzicht') ?></h3>
-          <p class="small muted"><?= th('Het IDS-weekoverzicht stel je in bij Rapporten: aan of uit, de dag, de tijd en de kanalen.') ?> <a href="#settings/reports" data-goto="settings/reports"><?= th('Naar Rapporten') ?></a></p>
+          <p class="small muted"><?= th('Het IDS-weekoverzicht stel je in bij Rapporten: aan of uit, de dag, de tijd en de kanalen.') ?> <a class="btn small-btn" href="#settings/reports" data-goto="settings/reports"><?= th('Naar Rapporten') ?></a></p>
         </div>
 
         <div data-sk="prot" class="card" id="prot-card" data-nodirty>
@@ -1534,7 +1534,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
             <select name="nids_min_sev"><option value="1"><?= th('1: alleen ernstig') ?></option><option value="2"><?= th('2: ernstig en middel') ?></option><option value="3"><?= th('3: alles') ?></option></select></label>
           <label><?= th('Netwerkinterface') ?> <span class="hint"><?= th('(auto = de netwerkbrug van je proxy; of bv. podman1, br-1a2b3c)') ?></span><input name="nids_iface" maxlength="70" placeholder="auto"></label>
           <div id="nids-status"></div>
-          <p class="small muted"><a href="#proxy" data-goto="proxy"><?= th('Naar de pagina Reverse proxy (per site instellen)') ?> →</a></p>
+          <p class="small muted"><a class="btn small-btn" href="#proxy" data-goto="proxy"><?= th('Naar de pagina Reverse proxy (per site instellen)') ?> →</a></p>
         </div>
         <div data-sk="relays" class="card" id="relays-card">
           <h2>🛰️ <?= th('Netwerken en relays') ?></h2>
@@ -1582,7 +1582,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <h2>🔎 <?= th('Jagen op sporen') ?></h2>
           <?= xp(t('Zoek in één keer of sporen uit een waarschuwing (IP, domein, vingerafdruk, pad) bij jou voorkomen.'), t('<b>Hoe het werkt:</b> in <b>IDS → Jagen</b> plak je sporen. RzSense zoekt ze in IDS-incidenten, SSH-logins, blokkades, inlogpogingen, aanvallen op je websites, de endpoint-bewaking, de programma\'s per server en de logs. Met <b>ook op de servers</b> zoekt elke agent (1.91.0) zelf naar de paden en vingerafdrukken (draaiende programma\'s, /tmp, /opt, /home …), hooguit 2 minuten en met lage voorrang. <b>Bewaken</b> zet sporen op een lijst: elke 10 minuten vergelijkt RzSense wat er nieuw binnenkwam, en een treffer is een critical incident. Er gaat niets naar buiten.')) ?>
           <label class="switch"><input type="checkbox" name="ioc_on"><span></span> <?= t('<b>Jagen op sporen</b> en bewaakte sporen') ?></label>
-          <p class="small"><a href="#ids/hunt" data-goto="ids/hunt"><?= th('Naar IDS → Jagen') ?> →</a></p>
+          <p class="small"><a class="btn small-btn" href="#ids/hunt" data-goto="ids/hunt"><?= th('Naar IDS → Jagen') ?> →</a></p>
         </div>
 
         <div data-sk="eol" class="card" id="eol-card">
@@ -1641,7 +1641,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <label class="switch"><input type="checkbox" name="logs_on"><span></span> <?= t('<b>Logs verzamelen</b> (hoofdschakelaar; de bronnen stel je per server in)') ?></label>
           <div class="row2">
             <label><?= th('Versturen elke (minuten)') ?> <span class="muted small"><?= th('(1–60; per server aan te passen)') ?></span><input type="number" name="logs_interval" min="1" max="60" step="1"></label>
-            <p class="small muted"><?= th('Hoe lang logs bewaard blijven, stel je in bij Database → Opslag.') ?> <a href="#settings/db" data-goto="settings/db"><?= th('Naar Opslag') ?></a></p>
+            <p class="small muted"><?= th('Hoe lang logs bewaard blijven, stel je in bij Database → Opslag.') ?> <a class="btn small-btn" href="#settings/db" data-goto="settings/db"><?= th('Naar Opslag') ?></a></p>
           </div>
           <div class="row2">
             <label><?= th('Maximaal in totaal (GB)') ?> <span class="muted small"><?= th('(daarboven gaat de oudste dag weg)') ?></span><input type="number" name="logs_max_gb" min="0.1" max="10000" step="0.1"></label>
@@ -1851,7 +1851,7 @@ $bodyCls = array_filter([($sidePrefs['side'] ?? '') === 'mini' ? 'side-mini' : '
           <p class="muted small" id="storage-growth"></p>
           <label><?= th('Meldingen bewaren (dagen)') ?> <span class="muted small"><?= th('(de pagina Meldingen toont ze per dag)') ?></span><input type="number" name="alerts_days" min="1" max="3650"></label>
           <label><?= th('Logs van je servers bewaren (dagen)') ?> <span class="muted small"><?= th('(Logs)') ?></span><input type="number" name="logs_days" min="1" max="365" step="1"></label>
-          <p class="small muted"><?= th('Het Logboek (acties en wijzigingen) heeft een eigen termijn, omdat het je bewijs is van wat er gebeurde:') ?> <a href="#settings/actlog" data-goto="settings/actlog"><?= th('Logboek') ?> →</a></p>
+          <p class="small muted"><?= th('Het Logboek (acties en wijzigingen) heeft een eigen termijn, omdat het je bewijs is van wat er gebeurde:') ?> <a class="btn small-btn" href="#settings/actlog" data-goto="settings/actlog"><?= th('Logboek') ?> →</a></p>
         </div>
 
       </form>

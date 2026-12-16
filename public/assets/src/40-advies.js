@@ -45,7 +45,7 @@ function advCard(d) {
     ${a.top.length ? `<ul class="cc-list">${a.top.map((x) => `<li><button type="button" class="cc-row" data-adv-all><i class="cc-bar ${x.sev === 2 ? 'crit' : x.sev === 1 ? 'warn' : 'cy'}"></i>
       <span><b>${esc(x.title)}</b><small class="cc-mu">${esc([x.sub, ADV_SRC[x.src]().toLowerCase()].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>`
     : `<p class="cc-mu">${esc(L('Geen advies: RzSense heeft niets gevonden om te verbeteren'))}</p>`}
-    ${a.n ? `<button type="button" class="cc-link" data-adv-all>${esc(L('Alles bekijken'))} →</button>` : ''}`);
+    ${a.n ? `<button type="button" class="btn small-btn" data-adv-all>${esc(L('Alles bekijken'))} →</button>` : ''}`);
 }
 
 const advFind = (id) => [...(advAll || []), ...((hmData && hmData.advice && hmData.advice.top) || [])].find((x) => x.id === id);

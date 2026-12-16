@@ -184,7 +184,7 @@ async function amApps(h, body) {
     <div class="app-sum">${['new', 'block', 'ok', 'learn', 'pkg'].map((s) => `<span class="app-sum-b">${appChip(s)} <b>${c[s] || 0}</b></span>`).join('')}</div>
     ${d.rows.length ? `<div class="table-scroll"><table class="vuln-table small"><tbody>${d.rows.slice(0, 30).map((r, i) => `<tr><td>${appChip(r.status)}</td><td><code>${esc(r.path)}</code><br><span class="muted">${esc(r.user || '')} · ${agoSpan(r.last)}</span></td>
       <td class="nowrap">${r.status !== 'ok' ? `<button type="button" class="btn small-btn" data-ap-do="allow" data-i="${i}">✔</button>` : ''} ${r.status !== 'block' ? `<button type="button" class="btn small-btn danger" data-ap-do="block" data-i="${i}">⛔</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="ap-save">${L('Opslaan')}</button> <a class="btn small-btn" href="#ids/apps" data-goto="ids/apps">${L('Alle programma\'s')} →</a></div>`;
+    <div class="btn-row"><a class="btn small-btn" href="#ids/apps" data-goto="ids/apps">${L('Alle programma\'s')} →</a></div>`;
   box.onclick = (e) => {
     const b = e.target.closest('[data-ap-do]');
     if (b) appDecide(b.dataset.apDo, { ...d.rows[+b.dataset.i], host_id: h.id, host: h.name }, () => agentInstructions(findHost(h.id)));
@@ -194,14 +194,16 @@ async function amApps(h, body) {
     toast(L('Opgeslagen; de agent pakt het binnen een minuut op'));
     if (reopen) agentInstructions(findHost(h.id)); else amApps(h, body);
   };
-  $('#ap-save', box).onclick = () => {
+  autoSave(box, async () => {   // 1.429.0: slaat zichzelf op
     const data = { host_id: h.id, on: $('#ap-on', box).checked, kill: $('#ap-kill', box).checked };
     if (data.kill && !d.kill) {
-      return modal({ title: L('Geblokkeerde programma\'s stoppen'), body: `<p>${L('De agent stopt een programma dat je blokkeerde zodra het draait (alleen dat proces, op PID). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
+      $('#ap-kill', box).checked = false;   // pas aan na bevestigen
+      modal({ title: L('Geblokkeerde programma\'s stoppen'), body: `<p>${L('De agent stopt een programma dat je blokkeerde zodra het draait (alleen dat proces, op PID). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
         buttons: [{ label: L('Bevestigen'), cls: 'primary', submit: true }], onSubmit: (f) => send({ ...data, confirm: f.confirm }, true) });
+      return false;
     }
-    send(data, false).catch((ex) => toast(ex.message, 'err'));
-  };
+    await api('apps_host_save', data);
+  });
 }
 
 // ---------------------------------------------------------------- Instellingen → IDS en EDR → Programma's

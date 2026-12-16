@@ -121,6 +121,21 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8099';
   const jump = await pg.evaluate(() => ({ y: window.scrollY, hash: location.hash, act: (document.querySelector('#set-tabs .active') || {}).dataset?.setJump, heads: document.querySelectorAll('#tab-settings .set-subh').length }));
   if (jump.y <= 0 || jump.hash !== '#settings/channels' || jump.heads < 2 || !jump.act) throw new Error('een oud tabblad-adres springt niet naar zijn deel: ' + JSON.stringify(jump));
   console.log('✔ Instellingen: groepsoverzicht met tegels, een pagina per onderdeel, springen naar een deel');
+  // 1.429.0: velden slaan zichzelf op (met ✔) en losse linkjes naar een andere pagina zijn knopjes
+  const auto = await pg.evaluate(async () => {
+    const box = document.createElement('div'); box.innerHTML = '<label>x <input id="e2e-auto" value="a"></label><input type="password" id="e2e-pw">'; document.body.append(box);
+    const got = []; autoSave(box, (el) => { got.push(el.id + '=' + el.value); });
+    const i = box.querySelector('#e2e-auto'); i.value = 'b'; i.dispatchEvent(new Event('change', { bubbles: true }));
+    const pw = box.querySelector('#e2e-pw'); pw.value = 'geheim'; pw.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    const r = { got, flag: !!box.querySelector('.saved-flag') }; box.replaceChildren(); return r;
+  });
+  if (auto.got.join() !== 'e2e-auto=b' || !auto.flag) throw new Error('een veld slaat zichzelf niet op (of een wachtwoordveld wel): ' + JSON.stringify(auto));
+  await pg.evaluate(() => showTab('settings/reserve'));
+  await pg.waitForTimeout(600);
+  const loose = await pg.evaluate(() => [...document.querySelectorAll('#tab-settings a[data-goto="settings/users"]')].filter((a) => !a.classList.contains('btn')).length);
+  if (loose) throw new Error('Standby: het linkje naar Gebruikers is geen knopje');
+  console.log('✔ velden slaan zichzelf op met ✔ (wachtwoorden niet), linkjes naar een andere pagina zijn knopjes');
   // 1.396.2: de hartslag bij "Laden…" (pulse.js) heeft een vaste maat; zonder die CSS groeide het canvas tot een crash
   const cvw = await pg.evaluate(() => { const c = document.createElement('canvas'); c.className = 'rz-wait-cv'; document.body.append(c); const w = c.getBoundingClientRect().width; c.remove(); return w; });
   if (cvw !== 96) throw new Error('canvas.rz-wait-cv heeft geen vaste breedte in de CSS (nu ' + cvw + ' px)');

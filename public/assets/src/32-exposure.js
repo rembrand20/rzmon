@@ -30,9 +30,9 @@ async function loadExposure(where = 'set') {
       ${sw('exposure_notify', d.notify, L('Melden als er iets nieuws open staat'))}
       <label>${L('Hoe vaak')}<select data-exp-set="exposure_hours">${[1, 3, 6, 12, 24, 72, 168].map((h) => `<option value="${h}" ${d.hours === h ? 'selected' : ''}>${h === 168 ? L('elke week') : h === 1 ? L('elk uur') : L('elke {n} uur', { n: h })}</option>`).join('')}</select></label>
       <label>${L('Poorten (vanuit RzSense)')} <span class="muted small">${L('leeg = de {n} bekendste; of bv. 1-1024, 8000-8999 (hooguit 2000)', { n: d.n_top })}</span>
-        <span class="rs-agent-url"><input data-exp-ports value="${esc(d.ports)}" class="mono" placeholder="22, 80, 443, 8000-8999"><button type="button" class="btn small-btn" data-exp-ports-save>${L('Opslaan')}</button></span></label>
+        <input data-exp-ports value="${esc(d.ports)}" class="mono" placeholder="22, 80, 443, 8000-8999"></label>
     </div>`;
-  const results = `${!d.on ? `<div class="callout small">${L('Van buitenaf bekijken staat uit.')} <a href="#settings/exposure" data-goto="settings/exposure">${L('Aanzetten bij Instellingen → Web en buitenkant → Van buitenaf')} →</a></div>` : ''}
+  const results = `${!d.on ? `<div class="callout small">${L('Van buitenaf bekijken staat uit.')} <a class="btn small-btn" href="#settings/exposure" data-goto="settings/exposure">${L('Aanzetten bij Instellingen → Web en buitenkant → Van buitenaf')} →</a></div>` : ''}
     <div class="btn-row"><button type="button" class="btn primary" data-exp-run ${d.on ? '' : 'disabled'}>🔍 ${L('Nu bekijken')}</button>
       <span class="muted small">${d.last_run ? L('Laatst: {t}', { t: esc(ago(d.last_run)) }) : L('Nog niet bekeken')}${d.self || d.probe ? ' · ' + L('{n} poorten', { n: d.n_ports }) : ''}${expProbeState(d)}</span></div>
     ${d.error ? `<p class="warn-txt small">⚠ ${esc(d.error)}</p>` : ''}
@@ -45,14 +45,14 @@ async function loadExposure(where = 'set') {
       ${(i.tags || []).map((t) => `<span class="u-tag">${esc(t)}</span>`).join(' ')}
       ${(i.cpes || []).length ? `<br><span class="muted">${L('Software')}:</span> ${(i.cpes || []).slice(0, 12).map((c) => `<code>${esc(c)}</code>`).join(' ')}` : ''}
       ${(i.vulns || []).length ? `<br><span class="bad">🐞 ${L('{n} bekende kwetsbaarheden', { n: i.vulns.length })}:</span> ${(i.vulns || []).slice(0, 20).map((v) => `<code>${esc(v)}</code>`).join(' ')}` : ''}</p>`).join('')}` : ''}
-    <p class="small muted">${L('Bronnen, doelen en hoe vaak stel je in bij Instellingen → Web en buitenkant → Van buitenaf.')} <a href="#settings/exposure" data-goto="settings/exposure">${L('Instellingen')} →</a></p>`;
+    <p class="small muted">${L('Bronnen, doelen en hoe vaak stel je in bij Instellingen → Web en buitenkant → Van buitenaf.')} <a class="btn small-btn" href="#settings/exposure" data-goto="settings/exposure">${L('Instellingen')} →</a></p>`;
   const targets = `
     <h3 class="set-sub">${L('Doelen')}</h3>
     <div class="table-scroll"><table class="vuln-table small"><tbody>${d.targets.map((t) => `<tr><td class="mono">${esc(t.value)}</td><td class="muted small">${t.source === 'auto' ? L('automatisch') : L('zelf toegevoegd')}${t.note ? ' · ' + esc(t.note) : ''}</td>
       <td>${t.id ? `<button type="button" class="btn small-btn danger" data-exp-del="${t.id}" title="${esc(L('Verwijderen'))}">✕</button>` : ''}</td></tr>`).join('') || `<tr><td class="muted">${L('Nog geen doelen')}</td></tr>`}</tbody></table></div>
     <div class="rs-agent-url" style="margin-top:.5rem"><input data-exp-new placeholder="${esc(L('openbaar IP-adres of domein, bv. thuis.voorbeeld.nl'))}" spellcheck="false">
       <button type="button" class="btn small-btn" data-exp-add>＋ ${L('Doel toevoegen')}</button></div>
-    <p class="small">${L('Wat er open staat, zie je bij Netwerk → Van buitenaf.')} <a href="#net/ext" data-goto="net/ext">${L('Bekijken')} →</a></p>`;
+    <p class="small">${L('Wat er open staat, zie je bij Netwerk → Van buitenaf.')} <a class="btn small-btn" href="#net/ext" data-goto="net/ext">${L('Bekijken')} →</a></p>`;
   box.innerHTML = where === 'page' ? results : sets + targets;
   expEvents(box, where);
 }
@@ -69,8 +69,8 @@ function expProbeState(d) {
 function expEvents(box, where = 'set') {
   const save = async (data) => { try { await api('exposure_save', data); } catch (ex) { toast(ex.message, 'err'); } loadExposure(where); };
   box.querySelectorAll('[data-exp-set]').forEach((el) => (el.onchange = () => save({ [el.dataset.expSet]: el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value })));
-  const ps = $('[data-exp-ports-save]', box);
-  if (ps) ps.onclick = () => save({ exposure_ports: $('[data-exp-ports]', box).value });
+  const pi = $('[data-exp-ports]', box);
+  if (pi) autoSave(pi.closest('label'), () => api('exposure_save', { exposure_ports: pi.value }));   // 1.429.0
   const run = $('[data-exp-run]', box);
   if (run) run.onclick = async () => {
     run.disabled = true;

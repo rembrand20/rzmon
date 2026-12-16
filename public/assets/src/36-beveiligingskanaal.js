@@ -32,24 +32,29 @@ async function loadSecCh() {
     <div class="row2 secch-ha" ${d.ha ? '' : 'hidden'}>
       <label>${L('Adres van Home Assistant')}<input data-sc="ha_url" value="${esc(d.ha_url)}" placeholder="https://homeassistant.local:8123"></label>
       <label>${L('Telefoon (notify-actie)')}<input data-sc="ha_service" value="${esc(d.ha_service)}" placeholder="mobile_app_iphone_van_jan"></label>
-      <label>${L('Langlevend toegangstoken')}<input data-sc="ha_token" type="password" autocomplete="off" placeholder="${esc(d.ha_token ? L('ingesteld (leeg laten = houden)') : L('plak hier het token'))}"></label>
+      <label>${L('Langlevend toegangstoken')}<span class="rs-agent-url"><input data-sc="ha_token" type="password" autocomplete="off" placeholder="${esc(d.ha_token ? L('ingesteld (leeg laten = houden)') : L('plak hier het token'))}"><button type="button" class="btn small-btn" id="secch-token">💾 ${L('Token opslaan')}</button></span></label>
     </div>
     <p class="muted small secch-ha" ${d.ha ? '' : 'hidden'}>${L('Token maken: in Home Assistant je profiel → Beveiliging → Langlevende toegangstokens. De naam van de telefoon staat bij Ontwikkelaarshulpmiddelen → Acties (notify.mobile_app_…). Het token blijft op de server van RzSense.')}</p>
     <h3 class="small" style="margin:1rem 0 .4rem">${L('Bevestigen en stille uren')}</h3>
     <p class="small">${L('Bevestigen (<b>Ik kijk ernaar</b>) doe je bovenaan de pagina IDS of in de Pushover-app; dan stopt het overal. De knop in de melding opent alleen RzSense. Na een uur stopt het herhalen; het incident blijft open bij IDS.')}</p>
     ${sw('night', d.night, L("'s Nachts (23:00–07:00) alleen het ergste"), L('Isolatie die op je wacht, ransomware en malware. De rest komt als gewone melding.'))}
     ${d.last ? `<p class="muted small">${L('Laatste keer')}: ${esc(fmtDateTime(d.last.created_at))} · ${esc(d.last.title)}${d.last.ack_at ? ' · ' + esc(L('bevestigd door {u}', { u: d.last.ack_by })) : ''}</p>` : ''}
-    <div class="btn-row"><button type="button" class="btn primary" id="secch-save">${L('Opslaan')}</button>
-      <button type="button" class="btn" id="secch-test">${L('Proefmelding sturen')}</button></div>`;
+    <div class="btn-row"><button type="button" class="btn" id="secch-test">${L('Proefmelding sturen')}</button></div>`;
   box.addEventListener('change', (e) => {
     if (e.target.dataset.sc === 'ha') $$('.secch-ha', box).forEach((x) => { x.hidden = !e.target.checked; });
   }, { signal: secChAC() });
-  $('#secch-save', box).onclick = async () => {
+  const secSave = () => {
     const v = (n) => $(`[data-sc="${n}"]`, box);
     const body = { mode: v('mode').value, kinds: $$('[data-sk-kind]', box).filter((x) => x.checked).map((x) => x.dataset.skKind),
       ha_url: v('ha_url').value, ha_service: v('ha_service').value, ha_token: v('ha_token').value };
     ['on', 'classic', 'web', 'mail', 'ha', 'night'].forEach((k) => { body[k] = v(k).checked; });
-    try { await api('sec_ch_save', body); toast(L('Opgeslagen')); loadSecCh(); } catch (ex) { toast(ex.message, 'err'); }
+    return api('sec_ch_save', body);
+  };
+  autoSave(box, secSave);   // 1.429.0: slaat zichzelf op; het token (geheim) met zijn eigen knop
+  $('#secch-token', box).onclick = async (e) => {
+    const t = $('[data-sc="ha_token"]', box);
+    if (!t.value.trim()) { toast(L('Plak eerst het token'), 'err'); return; }
+    try { await secSave(); t.value = ''; t.placeholder = L('ingesteld (leeg laten = houden)'); savedFlag(e.currentTarget, true); } catch (ex) { toast(ex.message, 'err'); }
   };
   $('#secch-test', box).onclick = async () => {
     try {

@@ -2814,26 +2814,29 @@ async function amRansom(h, body) {
     ${amRow('🪤 ' + L('Lokaasbestanden'), L('twee bestanden per map die niemand aanraakt; wordt er een gewijzigd of weggehaald, dan meteen alarm'), amSw('rs-canary', d.canary))}
     ${amRow('📸 ' + L('Snapshot bij alarm'), L('meteen een ZFS-snapshot (of btrfs, alleen-lezen) van die map, hooguit één per half uur'), amSw('rs-snap', d.snap))}
     ${amRow('⛔ ' + L('Processen stoppen bij alarm'), L('stopt wat er in die map schrijft (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Aanzetten vraagt je wachtwoord.'), amSw('rs-kill', d.kill))}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="rs-save">${L('Opslaan')}</button></div>`;
+    <p class="muted small">${L('Wijzigingen slaan zichzelf op; de agent pakt ze binnen een minuut op.')}</p>`;
   $('#rs-add', box).onclick = () => {
     const v = $('#rs-new', box).value.trim();
     if (!v.startsWith('/')) return toast(L('Een map begint met /'), 'err');
     $('.rs-list', box).insertAdjacentHTML('beforeend', row([v, null]).replace('type="checkbox"', 'type="checkbox" checked'));
     $('#rs-new', box).value = '';
+    save().then(() => savedFlag($('#rs-add', box), true), (ex) => toast(ex.message, 'err'));   // 1.429.0: meteen opslaan
   };
   const send = async (data, reopen) => {
     await api('ransom_save', data);
     toast(data.paths.length ? L('Opgeslagen; de agent pakt het binnen een minuut op') : L('Ransomware-bewaking uit voor deze server'));
     if (reopen) agentInstructions(findHost(h.id)); else amRansom(h, body);
   };
-  const save = () => {
+  const save = async () => {
     const data = { host_id: h.id, paths: $$('[data-rs-p]', box).filter((x) => x.checked).map((x) => x.dataset.rsP),
       canary: $('#rs-canary', box).checked, snap: $('#rs-snap', box).checked, kill: $('#rs-kill', box).checked };
     if (data.kill && !d.kill) {   // processen laten stoppen: eerst bevestigen (wachtwoord), daarna terug naar de Agent Manager
-      return modal({ title: L('Processen laten stoppen'), body: `<p>${L('Bij een alarm stopt de agent de processen die in de map schrijven (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
+      $('#rs-kill', box).checked = false;   // pas aan na bevestigen
+      modal({ title: L('Processen laten stoppen'), body: `<p>${L('Bij een alarm stopt de agent de processen die in de map schrijven (bij Samba de sessie van die pc, en dat IP wordt geblokkeerd). Bevestig met je wachtwoord.')}</p>${confirmField('STOPPEN')}`,
         buttons: [{ label: L('Bevestigen'), cls: 'primary', submit: true }], onSubmit: (f) => send({ ...data, confirm: f.confirm }, true) });
+      return false;
     }
-    send(data, false).catch((ex) => toast(ex.message, 'err'));
+    await api('ransom_save', data);
   };
-  $('#rs-save', box).onclick = save;
+  autoSave(box, save);   // 1.429.0: slaat zichzelf op
 }

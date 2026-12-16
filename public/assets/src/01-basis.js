@@ -637,7 +637,7 @@ function fxRender(page) {
   if (s.period) chips.push(['period', '', `${L('Periode')}: ${fxPeriodLabel(s)}`]);
   def.fields.forEach((f) => (s[f.k] || []).forEach((v) => chips.push([f.k, v, `${f.label()}: ${f.fmt ? f.fmt(v) : v}`])));
   $('.fx-chips', wrap).innerHTML = chips.length ? chips.map(([k, v, l]) => `<button type="button" class="fx-chip" data-fx-del="${esc(k)}" data-v="${esc(v)}" title="${esc(L('Filter weghalen'))}">${esc(l)} <span aria-hidden="true">✕</span></button>`).join('')
-    + `<button type="button" class="linkbtn" data-fx-clear>${L('Alles wissen')}</button>` : '';
+    + `<button type="button" class="btn small-btn" data-fx-clear>${L('Alles wissen')}</button>` : '';
   const panel = $('.fx-panel', wrap);
   if (fxPanelOpen === page) fxPanel(page, panel); else panel.hidden = true;
 }

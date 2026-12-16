@@ -175,7 +175,7 @@ async function loadHibp() {
   smartList($('#hibp-domain'), { kind: 'domain', single: true, sources: SL_SRC.domains });
   $('#hibp-key').value = '';
   $('#hibp-key').placeholder = h.has_key ? L('ingevuld (laat leeg om te houden)') : L('nog geen sleutel');
-  $('#hibp-key-state').innerHTML = h.has_key ? `<span class="good-txt">✔ ${L('ingevuld')}</span> <a href="#" id="hibp-key-del">${L('verwijderen')}</a>` : '';
+  $('#hibp-key-state').innerHTML = h.has_key ? `<span class="good-txt">✔ ${L('ingevuld')}</span> <a class="btn small-btn" href="#" id="hibp-key-del">${L('verwijderen')}</a>` : '';
   const s = h.summary;
   $('#hibp-status').innerHTML = !h.enabled ? L('Staat uit: er gaat niets naar Have I Been Pwned.')
     : [h.has_key ? L('{n} adressen; {r} verzoeken per minuut', { n: h.count, r: h.rpm }) + (h.xon ? ' · ' + L('ook via XposedOrNot') : '')
@@ -2662,7 +2662,7 @@ async function loadUsers() {
       $('#pw-reset-info').innerHTML = (r.unavailable
         ? `<span class="warn-txt">⚠️ ${L('Wachtwoord vergeten werkt nu niet: {reason}.', { reason: esc(r.unavailable) })}</span> `
         : '🔑 ' + L('Wachtwoord vergeten werkt voor accounts met een e-mailadres.') + ' ')
-        + `<a href="#" id="pw-reset-log">${L('Logboek bekijken ({n})', { n: r.log.length })}</a>`;
+        + `<a class="btn small-btn" href="#" id="pw-reset-log">${L('Logboek bekijken ({n})', { n: r.log.length })}</a>`;
       $('#pw-reset-log').onclick = (e) => { e.preventDefault(); pwResetLog(r.log); };
     }).catch(() => {});
   }
@@ -2934,7 +2934,7 @@ async function discoverDialog(h) {
       ${groups.length ? groups.map(([k, list]) => `<h3 class="set-sub">${DISCOVER_KIND[k]()}</h3>
         ${list.map((i) => `<label class="switch"><input type="checkbox" data-dk="${esc(i.key)}" ${k === 'port' ? '' : 'checked'}><span></span> <span><b>${esc(i.label)}</b></span></label>`).join('')}`).join('')
         : `<p class="muted">${L('Alles wordt al bewaakt.')}</p>`}
-      ${d.ignored ? `<p class="small muted">${L('{n} genegeerd.', { n: d.ignored })} <a href="#" id="dk-unignore">${L('Weer tonen')}</a></p>` : ''}`,
+      ${d.ignored ? `<p class="small muted">${L('{n} genegeerd.', { n: d.ignored })} <a class="btn small-btn" href="#" id="dk-unignore">${L('Weer tonen')}</a></p>` : ''}`,
     buttons: groups.length ? [{ label: '🙈 ' + L('Gekozen negeren'), style: 'margin-right:auto', onClick: async () => {
       const keys = $$('#modal-body [data-dk]').filter((x) => x.checked).map((x) => x.dataset.dk);
       if (!keys.length) return toast(L('Niets gekozen'), 'err');
@@ -3441,7 +3441,7 @@ async function loadConn() {
   const keyLast = i.api_keys.map((k) => k.last_used).filter(Boolean).sort().pop();
   const hbLast = i.heartbeats.map((h) => h.last).filter(Boolean).sort().pop();
   const line = (icon, what, count, when, go, goLabel) => `<div class="conn-row"><span class="conn-ic">${icon}</span><div class="conn-txt"><b>${what}</b>: ${count}
-      <div class="muted small">${when}</div></div>${go ? `<a href="#${go}" data-goto="${go}" class="small nowrap">${goLabel} →</a>` : ''}</div>`;
+      <div class="muted small">${when}</div></div>${go ? `<a href="#${go}" data-goto="${go}" class="btn small-btn">${goLabel} →</a>` : ''}</div>`;
   box.innerHTML = `<h3 class="set-sub">⬇️ ${L('Binnenkomend')}</h3>
     ${line('🖥️', L('Agents'), i.agents.length ? L('{n} actief', { n: i.agents.length - stale }) + (stale ? ` · <span class="bad">${L('{n} stil', { n: stale })}</span>` : '') : L('geen'),
       L('Starten elke 30 s en sturen een rapport als hun ritme om is (standaard {t}, per server in te stellen in de Agent Manager). Met realtime gaat er bij een login, een gestopte service of een gewijzigd bestand meteen een rapport uit.', { t: fmtInterval(i.agent_tick) })
@@ -3740,17 +3740,14 @@ async function loadSetupInfo() {
       <div class="row2"><label>memory_limit <span class="hint">${L('nu')} ${esc(d.php_now.memory_limit)}</span><input name="memory_limit" value="${esc(d.php.memory_limit || '')}" placeholder="${esc(L('bv. 256M'))}"></label>
         <label>max_execution_time <span class="hint">${L('sec')}</span><input name="max_execution_time" value="${esc(d.php.max_execution_time || '')}" placeholder="${esc(L('bv. 120'))}"></label></div>
       <label class="switch"><input type="checkbox" name="display_errors" ${d.php.display_errors === '1' ? 'checked' : ''}><span></span> ${L('display_errors (PHP-fouten op het scherm tonen)')}</label>
-      <p class="hint">${L('Deze PHP-waarden past RzSense zelf toe (via <code>ini_set</code>). Leeg = waarde uit php.ini. Zet display_errors alleen aan bij het debuggen.')}</p>
-      <button class="btn primary">${L('Opslaan')}</button></form>`;
-  $('#server-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = e.target;
-    try {
-      const r = await api('setup_app_save', { timezone: f.timezone.value, base_url: f.base_url.value, external_url: f.external_url.value, ping_bin: f.ping_bin.value,
-        memory_limit: f.memory_limit.value, max_execution_time: f.max_execution_time.value, display_errors: f.display_errors.checked });
-      configSaved(r);   // 1.168.0: eventueel via de hulpdienst
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+      <p class="hint">${L('Deze PHP-waarden past RzSense zelf toe (via <code>ini_set</code>). Leeg = waarde uit php.ini. Zet display_errors alleen aan bij het debuggen.')}</p></form>`;
+  $('#server-form').onsubmit = (e) => e.preventDefault();
+  autoSave($('#server-form'), async () => {   // 1.429.0: slaat zichzelf op
+    const f = $('#server-form');
+    const r = await api('setup_app_save', { timezone: f.timezone.value, base_url: f.base_url.value, external_url: f.external_url.value, ping_bin: f.ping_bin.value,
+      memory_limit: f.memory_limit.value, max_execution_time: f.max_execution_time.value, display_errors: f.display_errors.checked });
+    configSaved(r);   // 1.168.0: eventueel via de hulpdienst
+  });
   const db = d.db;
   $('#dbconn-body').innerHTML = `<form id="dbconn-form">
       <div class="row3"><label>${L('Host')}<input name="db_host" value="${esc(db.host)}" required></label>

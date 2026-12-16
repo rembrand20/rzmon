@@ -663,7 +663,7 @@ Het staat standaard **uit**.
 | Lek dat je echt draait wordt aangevallen | Een CVE uit Kwetsbaarheden in een aanval op jouw server | uit |
 
 4. Kies bij **Hoe het binnenkomt** de kanalen (zie hieronder).
-5. Klik op **Opslaan** en daarna op **Proefmelding sturen**. Bevestig de proefmelding bovenaan de pagina IDS.
+5. Je keuzes slaan zichzelf op (✔). Klik daarna op **Proefmelding sturen**. Bevestig de proefmelding bovenaan de pagina IDS.
 
 Onder de soorten staat hoe vaak het kanaal de afgelopen 30 dagen afgegaan zou zijn met jouw keuze. Een alarm dat vaak
 afgaat, ga je negeren: zet dan minder soorten aan.

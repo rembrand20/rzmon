@@ -29,7 +29,7 @@ async function loadRelaySet() {
       ${d.relays.map((r) => `<tr data-relay="${r.id}">
         <td><b>${esc(r.name)}</b><br><span class="muted">${r.kind === 'agent' ? '🐧 ' + (r.of_name ? esc(L('losse agent op {s}', { s: r.of_name })) : esc(L('losse agent'))) : r.kind === 'container' ? '📦 ' + esc(L('container')) : ''}
           ${r.relay_ver ? ' · ' + esc(r.relay_ver) : ' · ' + L('nog niet gemeld')}</span>
-          ${r.outdated && r.kind === 'agent' ? `<br><button type="button" class="linkish small need-admin" data-relay-upd="${r.id}">⬆ ${L('Bijwerken naar {v}', { v: esc(relayData.latest) })}</button>` : ''}
+          ${r.outdated && r.kind === 'agent' ? `<br><button type="button" class="btn small-btn need-admin" data-relay-upd="${r.id}">⬆ ${L('Bijwerken naar {v}', { v: esc(relayData.latest) })}</button>` : ''}
           ${r.outdated && r.kind === 'container' ? `<br><span class="warn-txt small">⬆ ${esc(L('nieuwe image: podman pull'))}</span>` : ''}
           ${r.update_status && r.kind === 'agent' ? `<br><span class="muted small">${esc(r.update_status)}</span>` : ''}</td>
         <td>${!r.paired ? `<span class="warn-txt">⏳ ${L('nog niet gekoppeld')}</span>` : r.down ? `<b class="danger-txt">🔴 ${L('weg')}</b>` : `<span class="good-txt">🟢 ${L('online')}</span>`}

@@ -69,7 +69,7 @@ function iaCard(a) {
     const adm = ['upgrade', 'ids_block', 'set', 'block', 'ids_on'].includes(x.k) ? ' need-admin' : '';
     return `<button type="button" class="btn small-btn${adm} ${i === 0 && adm ? 'primary' : ''}" data-ia-act="${i}">${esc(lbl)}</button>`;
   }).join('');
-  const cmds = (a.cmds || []).map(([l, c]) => `<div class="ia-cmd"><span class="small muted">${esc(l)}</span><pre>${esc(c)}</pre><button type="button" class="linkbtn small" data-ia-copy>${esc(L('Kopiëren'))}</button></div>`).join('');
+  const cmds = (a.cmds || []).map(([l, c]) => `<div class="ia-cmd"><span class="small muted">${esc(l)}</span><pre>${esc(c)}</pre><button type="button" class="btn small-btn" data-ia-copy>${esc(L('Kopiëren'))}</button></div>`).join('');
   const st = a.status ? `<span class="cc-tag ${a.status === 'done' ? 'ok' : ''}">${esc(IA_ST[a.status]())}</span>` : '';
   const stBtns = a.status === 'later' || a.status === 'na' ? `<button type="button" class="btn small-btn" data-ia-st="open">${esc(L('Weer tonen'))}</button>`
     : `<button type="button" class="btn small-btn" data-ia-st="done">✔ ${esc(L('Ik heb het gedaan'))}</button><button type="button" class="btn small-btn" data-ia-st="later">${esc(L('Later (7 dagen)'))}</button>
@@ -1018,7 +1018,7 @@ function renderNetNow() {
     ? `<div class="v-banner">ℹ️ <span>${L('De netwerkscan staat uit.')} ${isAdmin() ? L('Zet hem aan bij <a href="#settings/netscan" data-goto="settings/netscan">Instellingen → Netwerk → Netwerkscan</a>.') : L('Een beheerder kan hem aanzetten.')}</span></div>`
     : !nets.scan.length ? `<div class="v-banner">⚠️ <span>${L('Geen netwerk om te scannen: zet je netwerk (bv. 192.168.1.0/24) bij <a href="#settings/access" data-goto="settings/access">Toegang → Lokale netwerken</a>.')}</span></div>`
     : st.sweep_error ? `<div class="v-banner">⚠️ <span>${esc(st.sweep_error)}</span></div>`
-    : st.links_error ? `<div class="v-banner">⚠️ <span>${esc(st.links_error)}</span> ${isAdmin() ? `<a href="#settings/netlinks" data-goto="settings/netlinks">${L('Instellingen')}</a>` : ''}</div>`
+    : st.links_error ? `<div class="v-banner">⚠️ <span>${esc(st.links_error)}</span> ${isAdmin() ? `<a class="btn small-btn" href="#settings/netlinks" data-goto="settings/netlinks">${L('Instellingen')}</a>` : ''}</div>`
     : !st.sweep_at ? `<div class="v-banner">⏳ <span>${L('Nog niet gescand. De eerste scan volgt binnen een minuut, of start hem nu.')}</span> <button type="button" class="btn need-admin" data-net-scan>🔍 ${L('Nu scannen')}</button></div>` : '';
   $('#net-kpis').innerHTML = `
     <div class="kpi kpi-main"><div class="kpi-txt"><div class="kpi-lbl">${L('Apparaten')}</div><div class="kpi-val">${cnt.online}<small>/${cnt.all}</small></div>

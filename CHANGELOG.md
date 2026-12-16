@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 - **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
 - **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
-- **1.424.0**: **🧹 Ongebruikte certificaten opruimen** in één keer, en een relay blijft werken naast RzPKI.
+
+## 1.429.0 – 2026-12-16
+### Nieuw
+- **Velden slaan zichzelf op**: verlaat je een veld, zet je een vinkje of kies je iets, dan bewaart RzSense het meteen, met een **✔** erachter (of **✘** met de reden als het niet lukt). Dat geldt onder meer voor *Standby → Adres voor de agents*, *Server en PHP*, de statuspagina, ransomware en programma's per server, het onderhoudsvenster, NIS2, het beveiligingskanaal, de schermlink, de agent-instellingen en de poorten bij *Van buitenaf*. De losse *Opslaan*-knoppen daar zijn weg.
+- Een *Opslaan*-knop blijft in vensters waarin je iets nieuws maakt of kunt annuleren, en bij wachtwoorden, tokens en sleutels (SNMP, RzPKI, de databaseverbinding, en het token van het beveiligingskanaal met een eigen knop **💾 Token opslaan**). *Processen stoppen* vraagt eerst je bevestiging en wordt pas daarna opgeslagen.
+- **Knopjes in plaats van linkjes**: verwijzingen naar een andere pagina (zoals **Gebruikers →** op de kaart *Standby*) en acties als *Filters wissen*, *verwijderen*, *heropenen* of *blokkeren* zijn nu kleine knopjes, door het hele pakket. Links naar andere websites en verwijzingen midden in een zin blijven gewone links.
 
 ## 1.428.1 – 2026-12-15
 ### Opgelost

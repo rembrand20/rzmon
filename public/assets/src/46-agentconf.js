@@ -33,17 +33,10 @@ function agentConfRender(hostId, c) {
     ${xpHtml(L('Gewone instellingen van de agent, hier in plaats van op de server.'),
       L('<b>Wat kan hier:</b> certificaten, containers, diepere service-controle en logins. <b>Wat niet:</b> de grenzen, zoals <code>IDS_BLOCK</code>, <code>COMMANDS</code>, <code>HEAL</code> en <code>LOG_DIRS_MAX</code>. Die blijven op de server, zodat niemand ze via RzSense ruimer kan zetten. <b>Op de server wint:</b> staat een regel in het instellingenbestand op de server, dan geldt die. <b>Veilig:</b> de waarden gaan alleen versleuteld naar de agent, die ze zelf nog eens controleert. Leeg = de standaard van de agent.'))}
     <div class="ac-grid">${rows}</div>
-    <div class="btn-row"><button type="button" class="btn small-btn primary" id="ac-save">💾 ${L('Opslaan')}</button>
-      <span class="muted small">${L('De agent gebruikt het bij zijn volgende rapport.')}</span></div></details>`;
-  $('#ac-save', box).addEventListener('click', async () => {
+    <p class="muted small">${L('Wijzigingen slaan zichzelf op; de agent gebruikt ze bij zijn volgende rapport.')}</p></details>`;
+  autoSave(box, () => {   // 1.429.0: slaat zichzelf op
     const conf = {};
     box.querySelectorAll('[data-ac]').forEach((el) => { conf[el.dataset.ac] = el.value.trim(); });
-    try {
-      const r = await api('agent_conf_save', { host_id: hostId, conf });
-      toast(L('Opgeslagen; de agent gebruikt het bij zijn volgende rapport'));
-      agentConfRender(hostId, r.conf);
-      const d = $('#agent-conf details');
-      if (d) d.open = true;
-    } catch (ex) { toast(ex.message, 'err'); }
-  }, { signal: modalSignal() });
+    return api('agent_conf_save', { host_id: hostId, conf });
+  });
 }

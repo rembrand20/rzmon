@@ -152,22 +152,16 @@ async function amPatch(h, body) {
     ${amRow('🤖 ' + L('Wanneer'), d.self ? L('dit is de RzSense-server zelf: alleen met de hand') : L('met de hand, in het vaste onderhoudsvenster van deze server, of elke dag om een tijd'),
     `<select id="pt-mode" ${d.self ? 'disabled' : ''}>${['manual', 'window', 'auto'].map((m) => `<option value="${m}" ${d.mode === m ? 'selected' : ''}>${esc(PATCH_MODE[m]())}</option>`).join('')}</select> <input id="pt-time" type="time" value="${esc(d.time)}" ${d.mode === 'auto' ? '' : 'hidden'} aria-label="${esc(L('Tijd'))}">`)}
     <p class="muted small" id="pt-win" ${d.mode === 'window' ? '' : 'hidden'}>${d.windows.length ? '🗓️ ' + d.windows.map((w) => esc(`${w.dow ? ['', L('ma'), L('di'), L('wo'), L('do'), L('vr'), L('za'), L('zo')][w.dow] : L('elke dag')} ${w.start} (${w.minutes} min)`)).join(', ')
-    : `⚠ ${L('Deze server heeft nog geen vast onderhoudsvenster.')} <a href="#settings/advice" data-goto="settings/advice">${L('Instellen')} →</a>`}</p>
+    : `⚠ ${L('Deze server heeft nog geen vast onderhoudsvenster.')} <a class="btn small-btn" href="#settings/advice" data-goto="settings/advice">${L('Instellen')} →</a>`}</p>
     ${ha ? `<p class="muted small">${L('Home Assistant: Core en add-ons, altijd met een back-up vooraf. Het OS niet (dat herstart alles).')}</p>`
     : `${amRow('🛡 ' + L('Wat'), L('alleen beveiligingsupdates is het veiligst; alles neemt ook nieuwe versies mee'),
       `<select id="pt-scope"><option value="security" ${d.scope === 'security' ? 'selected' : ''}>${L('alleen beveiligingsupdates')}</option><option value="all" ${d.scope === 'all' ? 'selected' : ''}>${L('alle updates')}</option></select>`)}`}
-    <div class="btn-row"><button type="button" class="btn primary small-btn" id="pt-save">${L('Opslaan')}</button>
+    <div class="btn-row">
       ${!d.blocked && (ha ? d.avail : d.sec) ? `<button type="button" class="btn small-btn" id="pt-now">⬆ ${ha ? L('Nu bijwerken') : L('Beveiligingsupdates nu')}</button>` : ''}
       <a class="btn small-btn" href="#vulns/patch" data-goto="vulns/patch">${L('Alle servers')} →</a></div>
     ${d.blocked && d.agent_ok ? `<p class="muted small">${esc(d.blocked)}</p>` : ''}`;
   $('#pt-mode', box).onchange = (e) => { $('#pt-time', box).hidden = e.target.value !== 'auto'; $('#pt-win', box).hidden = e.target.value !== 'window'; };
-  $('#pt-save', box).onclick = async () => {
-    try {
-      await api('patch_save', { host_id: h.id, mode: $('#pt-mode', box).value, time: $('#pt-time', box).value, scope: ha ? 'security' : $('#pt-scope', box).value });
-      toast(L('Opgeslagen'));
-      amPatch(h, body);
-    } catch (ex) { toast(ex.message, 'err'); }
-  };
+  autoSave(box, () => api('patch_save', { host_id: h.id, mode: $('#pt-mode', box).value, time: $('#pt-time', box).value, scope: ha ? 'security' : $('#pt-scope', box).value }));   // 1.429.0
   if ($('#pt-now', box)) $('#pt-now', box).onclick = () => patchNow(d, 'security', () => amPatch(h, body));
 }
 

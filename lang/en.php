@@ -13596,4 +13596,8 @@ return [
     'Wereldbol met de landen waar aanvallen vandaan komen' => 'Globe with the countries attacks come from',
     'Waar aanvallen vandaan komen' => 'Where attacks come from',
     'Geen aanvallen van buiten in deze periode.' => 'No attacks from outside in this period.',
+    'Wijzigingen slaan zichzelf op; de agent pakt ze binnen een minuut op.' => 'Changes save themselves; the agent picks them up within a minute.',
+    'Token opslaan' => 'Save token',
+    'Plak eerst het token' => 'Paste the token first',
+    'Wijzigingen slaan zichzelf op; de agent gebruikt ze bij zijn volgende rapport.' => 'Changes save themselves; the agent uses them in its next report.',
 ];
