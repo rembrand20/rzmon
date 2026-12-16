@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.133.0 – 2026-12-16
+- **De reden van een weigering staat erbij (RzSense 1.430.0).** Weigert RzSense of de Standby een rapport (HTTP 403), dan schrijft de agent de reden in zijn log, bv. *De Standby weigert dit rapport: nieuw IP-adres …*. Die reden komt ook in de regel *Geen contact met RzSense van … tot …* in het Logboek van RzSense. Met een oudere RzSense blijft het zoals het was.
+
 ## 1.132.0 – 2026-12-11
 - **RzPKI (RzSense 1.421.0).** Krijgt de agent de root van RzPKI, dan controleert hij het certificaat van RzSense daarmee (`curl --cacert`) in plaats van alleen met de vingerafdruk. Gaf RzSense een terugval mee, dan gebruikt de agent bij een fout de vingerafdruk en meldt hij dat. `rzmon-agent --status` laat zien hoe het certificaat gecontroleerd wordt.
 - **Clientcertificaat (mTLS).** Vraagt RzSense erom, dan maakt de agent zelf een sleutel (EC P-256; die verlaat de server nooit) en een aanvraag. Het certificaat dat terugkomt, wordt alleen gebruikt als het bij die sleutel hoort. Alles staat in de sleutelmap van de agent (`client.key`, `client.crt`, `pki-ca.pem`).

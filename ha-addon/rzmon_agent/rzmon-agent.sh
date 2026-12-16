@@ -21,7 +21,7 @@
 # Verbindingstest:  sudo rzmon-agent.sh --test
 
 # Versie: wordt bijgewerkt door tools/bump-version.sh (gelijk aan VERSION van RzSense)
-AGENT_VERSION="1.132.0"
+AGENT_VERSION="1.133.0"
 
 TEST=0
 [ "${1-}" = "--test" ] && TEST=1
@@ -7423,6 +7423,8 @@ if [ "$TEST" = 1 ]; then
 fi
 
 s_t0=$(now_ms); fb_used=0; rc=1; h_code=""; node_try=0
+# Agent 1.133.0: de headers van het laatste antwoord (bij een weigering staat de reden in X-RzSense-Reason, RzSense 1.430.0)
+rh_file="$t_dir/resp.hdr"; rm -f "$rh_file"
 # Agent 1.126.0 (RzSense 1.393.0): de actieve node volgen. Heeft de reserve-RzSense het werk overgenomen (hij nam een
 # rapport aan), dan gaan de rapporten en logs daarheen, zonder eerst de hoofdserver te proberen. Zegt de reserve dat hij
 # weer stand-by is (503) of is hij weg, dan is dat het seintje: terug naar de hoofdserver. Neemt die het niet aan (de
@@ -7430,7 +7432,7 @@ s_t0=$(now_ms); fb_used=0; rc=1; h_code=""; node_try=0
 if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && [ "$(cat "$t_dir/node.active" 2>/dev/null)" = reserve ]; then
     node_try=1; fb_used=2
     spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
-    resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${s_tls[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" \
+    resp=$(curl -D "$rh_file" -fsS -m "$REPORT_WAIT" -X POST "${s_tls[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" \
         --data-binary "@$send_file" -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
     rc=$?
     h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
@@ -7441,7 +7443,7 @@ if [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n "$seal_n" ] && [ "$(ca
     fi
 fi
 if [ "$rc" != 0 ]; then
-    resp=$(curl "${curl_opts[@]}" \
+    resp=$(curl -D "$rh_file" "${curl_opts[@]}" \
         -H "Content-Type: application/json" \
         "${auth[@]}" \
         --data-binary "@$send_file" \
@@ -7460,7 +7462,7 @@ if [ ${#tls_ca[@]} -gt 0 ] && [ "$node_try" = 0 ]; then
         if [ ${#tls_fb[@]} -gt 0 ]; then
             echo "Certificaat van RzSense niet te controleren met de root van RzPKI (curl $rc); terugval op de vingerafdruk" >&2
             if [ -n "$seal_n" ]; then seal "$body_file" "$payload_file.enc" || seal_n=""; fi
-            resp=$(curl -fsS -m "$REPORT_WAIT" -X POST "${tls_fb[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
+            resp=$(curl -D "$rh_file" -fsS -m "$REPORT_WAIT" -X POST "${tls_fb[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
                 -w '\n%{http_code}' "${MONITOR_URL%/}/api.php?action=agent")
             rc=$?
             h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
@@ -7473,7 +7475,7 @@ fi
 if [ "$rc" = 90 ] && [ -n "$seal_n" ] && [ -n "$kid" ]; then   # agent 1.87.0: alleen met de eigen sleutel (geen token naar een onbekende server)
     echo "Certificaat van RzSense is veranderd; controleren met de sleutel" >&2
     p_opts=(-fsS -m 20 -X POST -k -H "X-Agent-Pin-Fail: 1")   # RzSense bepaalt de vingerafdruk dan meteen opnieuw
-    resp=$(curl "${p_opts[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" -w '\n%{http_code}' "${MONITOR_URL%/}/api.php?action=agent")
+    resp=$(curl -D "$rh_file" "${p_opts[@]}" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" -w '\n%{http_code}' "${MONITOR_URL%/}/api.php?action=agent")
     rc=$?
     h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
 fi
@@ -7484,7 +7486,7 @@ if [ -n "$MONITOR_URL_FALLBACK" ] && { [[ " 6 7 28 35 52 56 60 " == *" $rc "* ]]
     if [ -n "$seal_n" ]; then seal "$body_file" "$payload_file.enc" || seal_n=""; fi
     spec_tls "$MONITOR_URL_FALLBACK" "$(url_spec "$MONITOR_URL_FALLBACK")"
     fb_opts=(-fsS -m 20 -X POST "${s_tls[@]}"); fb_used=1
-    resp=$(curl "${fb_opts[@]}" -H "X-Agent-Fallback: 1" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
+    resp=$(curl -D "$rh_file" "${fb_opts[@]}" -H "X-Agent-Fallback: 1" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
         -w '\n%{http_code}' "$MONITOR_URL_FALLBACK/api.php?action=agent")
     rc=$?
     h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
@@ -7497,7 +7499,7 @@ if [ "$node_try" = 0 ] && [ -n "$MONITOR_URL_RESERVE" ] && [ -n "$kid" ] && [ -n
     if seal "$body_file" "$payload_file.enc"; then
         spec_tls "$MONITOR_URL_RESERVE" "$reserve_spec"
         rs_opts=(-fsS -m 20 -X POST "${s_tls[@]}"); fb_used=2
-        resp=$(curl "${rs_opts[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
+        resp=$(curl -D "$rh_file" "${rs_opts[@]}" -H "X-Agent-Reserve: 1" -H "Content-Type: application/json" "${auth[@]}" --data-binary "@$send_file" \
             -w '\n%{http_code}' "$MONITOR_URL_RESERVE/api.php?action=agent")
         rc=$?
         h_code=${resp##*$'\n'}; resp=${resp%$'\n'*}
@@ -7521,6 +7523,13 @@ if [ "$rc" = 0 ]; then
     [ "$fb_used" = 2 ] || rm -f "$t_dir/reserve.fails"
     { [ "$fb_used" = 2 ] && echo reserve || { [ "$fb_used" = 1 ] && echo fallback || echo primary; }; } >"$t_dir/reserve.last" 2>/dev/null
 fi
+# Agent 1.133.0: geweigerd (403)? De reden en wie (de Standby of RzSense) uit de headers; alleen gewone tekens, hooguit 200
+deny_why=""; deny_who="RzSense"
+if [ "$rc" = 22 ] && [ "$h_code" = 403 ] && [ -r "$rh_file" ]; then
+    deny_why=$(grep -ai '^X-RzSense-Reason:' "$rh_file" | tail -n 1 | cut -d: -f2- | tr -d '\000-\037\177' | sed 's/^ *//; s/^Geweigerd: *//; s/^Refused: *//' | head -c 200)
+    grep -aqi '^X-RzSense-Node: *standby' "$rh_file" && deny_who="De Standby"
+fi
+rm -f "$rh_file"
 # Geweigerd met de algemene sleutel van RzSense (bv. ouder dan de wisseltijd)? Na 3 keer die sleutel weggooien:
 # dan gaat het volgende rapport onversleuteld (of met ENC_KEY). De eigen sleutel gooit de agent nooit weg; staat
 # versleutelen uit (enc.off) en weigert RzSense het token, dan staat het weer aan: de volgende keer met de sleutel.
@@ -7530,7 +7539,11 @@ if [ "$rc" = 22 ] && [ -n "$seal_n" ] && [ -z "$kid" ] && [ -r "$enc_file" ]; th
 elif [ "$rc" = 22 ] && [ -z "$kid" ] && [ -n "$own_key" ] && [ -e "$t_dir/enc.off" ]; then
     rm -f "$t_dir/enc.off"
 elif [ "$rc" = 22 ] && [ -n "$kid" ]; then
-    echo "RzSense weigert dit rapport. De reden staat in RzSense bij Meldingen (bv. nieuw IP-adres, of de sleutel is vernieuwd: maak dan een koppelcode in de Agent Manager)." >&2
+    if [ -n "$deny_why" ]; then
+        echo "${deny_who} weigert dit rapport: $deny_why" >&2
+    else
+        echo "RzSense weigert dit rapport. De reden staat in RzSense bij Meldingen (bv. nieuw IP-adres, of de sleutel is vernieuwd: maak dan een koppelcode in de Agent Manager)." >&2
+    fi
 elif [ "$rc" = 0 ]; then
     rm -f "$t_dir/enc.fail"
 fi
@@ -7548,7 +7561,7 @@ if mkdir -p "$st_dir" 2>/dev/null && [ -w "$st_dir" ]; then
     st_err=""
     if [ "$rc" != 0 ]; then
         case "$rc" in
-            22) st_err="RzSense weigerde het rapport (HTTP ${h_code:-?}); de reden staat in RzSense (Agent Manager)" ;;
+            22) if [ -n "$deny_why" ]; then st_err="$deny_who weigerde het rapport: $deny_why"; else st_err="RzSense weigerde het rapport (HTTP ${h_code:-?}); de reden staat in RzSense (Agent Manager)"; fi ;;
             6) st_err="naam van RzSense niet gevonden (DNS)" ;; 7) st_err="geen verbinding (poort dicht of RzSense uit)" ;;
             28) st_err="geen antwoord binnen $REPORT_WAIT seconden (RzSense is te traag; zie RzSense → Instellingen → Overzicht → Gezondheid)" ;; 35|60) st_err="TLS/certificaat klopt niet" ;; 90) st_err="certificaat past niet bij de vingerafdruk" ;;
             1) st_err="antwoord van RzSense niet te vertrouwen (handtekening)" ;; *) st_err="curl $rc${h_code:+, HTTP $h_code}" ;;

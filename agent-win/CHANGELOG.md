@@ -5,6 +5,9 @@ Windows en, vanaf 0.8.0, het commando `rzsense` voor Linux (als proef naast de b
 De Go-agent heeft een eigen versienummer (`agent-win/VERSION`), los van RzSense en van de bash-agent voor Linux.
 Bijwerken: `tools/bump-version.sh agentwin patch|minor|major` (zie [CLAUDE.md](../CLAUDE.md)).
 
+## 0.56.0 – 2026-12-16
+- **De reden van een weigering staat erbij (RzSense 1.430.0).** Weigert RzSense of de Standby een rapport (HTTP 403), dan zegt de Go-agent in zijn log waarom, en of het de Standby was: *de Standby weigerde: nieuw IP-adres …*. 
+
 ## 0.55.0 – 2026-12-15
 - **Linux: `rzmon-hb` werkt weer na het opruimen van de bash-agent.** `/usr/local/bin/rzmon-hb` was een link naar het script van de bash-agent; toen dat bij het opruimen verdween, gaf elk script dat zich meldde *No such file or directory* en kwamen er geen heartbeats meer binnen. De Go-agent handelt `rzmon-hb` nu zelf af (ook `rzsense hb NAAM ok`), precies zoals de bash-agent, ook zonder root. Bij het opruimen gaat de link naar `rzsense`, en een al kapotte link herstelt de Go-agent zodra hij start (na deze update dus vanzelf).
 

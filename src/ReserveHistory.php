@@ -4,8 +4,8 @@ declare(strict_types=1);
 /**
  * 1.288.0: de geschiedenis van een overname terug naar de hoofdserver.
  *
- * Deed de reserve het werk (1.287.0), dan staan de metingen, statuswisselingen, meldingen en de EDR- en SSH-gebeurtenissen
- * van die periode alleen op de reserve. Na het teruggeven:
+ * Deed de reserve het werk (1.287.0), dan staan de metingen, statuswisselingen, meldingen, de EDR- en SSH-gebeurtenissen
+ * en de geweigerde agentrapporten (1.430.0) van die periode alleen op de reserve. Na het teruggeven:
  * - pakt de reserve ze in (JSON-regels, gzip) in delen van hooguit 32 MB ongecomprimeerd (gecomprimeerd veel kleiner, ruim
  *   onder de 50 MB);
  * - stuurt hij er één per minuut naar de hoofdserver (ondertekend en versleuteld, net als de rest);
@@ -22,7 +22,11 @@ final class ReserveHistory
         'alerts' => ['time' => 'created_at', 'key' => ['created_at', 'title']],
         'edr_events' => ['time' => 'at', 'key' => ['host_id', 'at', 'sig']],
         'ssh_events' => ['time' => 'at', 'key' => ['host_id', 'at', 'ip', 'username']],
+        // 1.430.0: geweigerde rapporten (met de reden) van tijdens de overname, voor de Agent Manager van de hoofdserver
+        'agent_log' => ['time' => 'created_at', 'key' => ['ip', 'created_at', 'reason']],
     ];
+    /** Voor een geweigerd rapport dat de Standby bijhield (1.430.0) */
+    public const STANDBY_MARK = 'Standby: ';
     public const PART_BYTES = 32 * 1024 * 1024;
     /** Grootte van een deel (alleen in de tests kleiner) */
     public static int $partBytes = self::PART_BYTES;
@@ -358,6 +362,17 @@ final class ReserveHistory
             }
             if (in_array($t, ['edr_events', 'ssh_events'], true) && !isset($hosts[(int) ($r['host_id'] ?? 0)])) {
                 continue;
+            }
+            if ($t === 'agent_log') {
+                if (isset($r['host_id']) && !isset($hosts[(int) $r['host_id']])) {
+                    $r['host_id'] = null;
+                }
+                $why = (string) ($r['reason'] ?? '');
+                // een rij van de hoofdserver zelf (kwam met de kleine kopie op de Standby): die is er al, zonder "Standby:"
+                if ((int) q('SELECT COUNT(*) FROM agent_log WHERE ip = ? AND created_at = ? AND reason = ?', [(string) ($r['ip'] ?? ''), (string) ($r['created_at'] ?? ''), $why])->fetchColumn() > 0) {
+                    continue;
+                }
+                $r['reason'] = mb_substr(str_starts_with($why, self::STANDBY_MARK) ? $why : self::STANDBY_MARK . $why, 0, 200);
             }
             if ($t === 'alerts') {
                 if (isset($r['check_id']) && !isset($checks[(int) $r['check_id']])) {

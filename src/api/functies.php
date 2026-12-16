@@ -4,6 +4,12 @@ declare(strict_types=1);
 // Onderdeel van public/api.php (1.225.0): hulpfuncties van de API.
 defined('RZ_API') || exit;
 
+/** 1.430.0: de reden van een weigering als één veilige headerregel (geen stuurtekens, hooguit 200 tekens) */
+function agent_reason_header(string $why): string
+{
+    return mb_substr(trim((string) preg_replace('/[\x00-\x1f\x7f]+/', ' ', $why)), 0, 200);
+}
+
 function out($data, int $code = 200): never
 {
     // Agents van buiten: een fout als gewone 404 (niet herkenbaar, 1.86.0); de reden staat in RzSense (agentlog, ⚠️)
@@ -11,6 +17,12 @@ function out($data, int $code = 200): never
         Stealth::denyOutside();
     }
     http_response_code($code);
+    // 1.430.0: een geweigerde agent krijgt de reden ook in een header (die leest elke curl, ook zonder --fail-with-body),
+    // en of het de Standby was. Dezelfde tekst als in het antwoord zelf; nooit regeleinden.
+    if ($code === 403 && !empty($GLOBALS['agent_req']) && is_array($data) && is_string($data['error'] ?? null)) {
+        header('X-RzSense-Reason: ' . agent_reason_header($data['error']));
+        header('X-RzSense-Node: ' . (Reserve::role() === 'reserve' ? 'standby' : 'active'));
+    }
     $json = json_encode($data, JSON_UNESCAPED_UNICODE);
     // Versleuteld verzoek van een agent: het antwoord gaat ook versleuteld terug (zelfde sleutel, gebonden aan het verzoek)
     if ($code < 400 && isset($GLOBALS['agent_seal'])) {

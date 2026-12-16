@@ -93,6 +93,33 @@ type resp struct {
 	Code int
 	Body []byte
 	Date string // 0.41.0: de klok van RzSense (kopregel Date), voor rzsense connect
+	// 0.56.0 (RzSense 1.430.0): bij een weigering de reden en wie weigerde (active of standby)
+	Reason, Node string
+}
+
+// denyText (0.56.0): de reden van een weigering, met erbij als het de Standby was. Eerst de kopregel van RzSense
+// (1.430.0), anders de fout uit het antwoord; zonder het woord "Geweigerd" vooraan (dat zegt de melding zelf al).
+func denyText(r *resp) string {
+	s := r.Reason
+	if s == "" {
+		s = shortErr(r.Body)
+	}
+	s = strings.TrimSpace(strings.Map(func(c rune) rune {
+		if c < 0x20 || c == 0x7f {
+			return ' '
+		}
+		return c
+	}, s))
+	if r.Code == 403 {
+		for _, w := range []string{"Geweigerd:", "Refused:"} {
+			s = strings.TrimSpace(strings.TrimPrefix(s, w))
+		}
+		if r.Node == "standby" {
+			return "de Standby weigerde: " + s
+		}
+		return "geweigerd: " + s
+	}
+	return s
 }
 
 // call: één verzoek naar base/api.php?action=…
@@ -123,7 +150,11 @@ func call(base, pin, method, action string, body []byte, hdr map[string]string, 
 	if err != nil {
 		return nil, err
 	}
-	return &resp{Code: r.StatusCode, Body: b, Date: r.Header.Get("Date")}, nil
+	out := &resp{Code: r.StatusCode, Body: b, Date: r.Header.Get("Date")}
+	if r.StatusCode == 403 {
+		out.Reason, out.Node = r.Header.Get("X-RzSense-Reason"), strings.ToLower(r.Header.Get("X-RzSense-Node"))
+	}
+	return out, nil
 }
 
 // serverDown (0.45.3): RzSense zelf is (even) weg: 502-504, een time-out of de verbinding geweigerd. Dan helpt
@@ -182,7 +213,7 @@ func sealedCall(c *Config, action string, plain []byte, hdr map[string]string, t
 			return nil, 0, err, true
 		}
 		if !isSealed(r.Body) {
-			return r.Body, r.Code, fmt.Errorf("HTTP %d: %s", r.Code, shortErr(r.Body)), false
+			return r.Body, r.Code, fmt.Errorf("HTTP %d: %s", r.Code, denyText(r)), false
 		}
 		out, err := openReply(r.Body, c.Key, nonce, time.Now())
 		noteSeal(base, err) // 0.41.0

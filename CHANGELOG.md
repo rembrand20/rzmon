@@ -8,11 +8,17 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.430.0**: **Waarom de Standby een agent weigerde** staat nu op de Active en in het log van de agent zelf.
 - **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 - **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
 - **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
-- **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
+
+## 1.430.0 – 2026-12-16
+### Nieuw
+- **Waarom de Standby een agent weigerde, zie je nu op de Active.** Als de Active terug is, stuurt de Standby ook de geweigerde agentrapporten van tijdens de overname terug (met de reden). Ze staan in de Agent Manager met *Standby:* ervoor; rijen die de Active zelf al had, komen niet dubbel.
+- **De agent schrijft de reden van een weigering erbij.** RzSense stuurt bij een geweigerd rapport (HTTP 403) de reden en of het de Standby was mee. De agent zet die in zijn log en in de regel *Geen contact met RzSense van … tot …* in het Logboek, in plaats van alleen "de reden staat in RzSense". Agent 1.133.0 of Go-agent 0.56.0 nodig.
+- Nieuwe agent 1.133.0 en Go-agent 0.56.0.
 
 ## 1.429.1 – 2026-12-16
 ### Opgelost

@@ -119,3 +119,26 @@ func TestActiveNodeFollow(t *testing.T) {
 		t.Fatalf("teruggaan: %v, node %s", err, activeNode())
 	}
 }
+
+// 0.56.0: een weigering (403) met de reden uit de kopregel van RzSense, en of het de Standby was
+func TestDenyReasonStandby(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RzSense-Reason", "Geweigerd: nieuw IP-adres 10.0.0.9 (bekend: 192.168.2.10)")
+		w.Header().Set("X-RzSense-Node", "standby")
+		w.WriteHeader(403)
+		_, _ = io.WriteString(w, `{"error":"Geweigerd: nieuw IP-adres 10.0.0.9 (bekend: 192.168.2.10)"}`)
+	}))
+	defer srv.Close()
+	r, err := call(srv.URL, "", "POST", "agent", []byte("x"), nil, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := denyText(r); got != "de Standby weigerde: nieuw IP-adres 10.0.0.9 (bekend: 192.168.2.10)" {
+		t.Fatalf("denyText = %q", got)
+	}
+	// een oudere RzSense: alleen de fout in het antwoord
+	old := &resp{Code: 403, Body: []byte(`{"error":"Geweigerd: onbekende sleutel"}`)}
+	if got := denyText(old); got != "geweigerd: onbekende sleutel" {
+		t.Fatalf("denyText (oud) = %q", got)
+	}
+}

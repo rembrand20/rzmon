@@ -5044,6 +5044,18 @@ ok(setting('hourly_rolled') <= date('Y-m-d H:00:00', strtotime($rhFrom)) && (int
 ok(ReserveHistory::insertNew('results', [['check_id' => 999999, 'status' => 0, 'value' => 1, 'created_at' => $rhFrom]]) === 0
     && ReserveHistory::insertNew('results', [['check_id' => $rhCheck, 'status' => 0, 'value' => 1, 'created_at' => $rhFrom, 'kwaad' => 'x']]) === 1,
     'geschiedenis: check die niet meer bestaat overgeslagen, onbekende kolommen genegeerd');
+// 1.430.0: geweigerde rapporten op de Standby komen mee terug, gemarkeerd, zonder dubbele rijen
+$rhAt = date('Y-m-d H:i:s', strtotime($rhFrom) + 300);
+$rhAg = ['host_id' => 999999, 'ip' => '10.9.8.7', 'reason' => 'nieuw IP-adres 10.9.8.7 (bekend: 192.168.2.10)', 'created_at' => $rhAt];
+ok(ReserveHistory::insertNew('agent_log', [$rhAg]) === 1 && ReserveHistory::insertNew('agent_log', [$rhAg]) === 0
+    && q('SELECT reason FROM agent_log WHERE ip = ? AND created_at = ? AND host_id IS NULL', ['10.9.8.7', $rhAt])->fetchColumn() === 'Standby: nieuw IP-adres 10.9.8.7 (bekend: 192.168.2.10)',
+    'geschiedenis: geweigerde agentrapporten van de Standby komen mee terug (met "Standby:", één keer)');
+q('INSERT INTO agent_log (host_id, ip, reason, created_at) VALUES (NULL, ?, ?, ?)', ['10.9.8.6', 'van de hoofdserver zelf', $rhAt]);
+ok(ReserveHistory::insertNew('agent_log', [['host_id' => null, 'ip' => '10.9.8.6', 'reason' => 'van de hoofdserver zelf', 'created_at' => $rhAt]]) === 0,
+    'geschiedenis: een geweigerd rapport dat de hoofdserver zelf al had, komt niet nog eens terug als "Standby:"');
+q("DELETE FROM agent_log WHERE ip IN ('10.9.8.7', '10.9.8.6')");
+ok(agent_reason_header("Geweigerd: nieuw IP-adres\r\nX-Kwaad: 1") === 'Geweigerd: nieuw IP-adres X-Kwaad: 1' && mb_strlen(agent_reason_header(str_repeat('é', 300))) === 200,
+    'geweigerde agent: de reden als één veilige headerregel (geen regeleinden, hooguit 200 tekens)');
 foreach ($rhParts as $part) {
     @unlink(Reserve::dir() . '/' . $part['file']);
 }

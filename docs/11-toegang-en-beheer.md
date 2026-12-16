@@ -1246,10 +1246,16 @@ zie je zijn eigen pogingen, op de Active wat er binnenkomt.
   je op kijkt, het adres en wanneer hij het laatst gezien is; ertussen hoe oud de laatste kopie is, en eronder de
   laatste en volledige kopie, de versies, hoeveel agents de Standby kennen en na hoeveel mislukte rapporten ze
   overstappen.
-- De **geschiedenis van die periode** (metingen, statuswisselingen, meldingen, EDR- en SSH-gebeurtenissen) gaat daarna
+- De **geschiedenis van die periode** (metingen, statuswisselingen, meldingen, EDR- en SSH-gebeurtenissen en geweigerde
+  agentrapporten) gaat daarna
   vanzelf terug naar de Active, in delen van één per minuut. Dubbele rijen ontstaan niet. Bij een lange periode kan
   dat een uur of twee duren; op beide pagina's zie je de voortgang. Aan het eind krijg je *Geschiedenis van de Standby is
   terug*.
+- **Weigerde de Standby een agent** (bijvoorbeeld *nieuw IP-adres* omdat de agent de Standby via een extern adres
+  bereikt), dan zie je de reden op de Active in de Agent Manager met *Standby:* ervoor, en in het log van de agent zelf
+  (*De Standby weigert dit rapport: …*). Ook de regel *Geen contact met RzSense van … tot …* in het Logboek noemt dan
+  de reden. Gebruik bij **Adres voor de agents** het lokale adres van de Standby, dan komen je agents met hun eigen
+  IP-adres binnen.
 
 ### Eén certificaat voor beide (zonder reverse proxy)
 
