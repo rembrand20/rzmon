@@ -4686,9 +4686,9 @@ async function autosaveSettings() {
 }
 
 /** ✔ opgeslagen / ✘ niet opgeslagen naast het veld (of bij de titel van de kaart) */
-function savedFlag(el, ok, why) {
+function savedFlag(el, ok, why, inline) {
   if (!el || !el.isConnected) return;
-  const anchor = el.closest('label, td, .view-row, .acct-ctl, .lock-row, .notify-row') || el.closest('.card')?.querySelector('h2') || el;
+  const anchor = inline && !autoIsBox(el) ? autoWrap(el) : el.closest('label, td, .view-row, .acct-ctl, .lock-row, .notify-row') || el.closest('.card')?.querySelector('h2') || el;
   let f = anchor.querySelector(':scope > .saved-flag');
   if (!f) { f = document.createElement('span'); f.className = 'saved-flag'; anchor.append(f); }
   f.textContent = ok ? '✔ ' + L('opgeslagen') : '✘ ' + L('niet opgeslagen');
@@ -4708,6 +4708,17 @@ function savedFlag(el, ok, why) {
 const autoIsBox = (el) => el.type === 'checkbox' || el.type === 'radio';
 const autoVal = (el) => (autoIsBox(el) ? String(el.checked) : el.value);
 const autoDef = (el) => (autoIsBox(el) ? String(el.defaultChecked) : el.tagName === 'SELECT' ? (([...el.options].find((o) => o.defaultSelected) || el.options[0] || {}).value ?? '') : el.defaultValue);
+/** 1.429.1: het vinkje komt áchter het veld: het veld en het vinkje samen in een rij (blok blijft blok, inline blijft inline) */
+function autoWrap(el) {
+  if (el.parentElement.classList.contains('af-wrap')) return el.parentElement;
+  const had = document.activeElement === el;
+  const w = document.createElement('span');
+  w.className = 'af-wrap' + (getComputedStyle(el).display === 'block' ? '' : ' inl');
+  el.before(w);
+  w.append(el);
+  if (had) el.focus();
+  return w;
+}
 function autoKeep(el) {
   if (autoIsBox(el)) el.defaultChecked = el.checked;
   else if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.defaultSelected = o.selected; });
@@ -4721,14 +4732,14 @@ function autoSave(box, save) {
   const field = (t) => t && t.matches && t.matches('input, select, textarea') && !t.matches('[type=password], [type=file], [type=button], [type=submit], [data-no-auto], [data-no-auto] *');
   const run = async (el) => {
     if (!field(el) || autoVal(el) === autoDef(el) || el.dataset.autoBusy) return;
-    if (el.checkValidity && !el.checkValidity()) { savedFlag(el, false, el.validationMessage); return; }
+    if (el.checkValidity && !el.checkValidity()) { savedFlag(el, false, el.validationMessage, true); return; }
     el.dataset.autoBusy = '1';
     try {
       if (await box._autoSave(el) === false) return;   // niets opgeslagen (bv. eerst bevestigen)
       autoKeep(el);
-      savedFlag(el, true);
+      savedFlag(el, true, '', true);
     } catch (ex) {
-      savedFlag(el, false, ex.message);
+      savedFlag(el, false, ex.message, true);
       toast(ex.message, 'err');
     } finally { delete el.dataset.autoBusy; }
   };

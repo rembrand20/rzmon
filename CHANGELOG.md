@@ -14,6 +14,10 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
 - **1.425.0**: **Intrekken in RzPKI**: certificaten die RzSense zelf aanvroeg en niet meer gebruikt, trekt hij ook in RzPKI in, en bij mTLS weigert de webserver ingetrokken clientcertificaten (CRL).
 
+## 1.429.1 – 2026-12-16
+### Opgelost
+- Het **✔** van een veld dat zichzelf opslaat staat nu **achter** het veld in plaats van eronder.
+
 ## 1.429.0 – 2026-12-16
 ### Nieuw
 - **Velden slaan zichzelf op**: verlaat je een veld, zet je een vinkje of kies je iets, dan bewaart RzSense het meteen, met een **✔** erachter (of **✘** met de reden als het niet lukt). Dat geldt onder meer voor *Standby → Adres voor de agents*, *Server en PHP*, de statuspagina, ransomware en programma's per server, het onderhoudsvenster, NIS2, het beveiligingskanaal, de schermlink, de agent-instellingen en de poorten bij *Van buitenaf*. De losse *Opslaan*-knoppen daar zijn weg.

@@ -7561,3 +7561,8 @@ body.lay-cyber .app-top .main-tabs .tab.active { background: linear-gradient(90d
 @media (prefers-reduced-motion: reduce) { .cy-seg { transition: none; } }
 /* 1.429.0: het vinkje na automatisch opslaan blijft staan */
 .saved-flag.kept { opacity: .85; font-size: .85rem; }
+/* 1.429.1: het vinkje achter een veld dat zichzelf opslaat */
+.af-wrap { display: flex; align-items: center; gap: .5rem; }
+.af-wrap.inl { display: inline-flex; vertical-align: middle; }
+.af-wrap > input, .af-wrap > select, .af-wrap > textarea { flex: 1 1 auto; min-width: 0; margin-top: 0; margin-bottom: 0; }
+.af-wrap > .saved-flag { margin-left: 0; flex: none; align-self: center; }

@@ -306,7 +306,7 @@ onder elkaar, in jouw volgorde.
 ## Velden die zichzelf opslaan
 
 Op de meeste pagina's hoef je niet meer op *Opslaan* te klikken. Zodra je een veld verlaat, een vinkje zet of een keuze
-maakt, slaat RzSense het meteen op. Achter het veld verschijnt kort **✔ opgeslagen** en daarna blijft er een klein **✔**
+maakt, slaat RzSense het meteen op. Direct achter het veld verschijnt kort **✔ opgeslagen** en daarna blijft er een klein **✔**
 staan. Lukt het niet (bijvoorbeeld een ongeldig adres), dan zie je **✘** met de reden en blijft je oude waarde gelden.
 In een tekstveld kun je ook op **Enter** drukken.
 
