@@ -7566,3 +7566,7 @@ body.lay-cyber .app-top .main-tabs .tab.active { background: linear-gradient(90d
 .af-wrap.inl { display: inline-flex; vertical-align: middle; }
 .af-wrap > input, .af-wrap > select, .af-wrap > textarea { flex: 1 1 auto; min-width: 0; margin-top: 0; margin-bottom: 0; }
 .af-wrap > .saved-flag { margin-left: 0; flex: none; align-self: center; }
+/* 1.431.0: publieke adressen van je netwerk (Standby) */
+.rs-pub-box textarea { width: 100%; max-width: 32rem; font-family: var(--mono, monospace); font-size: .85rem; }
+.rs-pub-now { margin: .35rem 0; }
+.rs-pub-now:empty { display: none; }

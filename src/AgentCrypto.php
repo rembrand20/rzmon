@@ -603,6 +603,10 @@ final class AgentCrypto
         if (in_array($ip, $ips, true)) {
             return true;
         }
+        // 1.431.0: op een Standby buiten je netwerk: het publieke adres van je eigen netwerk (Standby-kaart op de Active)
+        if (ReservePub::allowsAgent($ip)) {
+            return true;
+        }
         q('UPDATE hosts SET agent_ip_new = ?, agent_ip_new_at = ? WHERE id = ?', [mb_substr($ip, 0, 45), now(), $host['id']]);
         return false;
     }

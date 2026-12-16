@@ -5,6 +5,9 @@ Deze lijst staat ook in de add-on: Home Assistant toont hem bij een update. Wat 
 
 Tot en met 1.45.0 liep het nummer gelijk met RzMon. Wat er tot dan aan de agent op Linux-servers veranderde, staat in de changelog van RzMon; hieronder staat tot dan alleen wat de add-on betreft.
 
+## 1.134.0 – 2026-12-16
+- **De relay kent de Standby (RzSense 1.431.0).** Draait deze agent een relay, dan krijgt de relay ook het adres van de Standby. De relay gaat daarheen als de Active ruim een minuut niet antwoordt of zegt dat de Standby het werk heeft, en terug zodra de Active het weer doet. Weigert RzSense een rapport, dan krijgt de agent achter de relay de reden mee.
+
 ## 1.133.0 – 2026-12-16
 - **De reden van een weigering staat erbij (RzSense 1.430.0).** Weigert RzSense of de Standby een rapport (HTTP 403), dan schrijft de agent de reden in zijn log, bv. *De Standby weigert dit rapport: nieuw IP-adres …*. Die reden komt ook in de regel *Geen contact met RzSense van … tot …* in het Logboek van RzSense. Met een oudere RzSense blijft het zoals het was.
 

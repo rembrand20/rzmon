@@ -26533,6 +26533,8 @@ async function wpAdmin() {
 // 1.287.0: het adres van de reserve voor de agents, en wanneer de reserve het werk overnam.
 
 const rsWhen = (dt) => (dt ? `${esc(fmtDateTime(dt))} <span class="muted">(${esc(ago(dt))})</span>` : `<span class="muted">${L('nog niet')}</span>`);
+// 1.431.0: de publieke adressen van je netwerk (wat de Standby van buiten ziet) met wat elke regel nu betekent
+const rsPubList = (pub) => (pub || []).map((x) => `<code>${esc(x.e)}</code>${x.ips.length && x.ips[0] !== x.e ? ` → ${x.ips.map((i) => `<code>${esc(i)}</code>`).join(' ')}` : !x.ips.length ? ` <span class="warn-txt">(${L('niet gevonden in DNS')})</span>` : ''}`).join('<br>');
 const rsRow = (label, val) => `<div class="acct-field"><span class="acct-lbl">${label}</span><span class="acct-ctl">${val}</span></div>`;
 /** De perioden waarin de reserve het werk deed (1.287.0) */
 const rsPeriods = (list) => (list && list.length ? rsRow(L('Overgenomen'), list.slice(-5).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}${x.sent ? ` <span class="muted">(${L('geschiedenis terug: {n} rijen', { n: x.rows || 0 })})</span>` : ` <span class="muted">(${L('geschiedenis nog hier')})</span>`}`).join('<br>')) : '');
@@ -26824,6 +26826,10 @@ function rsPrimary(d) {
       ${d.agent_url_ext && d.agent_url_ext.replace(/\/+$/, '') === String(d.agent_url || (d.cert && d.cert.agent_url) || '').replace(/\/+$/, '') ? `<span class="small warn-txt">ℹ️ ${L('Het externe adres is hetzelfde als het adres hierboven, dus het doet niets extra. Laat het leeg, of zet hierboven het lokale adres van de Standby (bv. https://192.168.1.11:9444): dan vinden de agents in je netwerk de Standby ook als internet of de DNS van buiten weg is.')}</span><br>` : ''}
       <span class="muted small rs-ext">${L('Leeg = automatisch: het adres dat de Standby zelf meldt, of zonder reverse proxy https op zijn IP-adres met het gedeelde certificaat.')}
       ${L('{n} agent(s) kennen de Standby', { n: ag.ready })}${ag.old ? ' · <span class="warn-txt">' + L('{n} agent(s) eerst bijwerken (1.111.0 of nieuwer)', { n: ag.old }) + '</span>' : ''}</span></div>`)}
+    ${rsRow(L('Publieke adressen van je netwerk'), `<div class="rs-pub-box"><label><textarea id="rs-pub" rows="2" spellcheck="false" aria-label="${esc(L('Publieke adressen van je netwerk'))}" placeholder="${esc(d.pub_suggest || 'thuis.voorbeeld.nl')}">${esc((d.pub || []).map((x) => x.e).join('\n'))}</textarea></label>
+      ${d.pub_suggest ? `<button type="button" class="btn small-btn" id="rs-pub-add" data-no-auto>＋ ${esc(d.pub_suggest)}</button>` : ''}
+      <div class="small rs-pub-now">${rsPubList(d.pub)}</div>
+      <span class="muted small rs-ext">${L('Staat de Standby buiten je netwerk? Dan ziet hij je agents met het publieke IP van je verbinding en weigert het IP-slot ze. Zet hier dat adres: een IP-adres, een netwerk (CIDR) of je DDNS-naam (die gaat mee als je IP wisselt), één per regel. Alleen de Standby gebruikt dit, en alleen voor agents met hun eigen sleutel. Agents achter een relay hebben dit niet nodig: de relay geeft hun eigen adres door.')}</span></div>`)}
     ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Bij de Standby'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
@@ -26849,6 +26855,9 @@ function rsReserve(d) {
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
     ${rsCertReserve(d.cert)}
+    ${rsRow(L('Publieke adressen van je netwerk'), `${(d.pub || []).length ? rsPubList(d.pub) : `<span class="muted">${L('geen (in te stellen op de Active, kaart Standby)')}</span>`}
+      <br><span class="muted small">${d.proxies ? L('Er staan vertrouwde proxies ingesteld: achter een proxy telt het adres dat die doorgeeft.') : L('Staat er een reverse proxy vóór deze Standby, zet hem dan hier bij Toegang als vertrouwde proxy; anders lijken alle agents van de proxy te komen.')}</span>
+      <a class="btn small-btn" href="#settings/access" data-goto="settings/access">${L('Toegang')} →</a>`)}
     ${rsRow(L('E-mail en meldkanalen'), `<label class="switch"><input type="checkbox" id="rs-own-notify" ${d.own_notify ? 'checked' : ''}><span></span> ${L('Eigen instelling op de Standby')}</label>
       <br><span class="muted small">${d.own_notify ? L('Deze Standby gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de Active en komen mee met elke kopie.')}</span>`)}
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
@@ -26884,6 +26893,20 @@ function rsEvents(box, d) {
     loadReserveSet();
   };
   // 1.429.0: slaat zichzelf op (de agents krijgen het adres bij hun volgende rapport)
+  // 1.431.0: publieke adressen; het voorstel (je DDNS-naam) met één klik erbij
+  const pubSave = async () => {
+    const r = await api('reserve_pub_save', { pub: $('#rs-pub', box).value });
+    const now = $('.rs-pub-now', box);
+    if (now) now.innerHTML = rsPubList(r.pub);
+    if (!r.suggest && $('#rs-pub-add', box)) $('#rs-pub-add', box).hidden = true;
+  };
+  autoSave($('.rs-pub-box', box), pubSave);
+  const pubAdd = $('#rs-pub-add', box);
+  if (pubAdd) pubAdd.onclick = async () => {
+    const ta = $('#rs-pub', box);
+    ta.value = [ta.value.trim(), pubAdd.textContent.replace('＋', '').trim()].filter(Boolean).join('\n');
+    try { await pubSave(); autoKeep(ta); savedFlag(ta, true, '', true); } catch (ex) { savedFlag(ta, false, ex.message, true); toast(ex.message, 'err'); }
+  };
   autoSave($('.rs-agent-box', box), () => api('reserve_agent_url', { url: $('#rs-agent-url', box).value.trim(), url_ext: ($('#rs-agent-url-ext', box) || { value: '' }).value.trim(), after: +$('#rs-agent-after', box).value || 3, takeover_min: +(($('#rs-takeover-min', box) || {}).value) || 5 }));
   const now = $('#rs-now', box);
   if (now) now.onclick = async () => {

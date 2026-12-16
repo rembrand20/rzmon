@@ -1187,7 +1187,8 @@ final class Reserve
                 // 1.371.0: wie mag op de reserve inloggen (beheerders met het vinkje)
                 'logins' => (int) q("SELECT COUNT(*) FROM users WHERE reserve_login = 1 AND role = 'admin'")->fetchColumn(),
                 'logins_all' => (int) q('SELECT COUNT(*) FROM users WHERE reserve_login = 1')->fetchColumn(), 'cert' => ReserveCert::primaryInfo(),
-                'follow' => self::followState()];   // 1.385.0
+                'follow' => self::followState(),   // 1.385.0
+                'pub' => ReservePub::view(), 'pub_suggest' => ReservePub::suggest()];   // 1.431.0
             foreach (['snap', 'full'] as $k) {
                 if ($o[$k] !== null) {
                     $o[$k]['at'] = $ts($o[$k]['at']);
@@ -1205,7 +1206,8 @@ final class Reserve
                 'state' => self::active() ? 'active' : 'standby', 'active_since' => (string) setting('reserve_active_since', ''),
                 'periods' => json_decode((string) setting('reserve_periods', '[]'), true) ?: [], 'hold_full' => setting('reserve_hold_full', '') === '1',
                 'hist' => self::histOut(), 'own_notify' => setting('reserve_own_notify', '0') === '1', 'local_logins' => ReserveGuard::localLogins(),
-                'cert' => ReserveCert::reserveInfo(), 'follow' => self::followText(), 'update_how' => Updater::how()];   // 1.375.0; 1.385.0
+                'cert' => ReserveCert::reserveInfo(), 'follow' => self::followText(), 'update_how' => Updater::how(),   // 1.375.0; 1.385.0
+                'pub' => ReservePub::view(), 'proxies' => count(parse_list((string) setting('trusted_proxies', '')))];   // 1.431.0
         } else {
             $until = (int) setting('reserve_pair_until', '0');
             $o['code_until'] = $until > time() && setting('reserve_pair_code', '') !== '' ? date('c', $until) : null;

@@ -8,11 +8,18 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.431.0**: **Een Standby buiten je netwerk**: geef het publieke adres (of de DDNS-naam) van je netwerk op, zodat je agents bij de Standby terechtkunnen, en relays sturen nu ook door naar de Standby.
 - **1.430.0**: **Waarom de Standby een agent weigerde** staat nu op de Active en in het log van de agent zelf.
 - **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 - **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
-- **1.426.0**: **Certificaten per taak**: per taak zie je welk certificaat echt in gebruik is, **Vernieuwen** gaat bij RzPKI als dat certificaat in gebruik is, en 7 dagen voor het einde valt RzSense zo nodig terug op zijn zelfgemaakte certificaat.
+
+## 1.431.0 – 2026-12-16
+### Nieuw
+- **Een Standby buiten je netwerk laat je eigen agents toe.** Staat de Standby elders (bv. bij een hoster), dan komen je agents daar binnen via het publieke adres van je netwerk, niet via hun eigen adres. Op de Active stel je bij **Instellingen → Systeem → Standby-RzSense** onder *Publieke adressen van je netwerk* dat adres in: een IP-adres, een netwerk (bv. `203.0.113.0/29`) of een DDNS-naam (bv. `thuis.example.nl`), die de Standby elke 5 minuten opnieuw opzoekt. Alleen de Standby gebruikt de lijst; de Active blijft het eigen adres van elke agent eisen. De sleutel van de agent blijft altijd nodig.
+- **De Standby laat zien wat hij toelaat**, en of er een proxy voor staat. Staat er een reverse proxy voor de Standby, stel die dan op de Standby in bij **Instellingen → Toegang tot RzSense → Inloggen** (*Reverse proxy IP's*), anders ziet de Standby het adres van de proxy in plaats van dat van je netwerk.
+- **Relays sturen door naar de Standby.** Een relay kent nu ook het adres van de Standby. Antwoordt de Active ruim een minuut niet (of zegt hij dat de Standby het werk heeft), dan levert de relay de rapporten af bij de Standby, en zodra de Active terug is weer bij de Active. Weigert RzSense een rapport, dan geeft de relay de reden door aan de agent. Agent 1.134.0 nodig op de relay.
+- Nieuwe agent 1.134.0.
 
 ## 1.430.0 – 2026-12-16
 ### Nieuw

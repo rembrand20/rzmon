@@ -5054,6 +5054,27 @@ q('INSERT INTO agent_log (host_id, ip, reason, created_at) VALUES (NULL, ?, ?, ?
 ok(ReserveHistory::insertNew('agent_log', [['host_id' => null, 'ip' => '10.9.8.6', 'reason' => 'van de hoofdserver zelf', 'created_at' => $rhAt]]) === 0,
     'geschiedenis: een geweigerd rapport dat de hoofdserver zelf al had, komt niet nog eens terug als "Standby:"');
 q("DELETE FROM agent_log WHERE ip IN ('10.9.8.7', '10.9.8.6')");
+// 1.431.0: publieke adressen van je netwerk, alleen op de Standby
+ReservePub::$resolver = static fn(string $n): array => $n === 'thuis.voorbeeld.nl' ? ['198.51.100.7'] : [];
+ReservePub::reset();
+$rpOld = (string) setting('standby_pub', '');
+$rpRole = (string) setting('reserve_role', '');
+ok(ReservePub::save('1.2.3.4/33', 'ci') !== null && ReservePub::save('*.voorbeeld.nl', 'ci') !== null && ReservePub::save('kwaad;rm', 'ci') !== null
+    && ReservePub::save("203.0.113.0/29\nthuis.voorbeeld.nl, 2001:db8::1", 'ci') === null && count(ReservePub::entries()) === 3,
+    'Standby: publieke adressen alleen als IP, netwerk (CIDR) of naam');
+ok(ReservePub::matches('203.0.113.5') && ReservePub::matches('198.51.100.7') && ReservePub::matches('2001:db8::1') && !ReservePub::matches('198.51.100.8')
+    && ReservePub::view()[1] === ['e' => 'thuis.voorbeeld.nl', 'ips' => ['198.51.100.7']], 'Standby: een naam (DDNS) wordt opgezocht, een netwerk telt in zijn geheel');
+$rpHost = ['id' => (int) q('SELECT MIN(id) FROM hosts')->fetchColumn(), 'ip_lock' => 'on', 'agent_ips' => '192.168.2.10'];
+save_setting('reserve_role', 'primary');
+$rpPrim = AgentCrypto::ipAllowed($rpHost, '198.51.100.7');
+save_setting('reserve_role', 'reserve');
+$rpRes = AgentCrypto::ipAllowed($rpHost, '198.51.100.7') && !AgentCrypto::ipAllowed($rpHost, '192.0.2.99');
+ok(!$rpPrim && $rpRes, 'IP-slot: het publieke adres van je netwerk telt alleen op de Standby, de Active blijft per server');
+save_setting('reserve_role', $rpRole);
+save_setting('standby_pub', $rpOld);
+q('UPDATE hosts SET agent_ip_new = NULL, agent_ip_new_at = NULL WHERE id = ?', [$rpHost['id']]);
+ReservePub::$resolver = null;
+ReservePub::reset();
 ok(agent_reason_header("Geweigerd: nieuw IP-adres\r\nX-Kwaad: 1") === 'Geweigerd: nieuw IP-adres X-Kwaad: 1' && mb_strlen(agent_reason_header(str_repeat('é', 300))) === 200,
     'geweigerde agent: de reden als één veilige headerregel (geen regeleinden, hooguit 200 tekens)');
 foreach ($rhParts as $part) {

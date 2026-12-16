@@ -1118,6 +1118,34 @@ naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
   Wat je zelf met een knop doet (een testbericht 🧪, *wachtwoord vergeten*, de noodlink), werkt ook op een Standby.
   Zodra de Standby het werk overneemt, verstuurt hij alles via alle kanalen.
 
+### Een Standby buiten je netwerk
+
+Staat de Standby ergens anders (bijvoorbeeld bij een hoster of in een ander netwerk), dan komen je agents daar binnen
+via het **publieke adres van je eigen netwerk**, niet via hun eigen adres. Het IP-slot van de agents zou ze dan weigeren.
+Geef daarom op welke adressen van jou zijn:
+
+1. Op de **Active**: *Instellingen → Systeem → Standby-RzSense* → **Publieke adressen van je netwerk**.
+2. Zet er één per regel in:
+   - een **IP-adres**, bijvoorbeeld `203.0.113.10`;
+   - een **netwerk**, bijvoorbeeld `203.0.113.0/29` (als je provider je een reeks geeft);
+   - een **DDNS-naam**, bijvoorbeeld `thuis.example.nl`. Wisselt je IP-adres, dan gaat de naam vanzelf mee: de Standby
+     zoekt hem elke 5 minuten opnieuw op. Achter elke naam zie je naar welk adres hij nu wijst.
+   Staat je beheeradres nog niet in de lijst, dan kun je het met één klik toevoegen. Het veld slaat zichzelf op.
+3. De lijst gaat met de kleine kopie (elke 15 minuten) naar de Standby. Op de Standby zie je op de kaart wat hij
+   toelaat.
+
+Goed om te weten:
+
+- **Alleen de Standby** gebruikt de lijst. De Active blijft van elke agent zijn eigen adres eisen.
+- Het geldt alleen voor agents die al gekoppeld zijn: een agent blijft zijn eigen sleutel nodig hebben. Een onbekende
+  agent komt er niet mee binnen.
+- **Agents achter een relay** hebben dit niet nodig: de relay geeft hun eigen adres ondertekend door, en stuurt zelf
+  door naar de Standby als de Active weg is (zie [Netwerken en relays](05-linux-agent.md#netwerken-en-relays)).
+- **Staat er een reverse proxy vóór de Standby**, stel die dan op de **Standby** in bij *Instellingen → Toegang tot RzSense → Inloggen → Geavanceerd: reverse proxy* (**Reverse proxy IP's**) als
+  vertrouwde proxy. Anders ziet de Standby het adres van de proxy in plaats van dat van je netwerk.
+- Weigert de Standby toch een agent, dan zie je de reden op de Active in de Agent Manager (met *Standby:* ervoor) en in
+  het log van de agent.
+
 ### De Standby is alleen-lezen
 
 Alles staat ingesteld vanuit de Active. Op de Standby kun je servers, checks en instellingen niet wijzigen: RzSense

@@ -56,6 +56,12 @@ ACTIONS = {
 PASS_HEADERS = ("Content-Type", "X-Agent-Token", "X-Agent-Key", "X-Agent-Auth", "X-Agent-Enc", "X-Agent-Pair",
                 "X-Agent-Fallback", "X-Agent-Pin-Fail")
 RETRY_RC = {5, 6, 7, 28, 35, 51, 52, 55, 56, 58, 60, 90, 91}   # verbinding mislukt: volgende adres proberen
+# RzSense 1.431.0: de Standby. Zegt RzSense 502-504 (weg, of "er is nu een andere actieve node"), dan het volgende adres.
+# De Standby pas als de Active al STANDBY_AFTER seconden niet antwoordt; heeft de Standby het werk, dan eerst daarheen.
+DOWN_CODES = {502, 503, 504}
+STANDBY_AFTER = int(os.environ.get("RELAY_STANDBY_AFTER", "90"))
+REASON_HEADERS = ("x-rzsense-reason", "x-rzsense-node")   # bij een weigering: waarom (RzSense 1.430.0)
+node = {"prefer": "", "down_since": 0.0}   # welk adres het laatst aannam; sinds wanneer de Active niet antwoordt
 # 1.292.0: RzSense haalt op
 PULL_PORT = int(os.environ.get("RELAY_PULL_PORT", "8445"))
 Q_MAX = int(os.environ.get("RELAY_Q_MB", "200")) * 1024 * 1024       # wachtrij hooguit zo groot
@@ -115,12 +121,38 @@ def client_ip(raw):
 
 
 def upstreams():
+    """[(adres, controle, soort)]: soort "standby" voor de Standby (agent 1.134.0), anders ""."""
     out = []
     for line in (read_file("upstream") or "").splitlines():
         parts = line.split()
         if len(parts) >= 1 and parts[0].startswith(("https://", "http://")):
-            out.append((parts[0].rstrip("/"), parts[1] if len(parts) > 1 else "-"))
-    return out[:3]
+            out.append((parts[0].rstrip("/"), parts[1] if len(parts) > 1 else "-", "standby" if parts[2:3] == ["standby"] else ""))
+    return out[:4]
+
+
+def pins_of(spec):
+    """De vingerafdrukken uit een controle (ook "ca:…;sha256//…" van RzPKI), voor curl --pinnedpubkey."""
+    return ";".join(p for p in spec.split(";") if p.startswith("sha256//"))
+
+
+def upstream_order(ups, now):
+    """In welke volgorde: eerst het adres dat het laatst aannam; de Standby alleen als die het werk heeft of de Active al
+    even weg is."""
+    with lock:
+        prefer, down = node["prefer"], node["down_since"]
+    order = sorted(ups, key=lambda u: 0 if u[0] == prefer else 1)
+    return [u for u in order if u[2] != "standby" or u[0] == prefer or (down and now - down >= STANDBY_AFTER)]
+
+
+def upstream_result(base, kind, code, now):
+    """Onthouden wat een adres deed: aangenomen (onder de 500) of weg (verbinding mislukt, 502-504)."""
+    with lock:
+        if code is not None and code < 500:
+            node["prefer"] = base
+            if kind != "standby":
+                node["down_since"] = 0.0
+        elif kind != "standby" and not node["down_since"]:
+            node["down_since"] = now
 
 
 def sign_key():
@@ -160,12 +192,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):   # geen standaardlog (zonder kenmerken of sleutels): zie log() hieronder
         pass
 
-    def reply(self, code, body, ctype="application/json; charset=utf-8"):
+    def reply(self, code, body, ctype="application/json; charset=utf-8", extra=()):
         if isinstance(body, str):
             body = body.encode()
         try:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            for k, v in extra:
+                self.send_header(k, v)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -233,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             stats["busy"] += 1
         try:
-            code, ctype, out, up = self.forward(method, u, body, str(ip))
+            code, ctype, out, up, extra = self.forward(method, u, body, str(ip))
         finally:
             busy.release()
             with lock:
@@ -245,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         log(f"{ip} {action} {code or 502} {int((time.time() - t0) * 1000)} ms")
         if code is None:
             return self.reply(502, json.dumps({"error": "Relay: RzSense niet bereikbaar", "relay": True}))
-        self.reply(code, out, ctype or "application/octet-stream")
+        self.reply(code, out, ctype or "application/octet-stream", extra)
 
     def pull_mode(self, method, u, action, body, ip, t0):
         """1.292.0: RzSense haalt op. Bestanden zelf uitleveren; al het andere in de wachtrij, met het klaarliggende antwoord."""
@@ -286,7 +320,9 @@ class Handler(BaseHTTPRequestHandler):
             sig = hmac.new(key, msg, hashlib.sha256).hexdigest()
             extra = [f"X-Rz-Relay: {kid}", f"X-Rz-Relay-For: {ip}", f"X-Rz-Relay-Ts: {ts}", f"X-Rz-Relay-Sig: {sig}"]
         hdrs = [f"{h}: {self.headers[h]}" for h in PASS_HEADERS if self.headers.get(h) and "\n" not in self.headers[h] and "\r" not in self.headers[h]]
-        for base, spec in upstreams():
+        last = None   # het laatste antwoord 502-504 (als niemand aanneemt, krijgt de agent dat: hij bewaart zijn metingen)
+        now = time.time()
+        for base, spec, kind in upstream_order(upstreams(), now):
             with tempfile.TemporaryDirectory(dir=DIR) as td:
                 cfg = os.path.join(td, "curl.cfg")
                 hfile = os.path.join(td, "h")
@@ -297,8 +333,9 @@ class Handler(BaseHTTPRequestHandler):
                         f.write('header = "' + h.replace("\\", "\\\\").replace('"', '\\"') + '"\n')
                 cmd = ["curl", "-sS", "-m", "60", "--connect-timeout", "10", "-X", method, "-K", cfg, "-D", hfile, "-o", bfile,
                        "-w", "%{http_code}"]
-                if base.startswith("https://") and spec.startswith("sha256//"):
-                    cmd += ["-k", "--pinnedpubkey", spec]
+                pins = pins_of(spec)
+                if base.startswith("https://") and pins:
+                    cmd += ["-k", "--pinnedpubkey", pins]
                 if method == "POST":
                     cmd += ["--data-binary", "@-"]
                 cmd.append(f"{base}/{target}")
@@ -310,20 +347,31 @@ class Handler(BaseHTTPRequestHandler):
                     with lock:
                         stats["up_err"] += 1
                     log(f"RzSense via {base} niet bereikbaar ({'timeout' if p is None else 'curl ' + str(p.returncode)})")
+                    upstream_result(base, kind, None, now)
                     continue
                 code = int(p.stdout.strip())
                 ctype = ""
+                passed = []
                 try:
                     with open(hfile, encoding="latin-1") as f:
                         for line in f:
-                            if line.lower().startswith("content-type:"):
+                            name = line.split(":", 1)[0].strip().lower()
+                            if name == "content-type":
                                 ctype = line.split(":", 1)[1].strip()
+                            elif name in REASON_HEADERS and code == 403:
+                                val = "".join(c for c in line.split(":", 1)[1].strip() if c >= " " and c != "\x7f")[:200]
+                                passed.append(("X-RzSense-Reason" if name == REASON_HEADERS[0] else "X-RzSense-Node", val))
                     with open(bfile, "rb") as f:
                         out = f.read()
                 except OSError:
                     out = b""
-                return code, ctype, out, base
-        return None, "", b"", ""
+                upstream_result(base, kind, code, now)
+                if code in DOWN_CODES:
+                    last = (code, ctype, out, base, passed)
+                    log(f"RzSense via {base}: HTTP {code}, volgende adres")
+                    continue
+                return code, ctype, out, base, passed
+        return last if last else (None, "", b"", "", [])
 
 
 # ---------------------------------------------------------------- 1.292.0: RzSense haalt op

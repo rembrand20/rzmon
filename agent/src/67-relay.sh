@@ -30,6 +30,9 @@ if [ "${RELAY_MODE-}" = 1 ] && [ -n "${RELAY_DIR-}" ] && [ -d "$RELAY_DIR" ] && 
         [ -z "$rl_s" ] && [ "$rl_u" = "$MONITOR_URL" ] && [ -n "${pin-}" ] && rl_s="sha256//$pin"
         rl_up+="${rl_u%/} ${rl_s:--}"$'\n'
     done
+    # Agent 1.134.0: ook de Standby (RzSense 1.431.0), met "standby" erachter: de relay gaat er pas heen als de Active
+    # al even niet antwoordt, of als de Standby het werk al heeft
+    [ -n "${MONITOR_URL_RESERVE-}" ] && rl_up+="${MONITOR_URL_RESERVE%/} ${reserve_spec:--} standby"$'\n'
     rl_put upstream "${rl_up%$'\n'}"
     if [ -n "$own_key" ] && [ -n "$kid" ]; then
         rl_put sign.key "$kid $(enc_sub "$own_key" relay)"

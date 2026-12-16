@@ -121,6 +121,16 @@ switch ($action) {
         }
         out(['ok' => true]);
 
+    case 'reserve_pub_save':
+        // 1.431.0: de publieke adressen van je netwerk, voor een Standby buiten dat netwerk
+        if (Reserve::role() !== 'primary') {
+            out(['error' => t('Dit stel je in op de Active')], 422);
+        }
+        if ($err = ReservePub::save((string) (input()['pub'] ?? ''), $user['username'])) {
+            out(['error' => $err], 422);
+        }
+        out(['ok' => true, 'pub' => ReservePub::view(), 'suggest' => ReservePub::suggest()]);
+
     case 'reserve_take':
         // 1.373.0: "Nu overnemen" (reserve) of "Overdragen aan de reserve" (hoofdserver), bv. voor gepland onderhoud
         $confirm('OVERNEMEN');

@@ -698,6 +698,8 @@ Ga naar *Instellingen → Agents → Netwerken en relays*.
 - Het echte IP-adres van de agent geeft de relay ondertekend door, dus het IP-slot blijft werken.
 - De agents accepteren alleen het certificaat van hun relay.
 
+**Met een Standby-RzSense** kent de relay ook het adres van de Standby. Antwoordt de Active ruim een minuut niet, of zegt hij dat de Standby het werk heeft, dan levert de relay de rapporten bij de Standby af; zodra de Active het weer doet, gaat hij terug. De agents achter de relay merken daar niets van. Weigert RzSense een rapport, dan geeft de relay de reden door aan de agent (die zet hem in zijn log). De relay moet de Standby dan wel kunnen bereiken.
+
 **Valt een relay weg,** dan krijg je één melding: *Agent stil* van de relay, met hoeveel agents erachter zitten. Hun meldingen worden onderdrukt; ze bewaren hun metingen en sturen ze na. Haal je een relay weg, dan gaan zijn netwerken over op de reserve-relay of rechtstreeks.
 
 ### RzSense haalt op (DMZ)
@@ -717,7 +719,7 @@ In een DMZ mag het netwerk meestal niet naar binnen bellen, maar je eigen netwer
   2. **📦 Installeren.** De relay kan RzSense niet bereiken, dus je neemt de bestanden mee. Losse agent: **⬇ Bundel downloaden**, kopieer hem naar de relay en voer daar `sudo bash install-relay.sh --src . --pull-key … --pair …` uit. Container: haal de image op een machine met internet (`podman save`), zet hem op de relay (`podman load`) en vul `RELAY_PULL_KEY` en `PAIR_CODE` in `relay.env` in.
   3. Zodra RzSense de eerste keer ophaalt, koppelt de relay zich.
   4. Zet het adres voor de agents (poort 8444) en maak een netwerk via deze relay, zoals hierboven.
-- **Firewall:** poort 8445 alleen vanaf RzSense, poort 8444 voor de agents in de DMZ. Met `RELAY_PULL_FROM=10.0.0.5` laat de relay zelf ook alleen dat adres ophalen.
+- **Firewall:** poort 8445 alleen vanaf RzSense, poort 8444 voor de agents in de DMZ. Met `RELAY_PULL_FROM=10.0.0.5` laat de relay zelf ook alleen dat adres ophalen. Heb je een Standby-RzSense, zet dan ook zijn adres erin (`RELAY_PULL_FROM=10.0.0.5,10.0.0.6`): als de Standby het werk overneemt, haalt hij op.
 - **Veilig:** elk verzoek en antwoord tussen RzSense en de relay is ondertekend met een eigen sleutel per relay. Het certificaat van de relay wordt vastgezet. De sleutel staat in het installatiecommando: houd dat geheim.
 - **Wachtrij:** de relay bewaart hooguit 24 uur en 200 MB (`RELAY_Q_HOURS`, `RELAY_Q_MB`). Haalde RzSense een tijd niet op, dan verwerkt het van elke agent het nieuwste rapport volledig en van de oudere alleen de metingen. Lukt ophalen niet, dan wordt de relay *agent stil*.
 - De relay levert de agent en het installatiescript zelf uit, dus agents installeren en bijwerken in de DMZ werkt gewoon. De relay zelf werk je bij met een nieuwe bundel (`sudo bash install-relay.sh --src . --update`) of een nieuwe image.
