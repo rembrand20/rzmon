@@ -44,6 +44,8 @@ final class Reserve
     public const TAKEOVER_AFTER = 300;
     /** Zo vaak achter elkaar moet de hoofdserver weer antwoorden voor de reserve teruggeeft (1 per minuut; 1.393.0: 10) */
     public const BACK_AFTER = 10;
+    /** 1.432.1: een kleine kopie (elke 15 min) ouder dan dit is te oud */
+    public const SNAP_LATE = 3600;
     /** 1.393.0: zo lang geldt "de reserve is actief" op de hoofdserver na het laatste contact (daarna neemt hij weer aan) */
     // 1.398.1: 15 minuten (was 3). Zei de Standby "ik ben actief", dan blijft de Active weigeren tot de Standby zegt dat hij
     // weer stand-by is. Alleen als de Standby een kwartier niets van zich laat horen (weg?), neemt de Active het weer aan.
@@ -297,10 +299,11 @@ final class Reserve
         if (!$r['ok']) {
             save_setting('reserve_back_ok', '0');
             save_setting('reserve_back_since', '');
-            save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
+            self::setError((string) $r['error']);
             return false;
         }
         save_setting('reserve_primary_seen', now());
+        self::setError('');   // 1.432.1: anders bleef een oude fout (bv. HTTP 502) staan terwijl de Active al weer antwoordde
         $hm = json_decode((string) $r['body'], true);
         self::takeTakeoverMin(is_array($hm) ? $hm : []);
         if (is_array($hm) && !empty($hm['handover'])) {   // 1.373.0: overgedragen: actief blijven tot "Teruggeven"
@@ -335,6 +338,54 @@ final class Reserve
         }
     }
 
+    /** 1.432.1: de laatste fout in het contact met de Active, met de tijd erbij (leeg = wissen) */
+    private static function setError(string $e): void
+    {
+        $e = mb_substr($e, 0, 300);
+        save_setting('reserve_error', $e);
+        save_setting('reserve_error_at', $e === '' ? '' : now());
+    }
+
+    /** 1.432.1: wat een HTTP-code van (de proxy vóór) de Active betekent */
+    public static function httpWhy(int $code): string
+    {
+        return match ($code) {
+            404 => t('De Active weigert (verkeerde code of sleutel, of ontkoppeld)'),
+            502 => t('HTTP 502: de reverse proxy vóór de Active bereikt RzSense niet. Is de container van RzSense herstart of opnieuw gemaakt? Dan heeft hij soms een nieuw intern adres: herstart de proxy.'),
+            503 => t('HTTP 503: de Active is even niet beschikbaar (bijwerken, onderhoud of te druk)'),
+            504 => t('HTTP 504: de reverse proxy vóór de Active wachtte te lang op RzSense (de Active is overbelast of hangt)'),
+            default => "HTTP $code",
+        };
+    }
+
+    /**
+     * 1.432.1: is de kleine kopie op de Standby te oud (meer dan een uur), en waarom? null = op tijd of nog geen kopie.
+     * @return array{late: bool, why: string}|null
+     */
+    public static function snapWhy(?int $now = null): ?array
+    {
+        $now ??= time();
+        $at = (int) setting('reserve_snap_at', '0');
+        if ($at <= 0 || $now - $at < self::SNAP_LATE) {
+            return null;
+        }
+        if (self::active()) {
+            return ['late' => false, 'why' => t('De Standby doet nu het werk; nieuwe kopieën komen weer na het teruggeven.')];
+        }
+        $pv = (string) setting('reserve_primary_version', '');
+        $err = (string) setting('reserve_error', '');
+        $pSnap = (int) setting('reserve_primary_snap_at', '0');
+        $why = match (true) {
+            $pv !== '' && version_compare(RZMON_VERSION, $pv, '<') => t('De Standby heeft RzSense {r} en de Active {p}: zolang de Standby niet bijgewerkt is, haalt hij geen kopieën op.', ['r' => RZMON_VERSION, 'p' => $pv]),
+            $err !== '' => t('Geen contact met de Active: {e}', ['e' => $err]),
+            (string) setting('reserve_apply_error', '') !== '' => t('Terugzetten mislukt: {e}', ['e' => (string) setting('reserve_apply_error', '')]),
+            is_array(json_decode((string) setting('reserve_dl', ''), true)) => t('De Standby is bezig met het ophalen van een kopie.'),
+            $pSnap > 0 && $pSnap <= $at => t('De Active heeft sinds {t} geen nieuwe kleine kopie gemaakt: kijk op de Active bij de kaart Standby-RzSense.', ['t' => date('d-m-Y H:i', $pSnap)]),
+            default => t('De Standby haalt de nieuwe kopie bij de volgende ronde op.'),
+        };
+        return ['late' => true, 'why' => $why];
+    }
+
     private static function deactivate(string $base): void
     {
         $from = (string) setting('reserve_active_since', '');
@@ -349,7 +400,7 @@ final class Reserve
         save_setting('reserve_back_ok', '0');
         save_setting('reserve_back_since', '');
         save_setting('reserve_primary_down_since', '');
-        save_setting('reserve_error', '');
+        self::setError('');
         // 1.381.2: de reserve is nu al weer passief, maar deze ene melding (het teruggeven zelf) moet nog weg
         I18n::forNotify(static fn() => Monitor::notifySystem('✅ ' . t('Active is terug'),
             t('{url} is weer bereikbaar. De Standby deed het werk van {from} tot {to} en is weer stand-by; de agents gaan vanzelf terug.',
@@ -622,7 +673,7 @@ final class Reserve
     public static function unpair(): void
     {
         foreach (['reserve_key', 'reserve_role', 'reserve_url', 'reserve_version', 'reserve_seen', 'reserve_snap', 'reserve_full', 'reserve_primary_url',
-            'reserve_dl', 'reserve_error', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
+            'reserve_dl', 'reserve_error', 'reserve_error_at', 'reserve_primary_snap_at', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
             'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full', 'reserve_cert_names', 'reserve_cert_pin', 'reserve_cert_need', 'reserve_door',
             'reserve_cert_sent', 'reserve_cert_asked', 'reserve_cert_state'] as $k) {
             save_setting($k, '');
@@ -669,12 +720,15 @@ final class Reserve
         $res = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
+        $errno = curl_errno($ch);
         curl_close($ch);
         if ($res === false) {
-            return ['ok' => false, 'body' => null, 'error' => t('Active niet bereikbaar') . ": $err", 'code' => 0];
+            return ['ok' => false, 'body' => null, 'code' => 0, 'error' => $errno === CURLE_OPERATION_TIMEDOUT
+                ? t('Active niet bereikbaar: geen antwoord binnen {s} seconden (overbelast, of de verbinding valt weg)', ['s' => $timeout])
+                : t('Active niet bereikbaar') . ": $err"];
         }
         if ($code !== 200) {
-            return ['ok' => false, 'body' => null, 'error' => $code === 404 ? t('De Active weigert (verkeerde code of sleutel, of ontkoppeld)') : "HTTP $code", 'code' => $code];
+            return ['ok' => false, 'body' => null, 'error' => self::httpWhy($code), 'code' => $code];
         }
         $plain = self::open((string) $res, $key);
         return $plain === null ? ['ok' => false, 'body' => null, 'error' => t('Antwoord van de Active klopt niet'), 'code' => $code]
@@ -711,7 +765,7 @@ final class Reserve
         save_setting('reserve_snap_at', '0');
         save_setting('reserve_full_at', '0');
         save_setting('reserve_dl', '');
-        save_setting('reserve_error', '');
+        self::setError('');
         return null;
     }
 
@@ -732,7 +786,7 @@ final class Reserve
         if (!$r['ok']) {
             $down = (string) setting('reserve_primary_down_since', '') ?: now();
             save_setting('reserve_primary_down_since', $down);
-            save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
+            self::setError((string) $r['error']);
             ReserveBeat::missed($base, $down, (string) $r['error']);
             return;
         }
@@ -751,7 +805,7 @@ final class Reserve
         $base = (string) setting('reserve_primary_url', '');
         $r = self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus(), 'cert' => ReserveCert::hello()], $key, 20);
         if (!$r['ok']) {
-            save_setting('reserve_error', mb_substr((string) $r['error'], 0, 300));
+            self::setError((string) $r['error']);
             save_setting('reserve_primary_down_since', setting('reserve_primary_down_since', '') ?: now());
             return 'Reserve: ' . $r['error'];
         }
@@ -765,13 +819,14 @@ final class Reserve
             return t('Standby: het werk overgenomen op verzoek van de Active');
         }
         save_setting('reserve_primary_version', (string) ($m['version'] ?? ''));
+        save_setting('reserve_primary_snap_at', (string) (int) (is_array($m['snap'] ?? null) ? ($m['snap']['at'] ?? 0) : 0));   // 1.432.1
         save_setting('reserve_clock_skew', (string) ((int) ($m['time'] ?? time()) - time()));
         $follow = self::follow($m);   // 1.385.0: de versie van de hoofdserver volgen
         if (version_compare(RZMON_VERSION, (string) ($m['version'] ?? '0'), '<')) {
-            save_setting('reserve_error', $follow ?? t('De Standby heeft RzSense {r}, de Active {p}: werk de Standby eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
+            self::setError($follow ?? t('De Standby heeft RzSense {r}, de Active {p}: werk de Standby eerst bij (nieuwe image)', ['r' => RZMON_VERSION, 'p' => $m['version'] ?? '?']));
             return null;
         }
-        save_setting('reserve_error', '');
+        self::setError('');
         $certMsg = ReserveCert::onReply($m);   // 1.375.0: het certificaat van de hoofdserver
         // 1.288.0: eerst de geschiedenis van een overname terug, dan pas kopieën ophalen
         $hist = ReserveHistory::reserveStep(static fn(string $op, string $meta, string $data) => $op === 'hist'
@@ -1199,6 +1254,7 @@ final class Reserve
             $o += ['primary_url' => (string) setting('reserve_primary_url', ''), 'primary_version' => (string) setting('reserve_primary_version', ''),
                 'primary_seen' => (string) setting('reserve_primary_seen', ''), 'down_since' => (string) setting('reserve_primary_down_since', ''),
                 'paired_at' => (string) setting('reserve_paired_at', ''), 'error' => (string) setting('reserve_error', ''),
+                'error_at' => (string) setting('reserve_error_at', ''), 'snap_why' => self::snapWhy(),   // 1.432.1
                 'apply_error' => (string) setting('reserve_apply_error', ''),
                 'snap_at' => $ts(setting('reserve_snap_at', '0')), 'full_at' => $ts(setting('reserve_full_at', '0')),
                 'snap_applied' => (string) setting('reserve_snap_applied', ''), 'full_applied' => (string) setting('reserve_full_applied', ''),

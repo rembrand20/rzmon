@@ -322,7 +322,7 @@ function rsReserve(d) {
       + (d.follow ? `<br><span class="small ${d.follow.ok ? 'muted' : 'warn-txt'}">${esc(d.follow.text)}</span>` : ''))}
     ${rsRow(L('Laatste contact'), `${d.down_since ? '⚠ ' : '✔ '}${rsWhen(d.primary_seen)}${d.down_since ? ` · <span class="warn-txt">${L('onbereikbaar sinds {t}', { t: esc(fmtDateTime(d.down_since)) })}</span>` : ''}`)}
     ${rsBeat(d)}
-    ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}`)}
+    ${rsRow(L('Kleine kopie'), `${d.snap_at ? esc(fmtDateTime(d.snap_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.snap_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.snap_applied)) })}` : ''}${d.snap_why ? `<br><span class="small ${d.snap_why.late ? 'form-error' : 'muted'}">${d.snap_why.late ? '⚠ ' + esc(L('Te oud: er hoort elke 15 minuten een nieuwe te komen.')) + ' ' : ''}${esc(d.snap_why.why)}</span>` : ''}`)}
     ${rsRow(L('Volledige kopie'), `${d.full_at ? esc(fmtDateTime(d.full_at)) : `<span class="muted">${L('nog niet')}</span>`}${d.full_applied ? ` · ${L('teruggezet {t}', { t: esc(ago(d.full_applied)) })}` : ''}`)}
     ${dl ? rsRow(L('Bezig'), esc(dl)) : ''}
     ${rsCertReserve(d.cert)}
@@ -333,7 +333,7 @@ function rsReserve(d) {
       <br><span class="muted small">${d.own_notify ? L('Deze Standby gebruikt zijn eigen e-mail en meldkanalen; die stel je hier in en ze worden niet overschreven.') : L('Uit: ze volgen de Active en komen mee met elke kopie.')}</span>`)}
     ${(d.local_logins || []).length ? rsRow(L('Noodtoegang'), esc(d.local_logins.join(', ')) + ` <span class="muted small">(${L('met het noodcommando op deze server')})</span>`) : ''}
     ${rsPeriods(d.periods)}${d.hist ? rsRow(L('Geschiedenis terugsturen'), esc(L('deel {i} van {n} verstuurd ({r} rijen)', { i: d.hist.next, n: d.hist.parts, r: d.hist.rows }))) : ''}${d.hold_full ? `<p class="muted small">${L('Volledige kopieën worden niet teruggezet zolang de geschiedenis van een overname alleen hier staat.')}</p>` : ''}
-    ${d.error && !(d.follow && d.follow.text === d.error) ? `<p class="form-error">${esc(d.error)}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
+    ${d.error && !(d.follow && d.follow.text === d.error) ? `<p class="form-error">${esc(d.error)}${d.error_at ? ` <span class="small">(${esc(L('laatst {t}', { t: whenText(d.error_at) }))})</span>` : ''}</p>` : ''}${d.apply_error ? `<p class="form-error">${esc(d.apply_error)}</p>` : ''}
     <div class="btn-row">${d.state === 'active' ? `<button type="button" class="btn primary" id="rs-give">↩ ${L('Teruggeven aan de Active')}</button>` : `<button type="button" class="btn" id="rs-take">🛟 ${L('Nu overnemen')}</button>`}
       <button type="button" class="btn" id="rs-now">↻ ${L('Nu bijwerken')}</button>
       <button type="button" class="btn danger" id="rs-unpair">✕ ${L('Ontkoppelen')}</button></div>`;

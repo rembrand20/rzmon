@@ -5054,6 +5054,31 @@ q('INSERT INTO agent_log (host_id, ip, reason, created_at) VALUES (NULL, ?, ?, ?
 ok(ReserveHistory::insertNew('agent_log', [['host_id' => null, 'ip' => '10.9.8.6', 'reason' => 'van de hoofdserver zelf', 'created_at' => $rhAt]]) === 0,
     'geschiedenis: een geweigerd rapport dat de hoofdserver zelf al had, komt niet nog eens terug als "Standby:"');
 q("DELETE FROM agent_log WHERE ip IN ('10.9.8.7', '10.9.8.6')");
+// 1.432.1: Standby: uitleg bij een HTTP-fout van de Active, en waarom de kleine kopie te oud is
+ok(str_contains(Reserve::httpWhy(502), 'reverse proxy') && str_contains(Reserve::httpWhy(504), '504') && Reserve::httpWhy(418) === 'HTTP 418',
+    'Standby: HTTP 502/504 van de Active krijgen uitleg (proxy bereikt RzSense niet / wachtte te lang)');
+$swKeep = [];
+foreach (['reserve_snap_at', 'reserve_primary_version', 'reserve_error', 'reserve_apply_error', 'reserve_dl', 'reserve_primary_snap_at', 'reserve_state'] as $k) {
+    $swKeep[$k] = (string) setting($k, '');
+    save_setting($k, '');
+}
+$swNow = time();
+save_setting('reserve_snap_at', (string) ($swNow - 600));
+$swFresh = Reserve::snapWhy($swNow);
+save_setting('reserve_snap_at', (string) ($swNow - 7200));
+save_setting('reserve_primary_version', '99.0.0');
+$swVer = Reserve::snapWhy($swNow);
+save_setting('reserve_primary_version', RZMON_VERSION);
+save_setting('reserve_primary_snap_at', (string) ($swNow - 7200));
+$swNone = Reserve::snapWhy($swNow);
+save_setting('reserve_error', 'HTTP 502');
+$swErr = Reserve::snapWhy($swNow);
+ok($swFresh === null && $swVer !== null && $swVer['late'] && str_contains($swVer['why'], '99.0.0')
+    && $swNone !== null && str_contains($swNone['why'], 'geen nieuwe kleine kopie') && $swErr !== null && str_contains($swErr['why'], 'HTTP 502'),
+    'Standby: een kleine kopie van meer dan een uur oud is te oud, met de reden (versie, geen contact, de Active maakt er geen)');
+foreach ($swKeep as $k => $v) {
+    save_setting($k, $v);
+}
 // 1.432.0: problemen in de grafiek van een check: precies begin, heen en weer samengevoegd, nog bezig
 $mk = static fn(array $l): array => array_map(static fn($x) => ['t' => $x[0], 's' => $x[1], 'v' => $x[2]], $l);
 $inc = Stats::incidents($mk([[1000, 0, 5], [1060, 1, 80], [1120, 2, 95], [1180, 0, 10], [1600, 1, 82], [1660, 0, 9],

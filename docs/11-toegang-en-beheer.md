@@ -1107,6 +1107,15 @@ naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
 - **Elke 15 minuten** komt er een kleine kopie: servers, checks, agentsleutels, instellingen (ook de meldkanalen) en
   gebruikers. **Elke nacht om 3 uur** een volledige kopie, met de geschiedenis.
 - De Standby haalt de kopieën rustig op en controleert elke kopie voordat hij hem terugzet.
+- Is de **kleine kopie ouder dan een uur**, dan staat hij op de Standby rood, met de reden. Meestal is dat een van deze:
+  - de Standby heeft een oudere versie dan de Active: hij haalt pas weer kopieën op als hij bijgewerkt is;
+  - er is geen contact met de Active (de fout staat eronder);
+  - het terugzetten mislukte;
+  - de Active maakt geen nieuwe kleine kopie (kijk op de Active bij de kaart *Standby-RzSense*).
+- Lukt het contact met de Active niet, dan staat de fout op de kaart met de tijd en wat hij betekent. **HTTP 502**
+  betekent bijvoorbeeld dat de reverse proxy vóór de Active wel bereikbaar is, maar RzSense erachter niet. Vaak is de
+  container van RzSense dan herstart en heeft hij een nieuw intern adres: herstart de proxy (bv. SWAG). **HTTP 504**:
+  de proxy wachtte te lang op RzSense (de Active is overbelast of hangt).
 - Van de Standby zelf blijven: sessies, onthouden apparaten en passkeys, en de instellingen voor zijn eigen adres,
   proxy, https, Let's Encrypt, toegang van buiten, back-ups en updates.
 - Een Standby in stand-by doet verder niets: geen checks, meldingen of rapporten. Bovenaan staat *Dit is de Standby van

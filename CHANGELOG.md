@@ -14,6 +14,12 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 
+## 1.432.1 – 2026-12-18
+### Opgelost
+- **Een oude foutmelding bleef op de Standby staan.** Had de Standby het werk overgenomen, dan bleef de laatste fout (bv. *HTTP 502*) rood op de kaart staan, ook als de Active al weer antwoordde. Die verdwijnt nu zodra het contact weer lukt.
+- **Een fout in het contact met de Active staat er nu met tijd en uitleg**, in plaats van alleen een code. Bijvoorbeeld *HTTP 502: de reverse proxy vóór de Active bereikt RzSense niet …* (laatst 13:09). Ook voor 503, 504 en een time-out. Dezelfde uitleg staat in het gesprekslog en in de melding *Active reageert niet*.
+- **Een kleine kopie die te oud is, valt nu op.** Is de kleine kopie op de Standby ouder dan een uur (er hoort er elke 15 minuten een te komen), dan staat hij rood op de kaart, met de reden: de Standby moet eerst bijgewerkt worden, er is geen contact met de Active, terugzetten mislukte, of de Active maakt er geen nieuwe.
+
 ## 1.432.0 – 2026-12-18
 ### Nieuw
 - **De grafiek van 24 uur in de popup van een check is rustiger en beter leesbaar.**
