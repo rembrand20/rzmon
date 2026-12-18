@@ -112,14 +112,18 @@ final class ReservePub
     }
 
     /**
-     * Voor de kaart: per regel wat hij nu betekent
-     * @return list<array{e: string, ips: list<string>}>
+     * Voor de kaart: per regel wat hij nu betekent. lan (1.432.2): een naam die hier een adres in je eigen netwerk geeft
+     * (eigen DNS); de Standby zoekt de naam zelf op en krijgt meestal het publieke adres.
+     * @return list<array{e: string, ips: list<string>, lan: bool}>
      */
     public static function view(): array
     {
         $out = [];
         foreach (self::entries() as $e) {
-            $out[] = ['e' => $e, 'ips' => filter_var($e, FILTER_VALIDATE_IP) || str_contains($e, '/') ? [$e] : self::resolve($e)];
+            $name = !filter_var($e, FILTER_VALIDATE_IP) && !str_contains($e, '/');
+            $ips = $name ? self::resolve($e) : [$e];
+            $lan = $name && array_filter($ips, static fn($ip) => !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) !== [];
+            $out[] = ['e' => $e, 'ips' => $ips, 'lan' => $lan];
         }
         return $out;
     }

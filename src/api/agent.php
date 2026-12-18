@@ -807,7 +807,8 @@ if ($action === 'agent') {
             $resp['conn_test'] = true;   // 1.379.0 (Go-agent 0.41.0): knop Nu testen
         }
     }
-    if ($encrypted && ($rf = Reserve::agentField($capVersion, client_ip())) !== null) {   // 1.392.0: buiten = extern adres
+    // 1.432.2: per soort agent (de Go-agent op Linux kreeg het adres nooit)
+    if ($encrypted && ($rf = Reserve::agentField(AgentCrypto::reserveCapable($agentVersion, $os) ? Reserve::AGENT_MIN : null, client_ip())) !== null) {   // 1.392.0: buiten = extern adres
         $resp['reserve'] = $rf;   // 1.287.0 (agent 1.111.0): het adres van de reserve-RzSense
         if ($rf['url'] !== '') {
             $resp['reserve_after'] = Reserve::agentAfter();   // 1.372.0 (agent 1.124.0, Go 0.38.0): na hoeveel mislukte rapporten

@@ -14,6 +14,15 @@ Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-ve
 - **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
 
+## 1.432.2 – 2026-12-18
+### Opgelost
+- **De Standby kende de publieke adressen van je netwerk soms niet**, en weigerde dan na een overname je agents (*Onbevoegde verbinding … nieuw IP-adres*). Die adressen gingen alleen mee met de kleine kopie; maakte de Active geen kopieën, dan kwamen ze nooit aan. Ze gaan nu bij elk contact (elke minuut) mee.
+- **De Active maakte soms geen kopieën meer voor de Standby** ("nog niet"). Het maken van de kopie zat in het tweede deel van de cronronde; liep dat steeds uit, dan werd ook de kopie elke minuut overgeslagen. De kopie heeft nu een eigen beurt, vóór dat deel. Lukt het toch niet, dan zegt de kaart op de Active waarom: de Standby is niet langs geweest, de vorige kopie is nog bezig, of de cron komt er niet aan toe.
+- **De melding over een geweigerde agent op de Standby gaf de verkeerde raad.** Er stond "toestaan kan bij Instellingen → Agents → Standaard voor alle agents"; op de Standby helpen de *Publieke adressen van je netwerk* op de Active. Dat staat er nu.
+- **"Werk eerst … agent(s) bij (1.111.0 of nieuwer)" telde ook de Go-agent en de Windows-agent als te oud.** Die hebben een eigen versienummer en tellen nu goed mee.
+- **De Go-agent op Linux kreeg het adres van de Standby niet van RzSense.** Hij kende alleen het adres dat de bash-agent eerder kreeg; een nieuw adres van de Standby kwam niet aan. Nu wel (Go-agent 0.38.0 of nieuwer).
+- **Bij de publieke adressen staat erbij als een naam op de Active een adres in je eigen netwerk geeft** (eigen DNS, bv. `192.168.2.204`). De Standby zoekt de naam zelf op en krijgt het publieke adres.
+
 ## 1.432.1 – 2026-12-18
 ### Opgelost
 - **Een oude foutmelding bleef op de Standby staan.** Had de Standby het werk overgenomen, dan bleef de laatste fout (bv. *HTTP 502*) rood op de kaart staan, ook als de Active al weer antwoordde. Die verdwijnt nu zodra het contact weer lukt.

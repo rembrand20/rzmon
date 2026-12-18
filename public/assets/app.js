@@ -26681,7 +26681,7 @@ async function wpAdmin() {
 
 const rsWhen = (dt) => (dt ? `${esc(fmtDateTime(dt))} <span class="muted">(${esc(ago(dt))})</span>` : `<span class="muted">${L('nog niet')}</span>`);
 // 1.431.0: de publieke adressen van je netwerk (wat de Standby van buiten ziet) met wat elke regel nu betekent
-const rsPubList = (pub) => (pub || []).map((x) => `<code>${esc(x.e)}</code>${x.ips.length && x.ips[0] !== x.e ? ` → ${x.ips.map((i) => `<code>${esc(i)}</code>`).join(' ')}` : !x.ips.length ? ` <span class="warn-txt">(${L('niet gevonden in DNS')})</span>` : ''}`).join('<br>');
+const rsPubList = (pub) => (pub || []).map((x) => `<code>${esc(x.e)}</code>${x.ips.length && x.ips[0] !== x.e ? ` → ${x.ips.map((i) => `<code>${esc(i)}</code>`).join(' ')}` : !x.ips.length ? ` <span class="warn-txt">(${L('niet gevonden in DNS')})</span>` : ''}${x.lan ? ` <span class="muted">(${L('zo ziet deze server het via je eigen DNS; de Standby zoekt de naam zelf op')})</span>` : ''}`).join('<br>');
 const rsRow = (label, val) => `<div class="acct-field"><span class="acct-lbl">${label}</span><span class="acct-ctl">${val}</span></div>`;
 /** De perioden waarin de reserve het werk deed (1.287.0) */
 const rsPeriods = (list) => (list && list.length ? rsRow(L('Overgenomen'), list.slice(-5).reverse().map((x) => `${esc(fmtDateTime(x.from))} – ${esc(fmtDateTime(x.to))}${x.sent ? ` <span class="muted">(${L('geschiedenis terug: {n} rijen', { n: x.rows || 0 })})</span>` : ` <span class="muted">(${L('geschiedenis nog hier')})</span>`}`).join('<br>')) : '');
@@ -26977,7 +26977,7 @@ function rsPrimary(d) {
       ${d.pub_suggest ? `<button type="button" class="btn small-btn" id="rs-pub-add" data-no-auto>＋ ${esc(d.pub_suggest)}</button>` : ''}
       <div class="small rs-pub-now">${rsPubList(d.pub)}</div>
       <span class="muted small rs-ext">${L('Staat de Standby buiten je netwerk? Dan ziet hij je agents met het publieke IP van je verbinding en weigert het IP-slot ze. Zet hier dat adres: een IP-adres, een netwerk (CIDR) of je DDNS-naam (die gaat mee als je IP wisselt), één per regel. Alleen de Standby gebruikt dit, en alleen voor agents met hun eigen sleutel. Agents achter een relay hebben dit niet nodig: de relay geeft hun eigen adres door.')}</span></div>`)}
-    ${rsRow(L('Kleine kopie (elke 15 min)'), d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
+    ${rsRow(L('Kleine kopie (elke 15 min)'), `${d.snap ? `${rsWhen(d.snap.at)} · ${esc(fmtBytes(d.snap.size))}` : `<span class="muted">${L('nog niet')}</span>`}${d.copy_why ? `<br><span class="form-error">⚠ ${esc(d.copy_why)}</span>` : ''}`)}
     ${rsRow(L('Volledige kopie (elke nacht)'), d.full ? `${rsWhen(d.full.at)} · ${esc(fmtBytes(d.full.size))}` : `<span class="muted">${L('nog niet')}</span>`)}
     ${rsRow(L('Bij de Standby'), `${L('kleine kopie van {a}', { a: st.snap_at ? esc(fmtDateTime(st.snap_at)) : L('nog geen') })} · ${L('volledige van {a}', { a: st.full_at ? esc(fmtDateTime(st.full_at)) : L('nog geen') })}${dl ? ' · ' + esc(dl) : ''}`)}
     ${rsRow(L('Inloggen op de Standby'), d.logins ? `✔ ${L('{n} account(s), waarvan {a} beheerder(s)', { n: d.logins_all, a: d.logins })} · <a class="btn small-btn" href="#settings/users" data-goto="settings/users">${L('Gebruikers')} →</a>`

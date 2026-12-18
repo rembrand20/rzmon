@@ -200,6 +200,23 @@ if ($lock !== false) {
 }
 // 1.224.3: het tweede deel (back-up, internet, dreigingsinformatie, kwetsbaarheden, analyse, incidenten, slimme drempels)
 // heeft een eigen slot: loopt de vorige ronde daar nog, dan niet nog eens tegelijk (dubbele incidenten, dubbel werk)
+// 1.432.2: de kopieën voor de Standby vóór dat slot, met een eigen slot: liep het tweede deel steeds uit (de vorige ronde
+// nog bezig), dan werd ook de kopie elke minuut overgeslagen en bleef de Standby op een oude kopie staan
+$resLock = Reserve::role() === 'primary' ? @fopen(sys_get_temp_dir() . "/rzmon-reserve-$uid.lock", 'c') : false;
+if ($resLock !== false) {
+    if (flock($resLock, LOCK_EX | LOCK_NB)) {
+        try {
+            if ($msg = Reserve::primaryCron()) {
+                echo date('c') . " $msg\n";
+            }
+        } catch (Throwable $e) {
+            cron_err('Reserve', $e);
+        }
+        flock($resLock, LOCK_UN);
+    } else {
+        save_setting('reserve_build_busy', now());   // de kopie van een vorige ronde loopt nog
+    }
+}
 $tail = @fopen(sys_get_temp_dir() . "/rzmon-tail-$uid.lock", 'c');
 if ($tail !== false && !flock($tail, LOCK_EX | LOCK_NB)) {
     save_setting('cron_overlap_at', now());
@@ -210,14 +227,7 @@ Perf::lap('blokkades');
 // 1.410.0: de zware baan (back-up, van buitenaf, snelheidstests, datalekken, kwetsbaarheden, end-of-life, netwerkscan)
 // draait in een eigen proces met een eigen slot (cron/heavy.php): die houdt de rest van de ronde niet meer op
 cron_heavy();
-// 1.286.0: kopieën voor de reserve-RzSense (elke 15 minuten klein, 's nachts volledig)
-try {
-    if ($msg = Reserve::primaryCron()) {
-        echo date('c') . " $msg\n";
-    }
-} catch (Throwable $e) {
-    cron_err('Reserve', $e);
-}
+// 1.286.0: kopieën voor de reserve-RzSense (elke 15 minuten klein, 's nachts volledig): sinds 1.432.2 hierboven, met een eigen slot
 Perf::lap('backup');
 // Dagelijks kijken of er een nieuwe versie is; eventueel automatisch bijwerken (Instellingen → RzSense bijwerken)
 if ($msg = Updater::cron()) {

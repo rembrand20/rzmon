@@ -13634,4 +13634,10 @@ return [
     'De Standby haalt de nieuwe kopie bij de volgende ronde op.' => 'The Standby fetches the new copy in the next round.',
     'Active niet bereikbaar: geen antwoord binnen {s} seconden (overbelast, of de verbinding valt weg)' => 'Active unreachable: no answer within {s} seconds (overloaded, or the connection drops)',
     'Te oud: er hoort elke 15 minuten een nieuwe te komen.' => 'Too old: a new one should arrive every 15 minutes.',
+    'De Standby is langer dan een dag niet langs geweest; de kopieën komen weer zodra hij contact maakt.' => 'The Standby has not checked in for more than a day; copies resume as soon as it makes contact.',
+    'De kopie van {t} is nog bezig. Duurt dat lang, kijk dan bij Instellingen → Systeem → Prestaties en fouten.' => 'The copy from {t} is still running. If that takes long, look at Settings → System → Performance and errors.',
+    'De cron is nog niet aan de kopie toegekomen. Kijk bij Instellingen → Systeem → Prestaties en fouten → Duur van een ronde, of probeer "Nu een kleine kopie maken".' => 'The cron has not got round to the copy yet. Look at Settings → System → Performance and errors → Run duration, or try "Create a small copy now".',
+    'De cron kwam sinds {t} niet meer aan de kopie toe. Kijk bij Instellingen → Systeem → Prestaties en fouten → Duur van een ronde, of probeer "Nu een kleine kopie maken".' => 'The cron has not got round to the copy since {t}. Look at Settings → System → Performance and errors → Run duration, or try "Create a small copy now".',
+    'nieuw IP-adres {ip} (bekend: {known}); komt deze agent via internet, zet dan het publieke adres van je netwerk bij de Active: Instellingen → Systeem → Standby-RzSense → Publieke adressen van je netwerk' => 'new IP address {ip} (known: {known}); if this agent comes in over the internet, add your network\'s public address on the Active: Settings → System → Standby RzSense → Public addresses of your network',
+    'zo ziet deze server het via je eigen DNS; de Standby zoekt de naam zelf op' => 'this is how this server sees it through your own DNS; the Standby looks up the name itself',
 ];

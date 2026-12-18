@@ -164,8 +164,12 @@ function agent_host(): array
         $reason = t('via http, maar deze server mag alleen via https verbinden (Instellingen → Agents → Standaard voor alle agents)');
     }
     if ($reason === null && !AgentCrypto::ipAllowed($host, $ip)) {
-        $reason = t('nieuw IP-adres {ip} (bekend: {known}); toestaan kan bij Instellingen → Agents → Standaard voor alle agents',
-            ['ip' => $ip, 'known' => trim((string) $host['agent_ips'])]);
+        // 1.432.2: op de Standby is "toestaan" de verkeerde raad: daar helpen de publieke adressen van je netwerk (op de Active)
+        $reason = Reserve::role() === 'reserve'
+            ? t('nieuw IP-adres {ip} (bekend: {known}); komt deze agent via internet, zet dan het publieke adres van je netwerk bij de Active: Instellingen → Systeem → Standby-RzSense → Publieke adressen van je netwerk',
+                ['ip' => $ip, 'known' => trim((string) $host['agent_ips'])])
+            : t('nieuw IP-adres {ip} (bekend: {known}); toestaan kan bij Instellingen → Agents → Standaard voor alle agents',
+                ['ip' => $ip, 'known' => trim((string) $host['agent_ips'])]);
     }
     if ($reason !== null) {
         q('INSERT INTO agent_log (host_id, ip, reason) VALUES (?, ?, ?)', [$host['id'] ?? null, mb_substr($ip, 0, 45), mb_substr($reason, 0, 255)]);

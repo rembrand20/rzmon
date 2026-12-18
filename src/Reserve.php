@@ -306,6 +306,7 @@ final class Reserve
         self::setError('');   // 1.432.1: anders bleef een oude fout (bv. HTTP 502) staan terwijl de Active al weer antwoordde
         $hm = json_decode((string) $r['body'], true);
         self::takeTakeoverMin(is_array($hm) ? $hm : []);
+        self::takePub(is_array($hm) ? $hm : []);   // 1.432.2
         if (is_array($hm) && !empty($hm['handover'])) {   // 1.373.0: overgedragen: actief blijven tot "Teruggeven"
             save_setting('reserve_back_ok', '0');
             save_setting('reserve_back_since', '');
@@ -327,6 +328,23 @@ final class Reserve
         // 1.393.0: meteen laten weten dat de reserve weer stand-by is: dan neemt de hoofdserver de rapporten weer aan
         self::call($base, 'hello', ['version' => RZMON_VERSION, 'url' => public_url(), 'status' => self::localStatus()], self::key(), 20);
         return true;
+    }
+
+    /**
+     * 1.432.2: de publieke adressen van je netwerk bij elk contact overnemen, niet alleen met de kleine kopie: maakte de
+     * Active geen kopieën, dan kende de Standby ze nooit en weigerde hij je agents na een overname
+     * @param array<string, mixed> $m het antwoord van de Active
+     */
+    public static function takePub(array $m): void
+    {
+        if (self::role() !== 'reserve' || !isset($m['pub']) || !is_string($m['pub'])) {
+            return;
+        }
+        $list = array_slice(array_values(array_filter(parse_list($m['pub']), static fn($e) => ReservePub::check($e) === null)), 0, ReservePub::MAX);
+        $new = implode("\n", $list);
+        if ($new !== (string) setting('standby_pub', '')) {
+            save_setting('standby_pub', $new);
+        }
     }
 
     /** @param array<string, mixed> $m het antwoord van de hoofdserver: na hoeveel minuten overnemen (1.393.0) */
@@ -531,7 +549,7 @@ final class Reserve
             ReserveBeat::log('in', true);   // 1.403.0
             if (!empty($in['beat'])) {   // 1.403.0: alleen de hartslag: kort antwoord, de rest gaat met het gewone contact
                 return self::seal((string) json_encode(['version' => RZMON_VERSION, 'time' => time(), 'handover' => self::handedOver(),
-                    'takeover_min' => (int) (self::takeoverAfter() / 60)]), $key);
+                    'takeover_min' => (int) (self::takeoverAfter() / 60), 'pub' => (string) setting('standby_pub', '')]), $key);   // 1.432.2: pub
             }
             save_setting('reserve_version', mb_substr((string) ($in['version'] ?? ''), 0, 20));
             save_setting('reserve_url', mb_substr((string) ($in['url'] ?? ''), 0, 300));
@@ -540,7 +558,8 @@ final class Reserve
             $cert = ReserveCert::onHello($in);   // 1.375.0: gedeeld certificaat
             return self::seal((string) json_encode(['version' => RZMON_VERSION, 'url' => public_url(), 'time' => time(),
                 'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'pass' => (string) setting('backup_pass', ''),
-                'handover' => self::handedOver(), 'follow' => self::followInfo(), 'takeover_min' => (int) (self::takeoverAfter() / 60)]
+                'handover' => self::handedOver(), 'follow' => self::followInfo(), 'takeover_min' => (int) (self::takeoverAfter() / 60),
+                'pub' => (string) setting('standby_pub', '')]
                 + ($cert !== null ? ['cert' => $cert] : [])), $key);   // 1.373.0; 1.385.0: follow; 1.393.0: takeover_min
         }
         if ($op === 'handover') {
@@ -642,6 +661,35 @@ final class Reserve
         return $out ? implode('; ', $out) : null;
     }
 
+    /**
+     * 1.432.2: op de Active: waarom er (al een tijd) geen kleine kopie is, of null. Eerder stond er alleen "nog niet".
+     * Een mislukte kopie staat al als fout op de kaart (reserve_build_error).
+     */
+    public static function copyWhy(?int $now = null): ?string
+    {
+        $now ??= time();
+        if (self::role() !== 'primary' || self::key() === '' || setting('reserve_build_error', '') !== '') {
+            return null;
+        }
+        $snap = self::fileInfo('snap');
+        if ($snap !== null && $snap['at'] >= $now - 2 * self::SNAP_MINUTES * 60) {
+            return null;
+        }
+        if ((strtotime((string) setting('reserve_seen', '')) ?: 0) < $now - 86400) {
+            return t('De Standby is langer dan een dag niet langs geweest; de kopieën komen weer zodra hij contact maakt.');
+        }
+        $try = strtotime((string) setting('reserve_build_try', '')) ?: 0;
+        if ($try > 0 && (strtotime((string) setting('reserve_build_busy', '')) ?: 0) > $now - 300) {
+            return t('De kopie van {t} is nog bezig. Duurt dat lang, kijk dan bij Instellingen → Systeem → Prestaties en fouten.', ['t' => date('d-m-Y H:i', $try)]);
+        }
+        if ($try < $now - 1200) {
+            return $try === 0
+                ? t('De cron is nog niet aan de kopie toegekomen. Kijk bij Instellingen → Systeem → Prestaties en fouten → Duur van een ronde, of probeer "Nu een kleine kopie maken".')
+                : t('De cron kwam sinds {t} niet meer aan de kopie toe. Kijk bij Instellingen → Systeem → Prestaties en fouten → Duur van een ronde, of probeer "Nu een kleine kopie maken".', ['t' => date('d-m-Y H:i', $try)]);
+        }
+        return null;
+    }
+
     /** Een kopie maken voor de reserve; de vorige blijft nog even staan (de reserve kan er middenin zitten) */
     public static function build(string $kind): string
     {
@@ -673,7 +721,7 @@ final class Reserve
     public static function unpair(): void
     {
         foreach (['reserve_key', 'reserve_role', 'reserve_url', 'reserve_version', 'reserve_seen', 'reserve_snap', 'reserve_full', 'reserve_primary_url',
-            'reserve_dl', 'reserve_error', 'reserve_error_at', 'reserve_primary_snap_at', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
+            'reserve_dl', 'reserve_error', 'reserve_error_at', 'reserve_primary_snap_at', 'reserve_build_busy', 'reserve_status', 'reserve_pair_code', 'reserve_state', 'reserve_active_since', 'reserve_notify', 'reserve_agent_url', 'reserve_behind', 'reserve_handover',
             'reserve_hist', 'reserve_hist_in', 'reserve_periods', 'reserve_hold_full', 'reserve_cert_names', 'reserve_cert_pin', 'reserve_cert_need', 'reserve_door',
             'reserve_cert_sent', 'reserve_cert_asked', 'reserve_cert_state'] as $k) {
             save_setting($k, '');
@@ -792,7 +840,9 @@ final class Reserve
         }
         save_setting('reserve_primary_seen', now());
         save_setting('reserve_primary_down_since', '');
-        self::takeTakeoverMin(json_decode((string) $r['body'], true) ?: []);
+        $bm = json_decode((string) $r['body'], true);
+        self::takeTakeoverMin(is_array($bm) ? $bm : []);
+        self::takePub(is_array($bm) ? $bm : []);   // 1.432.2
         ReserveBeat::answered($base);
     }
 
@@ -813,6 +863,7 @@ final class Reserve
         save_setting('reserve_primary_seen', now());
         save_setting('reserve_primary_down_since', '');
         self::takeTakeoverMin($m);
+        self::takePub($m);   // 1.432.2
         if (!empty($m['handover']) && self::snapAt() > 0) {   // 1.373.0: de hoofdserver heeft het werk overgedragen
             self::activate(now());
             save_setting('reserve_notify', 'handover');
@@ -1232,7 +1283,7 @@ final class Reserve
             $st = json_decode((string) setting('reserve_status', ''), true);
             $o += ['reserve_url' => (string) setting('reserve_url', ''), 'reserve_version' => (string) setting('reserve_version', ''),
                 'seen' => (string) setting('reserve_seen', ''), 'paired_at' => (string) setting('reserve_paired_at', ''),
-                'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'build_error' => (string) setting('reserve_build_error', ''),
+                'snap' => self::fileInfo('snap'), 'full' => self::fileInfo('full'), 'build_error' => (string) setting('reserve_build_error', ''), 'copy_why' => self::copyWhy(),
                 'status' => is_array($st) ? ['snap_at' => $ts($st['snap_at'] ?? 0), 'full_at' => $ts($st['full_at'] ?? 0), 'dl' => $st['dl'] ?? null,
                     'apply_error' => (string) ($st['apply_error'] ?? ''), 'state' => (string) ($st['state'] ?? 'standby'),
                     'active_since' => (string) ($st['active_since'] ?? ''), 'periods' => (array) ($st['periods'] ?? [])] : null,
@@ -1282,8 +1333,8 @@ final class Reserve
     private static function agentCount(): array
     {
         $ready = $old = 0;
-        foreach (q("SELECT agent_version FROM hosts WHERE mode = 'agent' AND agent_version IS NOT NULL AND agent_version <> ''")->fetchAll(PDO::FETCH_COLUMN) as $v) {
-            version_compare((string) $v, self::AGENT_MIN, '>=') ? $ready++ : $old++;
+        foreach (q("SELECT agent_version, os FROM hosts WHERE mode = 'agent' AND agent_version IS NOT NULL AND agent_version <> ''")->fetchAll() as $h) {
+            AgentCrypto::reserveCapable((string) $h['agent_version'], $h['os'] !== null ? (string) $h['os'] : null) ? $ready++ : $old++;   // 1.432.2: per soort agent
         }
         return ['ready' => $ready, 'old' => $old];
     }

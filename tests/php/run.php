@@ -5079,6 +5079,40 @@ ok($swFresh === null && $swVer !== null && $swVer['late'] && str_contains($swVer
 foreach ($swKeep as $k => $v) {
     save_setting($k, $v);
 }
+// 1.432.2: de Active zegt waarom er geen kleine kopie is
+$cwKeep = [];
+foreach (['reserve_role', 'reserve_key', 'reserve_snap', 'reserve_seen', 'reserve_build_try', 'reserve_build_busy', 'reserve_build_error'] as $k) {
+    $cwKeep[$k] = (string) setting($k, '');
+    save_setting($k, '');
+}
+$cwNow = time();
+save_setting('reserve_role', 'primary');
+save_setting('reserve_key', str_repeat('ab', 32));
+save_setting('reserve_seen', date('Y-m-d H:i:s', $cwNow - 3 * 86400));
+$cwSeen = Reserve::copyWhy($cwNow);
+save_setting('reserve_seen', date('Y-m-d H:i:s', $cwNow - 30));
+$cwNever = Reserve::copyWhy($cwNow);
+save_setting('reserve_build_try', date('Y-m-d H:i:s', $cwNow - 7200));
+$cwStuck = Reserve::copyWhy($cwNow);
+save_setting('reserve_build_busy', date('Y-m-d H:i:s', $cwNow - 60));
+$cwBusy = Reserve::copyWhy($cwNow);
+save_setting('reserve_build_busy', '');
+save_setting('reserve_build_try', date('Y-m-d H:i:s', $cwNow - 60));
+$cwTrying = Reserve::copyWhy($cwNow);
+save_setting('reserve_build_error', 'mysqldump: fout');
+$cwErr = Reserve::copyWhy($cwNow);
+ok($cwSeen !== null && str_contains($cwSeen, 'dag') && $cwNever !== null && str_contains($cwNever, 'nog niet aan de kopie')
+    && $cwStuck !== null && str_contains($cwStuck, 'niet meer aan de kopie') && $cwBusy !== null && str_contains($cwBusy, 'nog bezig')
+    && $cwTrying === null && $cwErr === null,
+    'Standby: de Active zegt waarom er geen kleine kopie is (Standby weg, cron komt er niet aan toe, nog bezig; een fout staat er al)');
+foreach ($cwKeep as $k => $v) {
+    save_setting($k, $v);
+}
+// 1.432.2: welke agents het adres van de Standby kunnen gebruiken, per soort agent
+ok(AgentCrypto::reserveCapable('0.56.0', 'linux-go') && !AgentCrypto::reserveCapable('0.37.0', 'linux-go') && AgentCrypto::reserveCapable('0.6.0', 'windows')
+    && !AgentCrypto::reserveCapable('0.5.0', 'windows') && AgentCrypto::reserveCapable('1.111.0', 'linux') && !AgentCrypto::reserveCapable('1.110.0', null)
+    && !AgentCrypto::reserveCapable('0.56.0', 'linux') && !AgentCrypto::reserveCapable(null, 'linux-go'),
+    'Standby: de Go-agent (0.38.0+) en de Windows-agent (0.6.0+) tellen mee en krijgen het adres, niet alleen bash-agents 1.111.0+');
 // 1.432.0: problemen in de grafiek van een check: precies begin, heen en weer samengevoegd, nog bezig
 $mk = static fn(array $l): array => array_map(static fn($x) => ['t' => $x[0], 's' => $x[1], 'v' => $x[2]], $l);
 $inc = Stats::incidents($mk([[1000, 0, 5], [1060, 1, 80], [1120, 2, 95], [1180, 0, 10], [1600, 1, 82], [1660, 0, 9],
@@ -5097,13 +5131,24 @@ ok(ReservePub::save('1.2.3.4/33', 'ci') !== null && ReservePub::save('*.voorbeel
     && ReservePub::save("203.0.113.0/29\nthuis.voorbeeld.nl, 2001:db8::1", 'ci') === null && count(ReservePub::entries()) === 3,
     'Standby: publieke adressen alleen als IP, netwerk (CIDR) of naam');
 ok(ReservePub::matches('203.0.113.5') && ReservePub::matches('198.51.100.7') && ReservePub::matches('2001:db8::1') && !ReservePub::matches('198.51.100.8')
-    && ReservePub::view()[1] === ['e' => 'thuis.voorbeeld.nl', 'ips' => ['198.51.100.7']], 'Standby: een naam (DDNS) wordt opgezocht, een netwerk telt in zijn geheel');
+    && ReservePub::view()[1] === ['e' => 'thuis.voorbeeld.nl', 'ips' => ['198.51.100.7'], 'lan' => false], 'Standby: een naam (DDNS) wordt opgezocht, een netwerk telt in zijn geheel');
 $rpHost = ['id' => (int) q('SELECT MIN(id) FROM hosts')->fetchColumn(), 'ip_lock' => 'on', 'agent_ips' => '192.168.2.10'];
 save_setting('reserve_role', 'primary');
 $rpPrim = AgentCrypto::ipAllowed($rpHost, '198.51.100.7');
 save_setting('reserve_role', 'reserve');
 $rpRes = AgentCrypto::ipAllowed($rpHost, '198.51.100.7') && !AgentCrypto::ipAllowed($rpHost, '192.0.2.99');
 ok(!$rpPrim && $rpRes, 'IP-slot: het publieke adres van je netwerk telt alleen op de Standby, de Active blijft per server');
+// 1.432.2: de publieke adressen komen bij elk contact mee (alleen geldige regels, alleen op de Standby)
+Reserve::takePub(['pub' => "203.0.113.0/29\nkwaad;rm\nthuis.voorbeeld.nl"]);
+$tpRes = (string) setting('standby_pub', '');
+save_setting('reserve_role', 'primary');
+Reserve::takePub(['pub' => '192.0.2.1']);
+$tpPrim = (string) setting('standby_pub', '');
+ok($tpRes === "203.0.113.0/29\nthuis.voorbeeld.nl" && $tpPrim === $tpRes, 'Standby: de publieke adressen komen bij elk contact mee van de Active (alleen geldige regels; de Active neemt niets over)');
+ReservePub::$resolver = static fn(string $n): array => ['192.168.2.204'];
+ReservePub::reset();
+save_setting('standby_pub', 'rzmon.voorbeeld.nl');
+ok(ReservePub::view()[0]['lan'] === true, 'Standby: een naam die hier een adres in je eigen netwerk geeft, krijgt een opmerking (eigen DNS)');
 save_setting('reserve_role', $rpRole);
 save_setting('standby_pub', $rpOld);
 q('UPDATE hosts SET agent_ip_new = NULL, agent_ip_new_at = NULL WHERE id = ?', [$rpHost['id']]);

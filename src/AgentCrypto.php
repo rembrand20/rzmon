@@ -26,12 +26,30 @@ final class AgentCrypto
     public const OWNKEY_MIN = '1.50.0';
     /** 1.318.0: Windows-agent met overstappen naar een ander adres, twee vingerafdrukken en de reserve-RzSense */
     public const WIN_URL_MIN = '0.6.0';
+    /** 1.432.2: vanaf deze versie neemt de Go-agent op Linux het adres van de Standby over uit het antwoord */
+    public const GO_RESERVE_MIN = '0.38.0';
 
     /**
      * 1.318.0: met welke versie van de Linux-agent een agent vergeleken wordt voor de versleuteling, de adressen en de
      * reserve. De Windows-agent heeft een eigen nummer (0.x): eigen sleutel (en vernieuwen) vanaf de eerste versie, en
      * vanaf 0.6.0 ook overstappen, vingerafdrukken per adres en de reserve-RzSense.
      */
+    /**
+     * 1.432.2: kan deze agent het adres van de Standby gebruiken? De Go-agent op Linux kreeg het nooit (hij telt voor de
+     * rest als bash-agent 1.53.0) en werd op de kaart Standby als "bijwerken" geteld, net als elke agent met een 0.x-nummer.
+     */
+    public static function reserveCapable(?string $version, ?string $os): bool
+    {
+        if ($version === null || $version === '') {
+            return false;
+        }
+        return match ($os) {
+            'windows' => version_compare($version, self::WIN_URL_MIN, '>='),
+            'linux-go' => version_compare($version, self::GO_RESERVE_MIN, '>='),
+            default => version_compare($version, Reserve::AGENT_MIN, '>='),
+        };
+    }
+
     public static function capVersion(?string $version, ?string $os): ?string
     {
         if ($version !== null && $os === 'linux-go') {

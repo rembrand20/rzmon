@@ -1112,6 +1112,10 @@ naar **precies dezelfde versie**. Ook terug naar een oudere versie volgt hij.
   - er is geen contact met de Active (de fout staat eronder);
   - het terugzetten mislukte;
   - de Active maakt geen nieuwe kleine kopie (kijk op de Active bij de kaart *Standby-RzSense*).
+- Maakt de **Active** al een tijd geen kleine kopie, dan zegt zijn kaart waarom: de Standby is langer dan een dag niet
+  langs geweest, de vorige kopie is nog bezig, of de cron komt er niet aan toe. Kijk in dat laatste geval bij
+  *Instellingen → Systeem → Prestaties en fouten → Duur van een ronde*, of probeer **Nu een kleine kopie maken**. Een
+  kopie die mislukt, staat als rode fout op de kaart.
 - Lukt het contact met de Active niet, dan staat de fout op de kaart met de tijd en wat hij betekent. **HTTP 502**
   betekent bijvoorbeeld dat de reverse proxy vóór de Active wel bereikbaar is, maar RzSense erachter niet. Vaak is de
   container van RzSense dan herstart en heeft hij een nieuw intern adres: herstart de proxy (bv. SWAG). **HTTP 504**:
@@ -1140,8 +1144,12 @@ Geef daarom op welke adressen van jou zijn:
    - een **DDNS-naam**, bijvoorbeeld `thuis.example.nl`. Wisselt je IP-adres, dan gaat de naam vanzelf mee: de Standby
      zoekt hem elke 5 minuten opnieuw op. Achter elke naam zie je naar welk adres hij nu wijst.
    Staat je beheeradres nog niet in de lijst, dan kun je het met één klik toevoegen. Het veld slaat zichzelf op.
-3. De lijst gaat met de kleine kopie (elke 15 minuten) naar de Standby. Op de Standby zie je op de kaart wat hij
-   toelaat.
+3. De lijst gaat bij elk contact (elke minuut) naar de Standby. Op de Standby zie je op de kaart wat hij toelaat.
+   Geeft een naam op de Active een adres in je eigen netwerk (bijvoorbeeld `192.168.2.204`, omdat je eigen DNS dat
+   zo regelt), dan staat dat erbij: de Standby zoekt de naam zelf op en krijgt meestal het publieke adres. Zet je
+   publieke IP-adres er voor de zekerheid ook bij.
+4. Weigert de Standby toch een agent, dan staat in de melding *Onbevoegde verbinding* dat je het adres hier kunt
+   toevoegen. Klik op de Standby niet op *Toestaan*: dat zet het publieke adres vast bij die ene server.
 
 Goed om te weten:
 
@@ -1244,7 +1252,8 @@ zie je zijn eigen pogingen, op de Active wat er binnenkomt.
 - **Adres voor de agents:** de Active geeft zijn agents het adres van de Standby versleuteld mee. Laat je het veld
   leeg, dan kiest RzSense zelf: het adres dat de Standby meldt als agents dat kunnen controleren, en anders https op het
   IP-adres van de Standby met het gedeelde certificaat (zie hieronder). Bij *Adres voor de agents* kies je ook zelf een
-  ander. Op de pagina zie je hoeveel agents de Standby al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig.
+  ander. Op de pagina zie je hoeveel agents de Standby al kennen. Hiervoor is agent 1.111.0 of nieuwer nodig, of de
+  Go-agent 0.38.0 (Linux) of 0.6.0 (Windows).
 - **Extern adres (voor agents buiten je lokale netwerk):** het adres van de Standby voor agents waarvan het IP-adres
   niet bij *Lokale netwerken* staat (zie *Servers buiten je lokale netwerk*). Leeg = alle agents krijgen hetzelfde adres.
   Is het hetzelfde als *Adres voor de agents*, dan doet het niets extra; RzSense zegt dat dan. Tip: zet bij *Adres voor
