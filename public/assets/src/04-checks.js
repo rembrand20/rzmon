@@ -282,42 +282,189 @@ async function ciDiskCause(id) {
   }, { signal: modalSignal() });
 }
 
-/** 1.176.0: grafiek van 24 uur in de popup: waarde, geleerde band, drempels en de statuswissels als stip */
+/**
+ * 1.176.0: grafiek van 24 uur in de popup. 1.432.0: op de echte breedte (stippen blijven rond), elk probleem als vlak
+ * met één stip op de piek, een statusstrook, gaten zonder metingen, een vizier met tijd en waarde, en klikken = wanneer
+ * het probleem begon (precies, uit de ruwe metingen: history → incidents).
+ */
 const ciChartCache = new Map();
+const ciCh = { id: 0, c: null, t: null, sel: null, g: null };
+const ciChSigs = new WeakSet();
 async function ciChart(c, t) {
   let d = ciChartCache.get(c.id);
   if (!d || Date.now() - d.at > 60000) {
     try { d = { at: Date.now(), r: await api('history', null, { check_id: c.id, hours: 24 }) }; ciChartCache.set(c.id, d); } catch { d = null; }
   }
-  const el = $('#ci2-chart');
-  if (!el || !d) return;
-  const pts = (d.r.points || []).filter((p) => p.v !== null && p.v !== undefined);
-  if (pts.length < 2) { el.innerHTML = `<p class="muted small">${L('Nog te weinig metingen voor een grafiek.')}</p>`; return; }
-  const W = 600, H = 130, t0 = pts[0].t, t1 = pts[pts.length - 1].t;
-  const band = d.r.band;
-  const w = c.warn_threshold !== null ? +c.warn_threshold : null, cr = c.crit_threshold !== null ? +c.crit_threshold : null;
-  const vals = pts.map((p) => +p.v).concat(band ? band.flatMap((b) => [b[0], b[1]]).filter((v) => v !== null) : []);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (t.unit === '%') { lo = Math.min(lo, 0); hi = Math.max(hi, 100); }
-  [w, cr].forEach((v) => { if (v !== null && v <= hi * 1.4 && v >= lo - Math.abs(hi - lo)) { hi = Math.max(hi, v); lo = Math.min(lo, v); } });
-  if (hi === lo) hi = lo + 1;
-  const pad = (hi - lo) * .08;
-  const X = (tt) => ((tt - t0) / Math.max(1, t1 - t0) * W).toFixed(1), Y = (v) => (H - 6 - ((v - (lo - pad)) / ((hi + pad) - (lo - pad))) * (H - 12)).toFixed(1);
-  const line = pts.map((p) => `${X(p.t)},${Y(+p.v)}`).join(' ');
-  const area = `M${X(t0)},${H} L${pts.map((p) => `${X(p.t)},${Y(+p.v)}`).join(' L')} L${X(t1)},${H} Z`;
-  let bandPath = '';
-  if (band && band.length === (d.r.points || []).length) {
-    const all = d.r.points.map((p, i) => [p.t, band[i]]).filter(([, b]) => b && b[0] !== null && b[1] !== null);
-    if (all.length > 1) bandPath = `<path class="ci2-band" d="M${all.map(([tt, b]) => `${X(tt)},${Y(b[1])}`).join(' L')} L${all.reverse().map(([tt, b]) => `${X(tt)},${Y(b[0])}`).join(' L')} Z"/>`;
+  if (!$('#ci2-chart') || !d) return;
+  if (ciCh.id !== c.id) ciCh.sel = null;
+  Object.assign(ciCh, { id: c.id, c, t });
+  ciChDraw();
+  const sig = modalSignal();
+  if (!ciChSigs.has(sig)) {
+    ciChSigs.add(sig);
+    const mb = $('#modal-body');
+    mb.addEventListener('pointermove', ciChMove, { signal: sig });
+    mb.addEventListener('pointerleave', ciChHide, { signal: sig });
+    mb.addEventListener('click', ciChClick, { signal: sig });
+    let rt = 0;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => $('#ci2-chart') && ciChDraw(), 120); }, { signal: sig });
   }
-  const thr = (v, cls) => (v !== null && v >= lo - pad && v <= hi + pad ? `<line class="${cls}" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>` : '');
-  const dots = [];
-  for (let i = 1; i < pts.length; i++) if (+pts[i].s !== +pts[i - 1].s) dots.push(`<circle class="ci2-cd s${+pts[i].s}" cx="${X(pts[i].t)}" cy="${Y(+pts[i].v)}" r="4.5"/>`);
-  const lab = (tt) => new Date(tt * 1000).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
-  const leg = [`<span><i class="lg-v"></i>${L('waarde')}</span>`, bandPath ? `<span><i class="lg-b"></i>${L('geleerde band')}</span>` : '', w !== null ? `<span><i class="lg-w"></i>warning</span>` : '', cr !== null ? `<span><i class="lg-c"></i>critical</span>` : ''].join('');
-  el.innerHTML = `<div class="ci2-leg small">${leg}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="ci2-svg" role="img" aria-label="${esc(L('Verloop van de laatste 24 uur'))}">${bandPath}
-    ${thr(w, 'ci2-tw')}${thr(cr, 'ci2-tc')}<path class="ci2-area" d="${area}"/><polyline class="ci2-line" points="${line}"/>${dots.join('')}</svg>
-    <div class="ci2-ax mono small"><span>${lab(t0)}</span><span>${lab(t0 + (t1 - t0) / 2)}</span><span>${L('nu')}</span></div>`;
+}
+/** Waarde met eenheid: "82%", "12,5 ms" */
+function ciChVal(v) {
+  if (v === null || v === undefined) return L('geen meting');
+  const u = ciCh.t?.unit || '';
+  const n = dec(Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
+  return u === '%' || u === '°C' ? n + u : u ? `${n} ${u}` : n;
+}
+const ciChHm = (ts) => new Date(ts * 1000).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+/** Mooie stapgrootte voor de y-as (1, 2, 2,5 of 5 × 10^n) */
+function ciChNice(span) {
+  const m = Math.pow(10, Math.floor(Math.log10(span / 4 || 1)));
+  return [1, 2, 2.5, 5, 10].map((f) => f * m).find((s) => span / s <= 5) || 10 * m;
+}
+function ciChDraw() {
+  const el = $('#ci2-chart'), d = ciChartCache.get(ciCh.id);
+  if (!el || !d) return;
+  const r = d.r, c = ciCh.c, t = ciCh.t;
+  const all = r.points || [], pts = all.filter((p) => p.v !== null && p.v !== undefined);
+  if (pts.length < 2) { el.innerHTML = `<p class="muted small">${L('Nog te weinig metingen voor een grafiek.')}</p>`; return; }
+  const Wd = Math.max(260, el.clientWidth || 600), narrow = Wd < 560;
+  const PL = 44, PR = narrow ? 6 : 84, PT = 10, PH = narrow ? 140 : 170, SG = 8, SH = 9, AX = 20, H = PT + PH + SG + SH + AX, pw = Wd - PL - PR;
+  const now = Date.now() / 1000, t0 = Math.min(all[0].t, now - 86400), t1 = now;
+  // stap tussen metingen (mediaan): een gat is langer dan 3 stappen (en minstens 15 min)
+  const dts = all.slice(1).map((p, i) => p.t - all[i].t).sort((a, b) => a - b);
+  const step = Math.max(60, dts[Math.floor(dts.length / 2)] || 300), gapMin = Math.max(900, 3 * step);
+  const band = r.band && r.band.length === all.length ? r.band : null;
+  const w = c.warn_threshold !== null ? +c.warn_threshold : null, cr = c.crit_threshold !== null ? +c.crit_threshold : null;
+  // y-as: procenten 0–100, anders vanaf 0 (of lager) tot een mooi getal boven de hoogste waarde of drempel
+  const vals = pts.map((p) => +p.v).concat(band ? band.flatMap((b) => [b[0], b[1]]).filter((v) => v !== null) : []);
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+  [w, cr].forEach((v) => { if (v !== null && v <= hi * 1.5) hi = Math.max(hi, v); });
+  let tick;
+  if (t.unit === '%' && Math.max(...pts.map((p) => +p.v)) <= 100 && lo >= 0) { lo = 0; hi = 100; tick = 25; } else {
+    if (hi === lo) hi = lo + 1;
+    tick = ciChNice((hi - lo) * 1.08); hi = Math.ceil((hi * 1.04) / tick) * tick; lo = Math.floor(lo / tick) * tick;
+  }
+  const X = (ts) => PL + Math.max(0, Math.min(1, (ts - t0) / (t1 - t0))) * pw, Y = (v) => PT + PH - Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * PH;
+  const f1 = (n) => n.toFixed(1);
+  // stukken met metingen (een gat of een punt zonder waarde breekt de lijn)
+  const segs = []; let cur = [];
+  all.forEach((p, i) => {
+    const has = p.v !== null && p.v !== undefined;
+    if (!has || (cur.length && p.t - all[cur[cur.length - 1]].t > gapMin)) { if (cur.length) segs.push(cur); cur = []; }
+    if (has) cur.push(i);
+  });
+  if (cur.length) segs.push(cur);
+  const gaps = [];
+  for (let i = 1; i < all.length; i++) if (all[i].t - all[i - 1].t > gapMin) gaps.push([all[i - 1].t + step, all[i].t]);
+  if (now - all[all.length - 1].t > gapMin) gaps.push([all[all.length - 1].t + step, now]);
+  const incs = (r.incidents || []).filter((x) => (x.end ?? now) > t0);
+  let s = `<svg class="ci2-svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(L('Verloop van de laatste 24 uur'))}">`;
+  // raster en y-as
+  for (let v = lo; v <= hi + tick / 1000; v += tick) s += `<line class="ci2-grid" x1="${PL}" x2="${PL + pw}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/><text class="ci2-yl" x="${PL - 6}" y="${f1(Y(v) + 4)}" text-anchor="end">${esc(ciChVal(v))}</text>`;
+  // problemen: een vlak achter de lijn
+  s += incs.map((x, i) => `<rect class="ci2-inc s${x.worst}${ciCh.sel === x.start ? ' on' : ''}" data-ci-inc="${i}" x="${f1(X(x.start))}" y="${PT}" width="${f1(Math.max(3, X(x.end ?? now) - X(x.start)))}" height="${PH}"/>`).join('');
+  // geleerde band
+  if (band) s += segs.map((ix) => `<path class="ci2-band" d="M${ix.map((i) => `${f1(X(all[i].t))},${f1(Y(band[i][1]))}`).join(' L')} L${ix.slice().reverse().map((i) => `${f1(X(all[i].t))},${f1(Y(band[i][0]))}`).join(' L')} Z"/>`).join('');
+  // drempels met een label
+  [[w, 'w', 'warning'], [cr, 'c', 'critical']].forEach(([v, k, n]) => {
+    if (v === null || v < lo || v > hi) return;
+    s += `<line class="ci2-t${k}" x1="${PL}" x2="${PL + pw}" y1="${f1(Y(v))}" y2="${f1(Y(v))}"/><text class="ci2-tl ${k}" x="${narrow ? PL + pw - 2 : PL + pw + 6}" text-anchor="${narrow ? 'end' : 'start'}" y="${f1(Y(v) + (k === 'c' ? -4 : 12))}">${n} ${esc(ciChVal(v))}</text>`;
+  });
+  // lijn en vlak eronder
+  s += segs.map((ix) => {
+    const p = ix.map((i) => `${f1(X(all[i].t))},${f1(Y(+all[i].v))}`);
+    return `<path class="ci2-area" d="M${f1(X(all[ix[0]].t))},${PT + PH} L${p.join(' L')} L${f1(X(all[ix[ix.length - 1]].t))},${PT + PH} Z"/><polyline class="ci2-line" points="${p.join(' ')}"/>`;
+  }).join('');
+  // gaten zonder metingen
+  s += gaps.map(([a, b]) => `<line class="ci2-gap" x1="${f1(X(a))}" x2="${f1(X(b))}" y1="${PT + PH - 1}" y2="${PT + PH - 1}"/>${X(b) - X(a) > 120 ? `<text class="ci2-gt" x="${f1((X(a) + X(b)) / 2)}" y="${PT + PH - 7}" text-anchor="middle">${esc(L('geen metingen {a}–{b}', { a: ciChHm(a), b: ciChHm(b) }))}</text>` : ''}`).join('');
+  // één stip per probleem, op de hoogste waarde
+  s += incs.map((x, i) => (x.peak_v === null || x.peak_t < t0 ? '' : `<g class="ci2-pk s${x.worst}${ciCh.sel === x.start ? ' on' : ''}" data-ci-inc="${i}"><circle class="dot" cx="${f1(X(x.peak_t))}" cy="${f1(Math.max(PT + 4, Y(x.peak_v)))}" r="5"/><circle class="hit" cx="${f1(X(x.peak_t))}" cy="${f1(Math.max(PT + 4, Y(x.peak_v)))}" r="12"/></g>`)).join('');
+  // statusstrook: per meting de status, grijs = geen metingen
+  const sy = PT + PH + SG; let strip = '', rs = null, rt = t0;
+  const flush = (te) => { if (rs !== null && X(te) - X(rt) > 0.5) strip += `<rect class="${rs === 'g' ? 'g' : 's' + rs}" x="${f1(X(rt))}" y="${sy}" width="${f1(Math.max(1.5, X(te) - X(rt) - 1))}" height="${SH}" rx="2"/>`; };
+  all.forEach((p, i) => {
+    if (i && p.t - all[i - 1].t > gapMin) { flush(all[i - 1].t + step); rs = 'g'; rt = all[i - 1].t + step; }
+    const st = +p.s === 3 ? 'g' : +p.s;
+    if (st !== rs) { flush(p.t); rs = st; rt = p.t; }
+  });
+  flush(Math.min(now, all[all.length - 1].t + step));
+  if (now - all[all.length - 1].t > gapMin) { rs = 'g'; rt = all[all.length - 1].t + step; flush(now); }
+  s += `<g class="ci2-strip">${strip}</g>`;
+  // tijdas: elke 3 uur (smal: elke 6 uur)
+  const tk = narrow ? 21600 : 10800, off = new Date().getTimezoneOffset() * 60;
+  for (let ts = Math.ceil((t0 - off) / tk) * tk + off; ts < t1; ts += tk) if (X(ts) > PL + 44 && X(ts) < PL + pw - 34) s += `<text class="ci2-xl" x="${f1(X(ts))}" y="${H - 3}" text-anchor="middle">${ciChHm(ts)}</text>`;
+  s += `<text class="ci2-xl" x="${PL}" y="${H - 3}">${ciChHm(t0)}</text><text class="ci2-xl" x="${PL + pw}" y="${H - 3}" text-anchor="end">${L('nu')}</text>`;
+  s += `<g class="ci2-cross" style="display:none"><line y1="${PT}" y2="${PT + PH}"/><circle r="4.5"/></g></svg>`;
+  ciCh.g = { PL, PT, PH, pw, Wd, t0, t1, lo, hi, X, Y, all, incs, hitH: PH + SG + SH };
+  // kop: samenvatting en legenda
+  const nc = incs.filter((x) => x.worst >= 2).length;
+  const last = incs[incs.length - 1];
+  const sum = incs.length
+    ? `<b>${incs.length === 1 ? L('1 probleem') : L('{n} problemen', { n: incs.length })}</b> (${nc} critical, ${incs.length - nc} warning) · ${last.end === null ? L('nu bezig sinds {t}', { t: `<b>${ciChHm(last.start)}</b>` }) : L('laatste begon om {t}', { t: `<b>${ciChHm(last.start)}</b>` })}`
+    : `<b>${L('Geen problemen')}</b>`;
+  const leg = [`<span><i class="lg-v"></i>${L('waarde')}</span>`, band ? `<span><i class="lg-b"></i>${L('geleerde band')}</span>` : '', `<span><i class="lg-w"></i>warning</span>`, `<span><i class="lg-c"></i>critical</span>`].join('');
+  // knopjes: de laatste 8 problemen, de rest achter "+n eerder"
+  const more = el.querySelector('.ci2-chips')?.dataset.all === '1';
+  const chips = incs.length ? `<div class="ci2-chips small" data-all="${more ? 1 : 0}"><span class="muted">${L('Problemen:')}</span>${incs.map((x, i) => (more || i >= incs.length - 8 ? `<button type="button" class="ci2-chip s${x.worst}${ciCh.sel === x.start ? ' on' : ''}" data-ci-inc="${i}" aria-pressed="${ciCh.sel === x.start}"><i></i>${ciChHm(x.start)} · ${x.end === null ? L('bezig') : durText(x.end - x.start)}</button>` : '')).join('')}${!more && incs.length > 8 ? `<button type="button" class="ci2-chip" data-ci-more-inc>${L('+{n} eerder', { n: incs.length - 8 })}</button>` : ''}</div>` : '';
+  const selX = incs.find((x) => x.start === ciCh.sel);
+  el.innerHTML = `<div class="ci2-hd"><span class="ci2-sum small">${sum}</span><span class="ci2-leg small">${leg}</span></div>
+    <div class="ci2-plot">${s}<div class="ci2-tip" role="status"></div></div>${selX ? ciChInfo(selX) : ''}${chips}`;
+}
+/** Wat er gebeurde bij één probleem */
+function ciChInfo(x) {
+  const k = x.worst >= 2 ? 'c' : 'w';
+  const day = new Date(x.start * 1000).toLocaleString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const rows = [[L('Begon'), esc(day)],
+    [x.end === null ? L('Nog bezig') : L('Opgelost'), x.end === null ? L('al {d}', { d: durText(Date.now() / 1000 - x.start) }) : `${ciChHm(x.end)} (${L('duurde {d}', { d: durText(x.end - x.start) })})`],
+    x.peak_v !== null ? [L('Hoogste waarde'), `${esc(ciChVal(x.peak_v))} ${L('om {t}', { t: ciChHm(x.peak_t) })}`] : null,
+    x.flips ? [L('Heen en weer'), L('{n} keer gewisseld (samen één probleem)', { n: x.flips })] : null].filter(Boolean);
+  return `<div class="ci2-info ${k}" aria-live="polite"><b>${k === 'c' ? '🔴 Critical' : '🟠 Warning'} ${L('begon om {t}', { t: ciChHm(x.start) })}</b>
+    <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`;
+}
+function ciChAt(e) {
+  const g = ciCh.g, svg = e.target.closest?.('#ci2-chart .ci2-svg');
+  if (!g || !svg) return null;
+  const b = svg.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+  if (mx < g.PL || mx > g.PL + g.pw || my < g.PT || my > g.PT + g.hitH) return null;
+  const ts = g.t0 + (mx - g.PL) / g.pw * (g.t1 - g.t0);
+  let bi = 0;
+  g.all.forEach((p, i) => { if (Math.abs(p.t - ts) < Math.abs(g.all[bi].t - ts)) bi = i; });
+  return { svg, ts, p: g.all[bi] };
+}
+function ciChHide() {
+  const cr = $('#ci2-chart .ci2-cross'), tip = $('#ci2-chart .ci2-tip');
+  if (cr) cr.style.display = 'none';
+  if (tip) tip.classList.remove('on');
+}
+function ciChMove(e) {
+  const a = ciChAt(e);
+  if (!a) return ciChHide();
+  const g = ciCh.g, p = a.p, has = p.v !== null && p.v !== undefined, x = g.X(p.t);
+  const cr = a.svg.querySelector('.ci2-cross'), ln = cr.querySelector('line'), dot = cr.querySelector('circle');
+  cr.style.display = ''; ln.setAttribute('x1', x); ln.setAttribute('x2', x);
+  dot.style.display = has ? '' : 'none';
+  if (has) { dot.setAttribute('cx', x); dot.setAttribute('cy', g.Y(+p.v)); }
+  const inc = g.incs.find((q) => a.ts >= q.start && a.ts < (q.end ?? Infinity));
+  const tip = $('#ci2-chart .ci2-tip');
+  tip.innerHTML = `${ciChHm(p.t)} · ${esc(ciChVal(has ? +p.v : null))} · <b>${STATUS[+p.s] || ''}</b>${inc ? `<br>${L('probleem sinds {t} · klik voor meer', { t: ciChHm(inc.start) })}` : ''}`;
+  tip.style.left = `${Math.min(Math.max(x, 100), g.Wd - 100)}px`;
+  const ty = has ? g.Y(+p.v) : g.PT + g.PH;
+  tip.style.top = `${ty}px`;
+  tip.classList.toggle('below', ty < 56);
+  tip.classList.add('on');
+}
+function ciChClick(e) {
+  if (!e.target.closest?.('#ci2-chart')) return;
+  if (e.target.closest('[data-ci-more-inc]')) { $('#ci2-chart .ci2-chips').dataset.all = '1'; return ciChDraw(); }
+  const g = ciCh.g; if (!g) return;
+  let x = null;
+  const hit = e.target.closest('[data-ci-inc]');
+  if (hit) x = g.incs[+hit.dataset.ciInc];
+  else { const a = ciChAt(e); if (!a) return; x = g.incs.find((q) => a.ts >= q.start && a.ts < (q.end ?? Infinity)) || null; }
+  ciCh.sel = x && ciCh.sel !== x.start ? x.start : null;
+  ciChDraw();
 }
 document.addEventListener('click', (e) => {
   const m = e.target.closest('#modal [data-ci-more], #modal [data-ci-open], #modal [data-ci-ai]');

@@ -4,6 +4,52 @@ declare(strict_types=1);
 /** Statistieken uit de meetgeschiedenis: beschikbaarheid, trends en diskvoorspelling. */
 final class Stats
 {
+    /** Wissels binnen zoveel seconden horen bij hetzelfde probleem (1.432.0, grafiek in de popup van een check) */
+    public const INCIDENT_MERGE = 900;
+
+    /**
+     * 1.432.0: de problemen (warning of critical) in een reeks metingen, met het precieze begin en einde. Gaat de status
+     * binnen INCIDENT_MERGE seconden weer mis, dan is het hetzelfde probleem (heen en weer). Een meting zonder status
+     * (UNKNOWN) telt als geen probleem.
+     * @param list<array<string, mixed>> $rows metingen op volgorde: t (unix-tijd), s (status), v (waarde of null)
+     * @return list<array{start: int, end: ?int, worst: int, peak_t: int, peak_v: ?float, flips: int}> end null = nog bezig
+     */
+    public static function incidents(array $rows, int $merge = self::INCIDENT_MERGE): array
+    {
+        $out = [];
+        $cur = -1;
+        $prev = null;
+        foreach ($rows as $r) {
+            $t = (int) $r['t'];
+            $s = (int) $r['s'];
+            $v = $r['v'] === null ? null : (float) $r['v'];
+            $bad = $s === STATUS_WARN || $s === STATUS_CRIT;
+            if ($bad) {
+                $open = $cur >= 0 && ($out[$cur]['end'] === null || $t - $out[$cur]['end'] <= $merge);
+                if (!$open) {
+                    $out[] = ['start' => $t, 'end' => null, 'worst' => $s, 'peak_t' => $t, 'peak_v' => $v, 'flips' => 0];
+                    $cur = count($out) - 1;
+                } elseif ($out[$cur]['end'] !== null) {
+                    $out[$cur]['end'] = null;      // weer mis binnen de marge: heen en weer (twee wissels)
+                    $out[$cur]['flips'] += 2;
+                } elseif ($prev !== null && $prev !== $s) {
+                    $out[$cur]['flips']++;         // warning ⇄ critical
+                }
+                $x = &$out[$cur];
+                $x['worst'] = max($x['worst'], $s);
+                if ($v !== null && ($x['peak_v'] === null || $v > $x['peak_v'])) {
+                    $x['peak_t'] = $t;
+                    $x['peak_v'] = $v;
+                }
+                unset($x);
+            } elseif ($cur >= 0 && $out[$cur]['end'] === null) {
+                $out[$cur]['end'] = $t;
+            }
+            $prev = $s;
+        }
+        return array_slice($out, -200);
+    }
+
     /**
      * Beschikbaarheid per server over 24 uur, 7 en 30 dagen (percentage metingen dat niet CRITICAL was).
      * Gebaseerd op de ping-checks; heeft een server geen ping, dan op TCP- en HTTP-checks.

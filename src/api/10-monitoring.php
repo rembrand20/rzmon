@@ -236,7 +236,9 @@ switch ($action) {
                 return [$m['lo'][$h], $m['hi'][$h], $m['w'][$h], $m['c'][$h]];
             }, $pts);
         }
-        out(['points' => $pts, 'uptime' => $up, 'forecast' => $forecast, 'log_lines' => $logLines, 'series' => $series, 'band' => $band]);
+        // 1.432.0: de problemen met hun precieze begin (uit de ruwe metingen, niet uit de samengevatte punten)
+        $incidents = Stats::incidents(array_values($rows));
+        out(['points' => $pts, 'uptime' => $up, 'forecast' => $forecast, 'log_lines' => $logLines, 'series' => $series, 'band' => $band, 'incidents' => $incidents]);
 
     // 1.171.0: AI-advies. Instellingen (beheerders): modellen ophalen, testen, diagnose en uitvoeren aan/uit (met wachtwoord)
     case 'ai_models':

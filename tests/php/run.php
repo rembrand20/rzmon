@@ -5054,6 +5054,15 @@ q('INSERT INTO agent_log (host_id, ip, reason, created_at) VALUES (NULL, ?, ?, ?
 ok(ReserveHistory::insertNew('agent_log', [['host_id' => null, 'ip' => '10.9.8.6', 'reason' => 'van de hoofdserver zelf', 'created_at' => $rhAt]]) === 0,
     'geschiedenis: een geweigerd rapport dat de hoofdserver zelf al had, komt niet nog eens terug als "Standby:"');
 q("DELETE FROM agent_log WHERE ip IN ('10.9.8.7', '10.9.8.6')");
+// 1.432.0: problemen in de grafiek van een check: precies begin, heen en weer samengevoegd, nog bezig
+$mk = static fn(array $l): array => array_map(static fn($x) => ['t' => $x[0], 's' => $x[1], 'v' => $x[2]], $l);
+$inc = Stats::incidents($mk([[1000, 0, 5], [1060, 1, 80], [1120, 2, 95], [1180, 0, 10], [1600, 1, 82], [1660, 0, 9],
+    [5000, 0, 8], [5060, 3, null], [5120, 2, 97], [5180, 2, 99]]));
+ok(count($inc) === 2 && $inc[0]['start'] === 1060 && $inc[0]['end'] === 1660 && $inc[0]['worst'] === 2
+    && $inc[0]['peak_t'] === 1120 && $inc[0]['peak_v'] === 95.0 && $inc[0]['flips'] === 3,
+    'grafiek: wissels binnen 15 min zijn één probleem, met het begin, het einde, de piek en hoe vaak heen en weer');
+ok($inc[1]['start'] === 5120 && $inc[1]['end'] === null && $inc[1]['peak_v'] === 99.0 && Stats::incidents($mk([[1, 0, 1], [2, 3, null]])) === [],
+    'grafiek: een probleem dat nog bezig is heeft geen einde; UNKNOWN is geen probleem');
 // 1.431.0: publieke adressen van je netwerk, alleen op de Standby
 ReservePub::$resolver = static fn(string $n): array => $n === 'thuis.voorbeeld.nl' ? ['198.51.100.7'] : [];
 ReservePub::reset();

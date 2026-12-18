@@ -8,11 +8,21 @@ en MAJOR bij wijzigingen waarvoor je zelf iets moet aanpassen.
 Het versienummer staat in [`VERSION`](VERSION). Verhogen gaat met `tools/bump-version.sh` (zie [CLAUDE.md](CLAUDE.md)).
 
 ## ✨ Highlights (de laatste 5 versies)
+- **1.432.0**: **Een rustigere grafiek bij een check**: elk probleem is één vlak met één stip, en een klik laat zien wanneer het begon, hoe lang het duurde en wat de hoogste waarde was.
 - **1.431.0**: **Een Standby buiten je netwerk**: geef het publieke adres (of de DDNS-naam) van je netwerk op, zodat je agents bij de Standby terechtkunnen, en relays sturen nu ook door naar de Standby.
 - **1.430.0**: **Waarom de Standby een agent weigerde** staat nu op de Active en in het log van de agent zelf.
 - **1.429.0**: **Velden slaan zichzelf op** met een ✔ erachter (wachtwoorden en tokens niet), en verwijzingen naar een andere pagina zijn knopjes in plaats van linkjes.
 - **1.428.0**: **Nieuwe lay-out Cyber** (de standaard): kaarten met een verlopende rand, ringen voor servers, checks, aanvallen en kwetsbaarheden, en een draaiende wereldbol die laat zien waar aanvallen vandaan komen; nieuwe accounts starten in Schemer (Dusk).
-- **1.427.0**: **Wie gebruikt welk certificaat**: per certificaat zie je welke agents het echt gebruiken, of het zelfgemaakte certificaat in gebruik is, wat de Standby doet, de root van RzPKI en de clientcertificaten (mTLS).
+
+## 1.432.0 – 2026-12-18
+### Nieuw
+- **De grafiek van 24 uur in de popup van een check is rustiger en beter leesbaar.**
+  - **Eén probleem is één vlak** (oranje of rood) achter de lijn, met **één stip op de hoogste waarde**. Gaat de status binnen 15 minuten weer mis, dan telt dat als hetzelfde probleem, in plaats van een stip bij elke wissel.
+  - Een **statusstrook** onder de grafiek laat in één oogopslag zien wanneer het goed, warning of critical was.
+  - **Gaten zonder metingen** zijn een stippellijn met *geen metingen 06:30–10:55*, in plaats van een lange rechte lijn.
+  - Waarden op de y-as, elk 3 uur een tijd, en de drempels met hun waarde erbij. De stippen blijven rond, ook op een telefoon.
+- **Beweeg over de grafiek** voor de tijd, de waarde en de status. Binnen een probleem zie je ook sinds wanneer.
+- **Klik op een vlak, een stip of een knopje** onder de grafiek: je ziet wanneer het probleem precies begon, wanneer het opgelost was en hoe lang het duurde, de hoogste waarde, en hoe vaak het heen en weer ging. Het begin komt uit de losse metingen, niet uit de samengevatte punten van de grafiek.
 
 ## 1.431.0 – 2026-12-16
 ### Nieuw

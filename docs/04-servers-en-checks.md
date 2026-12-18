@@ -205,7 +205,7 @@ Goed om te weten:
 
 Klik op de naam of het bericht van een check voor alles over die check:
 - de status in het groot, hoe lang al, en een meter met de grenzen;
-- de **grafiek van 24 uur**, met drempels, de geleerde band en statuswissels;
+- de **grafiek van 24 uur**, met drempels, de geleerde band en de problemen (zie hieronder);
 - **beschikbaarheid** (24 uur, 7 en 30 dagen), het aantal storingen, de gemiddelde hersteltijd en de langste storing;
 - **details** per soort (container, disk met *vol over*, certificaat, domein);
 - **melden**: hoe ver *melden na N* is, wanneer en via welke kanalen er gemeld is, escalatie en bevestiging;
@@ -215,6 +215,19 @@ Klik op de naam of het bericht van een check voor alles over die check:
   staat uit).
 
 Je opent de popup ook door op een melding op de pagina *Meldingen* te klikken.
+
+### De grafiek van 24 uur
+
+- Boven de grafiek staat hoeveel problemen er waren en wanneer het laatste begon.
+- **Elk probleem is één vlak**: oranje voor warning, rood als het ook critical werd, met **één stip op de hoogste
+  waarde**. Gaat de status binnen 15 minuten weer mis, dan hoort dat bij hetzelfde probleem.
+- De **strook onder de grafiek** laat per moment de status zien: groen, oranje, rood, of grijs als er niets gemeten is.
+  Een gat zonder metingen staat in de grafiek als stippellijn, met *geen metingen* en de tijden erbij.
+- De stippellijnen zijn de drempels voor warning en critical; het lichte vlak is de **geleerde band** (bij slimme drempels).
+- **Beweeg over de grafiek** (of houd je vinger erop): je ziet de tijd, de waarde en de status van dat moment.
+- **Klik op een vlak, een stip of een knopje** onder de grafiek (*Problemen:*): eronder verschijnt wanneer het probleem
+  precies begon, wanneer het opgelost was en hoe lang het duurde, de hoogste waarde, en hoe vaak het heen en weer ging.
+  Klik nog eens om het te sluiten. De knopjes tonen de laatste 8 problemen; met **+… eerder** zie je de rest.
 
 ### Grafieken, beschikbaarheid en diskvoorspelling
 
